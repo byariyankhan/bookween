@@ -21,11 +21,21 @@ jobs:
       # The VPS pulls its own copy of this repo (via a read-only deploy key
       # already installed there) rather than the runner pushing files over —
       # this job just tells it to catch up and rebuild.
+      #
+      # Retries the whole script up to 3 times on failure — every step in it
+      # (git reset --hard, docker build, migrate, up --force-recreate) is
+      # safe to re-run from scratch, so a retry can't leave things half-done.
+      # This is here because a run has already failed once on what turned
+      # out to be a transient SSH/network hiccup between the runner and the
+      # VPS, not a real script bug (confirmed by re-running the identical
+      # command by hand immediately after and having it succeed).
       - name: Deploy over SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          ssh -i ~/.ssh/deploy_key root@"$VPS_HOST" '
+          max_attempts=3
+          attempt=1
+          until ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 -o ServerAliveInterval=30 root@"$VPS_HOST" '
             set -e
             cd /opt/bookween/src
             git fetch origin main
@@ -34,4 +44,12 @@ jobs:
             docker compose build web migrate
             docker compose run --rm migrate
             docker compose up -d web --force-recreate
-          '
+          '; do
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "Deploy failed after $max_attempts attempts"
+              exit 1
+            fi
+            echo "Deploy attempt $attempt failed, retrying in 15s..."
+            attempt=$((attempt + 1))
+            sleep 15
+          done
