@@ -1211,3 +1211,16 @@ Validation:
 - Backfill script run against `bookween_dev` first, output inspected line-by-line (each old code → new code) before trusting it, including a genuine collision case in the existing test data ("Code Test User" x2 correctly became `codeuser01`/`codeuser02`).
 - Local: signed up a fresh "Rahim Uddin" test account, confirmed the real signup path (not just the backfill script) produces `rahimuddin01`; confirmed `/id/rahimuddin01` renders the real profile (title, OG tags, all correct) and `/u/rahimuddin01` 307-redirects to it.
 - Test user cleaned up from `bookween_dev` afterward.
+
+## 2026-08-21 - Claude - Fix: /u/{old-code} redirect broke after the code backfill
+
+Caught immediately after deploying the previous entry, by testing the real old link rather than assuming the redirect still worked: `/u/[code]/page.tsx` just forwarded whatever code was *in the URL* straight to `/id/{that-same-code}` — fine as long as `code` values never changed, which is exactly what the backfill just did. `/u/100005` (the user's own real old link) 307'd to `/id/100005`, and since no profile's `code` is `"100005"` anymore, that 404'd.
+
+Changed:
+- `src/server/db/migrations/0015_profile_legacy_code.ts`: `profile.legacyCode` (nullable) — preserves the pre-migration numeric code only for a profile whose `code` got regenerated; stays null for anything created after this point.
+- `src/app/(public)/u/[code]/page.tsx`: looks the incoming segment up against *either* `code` or `legacyCode`, then redirects to whatever the profile's `code` actually is *right now* — not the literal segment that arrived. A code that matches neither 404s cleanly instead of redirecting somewhere broken.
+- Backfilled `legacyCode` for every profile the previous entry had already regenerated, in both databases, using the exact old→new mapping that backfill script had printed to its own output — nothing guessed or reconstructed.
+
+Validation:
+- `tsc --noEmit`, `eslint .` clean.
+- Local: `/u/100032` (a dev test account's old numeric code) now 307s to `/id/ariyankhan01` and resolves 200; a code matching neither `code` nor `legacyCode` (`/u/999999999`) 404s cleanly rather than redirecting to a dead end.
