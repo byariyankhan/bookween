@@ -48,12 +48,6 @@ export interface ProfileTable {
   // something the user can ever edit. Used in the real profile URL,
   // `/id/{code}`.
   code: string;
-  // The pre-migration numeric code (e.g. "100005"), preserved only when
-  // `code` was later regenerated to the name-based scheme — see
-  // 0015_profile_legacy_code.ts. Null for every profile created after that
-  // migration. `/u/{code}` (the old URL prefix) checks this as a fallback
-  // so an already-shared old-style link keeps resolving.
-  legacyCode: string | null;
   bio: string | null;
   createdAt: GeneratedTimestamp;
 }

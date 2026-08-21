@@ -1240,3 +1240,18 @@ Validation:
 - `tsc --noEmit`, `eslint .` clean.
 - Local: signed up a fresh "Sequence Test" account (dev DB was at `legacyCode`/code max `...100038` beforehand) and got `sequencetest100039` — confirms `nextval()` continued the existing sequence rather than restarting. `/id/sequencetest100039` resolved 200. Test account deleted afterward.
 - Dev backfill re-run and inspected line-by-line: every existing dev profile's per-name code correctly became `{name}{itsOwnLegacyCode}` (e.g. `ariyankhan01` → `ariyankhan100032`).
+
+## 2026-08-21 - Claude - Removed the /u/ legacy redirect and profile.legacyCode entirely
+
+User's call: the site has no real users yet, so there's no old `/u/{code}` link anywhere that actually needs to keep working — keep the schema and routes as clean as possible instead of carrying compatibility machinery for a case that can't happen pre-launch.
+
+Changed:
+- Deleted `src/app/(public)/u/[code]/page.tsx` (the whole `u/` route) outright — `/u/*` is now a plain 404, not a redirect.
+- `src/server/db/migrations/0016_drop_profile_legacy_code.ts` (new): drops `profile.legacyCode` and its index, added by the two previous entries. Applied to both `bookween_dev` and `bookween`.
+- `src/server/db/schema.ts`: removed `legacyCode` from `ProfileTable`.
+- `docs/design/DESIGN_AGENT_RULES.md` §0: dropped the `/u/` compatibility-redirect mention.
+
+Validation:
+- `npx next typegen`, `tsc --noEmit`, `eslint .` clean (typegen needed a re-run since `.next`'s cached route types still referenced the deleted page).
+- Local: `/u/100005` now 404s cleanly; `/id/{code}` unaffected.
+- Migration applied directly to `bookween_dev`; `bookween` picks it up automatically via the deploy pipeline's existing `docker compose run --rm migrate` step, verified after deploy: production's `/u/100005` (the one real old link that existed) now 404s instead of redirecting.
