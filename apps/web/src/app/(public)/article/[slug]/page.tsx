@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { BookmarkButton } from "@/components/article/bookmark-button";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
+import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId } from "@/lib/feed-format";
@@ -15,6 +16,7 @@ import { tiptapExtensions } from "@/lib/tiptap-content";
 import { auth } from "@/server/auth";
 import { getCommentsForPost } from "@/server/comments";
 import { db } from "@/server/db/client";
+import { getSuggestedPosts } from "@/server/post-preview";
 
 async function getPublishedPost(rawSlug: string) {
   const post = await db
@@ -106,6 +108,7 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
     : false;
 
   const { comments } = await getCommentsForPost(post.id, session?.user.id ?? null);
+  const suggestedPosts = await getSuggestedPosts(post.id);
 
   const html = generateHTML(post.content as object, tiptapExtensions);
   const publishedDate = post.publishedAt
@@ -120,87 +123,102 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
     <div className="min-h-screen bg-canvas">
       <ViewTracker postId={post.id} />
       <Navbar />
-      <main className="mx-auto max-w-[720px] px-6 py-12">
-        {post.coverImageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-          <img
-            src={post.coverImageUrl}
-            alt=""
-            className="mb-8 aspect-[16/9] w-full rounded-card object-cover"
-          />
-        )}
-
-        <h1 className="text-[40px] font-bold leading-tight text-text">{post.title}</h1>
-        {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
-
-        <div className="mt-6 flex items-center justify-between gap-3">
-          {post.authorCode ? (
-            <Link
-              href={`/id/${post.authorCode}`}
-              aria-label={`${post.authorName}'s profile`}
-              className="flex items-center gap-3 rounded-control transition-opacity hover:opacity-80"
-            >
-              <UserAvatar
-                name={post.authorName}
-                image={post.authorImage}
-                color={colorForId(post.authorId)}
-                className="size-10 text-sm"
+      <main className="mx-auto max-w-[1200px] px-6 py-12">
+        <div className="grid items-start gap-10 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)]">
+          <div className="mx-auto w-full min-w-0 max-w-[var(--size-article-content)] min-[1180px]:mx-0">
+            {post.coverImageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
+              <img
+                src={post.coverImageUrl}
+                alt=""
+                className="mb-8 aspect-[16/9] w-full rounded-card object-cover"
               />
-              <div className="text-sm">
-                <p className="font-medium text-text">{post.authorName}</p>
-                {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
-              </div>
-            </Link>
-          ) : (
-            <div className="flex items-center gap-3">
-              <UserAvatar
-                name={post.authorName}
-                image={post.authorImage}
-                color={colorForId(post.authorId)}
-                className="size-10 text-sm"
-              />
-              <div className="text-sm">
-                <p className="font-medium text-text">{post.authorName}</p>
-                {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
-              </div>
+            )}
+
+            <h1 className="text-[40px] font-bold leading-tight text-text">{post.title}</h1>
+            {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
+
+            <div className="mt-6 flex items-center justify-between gap-3">
+              {post.authorCode ? (
+                <Link
+                  href={`/id/${post.authorCode}`}
+                  aria-label={`${post.authorName}'s profile`}
+                  className="flex items-center gap-3 rounded-control transition-opacity hover:opacity-80"
+                >
+                  <UserAvatar
+                    name={post.authorName}
+                    image={post.authorImage}
+                    color={colorForId(post.authorId)}
+                    className="size-10 text-sm"
+                  />
+                  <div className="text-sm">
+                    <p className="font-medium text-text">{post.authorName}</p>
+                    {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
+                  </div>
+                </Link>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <UserAvatar
+                    name={post.authorName}
+                    image={post.authorImage}
+                    color={colorForId(post.authorId)}
+                    className="size-10 text-sm"
+                  />
+                  <div className="text-sm">
+                    <p className="font-medium text-text">{post.authorName}</p>
+                    {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
+                  </div>
+                </div>
+              )}
+              <BookmarkButton postId={post.id} initiallyBookmarked={isBookmarked} />
             </div>
-          )}
-          <BookmarkButton postId={post.id} initiallyBookmarked={isBookmarked} />
-        </div>
 
-        {post.categoryTags.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {post.categoryTags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-[14px] bg-accent/[0.12] px-3 py-1.5 text-xs font-medium text-accent"
-              >
-                {tag}
-              </span>
-            ))}
+            {post.categoryTags.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {post.categoryTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-[14px] bg-accent/[0.12] px-3 py-1.5 text-xs font-medium text-accent"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div
+              className="prose-editor mt-8 text-base leading-[1.8] text-body"
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+
+            <CommentSection
+              articleId={post.id}
+              initialComments={comments}
+              currentUser={
+                session
+                  ? {
+                      id: session.user.id,
+                      name: session.user.name,
+                      initials: getInitials(session.user.name),
+                      color: colorForId(session.user.id),
+                      image: session.user.image,
+                    }
+                  : null
+              }
+            />
           </div>
-        )}
 
-        <div
-          className="prose-editor mt-8 text-base leading-[1.8] text-body"
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
-
-        <CommentSection
-          articleId={post.id}
-          initialComments={comments}
-          currentUser={
-            session
-              ? {
-                  id: session.user.id,
-                  name: session.user.name,
-                  initials: getInitials(session.user.name),
-                  color: colorForId(session.user.id),
-                  image: session.user.image,
-                }
-              : null
-          }
-        />
+          {suggestedPosts.length > 0 && (
+            <aside className="w-full min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
+              <h2 className="text-base font-bold text-text">Related Articles</h2>
+              <div className="mt-4 space-y-5">
+                {suggestedPosts.map((suggested) => (
+                  <ArticleCard key={suggested.id} post={suggested} />
+                ))}
+              </div>
+            </aside>
+          )}
+        </div>
       </main>
     </div>
   );

@@ -111,6 +111,28 @@ export async function getBookmarkedPosts(
   }));
 }
 
+// "Related Articles" (homepage feed, profile pages, and the article page's
+// suggestion rail all reuse the same `ArticleCard`/`FeedGrid` this feeds —
+// see docs/design/DESIGN_AGENT_RULES.md) — there's no tagging/similarity
+// engine yet, so "related" is just the most recent other published posts.
+export async function getSuggestedPosts(
+  excludePostId: string,
+  limit = 4,
+): Promise<PostPreview[]> {
+  const rows = await db
+    .selectFrom("post")
+    .innerJoin("user", "user.id", "post.authorId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .select(postPreviewSelect)
+    .where("post.publishedAt", "is not", null)
+    .where("post.id", "!=", excludePostId)
+    .orderBy("post.publishedAt", "desc")
+    .limit(limit)
+    .execute();
+
+  return rows.map(toPostPreview);
+}
+
 export async function getPublishedPostsByAuthor(authorId: string): Promise<PostPreview[]> {
   const rows = await db
     .selectFrom("post")

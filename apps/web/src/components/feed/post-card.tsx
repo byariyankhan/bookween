@@ -17,12 +17,6 @@ const sizes = {
     avatar: "size-9 text-sm",
     metaPadding: "px-3.5 pb-3.5 pt-3",
   },
-  small: {
-    card: "w-full max-w-[320px]",
-    thumb: "h-[150px]",
-    avatar: "size-8 text-xs",
-    metaPadding: "px-3 pb-3 pt-3",
-  },
 } as const;
 
 function formatCount(value: number) {
@@ -124,9 +118,7 @@ export function ArticleCard({
 }: ArticleCardProps) {
   const s = sizes[size];
   const authorHref =
-    post.author.profileHref !== undefined
-      ? post.author.profileHref
-      : `/@${post.author.username}`;
+    post.author.profileHref ?? null;
   const thumbnailStyle: CSSProperties = {
     backgroundColor: post.thumbnailTone ?? "#372328",
     ...(post.thumbnailUrl
