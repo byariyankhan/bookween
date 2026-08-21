@@ -1224,3 +1224,19 @@ Changed:
 Validation:
 - `tsc --noEmit`, `eslint .` clean.
 - Local: `/u/100032` (a dev test account's old numeric code) now 307s to `/id/ariyankhan01` and resolves 200; a code matching neither `code` nor `legacyCode` (`/u/999999999`) 404s cleanly rather than redirecting to a dead end.
+
+## 2026-08-21 - Claude - Correction: profile-id number is a global signup count, not a per-name counter
+
+The previous entry ("Profile IDs are name-based now...") shipped a per-name counter (`ariyankhan01`, a second unrelated same-named signup becomes `ariyankhan02`). The user explicitly corrected this: the number must be that person's **global registration sequence across the whole site** — e.g. the ~100,005th account ever created becomes `ariyankhan100005` — specifically so the id itself tells you at a glance which-numbered user/customer someone was, independent of name collisions.
+
+Changed:
+- `src/server/profile-code.ts`: `createProfileForUser` now does `select nextval('profile_code_seq')::text` (the same sequence from `0005_profile_code.ts`, already at ~100000+ from before names were added — reused as-is so numbering continues rather than restarting) and prepends `baseHandleFromName(name)` to it. `baseHandleFromName` itself is unchanged. The per-name retry-on-`23505` loop from the previous entry is gone — a sequence's `nextval()` is already atomic, so there was never really a race to retry here once the number stopped being tied to the name.
+- `docs/design/DESIGN_AGENT_RULES.md` §0: corrected the same "per-name, not global" phrasing.
+- Re-backfilled every existing profile in `bookween_dev`: new `code` = `{baseHandleFromName(name)}{legacyCode}`, reusing each profile's already-preserved `legacyCode` (from the previous entry's fix) directly as the numeric suffix — no new sequence values needed, no order to reconstruct, since `legacyCode` already held each profile's correct original chronological number.
+
+Not done yet: production (`bookween`) still has the per-name codes from the previous entry and needs the same backfill.
+
+Validation:
+- `tsc --noEmit`, `eslint .` clean.
+- Local: signed up a fresh "Sequence Test" account (dev DB was at `legacyCode`/code max `...100038` beforehand) and got `sequencetest100039` — confirms `nextval()` continued the existing sequence rather than restarting. `/id/sequencetest100039` resolved 200. Test account deleted afterward.
+- Dev backfill re-run and inspected line-by-line: every existing dev profile's per-name code correctly became `{name}{itsOwnLegacyCode}` (e.g. `ariyankhan01` → `ariyankhan100032`).

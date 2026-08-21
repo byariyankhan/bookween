@@ -1,7 +1,6 @@
+import { sql } from "kysely";
 import { slugify } from "@/lib/slugify";
 import { db } from "@/server/db/client";
-
-const MIN_SUFFIX_DIGITS = 2;
 
 // First name + last name (first and last *words* of whatever they typed —
 // middle names are dropped), lowercased/slugified, concatenated with no
@@ -18,28 +17,20 @@ export function baseHandleFromName(name: string): string {
   return base || "user";
 }
 
-// One more account with the same first+last name gets the next number in
-// its own per-name sequence — not a global signup count — e.g. the first
-// two "Ariyan Khan"s become ariyankhan01, ariyankhan02. Retries on a real
-// unique-constraint violation (profile.code is `unique`) rather than
-// checking-then-inserting, since two same-named signups landing at the same
-// moment is a real race otherwise — same reasoning as the draft-autosave
-// and postView races elsewhere in this project.
+// The number is the person's global registration number, not a per-name
+// count — the 100,000th person to ever sign up (whatever their name) gets
+// ...100000, so the id itself tells you which-numbered customer someone
+// was at a glance. `profile_code_seq` (0005_profile_code.ts, starts at
+// 100000) already existed for exactly this before names were added to the
+// front of it — reused as-is, so numbering carries on rather than
+// restarting. A Postgres sequence's `nextval()` is atomic on its own, so
+// unlike the very first version of this function, there's no conflict to
+// retry here.
 export async function createProfileForUser(userId: string, name: string): Promise<string> {
   const base = baseHandleFromName(name);
-  let suffix = 1;
+  const { rows } = await sql<{ n: string }>`select nextval('profile_code_seq')::text as n`.execute(db);
+  const code = `${base}${rows[0].n}`;
 
-  while (true) {
-    const code = `${base}${String(suffix).padStart(MIN_SUFFIX_DIGITS, "0")}`;
-    try {
-      await db.insertInto("profile").values({ userId, code }).execute();
-      return code;
-    } catch (error) {
-      if ((error as { code?: string }).code === "23505") {
-        suffix += 1;
-        continue;
-      }
-      throw error;
-    }
-  }
+  await db.insertInto("profile").values({ userId, code }).execute();
+  return code;
 }
