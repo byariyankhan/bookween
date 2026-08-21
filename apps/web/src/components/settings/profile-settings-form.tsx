@@ -3,6 +3,7 @@
 import { useEffect, useState, type ChangeEvent } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
+import { useMountedSession } from "@/lib/use-mounted-session";
 
 function splitName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -13,7 +14,7 @@ function splitName(name: string) {
 }
 
 export function ProfileSettingsForm() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [bio, setBio] = useState("");
@@ -52,7 +53,7 @@ export function ProfileSettingsForm() {
     };
   }, [avatarPreview, session]);
 
-  if (!session) return null;
+  if (isPending || !session) return null;
 
   const trimmedFirst = firstName.trim();
   const trimmedLast = lastName.trim();
@@ -148,7 +149,7 @@ export function ProfileSettingsForm() {
           {isUploadingPhoto ? "Uploading…" : "Change Photo"}
           <input
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+            accept="image/*"
             className="hidden"
             disabled={isUploadingPhoto}
             onChange={handlePhotoChange}

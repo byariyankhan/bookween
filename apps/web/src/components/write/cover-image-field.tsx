@@ -71,7 +71,7 @@ export function CoverImageField({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+        accept="image/*"
         className="hidden"
         onChange={handleCoverChange}
       />

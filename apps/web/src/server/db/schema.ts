@@ -70,6 +70,7 @@ export interface PostTable {
   keywords: string[];
   coverImageUrl: string | null;
   viewCount: Generated<number>;
+  likeCount: Generated<number>;
   publishedAt: Timestamp | null;
   createdAt: GeneratedTimestamp;
   updatedAt: GeneratedTimestamp;
@@ -109,6 +110,17 @@ export interface CommentLikeTable {
 export interface PostViewTable {
   postId: string;
   visitorId: string;
+  createdAt: GeneratedTimestamp;
+}
+
+// One row per (post, user) — see 0017_post_reactions.ts. `post.likeCount`
+// is the fast, denormalized number every card/page actually reads; this
+// table is only touched by the reaction endpoint and to look up the
+// current viewer's own reaction.
+export interface PostReactionTable {
+  postId: string;
+  userId: string;
+  value: "like" | "dislike";
   createdAt: GeneratedTimestamp;
 }
 
@@ -157,6 +169,7 @@ export interface Database {
   comment: CommentTable;
   commentLike: CommentLikeTable;
   postView: PostViewTable;
+  postReaction: PostReactionTable;
   notification: NotificationTable;
   conversation: ConversationTable;
   conversationParticipant: ConversationParticipantTable;

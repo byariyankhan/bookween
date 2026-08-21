@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
 import { avatarHexForId } from "@/lib/feed-format";
 import { requestOpenConversation } from "@/lib/nav-popovers";
+import { useMountedSession } from "@/lib/use-mounted-session";
 import { getInitials } from "@/lib/user-display";
 
 export function MessageButton({
@@ -19,7 +19,7 @@ export function MessageButton({
   profileHref: string;
 }) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
   const [isStarting, setIsStarting] = useState(false);
 
   // No messaging yourself — that's the only case fully hidden. Rendering

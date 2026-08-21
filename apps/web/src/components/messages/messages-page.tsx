@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { authClient } from "@/lib/auth-client";
 import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
+import { useMountedSession } from "@/lib/use-mounted-session";
 
 type Conversation = {
   id: string;
@@ -59,7 +59,7 @@ function BottomSafeArea() {
 
 export function MessagesListPage() {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [tab, setTab] = useState<Tab>("all");
   const [search, setSearch] = useState("");
@@ -90,7 +90,7 @@ function NewChatModal({ onClose }: { onClose: () => void }) {
 
 export function MessagesChatPage({ conversationId }: { conversationId: string }) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");

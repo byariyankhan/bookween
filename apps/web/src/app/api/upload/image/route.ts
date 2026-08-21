@@ -6,17 +6,16 @@ import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage"
 
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_WIDTH = 1600;
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-]);
 
 // Cover images / inline article images — unlike the avatar route, this
 // preserves aspect ratio (no crop) and only caps the width, since these
 // aren't meant to render inside a fixed circular frame.
+//
+// Deliberately doesn't gate on `file.type` — a browser derives that from
+// the OS's MIME registry, and a real webp upload was being rejected
+// outright because Windows had no association for the extension, so the
+// browser reported an empty string instead of "image/webp". Whether sharp
+// can actually decode the bytes is the only check that means anything.
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
@@ -34,9 +33,6 @@ export async function POST(request: Request) {
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Missing file" }, { status: 400 });
-  }
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return NextResponse.json({ error: "Unsupported image type" }, { status: 400 });
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: "Image is too large (max 8MB)" }, { status: 400 });

@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Navbar } from "@/components/navigation/navbar";
-import { authClient } from "@/lib/auth-client";
+import { useMountedSession } from "@/lib/use-mounted-session";
 import { SettingsSidebar } from "./settings-sidebar";
 
 export function SettingsShell({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
 
   useEffect(() => {
     if (!isPending && !session) {

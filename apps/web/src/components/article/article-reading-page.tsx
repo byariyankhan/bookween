@@ -145,7 +145,7 @@ function EngagementBar() {
 
 function RelatedSidebar() {
   return (
-    <aside className="w-full min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:w-[var(--size-related-sidebar)] min-[1180px]:shrink-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
+    <aside className="no-scrollbar w-full min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:w-[var(--size-related-sidebar)] min-[1180px]:shrink-0 min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
       <h2 className="text-base font-bold text-text">Related Articles</h2>
       <div className="mt-4 space-y-5">
         {suggestedPosts.map((post) => (

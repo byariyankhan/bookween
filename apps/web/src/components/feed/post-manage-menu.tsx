@@ -135,7 +135,7 @@ export function PostManageMenu({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+        accept="image/*"
         className="hidden"
         onClick={(event) => event.stopPropagation()}
         onChange={(event) => {

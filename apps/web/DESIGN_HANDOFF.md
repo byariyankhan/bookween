@@ -229,3 +229,13 @@ Removed the 4-second pause between plays on the mobile navbar logo animation (`a
 ## 2026-08-21 - Codex - Profile Article Grid Cap at 3 Columns
 
 `FeedGrid` gained an optional `maxColumns?: 3 | 4` prop (default `4`, same as before) — when `3`, it drops the `2xl:grid-cols-4` step so cards stay at 3-up instead of squeezing to 4 in a narrower container. `ProfileTabs`'s Articles tab now passes `maxColumns={3}`, since the profile page's 1120px-wide column was making cards look cramped/small next to the homepage's wider, unconstrained 4-up grid at large screens. Homepage still uses the default 4-column cap; card sizing itself (`PostCard`) is unchanged, this only affects column count.
+
+## 2026-08-21 - Codex - Fixed Mobile Notifications (Dead Link)
+
+Root cause of "notifications button doesn't work on mobile": `NotificationsSystem` (the bell icon + dropdown/panel) is only rendered inside `Navbar`'s `hidden md:flex` desktop section — it doesn't exist in the DOM on mobile at all. The mobile bottom nav's "Notifications" tab is a plain `<Link href="/notifications">`, but that route never existed, so tapping it was a dead link (this exact gap was already flagged as an open item in the 2026-08-21 "Mobile Messages List and Chat View" entry above).
+
+Fix: added the real `/notifications` mobile page (`app/(public)/notifications/page.tsx` → `components/notifications/notifications-page.tsx`), following the same pattern already used for `/messages`. It reuses the existing `NotificationRow`, `notificationHref`, `notificationText`, and `orderedSections` building blocks (now exported from `notifications-system.tsx` instead of being module-private) so the list markup isn't duplicated — same tabs (All/Follows/Comments/Likes), section grouping, "Mark all read", and the existing `/api/notifications`, `/api/notifications/read-all`, `/api/notifications/[id]/read` endpoints. No fixture data, new dependencies, or backend changes. Desktop behavior (bell → popup) is unchanged.
+
+## 2026-08-21 - Codex - Hid Related Articles Scrollbar
+
+The article page's sticky "Related Articles" rail (`RelatedSidebar` in `article-reading-page.tsx`) is `overflow-y-auto`, which was showing the browser's native scrollbar (visible as a thick gray bar on the right edge). Added a `.no-scrollbar` utility to `globals.css` (`scrollbar-width: none` + `-ms-overflow-style: none` + `::-webkit-scrollbar { display: none }`) and applied it to that `<aside>` — the rail still scrolls, the scrollbar is just no longer drawn.

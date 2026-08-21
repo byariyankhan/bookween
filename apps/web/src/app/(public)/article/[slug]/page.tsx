@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookmarkButton } from "@/components/article/bookmark-button";
+import { EngagementBar } from "@/components/article/engagement-bar";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
 import { ArticleCard } from "@/components/feed/post-card";
@@ -25,11 +25,13 @@ async function getPublishedPost(rawSlug: string) {
     .leftJoin("profile", "profile.userId", "user.id")
     .select([
       "post.id",
+      "post.slug",
       "post.title",
       "post.subtitle",
       "post.content",
       "post.categoryTags",
       "post.coverImageUrl",
+      "post.likeCount",
       "post.publishedAt",
       "user.id as authorId",
       "user.name as authorName",
@@ -107,8 +109,23 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
       )
     : false;
 
-  const { comments } = await getCommentsForPost(post.id, session?.user.id ?? null);
+  const reaction = session
+    ? ((
+        await db
+          .selectFrom("postReaction")
+          .select("value")
+          .where("userId", "=", session.user.id)
+          .where("postId", "=", post.id)
+          .executeTakeFirst()
+      )?.value ?? null)
+    : null;
+
+  const { comments, totalCount: commentCount } = await getCommentsForPost(
+    post.id,
+    session?.user.id ?? null,
+  );
   const suggestedPosts = await getSuggestedPosts(post.id);
+  const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/article/${post.slug}`;
 
   const html = generateHTML(post.content as object, tiptapExtensions);
   const publishedDate = post.publishedAt
@@ -138,7 +155,7 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
             <h1 className="text-[40px] font-bold leading-tight text-text">{post.title}</h1>
             {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
 
-            <div className="mt-6 flex items-center justify-between gap-3">
+            <div className="mt-6 flex items-center gap-3">
               {post.authorCode ? (
                 <Link
                   href={`/id/${post.authorCode}`}
@@ -170,7 +187,6 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
                   </div>
                 </div>
               )}
-              <BookmarkButton postId={post.id} initiallyBookmarked={isBookmarked} />
             </div>
 
             {post.categoryTags.length > 0 && (
@@ -191,21 +207,33 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
               dangerouslySetInnerHTML={{ __html: html }}
             />
 
-            <CommentSection
-              articleId={post.id}
-              initialComments={comments}
-              currentUser={
-                session
-                  ? {
-                      id: session.user.id,
-                      name: session.user.name,
-                      initials: getInitials(session.user.name),
-                      color: colorForId(session.user.id),
-                      image: session.user.image,
-                    }
-                  : null
-              }
+            <EngagementBar
+              postId={post.id}
+              initialLikeCount={post.likeCount}
+              initialReaction={reaction}
+              initiallyBookmarked={isBookmarked}
+              commentCount={commentCount}
+              shareUrl={shareUrl}
+              shareTitle={post.title}
             />
+
+            <div id="comments">
+              <CommentSection
+                articleId={post.id}
+                initialComments={comments}
+                currentUser={
+                  session
+                    ? {
+                        id: session.user.id,
+                        name: session.user.name,
+                        initials: getInitials(session.user.name),
+                        color: colorForId(session.user.id),
+                        image: session.user.image,
+                      }
+                    : null
+                }
+              />
+            </div>
           </div>
 
           {suggestedPosts.length > 0 && (

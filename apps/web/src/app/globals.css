@@ -139,6 +139,16 @@ input {
   outline-color: var(--color-accent);
 }
 
+/* Hides the native scrollbar on a scrollable element while keeping scroll
+   functionality intact (e.g. the article page's Related Articles rail). */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes dropdown-in {
   from {
     opacity: 0;

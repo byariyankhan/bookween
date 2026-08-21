@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { authClient } from "@/lib/auth-client";
+import { useMountedSession } from "@/lib/use-mounted-session";
 
 export function FollowButton({
   userId,
@@ -12,7 +12,7 @@ export function FollowButton({
   initiallyFollowing: boolean;
 }) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
   const [isFollowing, setIsFollowing] = useState(initiallyFollowing);
   const [isSaving, setIsSaving] = useState(false);
 

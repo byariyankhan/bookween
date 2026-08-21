@@ -5,17 +5,15 @@ import { auth } from "@/server/auth";
 import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage";
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
-  "image/avif",
-]);
 
 // Storage only — does not touch `user.image` itself. The client persists the
 // returned URL via authClient.updateUser({ image }), the same primitive the
 // Settings name field already uses, instead of this route reimplementing it.
+//
+// Deliberately doesn't gate on `file.type` — see the matching note in
+// api/upload/image/route.ts. Whether sharp can decode the bytes is the only
+// check that means anything; the browser's reported MIME type isn't
+// reliable enough to reject on.
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
@@ -33,9 +31,6 @@ export async function POST(request: Request) {
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Missing file" }, { status: 400 });
-  }
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return NextResponse.json({ error: "Unsupported image type" }, { status: 400 });
   }
   if (file.size > MAX_UPLOAD_BYTES) {
     return NextResponse.json({ error: "Image is too large (max 5MB)" }, { status: 400 });

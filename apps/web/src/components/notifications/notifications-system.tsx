@@ -25,13 +25,13 @@ const tabs = [
 
 type NotificationTab = (typeof tabs)[number]["id"];
 
-const orderedSections: NotificationSection[] = ["today", "this-week", "earlier"];
+export const orderedSections: NotificationSection[] = ["today", "this-week", "earlier"];
 // Stable reference (not a fresh `[]` per render) so deriving "notifications"
 // from session presence below doesn't look like a new value to useMemo/deps
 // on every render when logged out.
 const EMPTY_NOTIFICATIONS: NotificationItem[] = [];
 
-function notificationHref(notification: NotificationItem) {
+export function notificationHref(notification: NotificationItem) {
   if (notification.type === "follow") {
     // `fromUser.username` carries the real internal profile code for real
     // notifications (see src/server/notifications.ts) — there's no
@@ -47,7 +47,7 @@ function notificationHref(notification: NotificationItem) {
   return `/p/${notification.targetArticle?.id ?? "on-slow-reading"}`;
 }
 
-function notificationText(notification: NotificationItem) {
+export function notificationText(notification: NotificationItem) {
   if (notification.type === "follow") {
     return "started following you";
   }
@@ -115,7 +115,7 @@ function TypeBadge({
   );
 }
 
-function NotificationRow({
+export function NotificationRow({
   notification,
   isRead,
   onOpen,

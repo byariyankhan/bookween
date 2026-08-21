@@ -176,7 +176,7 @@ export function ArticleEditor({
           <input
             ref={imageInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+            accept="image/*"
             className="hidden"
             onChange={handleInsertImage}
           />

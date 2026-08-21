@@ -21,6 +21,7 @@ const postPreviewSelect = [
   "post.categoryTags",
   "post.coverImageUrl",
   "post.viewCount",
+  "post.likeCount",
   "post.publishedAt",
   "user.id as authorId",
   "user.name as authorName",
@@ -38,6 +39,7 @@ type PostPreviewRow = {
   categoryTags: string[];
   coverImageUrl: string | null;
   viewCount: number;
+  likeCount: number;
   publishedAt: Date | null;
   authorId: string;
   authorName: string;
@@ -73,7 +75,7 @@ function toPostPreview(row: PostPreviewRow): PostPreview {
     // caller filters on `publishedAt is not null`) — the `!` just reflects
     // that where clause, not an assumption made here.
     publishedAt: formatShortDate(row.publishedAt!),
-    stats: { views: row.viewCount, likes: 0, comments: 0 },
+    stats: { views: row.viewCount, likes: row.likeCount, comments: 0 },
   };
 }
 

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { FeedGrid } from "@/components/feed/feed-grid";
-import { authClient } from "@/lib/auth-client";
 import type { PostPreview } from "@/lib/types";
+import { useMountedSession } from "@/lib/use-mounted-session";
 
 type TabId = "articles" | "about";
 
@@ -24,7 +24,7 @@ export function ProfileTabs({
 }) {
   const [active, setActive] = useState<TabId>("articles");
   const [posts, setPosts] = useState(initialPosts);
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
   const isOwnProfile = !isPending && session?.user.id === profileUserId;
 
   const tabs: { id: TabId; label: string }[] = [

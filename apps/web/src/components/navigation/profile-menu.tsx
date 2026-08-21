@@ -11,10 +11,11 @@ import {
   isOtherNavPopoverEvent,
   NAV_POPOVER_OPEN_EVENT,
 } from "@/lib/nav-popovers";
+import { useMountedSession } from "@/lib/use-mounted-session";
 
 export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending } = useMountedSession();
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [profileCode, setProfileCode] = useState<string | null>(null);
