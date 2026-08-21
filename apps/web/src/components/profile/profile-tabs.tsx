@@ -1,49 +1,80 @@
-import Link from "next/link";
+"use client";
 
-export type ProfileTab = "articles" | "about" | "bookmarks";
+import { useState } from "react";
+import { FeedGrid } from "@/components/feed/feed-grid";
+import type { PostPreview } from "@/lib/types";
 
-const tabs: Array<{ id: ProfileTab; label: string }> = [
-  { id: "articles", label: "Articles" },
-  { id: "about", label: "About" },
-  { id: "bookmarks", label: "Bookmarks" },
-];
+type TabId = "articles" | "about";
 
 export function ProfileTabs({
-  activeTab,
-  username,
+  name,
+  bio,
+  location,
+  joinedLabel,
+  posts,
 }: {
-  activeTab: ProfileTab;
-  username: string;
+  name: string;
+  bio: string | null;
+  location: string;
+  joinedLabel: string;
+  posts: PostPreview[];
 }) {
-  const baseHref = `/@${username}`;
+  const [active, setActive] = useState<TabId>("articles");
+
+  const tabs: { id: TabId; label: string }[] = [
+    { id: "articles", label: "Articles" },
+    { id: "about", label: "About" },
+  ];
 
   return (
-    <nav aria-label="Writer profile sections" className="border-b border-text-muted/10">
-      <ul className="flex gap-12">
-        {tabs.map((tab) => {
-          const isActive = tab.id === activeTab;
-          const href = tab.id === "articles" ? baseHref : `${baseHref}?tab=${tab.id}`;
+    <div className="mt-8">
+      <div className="border-t border-text-muted/15" />
+      <div className="flex gap-12">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActive(tab.id)}
+            className={`border-b-2 pb-3.5 pt-4 text-[15px] transition-colors ${
+              active === tab.id
+                ? "border-accent font-semibold text-text"
+                : "border-transparent font-medium text-text-muted hover:text-text"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div className="border-b border-text-muted/15" />
 
-          return (
-            <li key={tab.id}>
-              <Link
-                href={href}
-                aria-current={isActive ? "page" : undefined}
-                className={`relative inline-flex h-[52px] items-center text-[15px] transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-                  isActive
-                    ? "font-semibold text-text"
-                    : "font-medium text-text-muted hover:text-text"
-                }`}
-              >
-                {tab.label}
-                {isActive && (
-                  <span className="absolute bottom-0 left-0 h-0.5 w-full rounded-pill bg-accent" />
-                )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+      <div className="mt-7">
+        {active === "articles" ? (
+          posts.length > 0 ? (
+            <FeedGrid posts={posts} />
+          ) : (
+            <p className="py-16 text-center text-sm text-text-muted">
+              {name} hasn&apos;t published anything yet.
+            </p>
+          )
+        ) : (
+          <dl className="max-w-[520px] space-y-5">
+            <div>
+              <dt className="text-xs text-text-muted">Bio</dt>
+              <dd className="mt-1 text-sm leading-[22px] text-body">
+                {bio || "No bio yet."}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-text-muted">Location</dt>
+              <dd className="mt-1 text-sm text-body">{location}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-text-muted">Joined</dt>
+              <dd className="mt-1 text-sm text-body">{joinedLabel}</dd>
+            </div>
+          </dl>
+        )}
+      </div>
+    </div>
   );
 }

@@ -20,10 +20,9 @@ export function Sidebar() {
       <ul className="flex flex-col gap-0">
         {followedSidebarWriters.map((writer) => (
           <li key={writer.id}>
-            <Link
-              href={`/@${writer.username}`}
+            <div
               aria-label={`${writer.name}${writer.unreadPosts > 0 ? `, ${writer.unreadPosts} new posts` : ""}${writer.isOnline ? ", online" : ""}`}
-              className="writer-row flex h-[52px] items-center gap-3 rounded-control px-3 text-[13px] text-text hover:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+              className="writer-row flex h-[52px] items-center gap-3 rounded-control px-3 text-[13px] text-text"
             >
               <span className="relative inline-flex size-9 shrink-0 overflow-visible">
                 <Avatar initials={writer.initials} color={writer.avatarColor} size="md" />
@@ -39,7 +38,7 @@ export function Sidebar() {
                 )}
               </span>
               <span className="min-w-0 flex-1 truncate">{writer.name}</span>
-            </Link>
+            </div>
           </li>
         ))}
       </ul>

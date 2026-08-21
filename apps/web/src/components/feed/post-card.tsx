@@ -190,7 +190,7 @@ export function ArticleCard({
         )}
 
         <div className="min-w-0 flex-1">
-          <h2 className="overflow-hidden text-[14px] font-semibold leading-5 text-text transition-colors group-hover:text-accent group-hover:underline [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
+          <h2 className="h-10 overflow-hidden text-[14px] font-semibold leading-5 text-text transition-colors group-hover:text-accent group-hover:underline [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
             {post.title}
           </h2>
           {authorHref === null ? (

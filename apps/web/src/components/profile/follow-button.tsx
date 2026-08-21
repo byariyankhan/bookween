@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 
 export function FollowButton({
@@ -10,16 +11,22 @@ export function FollowButton({
   userId: string;
   initiallyFollowing: boolean;
 }) {
+  const router = useRouter();
   const { data: session } = authClient.useSession();
   const [isFollowing, setIsFollowing] = useState(initiallyFollowing);
   const [isSaving, setIsSaving] = useState(false);
 
-  // No follow-yourself button, and nothing to show while logged out — same
-  // pattern as BookmarkButton (src/components/article/bookmark-button.tsx).
-  if (!session || session.user.id === userId) return null;
+  // No follow-yourself button — that's the only case fully hidden.
+  if (session && session.user.id === userId) return null;
 
   async function toggle() {
     if (isSaving) return;
+    // Logged-out visitors still see the button; send them to log in instead
+    // of hiding it, so the profile always shows all 3 actions.
+    if (!session) {
+      router.push("/login");
+      return;
+    }
     setIsSaving(true);
     const next = !isFollowing;
 

@@ -1273,3 +1273,18 @@ Not done: there's still no real tagging/category-similarity model, so "related" 
 Validation:
 - `npx next typegen`, `tsc --noEmit`, `eslint .` clean.
 - Seeded 5 temporary posts in `bookween_dev` under the existing dev "Ariyan Khan" test profile, then used Playwright to screenshot home, profile, and the real article page at both a 1440px desktop viewport and a 390px mobile viewport. Confirmed by eye: identical card markup/styling in all three places at both widths; the real article page's Related Articles now actually renders (previously didn't exist) as a right-side sticky rail at desktop width and stacks below the article/comments on mobile instead of being hidden. Test posts deleted afterward.
+
+## 2026-08-21 - Claude - Fixed uneven card heights, deployed Codex's queued profile/messages/nav work
+
+User sent a production screenshot of the profile page: two article cards next to each other, one visibly shorter than the other. Measured it directly against the live page with Playwright rather than guessing from the screenshot — both cards were exactly the same **width** (245px), but different **height** (314px vs 294px). Cause: the title (`src/components/feed/post-card.tsx`) uses `-webkit-line-clamp: 2` to cap at 2 lines, but nothing reserved space for a title that only needed 1 line — so a short title made the whole card 20px (one line) shorter than a card whose title actually wrapped to 2 lines. In a CSS grid with `align-items: start` (the default), that made same-row cards visibly uneven.
+
+Changed:
+- `src/components/feed/post-card.tsx`: added `h-10` (40px = 2 lines at this title's `text-[14px]`/`leading-5`) to the title so it always reserves 2-line height, whether the actual title is 1 or 2 lines. Verified with Playwright against a short-title/long-title pair: both cards now measure identically (314px) regardless of title length.
+
+Also, per explicit instruction ("আরও কিছু ডিজাইন চেইঞ্জ করা হইছে, সব ডিপলয় কর" — more design changes have been made, deploy all of it), reviewed and shipped everything Codex had queued up locally (each already documented with its own dated entry in `DESIGN_HANDOFF.md`, up through "Other-User Profile: Message Button and Tabs"): the redesigned `/id/[code]` profile page (Message button, Articles/About tabs, real `Joined {Month Year}` from `user.createdAt`), `src/app/api/user/profile/route.ts` (real bio GET/PATCH, session-guarded, 500-char cap — backs the profile-settings bio editor), the mobile bottom nav + writers drawer, the `/messages` and `/messages/[conversationId]` mobile views, the navbar/logo brand-lockup sizing pass, and removal of the now-fully-superseded old fixture-only profile components (`profile-actions.tsx`, `profile-avatar.tsx`, `profile-placeholder.tsx`, `writer-profile-page.tsx`, `[username]/page.tsx`) — nothing in the codebase referenced them anymore (confirmed via a full-codebase grep before deleting).
+
+Not shipped: two loose `asset/*.txt` files sitting untracked at the repo root (raw pasted design-spec text, e.g. `asset/Icon for mobile.txt`) — reference material, not something the app reads at build or runtime, so left untracked rather than committed.
+
+Validation:
+- `npx next typegen`, `tsc --noEmit`, `eslint .`, and a full `next build` all clean against the entire combined change set (not just my own file).
+- Local, via Playwright against real dev data: seeded a short-title/long-title post pair, confirmed both cards on the profile grid now measure identically; clicked into the About tab and confirmed the new Message button, tabs, bio/location/joined fields all render correctly. Test posts deleted afterward.

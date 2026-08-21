@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { FeedGrid } from "@/components/feed/feed-grid";
 import { Navbar } from "@/components/navigation/navbar";
 import { FollowButton } from "@/components/profile/follow-button";
+import { MessageButton } from "@/components/profile/message-button";
+import { ProfileTabs } from "@/components/profile/profile-tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
@@ -41,6 +42,7 @@ async function getProfile(code: string) {
       "user.name",
       "user.image",
       "user.lastSeenAt",
+      "user.createdAt",
       "profile.bio",
       "profile.code",
     ])
@@ -113,13 +115,17 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     : false;
 
   const activityStatus = getProfileActivityStatus(profile.lastSeenAt);
+  const joinedLabel = new Date(profile.createdAt).toLocaleDateString("en-US", {
+    month: "long",
+    year: "numeric",
+  });
 
   return (
     <div className="min-h-screen bg-canvas">
       <Navbar />
       <main className="mx-auto max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 lg:px-10">
         <header className="flex flex-col gap-6 py-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col gap-6 sm:flex-row">
+          <div className="flex flex-col items-start gap-6 sm:flex-row">
             <UserAvatar
               name={profile.name}
               image={profile.image}
@@ -141,7 +147,11 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
                   <span>{activityStatus.text}</span>
                 </span>
               </div>
-              {profile.bio && <p className="mt-3 text-sm leading-[22px] text-body">{profile.bio}</p>}
+              {profile.bio ? (
+                <p className="mt-3 text-sm leading-[22px] text-body">{profile.bio}</p>
+              ) : (
+                <p className="mt-3 text-sm leading-[22px] text-text-muted">No bio yet.</p>
+              )}
 
               <dl className="mt-6 flex gap-8">
                 <div>
@@ -160,20 +170,19 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
             </div>
           </div>
 
-          <FollowButton userId={profile.id} initiallyFollowing={isFollowing} />
+          <div className="flex gap-3">
+            <FollowButton userId={profile.id} initiallyFollowing={isFollowing} />
+            <MessageButton userId={profile.id} />
+          </div>
         </header>
 
-        <div className="mt-6 h-px bg-text-muted/15" />
-
-        <div className="mt-8">
-          {posts.length > 0 ? (
-            <FeedGrid posts={posts} />
-          ) : (
-            <p className="py-16 text-center text-sm text-text-muted">
-              {profile.name} hasn&apos;t published anything yet.
-            </p>
-          )}
-        </div>
+        <ProfileTabs
+          name={profile.name}
+          bio={profile.bio}
+          location="Dhaka, Bangladesh"
+          joinedLabel={joinedLabel}
+          posts={posts}
+        />
       </main>
     </div>
   );

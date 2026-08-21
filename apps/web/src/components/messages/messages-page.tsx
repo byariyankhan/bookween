@@ -1,0 +1,106 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
+
+type Conversation = {
+  id: string;
+  name: string;
+  initials: string;
+  color: string;
+  image: string | null;
+  online: boolean;
+  time: string;
+  preview: string;
+  unread: boolean;
+  kind: "person";
+};
+
+type Message = { id: string; from: "me" | "them"; text: string };
+
+const tabs = ["all", "unread", "groups"] as const;
+type Tab = (typeof tabs)[number];
+
+function BackIcon() {
+  return <svg aria-hidden="true" className="size-3" viewBox="0 0 10 20" fill="none"><path d="M8 2 2 10l6 8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" /></svg>;
+}
+
+function Avatar({ conversation, size = "md" }: { conversation: Pick<Conversation, "initials" | "color" | "image" | "online">; size?: "sm" | "md" }) {
+  const sizeClass = size === "sm" ? "size-9 text-[14px]" : "size-11 text-base";
+  return (
+    <span className="relative inline-flex shrink-0">
+      <span
+        className={`inline-flex items-center justify-center overflow-hidden rounded-full font-semibold text-text ${sizeClass}`}
+        style={{ backgroundColor: conversation.color }}
+      >
+        {conversation.image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external avatar URL
+          <img src={conversation.image} alt="" className="size-full object-cover" />
+        ) : (
+          conversation.initials
+        )}
+      </span>
+      {conversation.online && (
+        <span className={`absolute bottom-0 right-0 rounded-full border-2 border-canvas bg-online ${size === "sm" ? "size-2.5" : "size-3"}`} />
+      )}
+    </span>
+  );
+}
+
+function MessageTopBar({ title, onBack, onNew }: { title: string; onBack: () => void; onNew?: () => void }) {
+  return <header className="fixed inset-x-0 top-0 z-[100] flex h-14 items-center justify-between bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)]"><button type="button" aria-label="Back" onClick={onBack} className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"><BackIcon /></button><h1 className="text-xl font-bold text-text">{title}</h1>{onNew ? <button type="button" aria-label="New chat" onClick={onNew} className="flex size-8 items-center justify-center text-accent focus-visible:ring-2 focus-visible:ring-accent"><PencilIcon className="size-[22px]" /></button> : <span className="size-8" />}</header>;
+}
+
+function BottomSafeArea() {
+  return <div className="h-[84px] md:hidden" aria-hidden="true" />;
+}
+
+export function MessagesListPage() {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [tab, setTab] = useState<Tab>("all");
+  const [search, setSearch] = useState("");
+  const [newChatOpen, setNewChatOpen] = useState(false);
+
+  useEffect(() => {
+    if (!session) return;
+    fetch("/api/messages").then((response) => response.ok ? response.json() : null).then((data: { conversations: Conversation[] } | null) => { if (data) setConversations(data.conversations); });
+  }, [session]);
+
+  useEffect(() => { if (!isPending && !session) router.replace("/login"); }, [isPending, router, session]);
+
+  const filtered = useMemo(() => conversations.filter((conversation) => {
+    const matchesSearch = `${conversation.name} ${conversation.preview}`.toLowerCase().includes(search.toLowerCase());
+    const matchesTab = tab === "all" || (tab === "unread" && conversation.unread) || (tab === "groups" && conversation.kind === "person" && conversation.name.toLowerCase().includes("weekly"));
+    return matchesSearch && matchesTab;
+  }), [conversations, search, tab]);
+
+  if (isPending || !session) return <main className="min-h-screen bg-canvas" />;
+
+  return <main className="min-h-screen bg-canvas pb-0 md:hidden"><MessageTopBar title="Chats" onBack={() => router.back()} onNew={() => setNewChatOpen(true)} /><div className="pt-14"><label className="mx-4 mt-3 flex h-10 items-center gap-2 rounded-control bg-message-input px-3 text-text-muted"><SearchIcon className="size-4" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted" /></label><div className="flex gap-2 px-4 pb-2 pt-3">{tabs.map((item) => <button type="button" key={item} onClick={() => setTab(item)} className={`rounded-[14px] px-3.5 py-1.5 text-[13px] capitalize ${tab === item ? "border border-accent/30 bg-accent/15 font-semibold text-accent" : "text-text-muted"}`}>{item}</button>)}</div><div>{filtered.map((conversation) => <button type="button" key={conversation.id} onClick={() => router.push(`/messages/${conversation.id}`)} className="flex h-[72px] w-full items-center gap-3 border-b border-border px-4 text-left transition-colors active:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-accent"><Avatar conversation={conversation} /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-1"><span className={`truncate text-[15px] text-text ${conversation.unread ? "font-bold" : "font-medium"}`}>{conversation.name}</span><span className={`shrink-0 text-xs ${conversation.unread ? "text-accent" : "text-text-muted"}`}>&middot; {conversation.time}</span></span><span className={`mt-1 block truncate text-[13px] ${conversation.unread ? "text-body" : "text-text-muted"}`}>{conversation.unread ? conversation.preview : `You: ${conversation.preview}`}</span></span>{conversation.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}</button>)}</div><BottomSafeArea /></div>{newChatOpen && <NewChatModal onClose={() => setNewChatOpen(false)} />}</main>;
+}
+
+function NewChatModal({ onClose }: { onClose: () => void }) {
+  const [query, setQuery] = useState("");
+  return <div className="fixed inset-0 z-[130] flex items-end bg-black/50 md:hidden"><div className="w-full rounded-t-card bg-surface p-5"><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-semibold text-text">New chat</h2><button type="button" onClick={onClose} className="text-text-muted">&times;</button></div><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search writers" className="h-10 w-full rounded-control bg-message-input px-3 text-sm text-text outline-none" /><p className="mt-4 text-sm text-text-muted">Search results will appear here.</p></div></div>;
+}
+
+export function MessagesChatPage({ conversationId }: { conversationId: string }) {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const [conversation, setConversation] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState("");
+
+  useEffect(() => { if (!session) return; fetch("/api/messages").then((response) => response.ok ? response.json() : null).then((data: { conversations: Conversation[] } | null) => setConversation(data?.conversations.find((item) => item.id === conversationId) ?? null)); fetch(`/api/messages/${conversationId}`).then((response) => response.ok ? response.json() : null).then((data: { messages: Message[] } | null) => { if (data) setMessages(data.messages); }); void fetch(`/api/messages/${conversationId}/read`, { method: "POST" }); }, [conversationId, session]);
+
+  useEffect(() => { if (!isPending && !session) router.replace("/login"); }, [isPending, router, session]);
+
+  async function send(event: FormEvent) { event.preventDefault(); const text = draft.trim(); if (!text) return; setDraft(""); setMessages((current) => [...current, { id: `pending-${Date.now()}`, from: "me", text }]); await fetch(`/api/messages/${conversationId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }); }
+
+  if (isPending || !session || !conversation) return <main className="min-h-screen bg-canvas" />;
+  return <main className="flex min-h-screen flex-col bg-canvas md:hidden"><header className="fixed inset-x-0 top-0 z-[100] flex h-[60px] items-center gap-2.5 bg-chrome px-3 shadow-[0_1px_4px_rgb(0_0_0/0.3)]"><button type="button" aria-label="Back to chats" onClick={() => router.push("/messages")} className="flex size-8 items-center justify-center text-text"><BackIcon /></button><Avatar conversation={conversation} size="sm" /><span className="flex min-w-0 flex-1 flex-col"><strong className="truncate text-base font-semibold text-text">{conversation.name}</strong><span className="text-[11px] text-online">{conversation.online ? "Active now" : "Offline"}</span></span><button type="button" aria-label="More options" className="text-text-muted"><DotsIcon className="size-5" /></button></header><div className="flex flex-1 flex-col gap-2 overflow-y-auto px-3 pb-[82px] pt-[76px]">{messages.map((message) => <div key={message.id} className={`flex flex-col gap-0.5 ${message.from === "me" ? "items-end" : "items-start"}`}><p className={`max-w-[75%] rounded-[16px] px-3.5 py-2.5 text-sm leading-[1.45] ${message.from === "me" ? "rounded-br bg-accent/25 text-text" : "rounded-bl bg-surface text-body"}`}>{message.text}</p><span className="text-[10px] text-text-muted">10:32 AM</span></div>)}</div><form onSubmit={send} className="fixed inset-x-0 bottom-0 z-[100] flex items-center gap-2 bg-chrome px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 shadow-[0_-1px_4px_rgb(0_0_0/0.2)]"><button type="button" aria-label="Attach file" className="px-1 text-lg text-text-muted">&#x1F4CE;</button><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Type a message..." className="h-10 min-w-0 flex-1 rounded-full bg-message-input px-4 text-sm text-text outline-none placeholder:text-text-muted" /><button type="submit" aria-label="Send message" disabled={!draft.trim()} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-text disabled:opacity-40">&rarr;</button></form></main>;
+}

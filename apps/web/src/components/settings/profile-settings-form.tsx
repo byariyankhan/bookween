@@ -16,6 +16,8 @@ export function ProfileSettingsForm() {
   const { data: session } = authClient.useSession();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [bio, setBio] = useState("");
+  const [initialBio, setInitialBio] = useState("");
   const [initialName, setInitialName] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -35,10 +37,20 @@ export function ProfileSettingsForm() {
   }
 
   useEffect(() => {
+    if (session) {
+      void fetch("/api/user/profile")
+        .then((response) => response.json() as Promise<{ bio?: string }>)
+        .then((profile) => {
+          const loadedBio = profile.bio ?? "";
+          setBio(loadedBio);
+          setInitialBio(loadedBio);
+        });
+    }
+
     return () => {
       if (avatarPreview) URL.revokeObjectURL(avatarPreview);
     };
-  }, [avatarPreview]);
+  }, [avatarPreview, session]);
 
   if (!session) return null;
 
@@ -46,7 +58,9 @@ export function ProfileSettingsForm() {
   const trimmedLast = lastName.trim();
   const currentName = `${trimmedFirst} ${trimmedLast}`.trim();
   const isDirty =
-    trimmedFirst !== "" && trimmedLast !== "" && currentName !== initialName.trim();
+    trimmedFirst !== "" &&
+    trimmedLast !== "" &&
+    (currentName !== initialName.trim() || bio.trim() !== initialBio);
 
   function showToast(message: string) {
     setToast(message);
@@ -57,14 +71,21 @@ export function ProfileSettingsForm() {
     if (!isDirty) return;
     setIsSaving(true);
     const { error } = await authClient.updateUser({ name: currentName });
+    const bioResponse = await fetch("/api/user/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ bio }),
+    });
     setIsSaving(false);
 
-    if (error) {
+    if (error || !bioResponse.ok) {
       showToast("Couldn't update profile — try again.");
       return;
     }
 
     setInitialName(currentName);
+    setBio(bio.trim());
+    setInitialBio(bio.trim());
     showToast("Profile updated");
   }
 
@@ -158,6 +179,22 @@ export function ProfileSettingsForm() {
             className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="bio" className="text-[13px] text-text-muted">
+          Bio
+        </label>
+        <textarea
+          id="bio"
+          value={bio}
+          maxLength={500}
+          onChange={(event) => setBio(event.target.value)}
+          placeholder="Tell readers a little about yourself"
+          rows={3}
+          className="resize-y rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
+        />
+        <span className="text-right text-[11px] text-text-muted">{bio.length}/500</span>
       </div>
 
       <div className="flex justify-end">

@@ -41,3 +41,141 @@ Increased the navbar Lottie logo from `26x21px` to `36x30px` while preserving it
 ## 2026-08-21 - Codex - Uppercase Navbar Wordmark
 
 Increased the animated navbar logo to `44x36px` and changed the visible navbar wordmark to uppercase `BOOKWEEN`.
+
+## 2026-08-21 - Codex - Navbar Brand Scale and Spacing
+
+Reduced the logo-to-wordmark gap from `8px` to `4px`, increased the animated logo to `50x40px`, and increased the `BOOKWEEN` wordmark to `28px` for a stronger, tighter brand lockup.
+
+## 2026-08-21 - Codex - Tighter Navbar Brand Gap
+
+Reduced the navbar lockup gap to zero and applied a small negative right margin to the fixed logo wrapper so the visible animated mark sits closer to `BOOKWEEN` despite the animation canvas padding.
+
+## 2026-08-21 - Codex - Complete Mobile Navbar and Bottom Tabs
+
+Implemented the mobile navbar specification on the shared `Navbar`:
+- Fixed 56px mobile top bar with `BOOKWEEN`, the mobile Lottie asset at `28x22px`, compact 32px profile trigger, and mobile writers-drawer toggle.
+- Added fixed 84px mobile bottom tab bar with Home, Search, Write, Messages, and Notifications tabs. The center Write action uses the shared primary gradient treatment and has no label.
+- Added mobile safe-area-like body spacing (`56px` top and `84px` bottom) only on pages containing the shared header.
+- Desktop keeps the existing navbar controls, desktop Lottie asset, and desktop brand link behavior.
+
+Fixture data: `src/lib/fixtures/sidebar-writers.ts` powers the mobile drawer. `isOnline` and `unreadPosts` are still frontend mock values; no follow/presence/unread backend was added.
+
+New files/assets:
+- `src/components/navigation/mobile-bottom-nav.tsx`
+- `src/components/layout/mobile-writers-drawer.tsx`
+- `public/bookween-logo-mobile.json`
+
+Existing `lottie-web` dependency is reused. No new dependency was added.
+
+Open questions / gaps: the bottom Messages and Notifications tabs use the specified `/messages` and `/notifications` destinations, but dedicated routes do not currently exist; the existing navbar popup systems remain separate. A future integration pass should connect these tabs to those systems or add the routes. The mobile drawer intentionally reuses the sidebar fixture rows until the following list becomes real data.
+
+## 2026-08-21 - Codex - Restored PC Brand Lockup
+
+Restored the previously approved desktop navbar branding: `50x40px` animated logo, uppercase `BOOKWEEN`, and zero CSS gap between the logo wrapper and wordmark. The mobile branch remains at `28x22px` with `BOOKWEEN` and its drawer toggle behavior.
+
+## 2026-08-21 - Codex - Slightly Larger PC Brand Lockup
+
+Increased the desktop animated logo to `56x44px` and the desktop `BOOKWEEN` wordmark to `30px`. Mobile sizing and behavior remain unchanged.
+
+## 2026-08-21 - Codex - Desktop Brand Gap Compression
+
+Applied a `-8px` visual compensation on the desktop Lottie wrapper so the `BOOKWEEN` wordmark sits closer to the animation without overlapping it. Mobile spacing remains unchanged.
+
+## 2026-08-21 - Codex - Mobile Brand Scale and Gap Fix
+
+Increased the mobile animated logo wrapper to `36x28px`, reduced the mobile logo-to-wordmark gap to zero, and applied a small `-4px` compensation for the animation canvas padding. The 56px mobile navbar remains fixed.
+
+## 2026-08-21 - Codex - Larger Mobile Brand Lockup
+
+Increased the mobile animated logo to `42x32px` and the mobile `BOOKWEEN` wordmark to `20px`; the zero gap and fixed 56px top bar remain unchanged.
+
+## 2026-08-21 - Codex - Mobile Logo Profile-Weight Scale
+
+Increased the mobile Lottie wrapper to `48x36px` so the visible book artwork has comparable visual weight to the 32px profile avatar on the right. The top bar remains 56px high.
+
+## 2026-08-21 - Codex - Further Mobile Brand Scale
+
+Increased the mobile animated logo wrapper to `56x40px` and the mobile `BOOKWEEN` wordmark to `22px`, while keeping the fixed 56px top bar and zero brand gap.
+
+## 2026-08-21 - Codex - Maximum Mobile Brand Scale
+
+Increased the mobile animated logo wrapper to `64x44px` and the mobile `BOOKWEEN` wordmark to `24px`. Desktop sizing remains unchanged.
+
+## 2026-08-21 - Codex - Final Mobile Brand Scale
+
+Increased the mobile animated logo wrapper to `80x48px` and the mobile `BOOKWEEN` wordmark to `26px`, keeping the 56px header and desktop layout unchanged.
+
+## 2026-08-21 - Codex - Expanded Mobile Brand Header
+
+Expanded the mobile header to `64px`, the mobile Lottie logo to `92x52px`, and the mobile `BOOKWEEN` wordmark to `28px`; mobile body top spacing was updated to match.
+
+## 2026-08-21 - Codex - Mobile Visual Brand Gap Match
+
+Increased the mobile logo wrapper compensation to `-32px` so the visible logo-to-wordmark spacing matches the tighter desktop lockup despite the mobile animation's internal canvas padding.
+
+## 2026-08-21 - Codex - Mobile Logo Left Nudge
+
+Moved only the mobile animated logo artwork `4px` left using a relative visual offset; the `BOOKWEEN` wordmark layout position remains unchanged.
+
+## 2026-08-21 - Codex - Further Mobile Logo Left Nudge
+
+Increased the mobile-only visual left offset from `4px` to `8px`; the wordmark position remains unchanged.
+
+## 2026-08-21 - Codex - Mobile Brand Group Alignment
+
+Moved the complete mobile logo/wordmark group `8px` left and lowered only the `BOOKWEEN` wordmark by `4px` for visual baseline alignment.
+
+## 2026-08-21 - Codex - Mobile Bottom Nav Scroll Behavior
+
+Updated `src/components/navigation/mobile-bottom-nav.tsx` so the mobile bottom tab bar hides with a 300ms slide-down when the user scrolls downward, reappears on upward scroll, and remains visible near the top of the page. Desktop behavior is unchanged.
+
+No fixture data, routes, dependencies, backend, or API changes were added.
+
+## 2026-08-21 - Codex - Bottom Nav Scroll Threshold Fix
+
+Fixed the mobile bottom-nav scroll detection to accumulate small touch-scroll deltas. It now hides after 16px of downward movement, shows after 16px of upward movement, and stays visible near the top; the earlier single-event threshold could fail on normal mobile scrolling.
+
+## 2026-08-21 - Codex - Smooth Bottom Nav Motion
+
+Reduced rough hide/show behavior in `mobile-bottom-nav.tsx` by raising the cumulative intent threshold to `28px`, adding a `350ms` toggle cooldown, and using GPU-accelerated `400ms ease-out` transform motion. The bottom bar no longer reverses mid-transition from small touch-scroll jitter.
+
+## 2026-08-21 - Codex - Mobile Messages List and Chat View
+
+Added the mobile `/messages` chat list and `/messages/[conversationId]` full chat view based on the supplied specification. The list includes search, All/Unread/Groups filters, unread indicators, online avatars, new-chat surface, and the shared mobile bottom tabs. The conversation view includes a 60px header, message bubbles, timestamps, attachment affordance, send input, optimistic sends, and no bottom tab bar.
+
+Real data: these views consume the existing `/api/messages`, `/api/messages/[conversationId]`, and read endpoints. No new API, WebSocket, database, authentication, or dependency changes were added. The new-chat search surface is currently an honest UI placeholder; the existing popup system retains the real writer search/composer flow.
+
+New files:
+- `src/components/messages/messages-page.tsx`
+- `src/app/(public)/messages/page.tsx`
+- `src/app/(public)/messages/[conversationId]/page.tsx`
+
+Open gap: the Messages and Notifications bottom tabs point to `/messages` and `/notifications`; only `/messages` is implemented in this pass. Desktop popup messaging remains unchanged.
+
+## 2026-08-21 - Codex - Profile Online Status Indicator
+
+Updated the shared `src/components/ui/user-avatar.tsx` with an optional `isOnline` prop that renders the existing bottom-right green status dot with a canvas-colored ring. Updated the real profile route at `src/app/(public)/u/[code]/page.tsx` to use that avatar indicator and removed the separate online/last-seen text row.
+
+The profile's online value still comes from the existing presence timestamp logic; no backend or presence changes were made. Message list rows already used an avatar dot and were left consistent with this pattern. Chat header status text remains part of the separate messages specification.
+
+## 2026-08-21 - Codex - Updated Writer Profile Header
+
+Updated only the real `/u/[code]` profile header:
+- 100px avatar with a profile-sized 18px outer status ring and 12px green inner dot when online.
+- 26px profile name with no username.
+- Location pin with `Dhaka, Bangladesh` and timestamp-derived activity text: `Active now`, `Active Xm ago`, `Last seen ...`.
+- Existing bio, stats, articles, and follow behavior remain unchanged.
+
+The location is currently a frontend fallback because the real profile schema has no location field; no backend/API/database changes were made. Existing presence timestamps remain the source for activity status.
+
+## 2026-08-21 - Codex - Other-User Profile: Message Button and Tabs
+
+Redesigned the real `/id/[code]` profile route (what one user sees viewing another user's profile) to match the supplied desktop spec:
+- Added a `Message` button next to `Follow`, aligned top-right with the name (`src/components/profile/message-button.tsx`). It calls the existing `POST /api/conversations` endpoint and navigates to `/messages/{conversationId}` on success; hidden when logged out or viewing your own profile, same guard pattern as `FollowButton`.
+- Added `Articles` / `About` content tabs below the stats row (`src/components/profile/profile-tabs.tsx`), with the existing `FeedGrid` moved under the `Articles` tab and a new `About` tab showing bio, location, and a `Joined {Month Year}` line derived from the real `user.createdAt` column (added to the existing profile query).
+
+No fixture data or stand-in fields were introduced — this route was already fully wired to the database, so the new tab content and message action both use real data/endpoints.
+
+Deliberate deviation from the supplied spec: the `Bookmarks` tab was intentionally left out. Bookmarks are private per-user data (`/api/bookmarks` requires `session.user.id` ownership); showing another user's saved articles publicly would be a privacy leak, not a fixture gap. Flagging this instead of building it — worth a product decision if a "public reading list" feature is actually wanted later.
+
+Location remains the same known gap as the previous entry (frontend fallback string, no location column yet).

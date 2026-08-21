@@ -11,6 +11,7 @@ export const writerProfiles: WriterProfile[] = [
     initials: profileWriter.initials,
     color: profileWriter.color,
     location: "Dhaka, Bangladesh",
+    isOnline: true,
     bio: "Writer, thinker, and eternal reader. Exploring the intersections of literature, technology, and human connection. Based in Dhaka.",
     stats: [
       { value: "47", label: "Articles" },

@@ -10,9 +10,8 @@ export type WriterPreview = {
   // initials+color avatar (fixture writers never set this).
   image?: string | null;
   hasNew: boolean;
-  // Overrides the default `/@${username}` profile link. Omit to keep the
-  // default; pass `null` when there's no profile page to link to yet (real
-  // signed-up authors have no public handle system — see AI_HANDOFF.md).
+  // Public profile URL when the author has a real internal profile code.
+  // Pass null when no public profile route is available yet.
   profileHref?: string | null;
 };
 
@@ -45,6 +44,7 @@ export type WriterProfile = {
   initials: string;
   color: AvatarColor;
   location: string;
+  isOnline: boolean;
   bio: string;
   stats: WriterStat[];
 };

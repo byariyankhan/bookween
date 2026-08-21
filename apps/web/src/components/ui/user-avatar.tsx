@@ -25,7 +25,7 @@ export function UserAvatar({
   className?: string;
 }) {
   const base =
-    "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-text";
+    "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-text";
   const fallbackBg = color ? colorClass[color] : "bg-accent/35";
 
   const avatar = image ? (
@@ -40,14 +40,14 @@ export function UserAvatar({
   );
 
   return (
-    <span className="relative inline-flex shrink-0 overflow-visible">
+    <span className="relative inline-block shrink-0 align-top">
       {avatar}
       {isOnline && (
         <span
           aria-label="Online"
           className={`absolute flex items-center justify-center rounded-full bg-canvas ${
             indicatorSize === "profile"
-              ? "bottom-[2px] right-[2px] size-[18px]"
+              ? "bottom-[6px] right-[6px] size-[18px]"
               : "bottom-0 right-0 size-3 border-2 border-canvas"
           }`}
         >
