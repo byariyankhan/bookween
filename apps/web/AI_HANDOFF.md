@@ -1375,3 +1375,19 @@ Validation:
 - Engagement bar, via Playwright against a real signed-up account and a real published post: liked (count 0→1, button highlighted), switched to dislike (count back to 0, dislike highlighted instead — confirms mutual exclusivity), cleared it, shared (clipboard held the exact right URL, button read "Copied!"), saved (bookmark row genuinely present in the database; a fresh page load afterward correctly showed `aria-pressed="true"`/"Remove bookmark"). Comment count and the `#comments` link both correct.
 - Hydration fix: the exact dev error (`ProfileMenu`) reproduced once before the fix, confirmed gone after, on both the homepage and a profile page.
 - All test accounts/posts/reactions/bookmarks cleaned up afterward.
+
+## 2026-08-21 - Claude - Fixed: NEXT_PUBLIC_* env vars have never actually reached the Docker build
+
+Caught while verifying the Share button in production: the clipboard held `http://localhost:3000/...` even on the real site, despite having just set `NEXT_PUBLIC_SITE_URL=https://bookween.com` in production's `.env` (previous entry). Setting the env var wasn't enough — the build itself was still baking in `undefined`.
+
+Root cause: `NEXT_PUBLIC_*` variables get statically inlined into the JS bundle at `next build` time, not read at container runtime. `docker-compose.yml`'s `web` service only ever passed env vars to the *running container* (`environment:`), never as *build args* — and the `Dockerfile`'s `builder` stage (where `next build` actually runs) has never had any `ARG`/`ENV` line for anything. This means `NEXT_PUBLIC_SITE_URL` has been `undefined` in every production build since it was ever referenced (`layout.tsx`'s `metadataBase`, before today; now also the Share URL) — invisible until now because every metadata field that would have needed `metadataBase` to resolve a relative URL was already using an absolute R2 URL instead.
+
+Changed:
+- `Dockerfile`: added `ARG NEXT_PUBLIC_SITE_URL` + `ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL` in the `builder` stage, before `next build` runs.
+- `/opt/bookween/docker-compose.yml` (VPS-only — **not version-controlled**, so this edit lives only there; flagging clearly since a future full redeploy of that file from scratch would silently lose it): `web.build` gained `args: { NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL} }`, so the value already sitting in `.env` actually reaches the build this time.
+
+Not done: `docker-compose.yml` living only on the VPS or, un-tracked, is itself worth fixing at some point (a from-scratch redeploy of that file — e.g. if the VPS were ever rebuilt — would silently lose this and any other manual edit); out of scope for this fix specifically.
+
+Validation:
+- Confirmed the bug first: production's real Share button copied a `localhost` URL despite the correct value already being in `.env`.
+- After redeploying with both changes: real Share button in production copies `https://bookween.com/article/{slug}`, confirmed via Playwright reading the clipboard directly.

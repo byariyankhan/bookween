@@ -14,6 +14,17 @@ COPY --from=deps /repo/node_modules ./node_modules
 COPY --from=deps /repo/apps/web/node_modules ./apps/web/node_modules
 COPY . .
 RUN rm -rf PSD figma
+
+# NEXT_PUBLIC_* vars get statically inlined into the JS bundle at `next
+# build` time, not read at container runtime — the compose file's
+# `environment:` block (which this stage never sees) is the wrong place for
+# them. Docker build args are the only way to get them into this stage;
+# docker-compose.yml passes this one through as a build arg for exactly that
+# reason. Confirmed this was missing entirely before: NEXT_PUBLIC_SITE_URL
+# was set in production's .env but every build still baked in the
+# `undefined` fallback, silently pointing every share link at localhost.
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 RUN pnpm --filter web build
 
 # Next's standalone output tracer drops @swc/helpers' esm/ subfolder when the
