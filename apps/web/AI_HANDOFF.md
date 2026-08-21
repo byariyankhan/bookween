@@ -936,3 +936,31 @@ Validation:
 - **Deploy hiccup this round**: the sync command extracted straight into `/opt/bookween/` instead of `/opt/bookween/src/` (the actual Docker build context per `docker-compose.yml`'s `context: ./src`), so the first build failed with a missing-path error. Fixed by removing the stray misplaced copies at `/opt/bookween` root (all safely re-derivable from the local repo — `docker-compose.yml`/`.env`/`.dockerignore`/`.gitignore` were never touched, since they don't exist in the local repo to begin with) and re-syncing into `/opt/bookween/src/` correctly before rebuilding.
 - Production: repeated the same two-user flow directly via `curl` against `https://bookween.com` (session cookies from real signups) — conversation creation, send, list, thread fetch, reply, and read-marking all confirmed correct.
 - Test users, conversations, and messages cleaned up from both `bookween_dev` and `bookween` afterward.
+
+## 2026-08-21 - Claude - Infrastructure: real GitHub repo + push-to-deploy
+
+Last roadmap item. This project had zero git history before today (`.git` existed locally but "no commits yet") — everything up to this point had only ever lived on the local machine and been shipped to production via an ad-hoc `tar | ssh` sync. Two things needed doing: get the code onto GitHub, then make production deploys happen from a push instead of a manual local sync.
+
+**Repo:**
+- Added `.env`/`.env.local`/`.env*.local` and `PSD/` to `.gitignore` before the first commit — `PSD/` turned out to contain two downloaded installer `.exe`s (294MB + 63MB), not design files, so excluding it wasn't a real tradeoff. Verified via `git add -A --dry-run` that no env files or oversized binaries would be staged (146 files, ~2.8MB) before committing.
+- First commit hit 3 corrupt loose objects during `git fsck` (`inflate: data stream error`) — likely disk interference from a concurrent Git-for-Windows installer update running at the same time. Confirmed they were unreachable garbage (not part of the commit's tree — `git ls-tree -r HEAD` resolved cleanly at exactly 146 entries) before deleting the 3 corrupt object files directly; `git fsck` was clean afterward.
+- Pushed to a new private repo (`byariyankhan/bookween`) over a dedicated SSH key (`~/.ssh/github_bookween`, this machine only) rather than reusing whatever the user's existing GitHub auth was.
+
+**Deploy automation** — the VPS now pulls its own code from GitHub instead of receiving a local `tar` push:
+- Two new dedicated keypairs (neither reuses the account-wide GitHub key above, kept separately scoped):
+  - `bookween_repo_deploy` — private half lives only on the VPS (`/root/.ssh/`), public half added as a **read-only Deploy Key** on the GitHub repo (not an account key) — if the VPS were ever compromised, this key can only read this one repo, nothing else on the account.
+  - `actions_to_vps` — private half is the `VPS_SSH_KEY` GitHub Actions secret, public half appended to the VPS's `root` `authorized_keys` — lets the Actions workflow SSH in and run deploy commands. Never displayed the private key in chat/tool output — routed through a file the user opened locally themselves.
+- `/opt/bookween/src` (the Docker build context) was previously just an untracked tar-extracted directory; replaced it with a real `git clone` using the deploy key.
+- `docker-compose.yml` (server-side only, not in the repo — same as before): added a `migrate` service, built from the Dockerfile's `builder` stage specifically, since that's the only stage with the full source + devDependencies (`tsx`, `kysely`) the migration script needs — the final `web` image is just Next's standalone production output and can't run it. `docker compose run --rm migrate` connects to `postgres:5432` over the internal compose network — no SSH tunnel needed since migrate runs on the VPS itself, next to its own database.
+- `.github/workflows/deploy.yml` (new): on push to `main`, SSHes into the VPS (no third-party Actions used for this — plain `ssh`/`ssh-keyscan`, since this key has root access to production and the fewer supply-chain dependencies touching it, the better) and runs `git reset --hard origin/main` (not `git pull`, so a deploy is always an exact match to `origin/main`, never a merge), then `docker compose build web migrate`, `docker compose run --rm migrate`, `docker compose up -d web --force-recreate` — build failures or a failing migration (`set -e`) abort before the currently-running `web` container is touched.
+- Per the user's explicit choice, migrations run automatically on every deploy rather than requiring a manual step — reasonable given every migration so far has been additive (new tables/columns, never a drop/rename of anything with real data), but worth knowing next time a migration *isn't* that shape.
+
+Not done / next up:
+- No CI test/lint gate before deploy — a push to `main` that fails `tsc`/`eslint` still attempts to deploy (and would just fail at `docker compose build`, not before it). Could add a separate `lint`/`typecheck` job that blocks `deploy` if the project gets more contributors.
+- No rollback automation — reverting currently means pushing a revert commit (which redeploys the old code), not a one-click "go back."
+
+Validation:
+- Verified the deploy key authenticates as repo-scoped (`Hi byariyankhan/bookween!`, not the account-wide greeting) before relying on it.
+- Verified the `actions_to_vps` key independently with a direct `ssh -i` call before wiring it into the workflow.
+- Built and ran the `migrate` service manually against production twice (both exit `0`, no pending migrations since everything was already applied manually earlier this session) before trusting it inside the automated workflow.
+- `docker compose config --quiet` clean after editing `docker-compose.yml`.
