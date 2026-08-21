@@ -63,10 +63,10 @@ function toPostPreview(row: PostPreviewRow): PostPreview {
       color: colorForId(row.authorId),
       image: row.authorImage,
       hasNew: false,
-      // `/u/{code}` is the temporary real-profile URL (see AI_HANDOFF.md) —
-      // an internal-code-based stand-in until a real public handle exists.
+      // `/id/{code}` is the real-profile URL — there's no @handle/username
+      // concept, `code` is just the auto-generated profile identifier.
       // Falls back to non-clickable if a profile row is somehow missing.
-      profileHref: row.authorCode ? `/u/${row.authorCode}` : null,
+      profileHref: row.authorCode ? `/id/${row.authorCode}` : null,
     },
     readMinutes: estimateReadMinutes(row.content),
     // publishedAt is always set for anything this module queries (every

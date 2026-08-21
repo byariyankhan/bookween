@@ -12,7 +12,7 @@ import {
   NAV_POPOVER_OPEN_EVENT,
 } from "@/lib/nav-popovers";
 
-export function ProfileMenu() {
+export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
   const router = useRouter();
   const { data: session, isPending } = authClient.useSession();
   const [isOpen, setIsOpen] = useState(false);
@@ -57,16 +57,15 @@ export function ProfileMenu() {
       window.removeEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
   }, []);
 
-  const avatarLinkClassName =
-    "inline-flex size-[42px] items-center justify-center overflow-hidden rounded-full bg-accent/35 text-text transition-colors hover:bg-accent/45 focus-visible:ring-2 focus-visible:ring-accent";
+  const avatarLinkClassName = `inline-flex ${mobile ? "size-8 border-[1.5px] border-accent bg-border" : "size-[42px] bg-accent/35"} items-center justify-center overflow-hidden rounded-full text-text transition-colors hover:bg-accent/45 focus-visible:ring-2 focus-visible:ring-accent`;
 
   if (isPending) {
     return (
       <span
         aria-hidden="true"
-        className="inline-flex size-[42px] items-center justify-center overflow-hidden rounded-full bg-accent/35 text-text"
+        className={`inline-flex ${mobile ? "size-8 border-[1.5px] border-accent bg-border" : "size-[42px] bg-accent/35"} items-center justify-center overflow-hidden rounded-full text-text`}
       >
-        <PersonIcon className="size-6" />
+        <PersonIcon className={mobile ? "size-4" : "size-6"} />
       </span>
     );
   }
@@ -102,7 +101,7 @@ export function ProfileMenu() {
           setIsOpen((current) => !current);
         }}
       >
-        <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
+        <UserAvatar name={session.user.name} image={session.user.image} className={`${mobile ? "size-8 text-xs" : "size-[42px] text-sm"}`} />
       </button>
 
       {isOpen && (
@@ -120,7 +119,7 @@ export function ProfileMenu() {
           >
             {profileCode ? (
               <Link
-                href={`/u/${profileCode}`}
+                href={`/id/${profileCode}`}
                 onClick={() => setIsOpen(false)}
                 aria-label="Your profile"
                 className="flex items-center gap-3 rounded-control px-5 pb-4 transition-opacity hover:opacity-80"

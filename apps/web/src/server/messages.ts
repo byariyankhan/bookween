@@ -18,7 +18,7 @@ export type ConversationSummary = {
   // not the Tailwind `bg-avatar-N` classes `colorForId` is meant for.
   color: string;
   image: string | null;
-  // `/u/{code}` profile link for the other participant — null if their
+  // `/id/{code}` profile link for the other participant — null if their
   // profile row is somehow missing (see the leftJoin below).
   profileHref: string | null;
   online: boolean;
@@ -76,7 +76,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         initials: getInitials(row.otherName),
         color: avatarHexForId(row.otherUserId),
         image: row.otherImage,
-        profileHref: row.otherCode ? `/u/${row.otherCode}` : null,
+        profileHref: row.otherCode ? `/id/${row.otherCode}` : null,
         online: isOnline(row.otherLastSeenAt),
         lastSeenAt: row.otherLastSeenAt ? new Date(row.otherLastSeenAt).toISOString() : null,
         time: lastMessageAt ? formatShortRelativeTime(lastMessageAt) : "",

@@ -78,7 +78,7 @@ export async function getNotificationsForUser(
       type: row.type,
       fromUser: {
         id: row.actorId,
-        // Real profile URL is `/u/{code}` (see notificationHref's follow
+        // Real profile URL is `/id/{code}` (see notificationHref's follow
         // branch in NotificationsSystem) — reusing the `username` slot
         // rather than adding a new field to an already-shared fixture type.
         username: row.actorCode ?? "",

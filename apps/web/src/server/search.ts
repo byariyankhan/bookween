@@ -72,7 +72,7 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
     thumbnailTone: DEFAULT_THUMBNAIL_TONE,
     author: {
       id: row.authorId,
-      // `/u/{code}` real profile route (see the profile-code and
+      // `/id/{code}` real profile route (see the profile-code and
       // homepage-feed entries in AI_HANDOFF.md) — reusing the `username`
       // slot on this pre-existing search type rather than adding a new field.
       username: row.authorCode ?? "",

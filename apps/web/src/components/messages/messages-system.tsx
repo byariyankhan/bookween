@@ -445,7 +445,7 @@ export function MessagesSystem() {
           initials: writer.initials,
           color: writer.color,
           image: writer.image,
-          profileHref: `/u/${writer.profileCode}`,
+          profileHref: `/id/${writer.profileCode}`,
           online: false,
           lastSeenAt: null,
           time: "",

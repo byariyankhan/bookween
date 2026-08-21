@@ -136,7 +136,7 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
         <div className="mt-6 flex items-center justify-between gap-3">
           {post.authorCode ? (
             <Link
-              href={`/u/${post.authorCode}`}
+              href={`/id/${post.authorCode}`}
               aria-label={`${post.authorName}'s profile`}
               className="flex items-center gap-3 rounded-control transition-opacity hover:opacity-80"
             >

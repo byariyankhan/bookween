@@ -1161,3 +1161,53 @@ Validation:
 - Email dedup: direct `curl` sequence — a Gmail address, then the same inbox via dots+plus (`t.e.st+x@gmail.com`) → `403 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`; a genuinely different Gmail address → `200` (no false positive); a non-Gmail plus-alias (`user+work@outlook.com` after `user@outlook.com`) → also correctly `403`, confirming the plus-stripping isn't Gmail-only.
 - OG tags: published a real test article with a long title and a cover image, confirmed via the raw HTML response — `og:title` truncated cleanly at a word boundary with `…`, `og:description`/`og:image`/`og:type` all correct, and the `<title>` tag no longer double-suffixed. Same for a profile: without a photo, `og:image` is correctly absent entirely; with one set, it appears with the real URL.
 - All test users/posts cleaned up from `bookween_dev` afterward.
+
+## 2026-08-21 - Codex - Legacy writer profile avatar status
+
+User reported that the online dot in the profile screenshot was detached below the avatar.
+
+Changed:
+- `src/components/profile/profile-avatar.tsx`: replaced the old overflowing placeholder-only avatar with a 100px relative initials avatar and an online indicator anchored at `bottom: 2px; right: 2px` inside a canvas-colored ring.
+- `src/components/profile/writer-profile-page.tsx`: passes profile initials/status to the avatar and renders the matching location/activity line.
+- `src/lib/types.ts` and `src/lib/fixtures/writer-profile.ts`: added the fixture profile's `isOnline` state.
+
+Important distinction:
+- This fixes the legacy fixture route `/@username` (`[username]/page.tsx`). The real DB-backed `/u/[code]` route uses `UserAvatar` and gets online state from `lastSeenAt`; the two routes are still separate systems.
+
+Validation:
+- Focused `pnpm exec tsc --noEmit` and ESLint passed for all four changed source files.
+
+## 2026-08-21 - Codex - Editable real profile bio
+
+User asked for the profile bio to appear like the reference design.
+
+Changed:
+- Added `src/app/api/user/profile/route.ts` with authenticated `GET`/`PATCH` handlers for the existing `profile.bio` column, capped at 500 characters.
+- Updated `src/components/settings/profile-settings-form.tsx` with a Bio textarea, character count, loading, and save behavior.
+- The existing real profile route `src/app/(public)/u/[code]/page.tsx` already renders the saved bio below the activity row, so no duplicate display path was introduced.
+
+Validation:
+- `pnpm exec tsc --noEmit`, `next typegen`, and focused ESLint passed.
+
+## 2026-08-21 - Claude - (retroactive) Production build-break hotfix
+
+Noted here after the fact — should have been written at the time. A commit staged `/u/[code]/page.tsx` (edited for Open Graph metadata) alongside Codex's already-in-progress `isOnline`/`indicatorSize` prop usage on `UserAvatar` that happened to be sitting in the same file, without also staging the matching `user-avatar.tsx` update — `next build`'s type check failed on every deploy afterward, and since a failed build leaves the previous container running untouched, production silently kept serving old code for a while (confirmed: a feature pushed in that window genuinely wasn't live, discovered only by testing the actual feature behavior in production, not by checking "did git update + does the site respond"). Fixed by also committing the already-written, working `user-avatar.tsx`. Lesson: after any deploy, verify by checking the Docker image actually got rebuilt (`docker images bookween-web` — a new image ID/timestamp) and by testing the real feature, not just HTTP 200 — a stale container answers requests just as successfully as a fresh one.
+
+## 2026-08-21 - Claude - Profile IDs are name-based now, not sequential numbers; /id/ replaces /u/
+
+User's ask: Copilot (a design tool working on this project) kept designing around an `@handle`/username concept that doesn't exist and never will — the actual fix for *that* is documented in `docs/design/DESIGN_AGENT_RULES.md` (new §0, made prominent since this had come up more than once). Alongside that, the user also asked to change the profile-id scheme itself: instead of a bare sequential number (`100005`), auto-generate it from the person's name — first name + last name + a per-name counter (e.g. `ariyankhan01`), and move the URL prefix from `/u/` to `/id/`.
+
+Changed:
+- `src/server/profile-code.ts` (new): `baseHandleFromName` (first + last *word* of whatever they typed, slugified via the existing Unicode-safe `slugify()` — so this also works correctly for a Bengali-script name, not just Latin — concatenated with no separator; falls back to `"user"` if the name has no real letters/digits, e.g. only emoji) and `createProfileForUser` (mints `{base}01`, `{base}02`, ... — retries on a real Postgres unique-constraint violation rather than checking-then-inserting, since two people signing up with the identical name at the same moment is a real race otherwise, same reasoning as every other race fixed this session).
+- `src/server/auth.ts`: the signup hook now calls `createProfileForUser` instead of pulling the next value from `profile_code_seq`. The sequence itself is left in place, just unused — not worth a migration to drop it.
+- Route moved: `src/app/(public)/id/[code]/page.tsx` is now the real profile page (was `u/[code]`). The old `u/[code]/page.tsx` is now a one-line redirect to `/id/{code}` — anything already sharing an old `/u/...` link keeps working instead of breaking outright.
+- Every `/u/${code}` reference across the app updated to `/id/${code}`: post cards, comments, notifications, messages, search results, the profile-menu dropdown, and the article byline — all found via a full-codebase grep, not guessed at.
+- Backfilled every existing profile's `code` to the new scheme (name-based, ordered by original signup time so collisions resolve the same way a fresh signup would have) — including the user's own real account, which is now `ariyankhan01` instead of `100005`.
+
+Not done / next up: the unused `profile_code_seq` sequence could be dropped in a future migration for tidiness; not urgent since it costs nothing sitting idle.
+
+Validation:
+- `npx next typegen`, `npx tsc --noEmit`, `eslint .` clean.
+- Backfill script run against `bookween_dev` first, output inspected line-by-line (each old code → new code) before trusting it, including a genuine collision case in the existing test data ("Code Test User" x2 correctly became `codeuser01`/`codeuser02`).
+- Local: signed up a fresh "Rahim Uddin" test account, confirmed the real signup path (not just the backfill script) produces `rahimuddin01`; confirmed `/id/rahimuddin01` renders the real profile (title, OG tags, all correct) and `/u/rahimuddin01` 307-redirects to it.
+- Test user cleaned up from `bookween_dev` afterward.

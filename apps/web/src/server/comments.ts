@@ -79,7 +79,7 @@ export async function getCommentsForPost(
         initials: getInitials(row.authorName),
         color: colorForId(row.authorId),
         image: row.authorImage,
-        profileHref: row.authorCode ? `/u/${row.authorCode}` : null,
+        profileHref: row.authorCode ? `/id/${row.authorCode}` : null,
       },
       replies: [],
     };

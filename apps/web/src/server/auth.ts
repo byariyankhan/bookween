@@ -1,10 +1,10 @@
 import { betterAuth } from "better-auth";
 import { emailOTP } from "better-auth/plugins";
-import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
 import { canonicalizeEmail } from "@/lib/email";
 import { db } from "./db/client";
 import { sendVerificationCodeEmail } from "./email";
+import { createProfileForUser } from "./profile-code";
 
 export const auth = betterAuth({
   database: {
@@ -67,18 +67,14 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
-        // There's no username concept — every new user just needs a row in
-        // `profile` to exist at all. `code` is an auto-generated internal
-        // identifier (a Postgres sequence, so it's collision-free with no
-        // retry logic needed), not a public handle — see 0005_profile_code.ts.
+        // There's no username/@handle concept, and never will be one the
+        // user picks themselves — every new user just needs a row in
+        // `profile` to exist at all. `code` is auto-generated from their
+        // name (see profile-code.ts): first+last name plus a per-name
+        // sequence number, e.g. "ariyankhan01" — not a public handle they
+        // chose, just a readable, guaranteed-unique internal identifier.
         async after(user) {
-          const { rows } = await sql<{
-            code: string;
-          }>`select nextval('profile_code_seq')::text as code`.execute(db);
-          await db
-            .insertInto("profile")
-            .values({ userId: user.id, code: rows[0].code })
-            .execute();
+          await createProfileForUser(user.id, user.name);
         },
       },
     },

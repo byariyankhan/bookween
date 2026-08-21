@@ -8,6 +8,14 @@ If a rule below conflicts with something a specific design brief says, the brief
 
 A text-first social/knowledge platform for writing and reading — essays, ideas, long-form discussion. Not a photo/video platform. Dark theme only, no light mode yet. Real users, real posts, real follows/comments/messages — this is a production app with a live database, not a static mockup site.
 
+## 0. There is no @handle / username — stop designing one
+
+This has come up repeatedly, so it gets its own rule at the top: **bookween has no username or @handle concept, full stop, and never will let a user pick one.** Don't design a "choose your handle" signup step, an "@username" field anywhere in settings, an "edit your handle" flow, or copy like "@johndoe" in a mock. There's nothing to wire that up to later — it would be designing a feature this product deliberately doesn't have.
+
+What every user gets instead: a **profile ID, auto-generated at signup, never user-chosen or user-editable.** It's built from their name plus a number — first name + last name (lowercased, no separator, no spaces) + a two-digit counter that's per-name, not global (the first "Ariyan Khan" to sign up becomes `ariyankhan01`, a second unrelated "Ariyan Khan" becomes `ariyankhan02`). The real profile URL is **`/id/{that-code}`** — e.g. `bookween.com/id/ariyankhan01` — not `/u/`, not `/@handle`. (`/u/{code}` still exists as a redirect to `/id/{code}` for links shared before this URL prefix changed — don't design against `/u/` going forward, `/id/` is current.)
+
+If a design needs to show "the URL for this profile" anywhere (a share sheet, a settings page, a QR code, whatever), show it as `bookween.com/id/{code}` with the auto-generated code — never present it as something the user set or can change.
+
 ## 1. Design tokens — read them live, never hardcode a copied value
 
 Every color, radius, spacing, and shadow token is defined once in **`apps/web/src/app/globals.css`** (the `:root` block, mirrored into `@theme inline` for Tailwind). That file is the single source of truth. **Before designing anything, open it and read the current values** — don't reuse hex codes from an old brief, a screenshot, or memory. Tokens get tuned over time (this has already happened once — an earlier brief in this same `docs/design/` folder has stale hex values that no longer match `globals.css`), and a design built against stale colors creates visible seams when it ships next to everything else.

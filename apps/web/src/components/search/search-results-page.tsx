@@ -146,7 +146,7 @@ function ResultMeta({ article }: { article: SearchArticleResult }) {
   return (
     <div className="mt-2 flex min-w-0 flex-wrap items-center gap-3 text-[11px] leading-4 text-text-muted">
       <Link
-        href={`/u/${article.author.username}`}
+        href={`/id/${article.author.username}`}
         className="inline-flex items-center gap-2 rounded-full transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
       >
         <UserAvatar
@@ -244,7 +244,7 @@ function WriterResultRow({
   return (
     <article className="flex items-center justify-between gap-4 border-b border-[#192330] py-5 transition-colors hover:bg-white/[0.02]">
       <Link
-        href={`/u/${writer.username}`}
+        href={`/id/${writer.username}`}
         className="flex min-w-0 items-center gap-3 rounded-control focus-visible:ring-2 focus-visible:ring-accent"
       >
         <UserAvatar
@@ -321,7 +321,7 @@ function WritersToFollowCard({
         {writers.map((writer) => (
           <div key={writer.id} className="flex items-center justify-between gap-3">
             <Link
-              href={`/u/${writer.username}`}
+              href={`/id/${writer.username}`}
               className="flex min-w-0 items-center gap-2.5 rounded-control focus-visible:ring-2 focus-visible:ring-accent"
             >
               <UserAvatar

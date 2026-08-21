@@ -101,7 +101,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
       initials: getInitials(session.user.name),
       color: colorForId(session.user.id),
       image: session.user.image,
-      profileHref: authorProfile ? `/u/${authorProfile.code}` : null,
+      profileHref: authorProfile ? `/id/${authorProfile.code}` : null,
     },
     replies: [],
   });

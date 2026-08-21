@@ -34,10 +34,10 @@ const EMPTY_NOTIFICATIONS: NotificationItem[] = [];
 function notificationHref(notification: NotificationItem) {
   if (notification.type === "follow") {
     // `fromUser.username` carries the real internal profile code for real
-    // notifications (see src/server/notifications.ts) — there's no public
-    // handle system yet, so this points at the temporary `/u/{code}` profile
-    // route instead of the fixture-era `/@username`.
-    return `/u/${notification.fromUser.username}`;
+    // notifications (see src/server/notifications.ts) — there's no
+    // @handle/username concept, this is just the actor's auto-generated
+    // profile code used in the `/id/{code}` real-profile route.
+    return `/id/${notification.fromUser.username}`;
   }
 
   if (notification.type === "comment") {
