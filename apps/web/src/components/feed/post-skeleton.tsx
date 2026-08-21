@@ -2,7 +2,7 @@ export function PostSkeleton() {
   return (
     <article
       aria-label="Loading post"
-      className="overflow-hidden rounded-card bg-surface"
+      className="skeleton overflow-hidden rounded-card"
     >
       <div className="relative h-[200px] bg-[#372328]">
         <div className="absolute bottom-2 right-2 h-6 w-12 rounded bg-black/70" />

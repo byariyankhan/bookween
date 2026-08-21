@@ -98,7 +98,7 @@ function BrandLogo() {
 export function AuthBrandPanel({ className = "" }: { className?: string }) {
   return (
     <aside
-      className={`relative min-h-[430px] overflow-hidden bg-brand-panel lg:min-h-screen lg:w-[640px] ${className}`}
+      className={`relative min-h-[430px] overflow-hidden bg-brand-panel lg:min-h-screen ${className}`}
     >
       {decorativeBooks.map((book, index) => (
         <DecorativeBook key={index} {...book} />

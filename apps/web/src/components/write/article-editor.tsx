@@ -174,7 +174,7 @@ export function ArticleEditor({
           type="button"
           onClick={handlePublish}
           disabled={isPublishing}
-          className="rounded-[18px] bg-accent px-5 py-2 text-sm font-semibold text-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn-primary rounded-[18px] px-5 py-2 text-sm font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isPublishing ? "Publishing…" : "Publish"}
         </button>

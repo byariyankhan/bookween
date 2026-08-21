@@ -444,7 +444,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   return (
-    <section className="w-full max-w-[420px]" aria-labelledby={`${mode}-title`}>
+    <section className="auth-form w-full max-w-[420px]" aria-labelledby={`${mode}-title`}>
       <h1
         id={`${mode}-title`}
         className="text-[28px] font-bold leading-tight text-text"
@@ -686,7 +686,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         <button
           type="submit"
           disabled={isSubmitting || (isSignup && !isSignupComplete)}
-          className={`flex h-[50px] w-full items-center justify-center gap-2 ${buttonRadiusClassName} bg-accent text-base font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`btn-primary flex h-[50px] w-full items-center justify-center gap-2 ${buttonRadiusClassName} text-base font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
             isSignup ? "mt-3" : "mt-[18px]"
           }`}
         >

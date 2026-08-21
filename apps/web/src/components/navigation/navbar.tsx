@@ -63,7 +63,7 @@ export function Navbar({
 
           <Link
             href="/write"
-            className="inline-flex h-10 items-center gap-1.5 rounded-pill bg-accent px-4 text-[15px] font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+            className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-pill px-4 text-[15px] font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent"
           >
             <PencilIcon className="size-3.5" aria-hidden="true" />
             <span>Write</span>

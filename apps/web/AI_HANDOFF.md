@@ -899,6 +899,32 @@ Validation:
 - Production: after redeploying, backfilled the orphaned profile row, then confirmed `https://bookween.com/u/100005` (the user's own account) renders correctly — real photo, real name, their real "Test post" article, `1 Articles / 0 Followers / 0 Following` — screenshot taken for the record.
 - Test users, their posts, and follow rows cleaned up from both databases afterward; the backfilled profile rows were left in place (they're real, correct data, not test artifacts).
 
+## 2026-08-21 - Codex - Animation and Micro-Interaction Pass
+
+User provided the subtle animation and interaction specification for the frontend.
+
+Changed:
+- Added shared animation utilities to `src/app/globals.css`:
+  - fade-in-up page/form entry
+  - primary button gradient, hover lift, press state, and shadow
+  - article card hover lift/shadow
+  - writer-row transition
+  - unread badge pop and online status pulse
+  - input/textarea focus ring transition
+  - skeleton shimmer
+  - `prefers-reduced-motion` support
+- Applied the motion classes to auth forms, article cards, staggered feed entries, sidebar writer states, skeleton cards, navbar Write, homepage Write, Follow, and Publish actions.
+- Reused the existing dropdown animation instead of adding a duplicate popup system.
+
+Behavior:
+- Animation timings stay within the specification's subtle 100-400ms range, except the 3-second online pulse and 1.5-second skeleton shimmer.
+- No backend, API, database, authentication, or server infrastructure changes were made.
+
+Validation:
+- TypeScript check passed from `apps/web`.
+- Full frontend lint passed with `pnpm lint`.
+- Changed-file diagnostics reported no errors.
+
 ## 2026-08-21 - Claude - Comments are real, on the real article pages
 
 Fourth item off the list — and the one flagged specifically because `/article/[slug]` had zero way to comment on anything, real or otherwise.

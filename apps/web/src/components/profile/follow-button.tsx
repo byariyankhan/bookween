@@ -42,7 +42,7 @@ export function FollowButton({
       className={`h-10 w-[110px] rounded-pill text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
         isFollowing
           ? "border border-text-muted/30 bg-surface text-text hover:bg-surface-hover"
-          : "bg-accent text-accent-contrast hover:bg-accent-hover"
+          : "btn-primary text-accent-contrast"
       }`}
     >
       {isFollowing ? "Following" : "Follow"}

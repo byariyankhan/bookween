@@ -4,8 +4,10 @@ import { PostCard } from "./post-card";
 export function FeedGrid({ posts }: { posts: PostPreview[] }) {
   return (
     <div className="grid w-full grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      {posts.map((post) => (
-        <PostCard key={post.id} post={post} />
+      {posts.map((post, index) => (
+        <div key={post.id} className="page-enter" style={{ animationDelay: `${50 + index * 50}ms` }}>
+          <PostCard post={post} />
+        </div>
       ))}
     </div>
   );

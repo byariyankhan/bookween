@@ -136,7 +136,7 @@ export function ArticleCard({
 
   return (
     <article
-      className={`group relative overflow-hidden rounded-card bg-surface transition-[background-color,transform] duration-200 hover:bg-surface-hover ${s.card}`}
+      className={`article-card group relative overflow-hidden rounded-card bg-surface hover:bg-surface-hover ${s.card}`}
     >
       <Link
         href={`/p/${post.id}`}
