@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent } from "react";
+import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
 function splitName(name: string) {
@@ -23,7 +25,7 @@ export function ProfileSettingsForm() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const { toast, showToast } = useToast();
   // Loads the editable fields from the session once it resolves (and again if
   // the signed-in user changes) — adjusting state during render rather than in
   // an effect, per https://react.dev/learn/you-might-not-need-an-effect.
@@ -63,11 +65,6 @@ export function ProfileSettingsForm() {
     trimmedLast !== "" &&
     (currentName !== initialName.trim() || bio.trim() !== initialBio);
 
-  function showToast(message: string) {
-    setToast(message);
-    window.setTimeout(() => setToast(null), 2500);
-  }
-
   async function handleSave() {
     if (!isDirty) return;
     setIsSaving(true);
@@ -94,6 +91,11 @@ export function ProfileSettingsForm() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      showToast(`Image is too large (max ${MAX_IMAGE_UPLOAD_LABEL})`);
+      return;
+    }
 
     setAvatarPreview((previous) => {
       if (previous) URL.revokeObjectURL(previous);
@@ -209,11 +211,7 @@ export function ProfileSettingsForm() {
         </button>
       </div>
 
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-[200] rounded-control border border-[#1E2837] bg-surface px-4 py-3 text-sm text-text shadow-card">
-          {toast}
-        </div>
-      )}
+      <Toast message={toast} />
     </div>
   );
 }

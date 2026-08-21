@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { uuidv7 } from "uuidv7";
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { auth } from "@/server/auth";
 import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage";
-
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 // Storage only — does not touch `user.image` itself. The client persists the
 // returned URL via authClient.updateUser({ image }), the same primitive the
@@ -32,8 +31,11 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Missing file" }, { status: 400 });
   }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return NextResponse.json({ error: "Image is too large (max 5MB)" }, { status: 400 });
+  if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return NextResponse.json(
+      { error: `Image is too large (max ${MAX_IMAGE_UPLOAD_LABEL})` },
+      { status: 400 },
+    );
   }
 
   const inputBuffer = Buffer.from(await file.arrayBuffer());

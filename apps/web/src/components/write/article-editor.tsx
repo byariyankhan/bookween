@@ -4,6 +4,8 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { Navbar } from "@/components/navigation/navbar";
+import { Toast, useToast } from "@/components/ui/toast";
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { tiptapExtensions } from "@/lib/tiptap-content";
 import { ArticleSettingsSidebar } from "./article-settings-sidebar";
 import { CategoryField } from "./category-field";
@@ -37,6 +39,7 @@ export function ArticleEditor({
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [isPublishing, setIsPublishing] = useState(false);
+  const { toast, showToast } = useToast();
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -135,12 +138,19 @@ export function ArticleEditor({
     event.target.value = "";
     if (!file || !editor) return;
 
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      showToast(`Image is too large (max ${MAX_IMAGE_UPLOAD_LABEL})`);
+      return;
+    }
+
     const formData = new FormData();
     formData.append("file", file);
     const response = await fetch("/api/upload/image", { method: "POST", body: formData });
-    const body = (await response.json().catch(() => ({}))) as { url?: string };
+    const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
     if (response.ok && body.url) {
       editor.chain().focus().setImage({ src: body.url }).run();
+    } else {
+      showToast(body.error ?? "Couldn't upload image — try again.");
     }
   }
 
@@ -240,6 +250,7 @@ export function ArticleEditor({
           }}
         />
       </div>
+      <Toast message={toast} />
     </div>
   );
 }

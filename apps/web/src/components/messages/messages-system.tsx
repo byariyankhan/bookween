@@ -13,6 +13,7 @@ import { avatarHexForId } from "@/lib/feed-format";
 import { formatLastSeen } from "@/lib/presence";
 import {
   announceNavPopoverOpen,
+  formatBadgeCount,
   isOtherNavPopoverEvent,
   NAV_POPOVER_OPEN_EVENT,
   OPEN_CONVERSATION_EVENT,
@@ -605,7 +606,7 @@ export function MessagesSystem() {
           <EnvelopeIcon className="size-[19px]" aria-hidden="true" />
           {unreadCount > 0 && (
             <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-accent text-[10px] font-bold leading-none text-text">
-              {unreadCount}
+              {formatBadgeCount(unreadCount)}
             </span>
           )}
         </button>

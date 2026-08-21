@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { GoogleAnalytics } from "@next/third-parties/google";
+import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import "./globals.css";
 
@@ -7,6 +8,30 @@ const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
 });
+
+// Inter has no Bengali glyphs at all, and its fallback chain
+// (globals.css's `--font-sans`) didn't have anything that does either —
+// Arial/Helvetica/sans-serif are all Latin-only too. With *nothing* in the
+// declared stack covering Bengali, the browser falls through to whatever
+// arbitrary system font Windows/etc. substitutes as a last resort, which
+// can render at a wildly different apparent size than the same px value
+// renders at in Inter (confirmed: a Bengali title was rendering many times
+// larger than its own `text-[36px]`, overflowing the input box it was in).
+// Giving Bengali script an explicit, properly-metriced web font fixes the
+// size mismatch at the source, everywhere text mixes scripts — not just
+// the one input where it was first noticed.
+const notoSansBengali = Noto_Sans_Bengali({
+  variable: "--font-bengali",
+  subsets: ["bengali"],
+});
+
+// GA measurement IDs are meant to be public (they're visible in every page's
+// source in any GA setup) — hardcoding it here avoids the NEXT_PUBLIC_ build-arg
+// pitfall already hit once for NEXT_PUBLIC_SITE_URL (see AI_HANDOFF.md): those
+// vars are inlined at `next build` time, so a plain runtime `.env` entry
+// silently does nothing unless the Dockerfile's builder stage also passes it
+// as a build ARG.
+const GA_MEASUREMENT_ID = "G-Z0S52NYNBL";
 
 // `||`, not `??` — an unset Docker build ARG (see Dockerfile) becomes an
 // empty string, not `undefined`, and `??` doesn't fall through for that;
@@ -34,11 +59,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} h-full antialiased`}>
+    <html lang="en" className={`${inter.variable} ${notoSansBengali.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <PresenceHeartbeat />
         {children}
       </body>
+      <GoogleAnalytics gaId={GA_MEASUREMENT_ID} />
     </html>
   );
 }

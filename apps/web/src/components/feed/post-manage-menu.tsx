@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent, type MouseEvent } from "react";
 import { DotsIcon, ImageIcon, PencilIcon } from "@/components/ui/icons";
+import { Toast, useToast } from "@/components/ui/toast";
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 
 // The kebab menu on a profile's own article cards — Edit (to the real
 // editor, which already handles re-publishing an already-published post
@@ -22,6 +24,7 @@ export function PostManageMenu({
   const [isOpen, setIsOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast, showToast } = useToast();
 
   function stop(event: MouseEvent) {
     event.preventDefault();
@@ -33,20 +36,35 @@ export function PostManageMenu({
     event.target.value = "";
     if (!file) return;
 
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      showToast(`Image is too large (max ${MAX_IMAGE_UPLOAD_LABEL})`);
+      return;
+    }
+
     setIsBusy(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
       const uploadResponse = await fetch("/api/upload/image", { method: "POST", body: formData });
-      const uploadBody = (await uploadResponse.json()) as { url?: string };
-      if (!uploadResponse.ok || !uploadBody.url) return;
+      const uploadBody = (await uploadResponse.json().catch(() => ({}))) as {
+        url?: string;
+        error?: string;
+      };
+      if (!uploadResponse.ok || !uploadBody.url) {
+        showToast(uploadBody.error ?? "Couldn't upload image — try again.");
+        return;
+      }
 
       const patchResponse = await fetch(`/api/articles/${postId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ coverImageUrl: uploadBody.url }),
       });
-      if (patchResponse.ok) onCoverImageChange(uploadBody.url);
+      if (patchResponse.ok) {
+        onCoverImageChange(uploadBody.url);
+      } else {
+        showToast("Couldn't save the new cover — try again.");
+      }
     } finally {
       setIsBusy(false);
     }
@@ -59,7 +77,11 @@ export function PostManageMenu({
     setIsBusy(true);
     const response = await fetch(`/api/articles/${postId}`, { method: "DELETE" });
     setIsBusy(false);
-    if (response.ok) onDeleted();
+    if (response.ok) {
+      onDeleted();
+    } else {
+      showToast("Couldn't delete the article — try again.");
+    }
   }
 
   return (
@@ -143,6 +165,7 @@ export function PostManageMenu({
           void handleCoverFileChange(event);
         }}
       />
+      <Toast message={toast} />
     </div>
   );
 }

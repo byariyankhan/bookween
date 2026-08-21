@@ -12,6 +12,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import {
   announceNavPopoverOpen,
+  formatBadgeCount,
   isOtherNavPopoverEvent,
   NAV_POPOVER_OPEN_EVENT,
 } from "@/lib/nav-popovers";
@@ -287,7 +288,9 @@ export function NotificationsSystem() {
       >
         <BellIcon className="size-[18px]" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute right-2 top-2 size-2 rounded-full bg-[#DC3C3C]" />
+          <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-[#DC3C3C] text-[10px] font-bold leading-none text-text">
+            {formatBadgeCount(unreadCount)}
+          </span>
         )}
         <span className="sr-only" aria-live="polite">
           {unreadCount > 0

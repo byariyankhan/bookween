@@ -48,7 +48,7 @@ export function Navbar({
         </Link>
         <button type="button" aria-label="Toggle writers sidebar" aria-expanded={isWritersOpen} onClick={() => setIsWritersOpen((open) => !open)} className="-ml-2 flex min-w-0 shrink-0 items-center gap-0 text-[28px] font-bold tracking-[0.5px] text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden">
           <AnimatedBookLogo />
-          <span className="relative top-1">BOOKWEEN</span>
+          <span>BOOKWEEN</span>
         </button>
 
         <div className="ml-auto hidden shrink-0 items-center gap-2.5 sm:gap-4 md:flex">

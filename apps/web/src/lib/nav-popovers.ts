@@ -33,3 +33,11 @@ export function requestOpenConversation(detail: OpenConversationDetail) {
     new CustomEvent<OpenConversationDetail>(OPEN_CONVERSATION_EVENT, { detail }),
   );
 }
+
+// Shared by the Messages envelope and Notifications bell badges — a real
+// count past a couple digits doesn't fit a 16px circle, so it's capped the
+// same way most apps cap this (Slack, Twitter, etc.) rather than letting
+// the badge grow or the number get clipped.
+export function formatBadgeCount(count: number): string {
+  return count > 99 ? "99+" : String(count);
+}

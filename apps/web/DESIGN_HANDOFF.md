@@ -245,3 +245,13 @@ The article page's sticky "Related Articles" rail (`RelatedSidebar` in `article-
 Removed the separate mobile logo animation — `AnimatedBookLogo` no longer takes an `isMobile` prop and always renders the single desktop logo/behavior (`bookween-logo.json`, single play + 4s pause between loops, `-mr-2 h-11 w-14` size). `Navbar`'s mobile writers-drawer toggle button now renders the exact same `<AnimatedBookLogo />` as the desktop brand link instead of the old `isMobile` variant.
 
 `public/bookween-logo-mobile.json` is no longer imported anywhere but was left in place (not deleted) in case it's still wanted later — flagging in case it should be removed from `public/` entirely.
+
+## 2026-08-21 - Codex - Google Analytics (Site-Wide)
+
+Added `@next/third-parties`'s `<GoogleAnalytics gaId="G-Z0S52NYNBL" />` once in the root `layout.tsx`, so it covers every current and future page (including dynamically-generated user posts/profiles) without per-page wiring — Next.js's App Router renders every route through this same root layout. Uses Next.js's built-in optimized/deferred script loading (not render-blocking).
+
+The measurement ID is hardcoded rather than a `NEXT_PUBLIC_GA_MEASUREMENT_ID` env var — deliberately, to avoid repeating the exact `NEXT_PUBLIC_SITE_URL` production bug already logged in `AI_HANDOFF.md` (2026-08-20): `NEXT_PUBLIC_*` vars are inlined at `next build` time, so a plain runtime `.env` entry silently does nothing unless the `Dockerfile`'s builder stage also receives it as a build `ARG`. GA measurement IDs aren't secret (visible in every page's source in any GA setup), so hardcoding avoids that whole class of deploy footgun. If this should move to an env var instead for easier rotation, the `Dockerfile` build-arg wiring needs to go with it.
+
+## 2026-08-21 - Codex - Fixed Mobile Brand Vertical Alignment
+
+The mobile writers-drawer toggle's `BOOKWEEN` wordmark had a leftover `relative top-1` nudge from when it sat next to the old, larger mobile-only logo (removed earlier today). Now that both mobile and desktop use the same `AnimatedBookLogo`, that offset just pushed the text out of alignment with the logo — removed it so the wordmark sits level with the logo, matching desktop.

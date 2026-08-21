@@ -2,6 +2,8 @@
 
 import { useRef, useState, type ChangeEvent } from "react";
 import { ImageIcon } from "@/components/ui/icons";
+import { Toast, useToast } from "@/components/ui/toast";
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 
 export function CoverImageField({
   coverImageUrl,
@@ -16,20 +18,28 @@ export function CoverImageField({
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const { toast, showToast } = useToast();
 
   async function handleCoverChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
+    if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      showToast(`Image is too large (max ${MAX_IMAGE_UPLOAD_LABEL})`);
+      return;
+    }
+
     setIsUploading(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
       const response = await fetch("/api/upload/image", { method: "POST", body: formData });
-      const body = (await response.json()) as { url?: string };
+      const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
       if (response.ok && body.url) {
         onCoverImageChange(body.url);
+      } else {
+        showToast(body.error ?? "Couldn't upload image — try again.");
       }
     } finally {
       setIsUploading(false);
@@ -75,6 +85,7 @@ export function CoverImageField({
         className="hidden"
         onChange={handleCoverChange}
       />
+      <Toast message={toast} />
     </div>
   );
 }

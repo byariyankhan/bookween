@@ -117,7 +117,7 @@
   --color-avatar-11: var(--color-avatar-11);
   --color-avatar-12: var(--color-avatar-12);
 
-  --font-sans: var(--font-inter);
+  --font-sans: var(--font-inter), var(--font-bengali);
 }
 
 body {

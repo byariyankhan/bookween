@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { uuidv7 } from "uuidv7";
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { auth } from "@/server/auth";
 import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage";
 
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 const MAX_WIDTH = 1600;
 
 // Cover images / inline article images — unlike the avatar route, this
@@ -34,8 +34,11 @@ export async function POST(request: Request) {
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "Missing file" }, { status: 400 });
   }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    return NextResponse.json({ error: "Image is too large (max 8MB)" }, { status: 400 });
+  if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    return NextResponse.json(
+      { error: `Image is too large (max ${MAX_IMAGE_UPLOAD_LABEL})` },
+      { status: 400 },
+    );
   }
 
   const inputBuffer = Buffer.from(await file.arrayBuffer());
