@@ -1136,3 +1136,28 @@ Validation:
 - The two race incidents above were each caught and fixed by literally reproducing them with Playwright against the real `/article/[slug]` page (not a synthetic unit test) and reading the actual response bodies/database state — not assumed away.
 - Confirmed the real count renders on the homepage post card (eye icon) after all of this, not just via the API.
 - Test user, post, and `postView` rows cleaned up from `bookween_dev` afterward.
+
+## 2026-08-21 - Claude - One real inbox = one account, and real Open Graph previews
+
+User picked two items off the pre-launch checklist: a scoped-down first pass at signup abuse prevention (just "same email, one account" for now — full rate limiting deferred), and social share previews for profiles/articles.
+
+**Email dedup:**
+- Better-Auth's own unique-email check already normalizes case (verified directly: signing up `Test@X.com` then `test@x.com` already 403s) — that part needed nothing.
+- The real gap was Gmail's dot/plus-addressing: `t.e.st+news@gmail.com` is a different literal string from `test@gmail.com` but delivers to the same real inbox, so it sailed past the existing unique constraint — the cheapest way someone would otherwise farm unlimited free accounts off one real address.
+- `src/lib/email.ts` (new): `canonicalizeEmail` — strips a `+suffix` (applies to any domain — most modern providers, not just Gmail, support plus sub-addressing) and, for `gmail.com`/`googlemail.com` specifically, also strips dots from the local part (only Gmail ignores them).
+- `src/server/auth.ts`: wired in via Better-Auth's `user.validateUserInfo` hook — a purpose-built "gate identity creation" hook (found in the `@better-auth/core` type definitions; not the `databaseHooks.user.create.before` I first assumed existed), scoped to `source.action === "create-user"` only. Compares the new signup's canonical form against every existing user's canonicalized email and rejects with `USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` on a match. Scans the whole `user` table per signup — fine at today's volume, would want a proper unique index on a stored canonical column if signup volume ever gets heavy.
+- Deliberately does **not** rewrite what's stored — the user's exact typed/login email stays untouched; canonicalization is only ever used for the duplicate-check comparison.
+
+**Open Graph:**
+- `src/app/layout.tsx`: baseline `openGraph: { siteName: "bookween", type: "website" }` — Next.js replaces (doesn't deep-merge) a page's `openGraph` object wholesale if it sets one, so this is purely the fallback for pages that don't override it.
+- `/u/[code]/page.tsx`: `openGraph.type: "profile"`, real bio as description, real uploaded photo as `images` when one exists — omitted entirely (no placeholder banner) when it doesn't, since no generic OG image asset exists yet.
+- `/article/[slug]/page.tsx`: `openGraph.type: "article"`, subtitle as description, real cover image as `images` when the post has one. Title capped at 100 characters (truncated at the last word boundary, with `…`) — only the *displayed*/meta title, the stored `post.title` itself is untouched.
+- **Also fixed a real, pre-existing, unrelated bug found while in this code**: both pages were manually appending `"... | bookween"` to their title *on top of* the root layout's own `title.template: "%s - bookween"` — the actual `<title>` tag was rendering as `"... - bookween - bookween"`. Removed the manual suffix from both; the root template alone now produces the correct single suffix.
+
+Not done / next up: no generic placeholder OG image for a photo-less profile or a cover-less article — a real design asset would be needed for that, not something to improvise here. Full rate limiting (signup/login/comment/post throughput, not just per-email dedup) is still on the pre-launch checklist, deliberately deferred per the user's explicit "just do this much for now."
+
+Validation:
+- `npx tsc --noEmit`, `eslint .` clean.
+- Email dedup: direct `curl` sequence — a Gmail address, then the same inbox via dots+plus (`t.e.st+x@gmail.com`) → `403 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`; a genuinely different Gmail address → `200` (no false positive); a non-Gmail plus-alias (`user+work@outlook.com` after `user@outlook.com`) → also correctly `403`, confirming the plus-stripping isn't Gmail-only.
+- OG tags: published a real test article with a long title and a cover image, confirmed via the raw HTML response — `og:title` truncated cleanly at a word boundary with `…`, `og:description`/`og:image`/`og:type` all correct, and the `<title>` tag no longer double-suffixed. Same for a profile: without a photo, `og:image` is correctly absent entirely; with one set, it appears with the real URL.
+- All test users/posts cleaned up from `bookween_dev` afterward.

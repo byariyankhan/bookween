@@ -19,6 +19,14 @@ export const metadata: Metadata = {
     template: "%s - bookween",
   },
   description: "A place to write and read essays, ideas, and long-form thinking.",
+  // Page-level metadata (profile, article) sets its own `openGraph` object
+  // with real images — Next.js's metadata resolution replaces this whole
+  // object rather than deep-merging into it, so this is just the fallback
+  // for pages that don't override it.
+  openGraph: {
+    siteName: "bookween",
+    type: "website",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

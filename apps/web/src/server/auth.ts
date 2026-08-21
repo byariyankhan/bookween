@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { emailOTP } from "better-auth/plugins";
 import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
+import { canonicalizeEmail } from "@/lib/email";
 import { db } from "./db/client";
 import { sendVerificationCodeEmail } from "./email";
 
@@ -34,6 +35,29 @@ export const auth = betterAuth({
         type: "string",
         required: true,
       },
+    },
+    // One real inbox, one account. Better-Auth's own unique-email check
+    // already catches an exact (case-insensitive) repeat, but not the
+    // Gmail dots/plus-addressing trick (`t.e.st+2@gmail.com` is a different
+    // string that still lands in the same inbox as `test@gmail.com`) — this
+    // is the cheap, common way someone would otherwise farm unlimited
+    // accounts off a single real address. Scoped to `create-user` only;
+    // sign-in/link-account don't create a new account, so nothing to guard.
+    async validateUserInfo({ user, source }) {
+      if (source.action !== "create-user") return;
+      const email = typeof user.email === "string" ? user.email : null;
+      if (!email) return;
+
+      const canonical = canonicalizeEmail(email);
+      const existing = await db.selectFrom("user").select("email").execute();
+      const collision = existing.some((row) => canonicalizeEmail(row.email) === canonical);
+
+      if (collision) {
+        return {
+          error: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
+          errorDescription: "An account already exists for this email address.",
+        };
+      }
     },
   },
   session: {

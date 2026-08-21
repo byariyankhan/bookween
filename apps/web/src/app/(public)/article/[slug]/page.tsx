@@ -41,6 +41,20 @@ async function getPublishedPost(rawSlug: string) {
   return post ?? null;
 }
 
+const OG_TITLE_MAX_LENGTH = 100;
+
+// The stored title itself is untouched — only what's shown in the <title>
+// tag and social-share cards is capped, since a title long enough to need
+// this would already get cut off (usually mid-word) by the platforms
+// rendering the preview anyway.
+function truncateForMetadata(title: string, maxLength = OG_TITLE_MAX_LENGTH): string {
+  if (title.length <= maxLength) return title;
+
+  const truncated = title.slice(0, maxLength);
+  const lastSpace = truncated.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? truncated.slice(0, lastSpace) : truncated).trimEnd()}…`;
+}
+
 export async function generateMetadata({
   params,
 }: PageProps<"/article/[slug]">): Promise<Metadata> {
@@ -51,9 +65,23 @@ export async function generateMetadata({
     return { title: "Article not found" };
   }
 
+  const displayTitle = truncateForMetadata(post.title);
+
   return {
-    title: `${post.title} | bookween`,
+    // Root layout's title.template ("%s - bookween") appends the site name
+    // itself — appending it again here duplicated it into "... - bookween -
+    // bookween" in the actual <title> tag (a pre-existing bug, not
+    // introduced by the truncation above; fixed while in this code).
+    title: displayTitle,
     description: post.subtitle ?? undefined,
+    openGraph: {
+      title: displayTitle,
+      description: post.subtitle ?? undefined,
+      type: "article",
+      // Only the article's own cover image — no generic placeholder banner
+      // exists to fall back to yet.
+      images: post.coverImageUrl ? [{ url: post.coverImageUrl }] : undefined,
+    },
   };
 }
 
