@@ -14,7 +14,11 @@ import { auth } from "@/server/auth";
 import { getCommentsForPost } from "@/server/comments";
 import { db } from "@/server/db/client";
 
-async function getPublishedPost(slug: string) {
+async function getPublishedPost(rawSlug: string) {
+  // The URL segment can arrive under a different Unicode normalization form
+  // than what's stored (see slugify.ts) — normalize here too so a byte-exact
+  // `=` comparison still matches instead of silently 404ing.
+  const slug = rawSlug.normalize("NFC");
   const post = await db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")

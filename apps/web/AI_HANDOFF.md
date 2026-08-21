@@ -1071,3 +1071,44 @@ Validation:
 - Local, two-user Playwright pass covering every touched surface in one flow: user A uploaded a real avatar via Settings, published an article; user B confirmed A's real photo on the homepage post card, the article byline, search results, and (after A followed B) the notification row; B messaged A via the compose picker (real photo confirmed there too) and confirmed the open chat header showed A's real photo with the name linking to `/u/100026`. Two checks gave false negatives on the first pass (compose-picker image, chat-header image+link) that both flipped to true on an isolated re-run with longer waits and request logging — dev-server Fast Refresh rebuilding mid-request, confirmed by the `[Fast Refresh] rebuilding` console line landing right in the middle of the flaky attempts — not a real bug.
 - Confirmed directly via `curl` (bypassing the browser entirely) that a freshly-posted comment's JSON already carried the correct `image:null` (B has no photo) and `profileHref:"/u/100027"` before trusting the one Playwright run that had shown a stale "0 comments" count.
 - Test users, their post, comment, follow, notification, and conversation all cleaned up from `bookween_dev` afterward.
+
+## 2026-08-21 - Claude - Profile dropdown header now links to your own profile
+
+Small follow-up to the avatar/clickable-names pass — the account-menu header (avatar + your name, at the top of the dropdown from clicking your own avatar in the navbar) was still plain, non-clickable markup.
+
+Changed:
+- `src/app/api/user/profile-code/route.ts` (new): session-gated, returns `{ code }` — the session itself doesn't carry `profile.code` (it's a separate app table, not a Better-Auth `additionalFields` column on `user`), so this is the one place a client component needs to resolve "my own" profile code.
+- `src/components/navigation/profile-menu.tsx`: fetches that on mount (gated on session, same pattern as Notifications/Messages), wraps the header block in a `<Link href="/u/{code}">` once it resolves; renders the same plain block while it's still loading rather than blocking the dropdown from opening.
+
+Validation: `npx tsc --noEmit`, `eslint .` clean. Local Playwright: confirmed the header is a link with the right `/u/{code}` href and that clicking it actually navigates there. Test user cleaned up from `bookween_dev` afterward.
+
+## 2026-08-21 - Claude - Deploy retry logic
+
+A deploy had already failed once on what turned out to be a transient SSH/network hiccup between the Actions runner and the VPS — the identical script succeeded immediately when re-run by hand right after, so it wasn't a real script bug.
+
+Changed: `.github/workflows/deploy.yml`'s "Deploy over SSH" step now retries the whole script up to 3 times (15s apart) on failure, plus `ConnectTimeout=15`/`ServerAliveInterval=30` on the `ssh` invocation itself. Safe to retry wholesale — every step in the script (`git reset --hard`, `docker compose build`, `migrate`, `up --force-recreate`) is idempotent/re-runnable from scratch, nothing in it can be left half-done by a failed attempt.
+
+Validation: `npx -y js-yaml` to confirm the workflow file itself still parses as valid YAML before pushing (there's no other way to dry-run a workflow file). The very next real deploy succeeded on the first attempt, so the retry path itself hasn't actually been exercised yet — only inferred correct from reading it, not observed firing.
+
+## 2026-08-21 - Claude - Bengali (and any non-Latin) article titles now get real slugs
+
+User noticed articles were publishing to `/article/untitled` and asked for the URL to auto-generate from the title (for SEO). The auto-slug-from-title mechanism already existed (`publish/route.ts` already called `slugify(post.title)`) — it just silently produced an empty string for any title written entirely in a non-Latin script, which the existing fallback then turned into "untitled". This is a text-first platform with a lot of real Bengali content, so this wasn't an edge case.
+
+Root causes (two, stacked):
+1. `src/lib/slugify.ts` only ever kept `[a-z0-9]` — every single Bengali character in a title got treated as punctuation and stripped, leaving nothing.
+2. Once real Bengali slugs were made to work, a **second**, separate bug surfaced: the same visible Bengali character can be represented as either one precomposed Unicode codepoint or a base character plus a combining mark (NFC vs NFD) — the stored title turned out to be a mix of both forms, so a byte-exact slug comparison could miss even when the text looked identical on screen.
+
+Changed:
+- `src/lib/slugify.ts`: now keeps any script's letters/digits (`\p{L}`, `\p{N}`) **and** combining marks (`\p{M}` — Bengali vowel signs and the virama that joins consonants into a conjunct both live in this Unicode category; dropping it would corrupt real Bengali words instead of just dropping punctuation). `.normalize("NFC")` first, so the output is always the same bytes regardless of which form the input happened to be in. Added an 80-char cap, truncating at the last hyphen rather than mid-word, since Bengali (like many scripts) can produce a much longer byte-count per visible word than Latin text.
+- `src/app/(public)/article/[slug]/page.tsx` and `.../p/[id]/page.tsx`: normalize the incoming URL segment to NFC too before comparing against the stored slug — defense in depth in case a URL ever arrives in a different normalization form than what's stored (browsers/IMEs aren't guaranteed to always produce NFC).
+- **Also found and fixed a second, unrelated bug while verifying this**: `/p/[id]/page.tsx` had no `force-dynamic`, so Next cached whichever slug `findRealSlug` first redirected a given post's `/p/{id}` to — confirmed directly in production that the redirect kept pointing at `/article/untitled` even after the database's `slug` column had already been corrected by hand. Same root cause as the homepage's original force-dynamic gap from earlier in this project (a raw Kysely query isn't a `fetch()` Next can see, so it doesn't know the route needs per-request rendering) — just never noticed until a real slug actually changed after the fact.
+- Backfilled the one real post already stuck on `slug = "untitled"` in production (the user's own real Bengali-titled article) to its correct, NFC-normalized, title-derived slug.
+
+Not done / next up: `bookmarks-page.tsx` has its own separate, tiny `slugify()` (for bookmark-folder URL query params, not real page URLs) that still only handles `a-z0-9` — left alone since folder names hitting this exact edge case is much lower-stakes and wasn't part of what broke here.
+
+Validation:
+- `npx tsc --noEmit`, `eslint .` clean.
+- Verified the fix against the exact real title with the trickiest Bengali case (a nukta letter, ড়, one of the few Bengali characters with a real NFC/NFD ambiguity) — confirmed via `node -e` that the old slugify produced `""`, and the new one produces the correct, full Bengali slug, before touching the app at all.
+- Local: signed up a test user, published an article with that exact Bengali title, confirmed the publish redirected to a real (non-"untitled") slug — confirmed via the dev server's own request log (`GET /article/<bengali-slug> 200`), not just a Playwright assertion, after a couple of Playwright runs gave inconsistent results because the local dev server crashed mid-session on an unrelated native Node assertion failure (restarted it, unrelated to this change) and a Tiptap/Fast-Refresh "keyed plugin" error transiently blocked `/write` (cleared by the same restart).
+- Production: fixed the one real stuck post directly in the database, confirmed via `curl -I` on `/p/{id}` that the redirect still pointed at the stale `/article/untitled` (proving the caching bug was real and separate from the slugify bug), then fixed and deployed the `force-dynamic` change.
+- Test user and article cleaned up from `bookween_dev` afterward.

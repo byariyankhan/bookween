@@ -9,6 +9,15 @@ export function generateStaticParams() {
   return [{ id: articleReadingData.id }];
 }
 
+// Without this, Next caches whatever `findRealSlug` redirected to the first
+// time a given real post's `/p/{id}` was visited (a raw Kysely query isn't
+// a `fetch()` Next can see, so it doesn't know to treat this as dynamic on
+// its own) — a post's slug changing later (e.g. the Bengali-title slugify
+// fix) would keep 307-ing to the stale old slug forever. Confirmed this
+// really was happening in production: the redirect kept pointing at
+// `/article/untitled` after the DB slug had already been corrected.
+export const dynamic = "force-dynamic";
+
 // `/p/{id}` is the fixture-era route; `ArticleCard` still links here (see
 // post-card.tsx) for both the one demo fixture article and real published
 // posts — real posts just get redirected on to their actual `/article/{slug}`
@@ -18,7 +27,10 @@ export function generateStaticParams() {
 // posts — see server/post-preview.ts) or, for any old link, its slug.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function findRealSlug(id: string) {
+async function findRealSlug(rawId: string) {
+  // See slugify.ts / article/[slug]/page.tsx — the URL segment can arrive
+  // under a different Unicode normalization form than the stored slug.
+  const id = rawId.normalize("NFC");
   // `post.id` is a `uuid` column — comparing it against a non-UUID string
   // (e.g. a slug, or the fixture's "on-slow-reading") makes Postgres raise
   // "invalid input syntax for type uuid" instead of just finding no match,
