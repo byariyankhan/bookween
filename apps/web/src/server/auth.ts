@@ -49,13 +49,22 @@ export const auth = betterAuth({
       if (!email) return;
 
       const canonical = canonicalizeEmail(email);
-      const existing = await db.selectFrom("user").select("email").execute();
-      const collision = existing.some((row) => canonicalizeEmail(row.email) === canonical);
+      const existing = await db.selectFrom("user").select(["email", "emailVerified"]).execute();
+      const collision = existing.find((row) => canonicalizeEmail(row.email) === canonical);
 
       if (collision) {
+        // Email verification is mandatory now (see proxy.ts) — an
+        // unverified match almost always means someone abandoned signup
+        // and is trying again, not a stranger squatting their address.
+        // Pointing them at logging in (which routes straight to
+        // /verify-email for an unverified session) actually gets them
+        // unstuck, instead of a generic "use another email" that implies
+        // they need a different address entirely.
         return {
           error: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL",
-          errorDescription: "An account already exists for this email address.",
+          errorDescription: collision.emailVerified
+            ? "An account already exists for this email address."
+            : "An account already exists for this email address but hasn't been verified yet — log in to finish verifying it.",
         };
       }
     },

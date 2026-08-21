@@ -8,8 +8,10 @@ export function estimateReadMinutes(content: unknown): number {
   return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE));
 }
 
+// "en-GB" (not "en-US") specifically for the day-month-year *ordering* —
+// e.g. "14 Feb 2026", not "Feb 14, 2026".
 export function formatShortDate(date: Date): string {
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 function hashId(id: string): number {

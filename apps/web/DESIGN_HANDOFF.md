@@ -239,3 +239,9 @@ Fix: added the real `/notifications` mobile page (`app/(public)/notifications/pa
 ## 2026-08-21 - Codex - Hid Related Articles Scrollbar
 
 The article page's sticky "Related Articles" rail (`RelatedSidebar` in `article-reading-page.tsx`) is `overflow-y-auto`, which was showing the browser's native scrollbar (visible as a thick gray bar on the right edge). Added a `.no-scrollbar` utility to `globals.css` (`scrollbar-width: none` + `-ms-overflow-style: none` + `::-webkit-scrollbar { display: none }`) and applied it to that `<aside>` — the rail still scrolls, the scrollbar is just no longer drawn.
+
+## 2026-08-21 - Codex - One Logo Everywhere
+
+Removed the separate mobile logo animation — `AnimatedBookLogo` no longer takes an `isMobile` prop and always renders the single desktop logo/behavior (`bookween-logo.json`, single play + 4s pause between loops, `-mr-2 h-11 w-14` size). `Navbar`'s mobile writers-drawer toggle button now renders the exact same `<AnimatedBookLogo />` as the desktop brand link instead of the old `isMobile` variant.
+
+`public/bookween-logo-mobile.json` is no longer imported anywhere but was left in place (not deleted) in case it's still wanted later — flagging in case it should be removed from `public/` entirely.

@@ -54,10 +54,10 @@ function EyeIcon() {
   );
 }
 
-function HeartIcon() {
+function LikeIcon() {
   return (
-    <svg aria-hidden="true" className="h-2.5 w-[11px]" viewBox="0 0 11 10" fill="currentColor">
-      <path d="M 5.5 1 C 4.2 -0.2 2.2 -0.3 1 0.8 C -0.2 2 -0.2 4 0.8 5.2 L 5.5 10 L 10.2 5.2 C 11.2 4 11.2 2 10 0.8 C 8.8 -0.3 6.8 -0.2 5.5 1 Z" />
+    <svg aria-hidden="true" className="size-3" viewBox="0 0 20 20" fill="currentColor">
+      <path d="M1 8.25a1.25 1.25 0 112.5 0v7.5a1.25 1.25 0 11-2.5 0v-7.5zM11 3V1.7c0-.268.14-.526.395-.607A2 2 0 0114 3c0 .995-.182 1.948-.514 2.826-.204.54.166 1.174.744 1.174h2.52c1.243 0 2.261 1.01 2.146 2.247a23.864 23.864 0 01-1.341 5.974C17.153 16.323 16.072 17 14.9 17h-3.192a3 3 0 01-1.341-.317l-2.734-1.366A3 3 0 006.292 15H5V8h.963c.685 0 1.258-.483 1.612-1.068a4.011 4.011 0 012.166-1.73c.432-.143.853-.386 1.011-.814.16-.432.248-.9.248-1.388z" />
     </svg>
   );
 }
@@ -239,7 +239,7 @@ export function ArticleCard({
               value={formatCount(post.stats.views)}
               iconColor="text-text-muted"
             />
-            <Stat icon={<HeartIcon />} value={formatCount(post.stats.likes)} />
+            <Stat icon={<LikeIcon />} value={formatCount(post.stats.likes)} />
             <Stat icon={<CommentIcon />} value={formatCount(post.stats.comments)} />
             <span className="text-[11px] leading-4 text-text-muted">&middot;</span>
             <Stat icon={<CalendarIcon />} value={post.publishedAt} />

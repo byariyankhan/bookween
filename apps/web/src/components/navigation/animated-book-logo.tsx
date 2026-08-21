@@ -3,7 +3,6 @@
 import lottie from "lottie-web";
 import { useEffect, useRef } from "react";
 import animationData from "../../../public/bookween-logo.json";
-import mobileAnimationData from "../../../public/bookween-logo-mobile.json";
 
 const warmWhite = [0.929, 0.933, 0.914, 1];
 
@@ -27,7 +26,7 @@ function withWarmWhiteStrokes(value: unknown): unknown {
   return copy;
 }
 
-export function AnimatedBookLogo({ isMobile = false }: { isMobile?: boolean }) {
+export function AnimatedBookLogo() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,34 +36,28 @@ export function AnimatedBookLogo({ isMobile = false }: { isMobile?: boolean }) {
 
     let pauseTimer: ReturnType<typeof setTimeout> | undefined;
     const animation = lottie.loadAnimation({
-      animationData: withWarmWhiteStrokes(
-        isMobile ? mobileAnimationData : animationData,
-      ),
+      animationData: withWarmWhiteStrokes(animationData),
       autoplay: true,
       container: containerRef.current,
-      // Mobile loops immediately, no pause between plays — desktop keeps
-      // its 4s pause between loops.
-      loop: isMobile,
+      loop: false,
       renderer: "svg",
     });
 
-    if (!isMobile) {
-      animation.addEventListener("complete", () => {
-        pauseTimer = setTimeout(() => animation.goToAndPlay(0), 4000);
-      });
-    }
+    animation.addEventListener("complete", () => {
+      pauseTimer = setTimeout(() => animation.goToAndPlay(0), 4000);
+    });
 
     return () => {
       if (pauseTimer) clearTimeout(pauseTimer);
       animation.destroy();
     };
-  }, [isMobile]);
+  }, []);
 
   return (
     <span
       ref={containerRef}
       aria-hidden="true"
-      className={`inline-block shrink-0 overflow-hidden ${isMobile ? "relative -left-2 -mr-8 h-[52px] w-[92px]" : "-mr-2 h-11 w-14"}`}
+      className="-mr-2 inline-block h-11 w-14 shrink-0 overflow-hidden"
     />
   );
 }

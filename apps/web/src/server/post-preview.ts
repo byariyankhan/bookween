@@ -1,7 +1,9 @@
+import type { ExpressionBuilder } from "kysely";
 import type { PostPreview } from "@/lib/types";
 import { colorForId, estimateReadMinutes, formatShortDate } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { db } from "@/server/db/client";
+import type { Database } from "@/server/db/schema";
 
 // The set of `post`/`user`/`profile` columns every PostPreview mapping below
 // needs — kept in one place so the DB → PostPreview shape (used by the
@@ -40,12 +42,33 @@ type PostPreviewRow = {
   coverImageUrl: string | null;
   viewCount: number;
   likeCount: number;
+  // Kysely types a scalar subquery as nullable since it can't statically
+  // know `count(*)` without `GROUP BY` always returns exactly one row —
+  // it does, so this is never actually null at runtime.
+  commentCount: string | null;
   publishedAt: Date | null;
   authorId: string;
   authorName: string;
   authorImage: string | null;
   authorCode: string | null;
 };
+
+// A correlated scalar subquery rather than a join + GROUP BY — every query
+// below already joins `user`/`profile` (and, for bookmarks, `bookmark`) 1:1
+// against `post`, and a `comment` join would fan those rows out per
+// comment, forcing every other selected column into a GROUP BY. Matches the
+// same total (replies included) `getCommentsForPost`'s `totalCount` uses
+// for the article page itself, so a card's count is never inconsistent
+// with what you see after clicking into it. Postgres returns `count(*)` as
+// a bigint, hence the `string` type here — cast with `Number(...)` in
+// `toPostPreview`, same as the follower/following counts on `/id/[code]`.
+function commentCountExpr(eb: ExpressionBuilder<Database, "post">) {
+  return eb
+    .selectFrom("comment")
+    .select((inner) => inner.fn.countAll<string>().as("count"))
+    .whereRef("comment.postId", "=", "post.id")
+    .as("commentCount");
+}
 
 function toPostPreview(row: PostPreviewRow): PostPreview {
   return {
@@ -75,7 +98,7 @@ function toPostPreview(row: PostPreviewRow): PostPreview {
     // caller filters on `publishedAt is not null`) — the `!` just reflects
     // that where clause, not an assumption made here.
     publishedAt: formatShortDate(row.publishedAt!),
-    stats: { views: row.viewCount, likes: row.likeCount, comments: 0 },
+    stats: { views: row.viewCount, likes: row.likeCount, comments: Number(row.commentCount ?? 0) },
   };
 }
 
@@ -84,7 +107,7 @@ export async function getRecentPublishedPosts(limit = 24): Promise<PostPreview[]
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select(postPreviewSelect)
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.publishedAt", "is not", null)
     .orderBy("post.publishedAt", "desc")
     .limit(limit)
@@ -101,7 +124,7 @@ export async function getBookmarkedPosts(
     .innerJoin("post", "post.id", "bookmark.postId")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select([...postPreviewSelect, "bookmark.createdAt as bookmarkedAt"])
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb), "bookmark.createdAt as bookmarkedAt"])
     .where("bookmark.userId", "=", userId)
     .where("post.publishedAt", "is not", null)
     .orderBy("bookmark.createdAt", "desc")
@@ -125,7 +148,7 @@ export async function getSuggestedPosts(
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select(postPreviewSelect)
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.publishedAt", "is not", null)
     .where("post.id", "!=", excludePostId)
     .orderBy("post.publishedAt", "desc")
@@ -140,7 +163,7 @@ export async function getPublishedPostsByAuthor(authorId: string): Promise<PostP
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select(postPreviewSelect)
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.authorId", "=", authorId)
     .where("post.publishedAt", "is not", null)
     .orderBy("post.publishedAt", "desc")
