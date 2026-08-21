@@ -8,6 +8,12 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
+      # ssh-keyscan has already failed a run outright (exit code 1, no
+      # retry) on what was almost certainly a transient DNS/network hiccup
+      # between the runner and the VPS — the same class of flakiness the
+      # "Deploy over SSH" step below was already given retry logic for, just
+      # not caught here since this step ran fine every time before that.
+      # Retried the same way: up to 3 tries, 5s apart.
       - name: Configure SSH
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -16,7 +22,19 @@ jobs:
           mkdir -p ~/.ssh
           echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          max_attempts=3
+          attempt=1
+          until ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan_err; do
+            cat /tmp/keyscan_err >&2
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "ssh-keyscan failed after $max_attempts attempts"
+              exit 1
+            fi
+            echo "ssh-keyscan attempt $attempt failed, retrying in 5s..."
+            attempt=$((attempt + 1))
+            sleep 5
+          done
 
       # The VPS pulls its own copy of this repo (via a read-only deploy key
       # already installed there) rather than the runner pushing files over —
