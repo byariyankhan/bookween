@@ -1,0 +1,70 @@
+import type { Metadata } from "next";
+import { notFound, redirect } from "next/navigation";
+import { ArticleReadingPage } from "@/components/article/article-reading-page";
+import { Navbar } from "@/components/navigation/navbar";
+import { articleReadingData } from "@/lib/article-reading-data";
+import { db } from "@/server/db/client";
+
+export function generateStaticParams() {
+  return [{ id: articleReadingData.id }];
+}
+
+// `/p/{id}` is the fixture-era route; `ArticleCard` still links here (see
+// post-card.tsx) for both the one demo fixture article and real published
+// posts — real posts just get redirected on to their actual `/article/{slug}`
+// page instead of being rendered here. Keeps ArticleCard's existing link
+// untouched rather than threading a second URL scheme through it. `id` here
+// can be either a real post's uuid (what `PostPreview.id` holds for real
+// posts — see server/post-preview.ts) or, for any old link, its slug.
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function findRealSlug(id: string) {
+  // `post.id` is a `uuid` column — comparing it against a non-UUID string
+  // (e.g. a slug, or the fixture's "on-slow-reading") makes Postgres raise
+  // "invalid input syntax for type uuid" instead of just finding no match,
+  // so only try that branch when `id` actually looks like one.
+  const post = await db
+    .selectFrom("post")
+    .select("slug")
+    .where((eb) =>
+      UUID_PATTERN.test(id) ? eb.or([eb("id", "=", id), eb("slug", "=", id)]) : eb("slug", "=", id),
+    )
+    .where("publishedAt", "is not", null)
+    .executeTakeFirst();
+
+  return post?.slug ?? null;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/p/[id]">): Promise<Metadata> {
+  const { id } = await params;
+
+  if (id !== articleReadingData.id) {
+    return { title: "bookween" };
+  }
+
+  return {
+    title: articleReadingData.title,
+    description: articleReadingData.subtitle,
+  };
+}
+
+export default async function ArticleRoute({ params }: PageProps<"/p/[id]">) {
+  const { id } = await params;
+
+  if (id !== articleReadingData.id) {
+    const slug = await findRealSlug(id);
+    if (slug) {
+      redirect(`/article/${slug}`);
+    }
+    notFound();
+  }
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <Navbar />
+      <ArticleReadingPage />
+    </div>
+  );
+}

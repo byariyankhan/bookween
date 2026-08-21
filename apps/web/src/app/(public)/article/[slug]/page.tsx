@@ -1,0 +1,167 @@
+import { generateHTML } from "@tiptap/html";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BookmarkButton } from "@/components/article/bookmark-button";
+import { CommentSection } from "@/components/comments/comment-section";
+import { Navbar } from "@/components/navigation/navbar";
+import { colorForId } from "@/lib/feed-format";
+import { getInitials } from "@/lib/user-display";
+import { tiptapExtensions } from "@/lib/tiptap-content";
+import { auth } from "@/server/auth";
+import { getCommentsForPost } from "@/server/comments";
+import { db } from "@/server/db/client";
+
+async function getPublishedPost(slug: string) {
+  const post = await db
+    .selectFrom("post")
+    .innerJoin("user", "user.id", "post.authorId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .select([
+      "post.id",
+      "post.title",
+      "post.subtitle",
+      "post.content",
+      "post.categoryTags",
+      "post.coverImageUrl",
+      "post.publishedAt",
+      "user.id as authorId",
+      "user.name as authorName",
+      "profile.code as authorCode",
+    ])
+    .where("post.slug", "=", slug)
+    .where("post.publishedAt", "is not", null)
+    .executeTakeFirst();
+
+  return post ?? null;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/article/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const post = await getPublishedPost(slug);
+
+  if (!post) {
+    return { title: "Article not found" };
+  }
+
+  return {
+    title: `${post.title} | bookween`,
+    description: post.subtitle ?? undefined,
+  };
+}
+
+export default async function ArticleRoute({ params }: PageProps<"/article/[slug]">) {
+  const { slug } = await params;
+  const post = await getPublishedPost(slug);
+
+  if (!post) {
+    notFound();
+  }
+
+  const session = await auth.api.getSession({ headers: await headers() });
+  const isBookmarked = session
+    ? Boolean(
+        await db
+          .selectFrom("bookmark")
+          .select("postId")
+          .where("userId", "=", session.user.id)
+          .where("postId", "=", post.id)
+          .executeTakeFirst(),
+      )
+    : false;
+
+  const { comments } = await getCommentsForPost(post.id, session?.user.id ?? null);
+
+  const html = generateHTML(post.content as object, tiptapExtensions);
+  const publishedDate = post.publishedAt
+    ? new Date(post.publishedAt).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <Navbar />
+      <main className="mx-auto max-w-[720px] px-6 py-12">
+        {post.coverImageUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
+          <img
+            src={post.coverImageUrl}
+            alt=""
+            className="mb-8 aspect-[16/9] w-full rounded-card object-cover"
+          />
+        )}
+
+        <h1 className="text-[40px] font-bold leading-tight text-text">{post.title}</h1>
+        {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
+
+        <div className="mt-6 flex items-center justify-between gap-3">
+          {post.authorCode ? (
+            <Link
+              href={`/u/${post.authorCode}`}
+              aria-label={`${post.authorName}'s profile`}
+              className="flex items-center gap-3 rounded-control transition-opacity hover:opacity-80"
+            >
+              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/35 text-sm font-semibold text-text">
+                {getInitials(post.authorName)}
+              </span>
+              <div className="text-sm">
+                <p className="font-medium text-text">{post.authorName}</p>
+                {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
+              </div>
+            </Link>
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/35 text-sm font-semibold text-text">
+                {getInitials(post.authorName)}
+              </span>
+              <div className="text-sm">
+                <p className="font-medium text-text">{post.authorName}</p>
+                {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
+              </div>
+            </div>
+          )}
+          <BookmarkButton postId={post.id} initiallyBookmarked={isBookmarked} />
+        </div>
+
+        {post.categoryTags.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {post.categoryTags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-[14px] bg-accent/[0.12] px-3 py-1.5 text-xs font-medium text-accent"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div
+          className="prose-editor mt-8 text-base leading-[1.8] text-body"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+
+        <CommentSection
+          articleId={post.id}
+          initialComments={comments}
+          currentUser={
+            session
+              ? {
+                  id: session.user.id,
+                  name: session.user.name,
+                  initials: getInitials(session.user.name),
+                  color: colorForId(session.user.id),
+                }
+              : null
+          }
+        />
+      </main>
+    </div>
+  );
+}

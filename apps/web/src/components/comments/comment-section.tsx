@@ -1,0 +1,723 @@
+"use client";
+
+import Link from "next/link";
+import type { FormEvent, KeyboardEvent, ReactNode } from "react";
+import { useMemo, useState } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import {
+  articleComments,
+  currentCommentUser,
+  type CommentItem,
+  type CommentUser,
+} from "@/lib/fixtures/comments";
+
+type SortValue = "recent" | "liked" | "oldest";
+
+const SORT_OPTIONS: Array<{ value: SortValue; label: string }> = [
+  { value: "recent", label: "Most Recent" },
+  { value: "liked", label: "Most Liked" },
+  { value: "oldest", label: "Oldest First" },
+];
+
+function HeartIcon({ liked }: { liked: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      className={`h-2.5 w-[11px] ${liked ? "text-error" : "text-accent"}`}
+      viewBox="0 0 11 10"
+      fill="currentColor"
+    >
+      <path d="M 5.5 1 C 4.2 -0.2 2.2 -0.3 1 0.8 C -0.2 2 -0.2 4 0.8 5.2 L 5.5 10 L 10.2 5.2 C 11.2 4 11.2 2 10 0.8 C 8.8 -0.3 6.8 -0.2 5.5 1 Z" />
+    </svg>
+  );
+}
+
+function ChevronDownIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-1 w-2 text-text-muted"
+      viewBox="0 0 8 4"
+      fill="none"
+    >
+      <path
+        d="M 0 0 L 4 4 L 8 0"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={1.5}
+      />
+    </svg>
+  );
+}
+
+function CommentBubbleIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-10 text-text-muted"
+      viewBox="0 0 40 40"
+      fill="none"
+    >
+      <path
+        d="M11 10h18c2.2 0 4 1.8 4 4v10c0 2.2-1.8 4-4 4h-8l-7 5v-5h-3c-2.2 0-4-1.8-4-4V14c0-2.2 1.8-4 4-4Z"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+      />
+      <path d="M14 17h12M14 22h8" stroke="currentColor" strokeLinecap="round" strokeWidth={2} />
+    </svg>
+  );
+}
+
+function renderInlineMarkdown(text: string) {
+  const parts: ReactNode[] = [];
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = pattern.exec(text))) {
+    if (match.index > lastIndex) {
+      parts.push(text.slice(lastIndex, match.index));
+    }
+
+    const token = match[0];
+    const key = `${token}-${match.index}`;
+
+    if (token.startsWith("**")) {
+      parts.push(<strong key={key}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith("*")) {
+      parts.push(<em key={key}>{token.slice(1, -1)}</em>);
+    } else {
+      const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      const href = linkMatch?.[2] ?? "#";
+      const isSafeHref =
+        href.startsWith("https://") ||
+        href.startsWith("http://") ||
+        href.startsWith("mailto:");
+
+      parts.push(
+        <a
+          key={key}
+          href={isSafeHref ? href : "#"}
+          className="text-accent underline-offset-4 hover:underline"
+          target={isSafeHref ? "_blank" : undefined}
+          rel={isSafeHref ? "noreferrer" : undefined}
+        >
+          {linkMatch?.[1] ?? token}
+        </a>,
+      );
+    }
+
+    lastIndex = pattern.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    parts.push(text.slice(lastIndex));
+  }
+
+  return parts;
+}
+
+function MarkdownText({ text }: { text: string }) {
+  return (
+    <p className="whitespace-pre-wrap text-[13px] leading-5 text-body">
+      {renderInlineMarkdown(text)}
+    </p>
+  );
+}
+
+function CommentInput({
+  user,
+  placeholder = "Write a comment...",
+  size = "parent",
+  autoFocus = false,
+  onSubmit,
+  onCancel,
+}: {
+  user: CommentUser;
+  placeholder?: string;
+  size?: "parent" | "reply";
+  autoFocus?: boolean;
+  onSubmit: (body: string) => void;
+  onCancel?: () => void;
+}) {
+  const [body, setBody] = useState("");
+  const trimmedBody = body.trim();
+  const avatarSize = size === "reply" ? "xs" : "md";
+
+  function submit() {
+    if (!trimmedBody) {
+      return;
+    }
+
+    onSubmit(trimmedBody);
+    setBody("");
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    submit();
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      submit();
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className={`flex items-start gap-3 ${size === "reply" ? "mt-3" : ""}`}
+    >
+      <Avatar initials={user.initials} color={user.color} size={avatarSize} />
+      <div className="flex-1 rounded-lg border border-transparent bg-message-input px-3.5 py-3 transition-colors focus-within:border-accent">
+        <textarea
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          autoFocus={autoFocus}
+          rows={size === "reply" ? 2 : 3}
+          className="min-h-12 w-full resize-none bg-transparent text-sm leading-5 text-text placeholder:text-text-muted outline-none"
+        />
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-[11px] leading-4 text-text-faint">
+            Markdown supported
+          </span>
+          <div className="flex items-center gap-2">
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="rounded-control px-3 py-1.5 text-xs font-semibold text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Cancel
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={!trimmedBody}
+              className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-accent-contrast transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Post
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function updateCommentTree(
+  comments: CommentItem[],
+  updater: (comment: CommentItem) => CommentItem,
+): CommentItem[] {
+  return comments.map((comment) => {
+    const nextComment = updater(comment);
+
+    return {
+      ...nextComment,
+      replies: updateCommentTree(nextComment.replies, updater),
+    };
+  });
+}
+
+function deleteFromCommentTree(comments: CommentItem[], id: string): CommentItem[] {
+  return comments
+    .filter((comment) => comment.id !== id)
+    .map((comment) => ({
+      ...comment,
+      replies: deleteFromCommentTree(comment.replies, id),
+    }));
+}
+
+function countVisibleComments(comments: CommentItem[]): number {
+  return comments.reduce(
+    (total, comment) => total + 1 + countVisibleComments(comment.replies),
+    0,
+  );
+}
+
+function findComment(comments: CommentItem[], id: string): CommentItem | undefined {
+  for (const comment of comments) {
+    if (comment.id === id) return comment;
+    const found = findComment(comment.replies, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+function CommentMenu({
+  onEdit,
+  onDelete,
+}: {
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className="relative opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover/comment:opacity-100">
+      <button
+        type="button"
+        aria-label="Comment options"
+        className="rounded-control px-2 text-lg leading-none text-text-muted transition-colors hover:bg-surface hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+        onClick={() => setIsOpen((current) => !current)}
+      >
+        ...
+      </button>
+      {isOpen && (
+        <div className="absolute right-0 top-full z-20 mt-1 w-28 rounded-control border border-border bg-surface p-1 shadow-card">
+          <button
+            type="button"
+            onClick={() => {
+              setIsOpen(false);
+              onEdit();
+            }}
+            className="block w-full rounded-md px-3 py-2 text-left text-xs text-body transition-colors hover:bg-surface-hover"
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsOpen(false);
+              onDelete();
+            }}
+            className="block w-full rounded-md px-3 py-2 text-left text-xs text-error transition-colors hover:bg-surface-hover"
+          >
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CommentRow({
+  comment,
+  level = 0,
+  threadId,
+  editingCommentId,
+  editBody,
+  onEditBodyChange,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onDelete,
+  onReply,
+  onLike,
+}: {
+  comment: CommentItem;
+  level?: 0 | 1;
+  threadId: string;
+  editingCommentId: string | null;
+  editBody: string;
+  onEditBodyChange: (value: string) => void;
+  onStartEdit: (comment: CommentItem) => void;
+  onCancelEdit: () => void;
+  onSaveEdit: (id: string) => void;
+  onDelete: (id: string) => void;
+  onReply: (threadId: string) => void;
+  onLike: (id: string) => void;
+}) {
+  const isReply = level === 1;
+  const isEditing = editingCommentId === comment.id;
+
+  return (
+    <div className={`${isReply ? "ml-10 sm:ml-12" : ""}`}>
+      <div className="group/comment flex items-start gap-3">
+        <Avatar
+          initials={comment.user.initials}
+          color={comment.user.color}
+          size={isReply ? "xs" : "md"}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[13px] font-semibold leading-5 text-text">
+                  {comment.user.name}
+                </p>
+                <time className="text-[11px] leading-5 text-text-muted">
+                  {comment.timestamp}
+                </time>
+              </div>
+              {isEditing ? (
+                <div className="mt-2 rounded-lg border border-accent bg-message-input p-3">
+                  <textarea
+                    value={editBody}
+                    onChange={(event) => onEditBodyChange(event.target.value)}
+                    rows={3}
+                    className="w-full resize-none bg-transparent text-[13px] leading-5 text-text outline-none"
+                  />
+                  <div className="mt-2 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={onCancelEdit}
+                      className="rounded-control px-3 py-1.5 text-xs font-semibold text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onSaveEdit(comment.id)}
+                      disabled={!editBody.trim()}
+                      className="rounded-control bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast transition-colors hover:bg-accent-hover disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-1">
+                  <MarkdownText text={comment.body} />
+                </div>
+              )}
+            </div>
+            {comment.isOwn && !isEditing && (
+              <CommentMenu
+                onEdit={() => onStartEdit(comment)}
+                onDelete={() => onDelete(comment.id)}
+              />
+            )}
+          </div>
+
+          {!isEditing && (
+            <div className="mt-2 flex items-center gap-4">
+              <button
+                type="button"
+                aria-pressed={comment.isLiked}
+                className="inline-flex items-center gap-1 text-[11px] font-medium leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                onClick={() => onLike(comment.id)}
+              >
+                <HeartIcon liked={comment.isLiked} />
+                <span>{comment.likeCount}</span>
+              </button>
+              <button
+                type="button"
+                className="text-[11px] font-medium leading-4 text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+                onClick={() => onReply(threadId)}
+              >
+                Reply
+              </button>
+            </div>
+          )}
+
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function CommentSection({
+  articleId,
+  // Both default to the fixture data — Codex's demo `/p/on-slow-reading`
+  // page (article-reading-page.tsx) renders this with just `articleId`, and
+  // that keeps working unchanged. Real usage (src/app/(public)/article/[slug])
+  // passes real data explicitly.
+  initialComments = articleComments,
+  currentUser = currentCommentUser,
+}: {
+  articleId: string;
+  initialComments?: CommentItem[];
+  currentUser?: CommentUser | null;
+}) {
+  const [comments, setComments] = useState<CommentItem[]>(initialComments);
+  const [sort, setSort] = useState<SortValue>("recent");
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(3);
+  const [activeReplyThreadId, setActiveReplyThreadId] = useState<string | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editBody, setEditBody] = useState("");
+
+  const sortedComments = useMemo(() => {
+    const nextComments = [...comments];
+
+    if (sort === "liked") {
+      return nextComments.sort((a, b) => b.likeCount - a.likeCount);
+    }
+
+    if (sort === "oldest") {
+      return nextComments.sort(
+        (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+      );
+    }
+
+    return nextComments.sort(
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    );
+  }, [comments, sort]);
+
+  const visibleComments = sortedComments.slice(0, visibleLimit);
+  const currentSortLabel =
+    SORT_OPTIONS.find((option) => option.value === sort)?.label ?? "Most Recent";
+  // `comments` is always the full set fetched up front — visibleLimit only
+  // slices what's rendered, so a plain recursive count over the real state
+  // is the true total, unlike the fixture version's separate tracked delta.
+  const displayedCount = countVisibleComments(comments);
+
+  async function handlePostComment(body: string) {
+    const response = await fetch(`/api/articles/${articleId}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body }),
+    });
+    if (!response.ok) return;
+    const comment = (await response.json()) as CommentItem;
+    setComments((currentComments) => [comment, ...currentComments]);
+    setVisibleLimit((currentLimit) => Math.max(currentLimit, 3));
+  }
+
+  async function handlePostReply(threadId: string, body: string) {
+    const response = await fetch(`/api/articles/${articleId}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body, parentId: threadId }),
+    });
+    if (!response.ok) return;
+    const reply = (await response.json()) as CommentItem;
+    setComments((currentComments) =>
+      currentComments.map((comment) =>
+        comment.id === threadId
+          ? { ...comment, replies: [...comment.replies, reply] }
+          : comment,
+      ),
+    );
+    setActiveReplyThreadId(null);
+  }
+
+  async function handleLike(id: string) {
+    const target = findComment(comments, id);
+    if (!target) return;
+    const nextLiked = !target.isLiked;
+
+    setComments((currentComments) =>
+      updateCommentTree(currentComments, (comment) =>
+        comment.id === id
+          ? { ...comment, isLiked: nextLiked, likeCount: comment.likeCount + (nextLiked ? 1 : -1) }
+          : comment,
+      ),
+    );
+
+    const response = await fetch(`/api/comments/${id}/like`, {
+      method: nextLiked ? "POST" : "DELETE",
+    });
+
+    if (!response.ok) {
+      setComments((currentComments) =>
+        updateCommentTree(currentComments, (comment) =>
+          comment.id === id
+            ? { ...comment, isLiked: !nextLiked, likeCount: comment.likeCount + (nextLiked ? -1 : 1) }
+            : comment,
+        ),
+      );
+    }
+  }
+
+  function handleStartEdit(comment: CommentItem) {
+    setEditingCommentId(comment.id);
+    setEditBody(comment.body);
+  }
+
+  async function handleSaveEdit(id: string) {
+    const nextBody = editBody.trim();
+
+    if (!nextBody) {
+      return;
+    }
+
+    const response = await fetch(`/api/comments/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ body: nextBody }),
+    });
+    if (!response.ok) return;
+
+    setComments((currentComments) =>
+      updateCommentTree(currentComments, (comment) =>
+        comment.id === id ? { ...comment, body: nextBody } : comment,
+      ),
+    );
+    setEditingCommentId(null);
+    setEditBody("");
+  }
+
+  async function handleDelete(id: string) {
+    if (!window.confirm("Are you sure?")) {
+      return;
+    }
+
+    const response = await fetch(`/api/comments/${id}`, { method: "DELETE" });
+    if (!response.ok) return;
+
+    setComments((currentComments) => deleteFromCommentTree(currentComments, id));
+  }
+
+  return (
+    <section
+      id="comments"
+      aria-labelledby="comments-heading"
+      className="mx-auto mt-16 w-full max-w-[760px] border-t border-border pt-8"
+    >
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="comments-heading" className="text-xl font-bold text-text">
+          Comments ({displayedCount})
+        </h2>
+
+        <div className="relative">
+          <button
+            type="button"
+            aria-expanded={isSortOpen}
+            className="inline-flex items-center gap-2 rounded-md bg-surface px-3 py-2 text-xs font-medium text-text-muted transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={() => setIsSortOpen((current) => !current)}
+          >
+            <span>{currentSortLabel}</span>
+            <ChevronDownIcon />
+          </button>
+
+          {isSortOpen && (
+            <div className="absolute right-0 top-full z-20 mt-2 w-36 rounded-control border border-border bg-surface p-1 shadow-card">
+              {SORT_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    setSort(option.value);
+                    setIsSortOpen(false);
+                  }}
+                  className={`block w-full rounded-md px-3 py-2 text-left text-xs transition-colors hover:bg-surface-hover ${
+                    sort === option.value ? "text-accent" : "text-text-muted"
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-8 h-px bg-border" />
+
+      <div className="py-6">
+        {currentUser ? (
+          <CommentInput user={currentUser} onSubmit={handlePostComment} />
+        ) : (
+          <p className="text-[13px] text-text-muted">
+            <Link href="/login" className="text-accent hover:underline">
+              Log in
+            </Link>{" "}
+            to leave a comment.
+          </p>
+        )}
+      </div>
+
+      <div className="h-px bg-border" />
+
+      {visibleComments.length > 0 ? (
+        <div>
+          {visibleComments.map((comment) => (
+            <article key={comment.id} className="border-b border-[#192330] py-6">
+              <CommentRow
+                comment={comment}
+                threadId={comment.id}
+                editingCommentId={editingCommentId}
+                editBody={editBody}
+                onEditBodyChange={setEditBody}
+                onStartEdit={handleStartEdit}
+                onCancelEdit={() => {
+                  setEditingCommentId(null);
+                  setEditBody("");
+                }}
+                onSaveEdit={handleSaveEdit}
+                onDelete={handleDelete}
+                onReply={(threadId) =>
+                  setActiveReplyThreadId((currentId) =>
+                    currentId === threadId ? null : threadId,
+                  )
+                }
+                onLike={handleLike}
+              />
+
+              {comment.replies.length > 0 && (
+                <div className="mt-6 space-y-6">
+                  {comment.replies.map((reply) => (
+                    <CommentRow
+                      key={reply.id}
+                      comment={reply}
+                      level={1}
+                      threadId={comment.id}
+                      editingCommentId={editingCommentId}
+                      editBody={editBody}
+                      onEditBodyChange={setEditBody}
+                      onStartEdit={handleStartEdit}
+                      onCancelEdit={() => {
+                        setEditingCommentId(null);
+                        setEditBody("");
+                      }}
+                      onSaveEdit={handleSaveEdit}
+                      onDelete={handleDelete}
+                      onReply={(threadId) =>
+                        setActiveReplyThreadId((currentId) =>
+                          currentId === threadId ? null : threadId,
+                        )
+                      }
+                      onLike={handleLike}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {activeReplyThreadId === comment.id && (
+                <div className="mt-4 ml-10 sm:ml-12">
+                  {currentUser ? (
+                    <CommentInput
+                      user={currentUser}
+                      size="reply"
+                      placeholder="Write a reply..."
+                      autoFocus
+                      onCancel={() => setActiveReplyThreadId(null)}
+                      onSubmit={(body) => handlePostReply(comment.id, body)}
+                    />
+                  ) : (
+                    <p className="text-[13px] text-text-muted">
+                      <Link href="/login" className="text-accent hover:underline">
+                        Log in
+                      </Link>{" "}
+                      to reply.
+                    </p>
+                  )}
+                </div>
+              )}
+            </article>
+          ))}
+
+          {visibleLimit < sortedComments.length && (
+            <div className="pt-6 text-center">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((currentLimit) => currentLimit + 3)}
+                className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Load more comments
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex min-h-60 flex-col items-center justify-center border-b border-[#192330] px-4 py-12 text-center">
+          <CommentBubbleIcon />
+          <p className="mt-4 text-base font-medium text-text">No comments yet</p>
+          <p className="mt-1 text-[13px] text-text-muted">
+            Be the first to share your thoughts
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

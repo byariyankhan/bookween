@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/server/auth";
+import { db } from "@/server/db/client";
+import { emptyTiptapDoc } from "@/lib/tiptap-content";
+
+const MAX_TAGS = 5;
+
+function asStringArray(value: unknown, max: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is string => typeof item === "string" && item.trim() !== "")
+    .slice(0, max)
+    .map((item) => item.trim());
+}
+
+export async function PUT(request: Request, { params }: RouteContext<"/api/articles/[id]/draft">) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  const { id } = await params;
+  const existing = await db
+    .selectFrom("post")
+    .select(["authorId"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+  if (existing && existing.authorId !== session.user.id) {
+    return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+  }
+
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+
+  const { title, subtitle, content, categoryTags, keywords, coverImageUrl } = body as Record<
+    string,
+    unknown
+  >;
+
+  const values = {
+    title: typeof title === "string" ? title.slice(0, 300) : "",
+    subtitle: typeof subtitle === "string" && subtitle.trim() !== "" ? subtitle.slice(0, 500) : null,
+    content: content ?? emptyTiptapDoc(),
+    categoryTags: asStringArray(categoryTags, MAX_TAGS),
+    keywords: asStringArray(keywords, MAX_TAGS),
+    coverImageUrl: typeof coverImageUrl === "string" ? coverImageUrl : null,
+  };
+
+  // Atomic upsert, not a select-then-branch — the editor can fire overlapping
+  // saves (a debounced autosave still in flight when Ctrl+S or Publish
+  // triggers another one), and a manual "insert if the earlier SELECT found
+  // nothing" race would occasionally hit `duplicate key value violates
+  // unique constraint "post_pkey"` when two such requests both saw no row
+  // yet. `ON CONFLICT DO UPDATE` makes Postgres itself the single source of
+  // truth for "does this row exist", closing the race regardless of timing.
+  // /write/[id] hands the editor a fresh, never-persisted id (see
+  // src/app/(public)/write/page.tsx) — the first autosave is what actually
+  // creates the row, rather than a separate create-draft endpoint.
+  await db
+    .insertInto("post")
+    .values({
+      id,
+      authorId: session.user.id,
+      slug: `draft-${id}`,
+      excerpt: null,
+      publishedAt: null,
+      ...values,
+    })
+    .onConflict((oc) =>
+      oc.column("id").doUpdateSet({ ...values, updatedAt: new Date() }),
+    )
+    .execute();
+
+  return NextResponse.json({ savedAt: new Date().toISOString() });
+}

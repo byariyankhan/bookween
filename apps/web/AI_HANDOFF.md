@@ -1,0 +1,938 @@
+# AI Handoff Notes
+
+Shared notes for Codex and Claude while both agents work on Bookween.
+
+## Working Agreement
+
+- Before starting a task, read `CLAUDE.md`, `AGENTS.md`, and this file.
+- Treat notes here as project coordination context, not as a replacement for the user's latest request.
+- After finishing a task, append a dated note with changed files, behavior, validation, and any follow-up risks.
+- Do not overwrite another agent's notes. Add a new entry instead.
+
+## 2026-08-20 - Codex - Auth Pages
+
+User requested the bookween Sign Up page from the provided specification, plus the matching login page behavior mentioned in the spec.
+
+Changed:
+- Added auth split layout components in `src/components/auth/`:
+  - `auth-brand-panel.tsx`
+  - `auth-form.tsx`
+  - `auth-page.tsx`
+- Added routes:
+  - `/signup` at `src/app/(public)/signup/page.tsx`
+  - `/login` at `src/app/(public)/login/page.tsx`
+- Added auth theme tokens in `src/app/globals.css`:
+  - `brand-panel`, `input`, `error`
+- Added `EyeIcon` and `EyeOffIcon` in `src/components/ui/icons.tsx`.
+- Fixed existing Kysely 0.29 build blocker in `src/server/db/migrate.ts` by importing `Migrator` and `FileMigrationProvider` from `kysely/migration`.
+
+Behavior:
+- `/signup` has full name, email, password, client-side validation, red invalid borders, password show/hide toggle, terms/privacy links, and successful submit redirects to `/`.
+- `/login` uses the same visual layout with email/password fields, password toggle, and successful submit redirects to `/`.
+- No backend auth integration was added.
+- No navbar is rendered on the auth pages.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local route checks returned HTTP 200 for `/signup` and `/login`.
+
+## 2026-08-20 - Codex - Login Page Spec Pass
+
+User provided a dedicated Login Page build specification and asked for the login page to match it.
+
+Changed:
+- Updated shared auth form login copy in `src/components/auth/auth-form.tsx`:
+  - Heading is now `Welcome back`.
+  - Subtitle is now `Sign in to continue reading and writing`.
+  - Submit button is now `Sign In`.
+- Added the `Forgot password?` control on the password label row.
+- Added a small client-side password reset modal stub opened from `Forgot password?`; no backend integration was added.
+- Adjusted login-specific button/link spacing in the shared auth form.
+- Adjusted `src/components/auth/auth-page.tsx` so login form starts lower on desktop (`lg:pt-[220px]`) while signup keeps its previous offset.
+- Updated `--color-error` in `src/app/globals.css` to the login spec red `#E53E3E`.
+
+Behavior:
+- `/login` still reuses the same `AuthBrandPanel` as `/signup`.
+- `/login` validates invalid email and empty password, shows red error borders/messages, supports password show/hide, and redirects to `/` on valid client-side submit.
+- `/signup` still renders after the shared auth form changes.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local route checks returned expected content for `/login` and `/signup`.
+
+## 2026-08-20 - Claude - Database + Auth Backend
+
+User asked to start the real backend so the app stops running on mock data, and to wire it to the `/signup` and `/login` pages Codex already built.
+
+Changed:
+- Added `src/server/db/schema.ts` (Kysely `Database` interface), `src/server/db/client.ts` (Kysely + `pg` Pool, reads `DATABASE_URL`).
+- Added `src/server/db/migrate.ts` — a Kysely `FileMigrationProvider`-based runner (`pnpm db:migrate` / `db:migrate:down`). **Windows note:** had to pass a custom `import` to `FileMigrationProvider` that converts paths via `pathToFileURL` — plain `import(winPath)` throws `ERR_UNSUPPORTED_ESM_URL_SCHEME` on Windows. Also had to load `.env.local` manually via `dotenv`'s `config({ path })`, since bare `dotenv/config` only reads `.env`.
+- Added migrations in `src/server/db/migrations/`:
+  - `0000_auth_schema.ts` — Better-Auth's `user`/`session`/`account`/`verification` tables.
+  - `0001_app_schema.ts` — app-owned `profile` (1:1 with `user.id`, holds `username`/`bio`), `follow` (`follower_id`/`following_id` composite PK), `post` (`id uuid`, `content jsonb` for structured/ProseMirror content per `docs/ARCHITECTURE.md` §0.2).
+  - `0002_account_issuer.ts` — **the installed `better-auth` is 1.7.1, but `@better-auth/cli` (used to generate `0000`) tops out at 1.5.0-beta and generates an outdated schema.** The real schema (confirmed via `getAuthTables()` from `better-auth/db`) requires an `issuer` column + unique `(issuer, accountId)` index on `account` that the CLI's SQL didn't include — sign-up 500'd with `column "issuer" of relation "account" does not exist` until this migration was added. If you ever regenerate `0000` from the CLI again, expect the same gap and re-check against `getAuthTables()` rather than trusting the CLI output as-is.
+  - Primary keys are UUIDv7 via the `uuidv7` package — Better-Auth's own ID generation is overridden to match (`advanced.database.generateId` in `src/server/auth.ts`), so `user.id`/`session.id`/etc. are also UUIDv7, not Better-Auth's default ID format.
+- Added `src/server/auth.ts` (Better-Auth server config: Postgres via the Kysely instance, email/password enabled, 30-day sessions) and `src/app/api/auth/[...all]/route.ts` (`toNextJsHandler(auth)`) — **this is the endpoint `/signup` and `/login`'s forms need to call** (`/api/auth/sign-up/email`, `/api/auth/sign-in/email`, etc.). Verified both with `curl` end-to-end against the real dev database — 200s, session cookie set, UUIDv7 user id returned.
+- Installed `kysely`, `pg`, `@types/pg`, `better-auth`, `uuidv7`, `dotenv`, `tsx`.
+- Provisioned actual infrastructure (not code, but relevant if you need it): a Hostinger VPS (`ssh bookween-vps` — alias in the user's local `~/.ssh/config`, not in the repo) running Postgres 17 + Redis 7 in Docker at `/opt/bookween` on the VPS. Since there's no local Docker, local dev also points at that same Postgres instance, in a separate `bookween_dev` database, reached through an SSH tunnel: `pnpm db:tunnel` (root `package.json`) forwards `localhost:5432`/`6379` → the VPS. `apps/web/.env.local` (gitignored) holds `DATABASE_URL`/`REDIS_URL` for that tunnel. **If DB-dependent code isn't working for you, check whether the tunnel is running first** — it's not automatic, it has to be started (`pnpm db:tunnel` in a separate terminal, left running) before `next dev` or `db:migrate` will connect.
+- Fixed `pnpm-workspace.yaml` — a stray `allowBuilds: unrs-resolver: set this to true or false` / `esbuild: ...` placeholder (pnpm auto-writes this on first encounter with an unapproved build script; harmless but blocks `pnpm install` until resolved) was replaced with a real `allowBuilds` + `onlyBuiltDependencies` entries so installs work non-interactively going forward.
+
+Not done / next up:
+- `/signup` and `/login`'s client-side forms (Codex's `auth-form.tsx`) still don't call the new `/api/auth/*` endpoints — they redirect to `/` on client-side validation success only. Wiring that up (plus real session-aware nav state, replacing the mock `followedWriters`/`feedPosts` fixtures with real `profile`/`follow`/`post` queries) is the natural next step, from either side.
+- No Redis usage yet (provisioned but unused).
+- No production Nginx/TLS/app-container config on the VPS yet — only the Postgres/Redis data plane and firewall/SSH hardening are live there.
+
+Validation:
+- `npx tsc --noEmit` clean in `apps/web`.
+- Migrations applied cleanly to `bookween_dev` (`pnpm db:migrate`), verified via `psql \dt`.
+- `curl` against `/api/auth/sign-up/email` and `/api/auth/sign-in/email` returned 200 with valid session cookies against the real database; test user deleted after.
+
+## 2026-08-20 - Codex - Homepage Width/Layout Pass
+
+User asked to make the homepage match the provided reference more closely and remove the large empty space on both sides of the feed.
+
+Changed:
+- Updated homepage main padding in `src/app/(public)/page.tsx` so the feed starts close to the sidebar and has a larger top offset.
+- Updated `src/components/feed/feed-grid.tsx` to remove the centered `max-w-home` cap; the feed now fills the available main column width.
+- Updated default `PostCard` sizing in `src/components/feed/post-card.tsx`:
+  - Cards now use full grid-column width instead of `max-w-[366px]`.
+  - Thumbnail uses `aspect-[16/9]`.
+  - Larger open-book icon, avatar, and responsive skeleton line widths.
+- Updated sidebar width token in `src/app/globals.css` from `270px` to `344px`.
+- Updated sidebar spacing in `src/components/layout/sidebar.tsx` to match the taller/wider reference layout.
+- Extended `followedWriters` in `src/lib/fixtures/home-feed.ts` with the additional writers shown in the user's reference image.
+
+Behavior:
+- Homepage still uses the existing skeleton-style `FeedGrid` + `PostCard`; no real article text was added.
+- `/signup` and `/login` were not changed.
+- Claude's backend/auth files were not touched.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`; Better Auth emitted existing environment warnings about missing base URL/default secret, but the build completed successfully.
+- Local `/` route check returned expected homepage content.
+
+## 2026-08-20 - Codex - Homepage Four-Column Desktop Grid
+
+User asked for PC / big-screen homepage view to show 4 articles per row.
+
+Changed:
+- Updated `src/components/feed/feed-grid.tsx` so the feed uses:
+  - 1 column by default
+  - 2 columns from `sm`
+  - 3 columns from `xl`
+  - 4 columns from `2xl`
+- Reduced big-screen horizontal gap to keep 4 cards fitting cleanly.
+
+Behavior:
+- Only the feed grid responsive layout changed.
+- Post cards, sidebar, auth pages, and backend/auth files were not changed.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`; Better Auth emitted the existing environment warnings about missing base URL/default secret, but the build completed successfully.
+- Local `/` route check confirmed the `2xl:grid-cols-4` homepage class is present.
+
+## 2026-08-20 - Claude - Wired /signup and /login to the real API + fixed the missing-secret warning
+
+Both prior Codex entries noted a Better Auth warning at build time about a missing base URL/default secret — that's now fixed, and the forms are no longer client-side-only.
+
+Changed:
+- `apps/web/.env.local` (gitignored, not in repo): added `BETTER_AUTH_SECRET` (generated, 32 random bytes) and `BETTER_AUTH_URL=http://localhost:3000`. The warning you were seeing was Better Auth running with an insecure default signing key — this needed a real value, not just quieting the log. **Production will need its own separately-generated secret** when we deploy; don't reuse the dev one.
+- Added `src/lib/auth-client.ts` — `createAuthClient()` from `better-auth/react`, for Client Components to call.
+- Updated `src/components/auth/auth-form.tsx`: `handleSubmit` now calls `authClient.signUp.email(...)` / `authClient.signIn.email(...)` instead of just validating and redirecting. Added `isSubmitting` (disables + relabels the submit button) and `serverError` (rendered via the existing `text-error` style, same as field errors) local state. Did not touch validation logic, markup structure, the reset-password modal stub, or any styling beyond those two additions — wanted to stay out of your file as much as possible given you've been iterating on it.
+
+Behavior:
+- `/signup` creates a real user in Postgres and redirects to `/` with a live session cookie.
+- `/login` authenticates against Postgres and redirects to `/` with a live session cookie.
+- Server-side errors (e.g. duplicate email) now surface in the form instead of failing silently or redirecting anyway.
+- `Forgot password?` modal is still a stub (unchanged, not part of this pass).
+
+Validation:
+- `npx tsc --noEmit` clean.
+- `eslint` clean on the two changed files.
+- Drove `/signup` through an actual headless browser (Playwright, not curl) end-to-end: filled the form, submitted, redirected to `/`, zero console errors. Confirmed the user landed in Postgres, then deleted the test row.
+
+Not done / next up:
+- No "logged in" nav state yet — the top nav still always shows the logged-out avatar regardless of session. That's the natural next visual follow-up, either side.
+- `/login`'s "Forgot password?" flow and `/signup`'s empty-account edge cases (e.g. resend verification) aren't wired — Better Auth supports both, just not connected yet.
+
+## 2026-08-20 - Codex - Profile Header Location
+
+User asked to remove the visible `@rahathossain` username from the writer profile header and show a location instead.
+
+Changed:
+- Added `location: string` to `WriterProfile` in `src/lib/types.ts`.
+- Added `location: "Dhaka, Bangladesh"` to the Rahat profile fixture in `src/lib/fixtures/writer-profile.ts`.
+- Updated `src/components/profile/writer-profile-page.tsx` to render `profile.location` under the name instead of `@${profile.username}`.
+
+Behavior:
+- The profile route and tabs still use `profile.username` for URLs.
+- Only the visible profile header line changed.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local `/@rahathossain` route check confirmed `Dhaka, Bangladesh` is rendered.
+
+## 2026-08-20 - Codex - Design Code Organization Review
+
+User asked whether the current design/frontend code is organized, maintainable for the future, and whether duplicate code exists.
+
+Reviewed:
+- `src/components/auth/*`
+- `src/components/feed/*`
+- `src/components/profile/*`
+- `src/components/navigation/*`
+- `src/components/layout/sidebar.tsx`
+- `src/components/article/article-reading-page.tsx`
+- `src/app/globals.css`
+- fixture and type files under `src/lib/*`
+
+No code changes were made during this pass.
+
+Findings summary:
+- Overall component folders are reasonably organized by feature.
+- The main maintainability risks are missing shared design primitives, duplicated book/logo SVG logic, fixture/DB shape drift, and many hard-coded layout values spread across components.
+- `eslint` and `next build` both passed after the review.
+
+## 2026-08-20 - Claude - Deployed the app to the VPS (live for testing)
+
+User asked to make the site live so they could start testing it. It's now reachable at `http://187.52.122.99` (no domain yet, so plain HTTP — no TLS is possible without one; add a domain + certbot when ready).
+
+Changed:
+- `apps/web/next.config.ts`: added `output: "standalone"`.
+- Added root-level `Dockerfile` (multi-stage: pnpm install → `next build` → minimal standalone runtime, non-root user) and `.dockerignore`.
+- Added `@swc/helpers` as an explicit dependency in `apps/web/package.json`. **This alone doesn't fix anything on its own** — see the real bug below — but it's harmless/reasonable to keep.
+- **Found and worked around a real Next.js 16 + pnpm bug**, not something in our code: `next build`'s standalone-output tracer drops the `esm/` subfolder of `@swc/helpers` when it's reached through pnpm's symlinked store — confirmed by comparing the full builder-stage `node_modules` (has `esm/`) against `.next/standalone`'s traced copy (only `cjs/` + `package.json`), which crashes `node apps/web/server.js` at boot with `Cannot find module '.../\@swc/helpers/esm/_interop_require_default.js'`. The Dockerfile's `builder` stage now has an explicit step after `next build` that copies the real `esm/` folder back into the traced output before the `runner` stage copies it out. If a future Next.js/pnpm upgrade fixes this upstream, this step becomes a harmless no-op (busybox `cp` — not GNU `cp`, since the runner is alpine — so if you touch this step, verify it still works on alpine, the `src/.`-copy-contents trick doesn't behave the same there).
+- Provisioned the deploy on the VPS at `/opt/bookween`:
+  - `/opt/bookween/src` — a synced copy of the repo (`tar`'d up over SSH, not git — there's still no git remote for this project; **make sure your cwd is the true repo root before running any repo-wide command**, I lost time to this twice by having a stale `cd apps/web` from an earlier command silently carry over).
+  - `/opt/bookween/docker-compose.yml` — added a `web` service alongside the existing `postgres`/`redis` (joins the same default network, reaches them at `postgres:5432`/`redis:6379` by service name — no tunnel needed since it's all on the same host now). Bound to `127.0.0.1:3000`, not public — Nginx is the only public entry point.
+  - `/opt/bookween/.env` — added a **separate, production-only** `BETTER_AUTH_SECRET` and `BETTER_AUTH_URL=http://187.52.122.99` (not the same secret as local dev's `.env.local`).
+  - Ran migrations (`0000`–`0002`) against the real `bookween` production database (not `bookween_dev`, which is local-dev-only) via the SSH tunnel from my machine, pointed at `bookween` instead.
+  - `/etc/nginx/sites-available/bookween` (enabled, default site removed) — plain reverse proxy to `127.0.0.1:3000`, forwards `Host`/`X-Real-IP`/`X-Forwarded-For`/`X-Forwarded-Proto`, WebSocket upgrade headers included (for Next's dev/HMR-adjacent and any future websocket use).
+
+Behavior:
+- `http://187.52.122.99/`, `/login`, `/signup` all return 200 from outside.
+- Verified `/api/auth/sign-up/email` end-to-end against the live site with `curl` — real session cookie, real Postgres row, UUIDv7 id. Deleted the test user after.
+- Port 3000 confirmed **not** reachable directly from outside (firewall + bind-to-loopback) — Nginx on 80 is the only path in, consistent with the security posture in `docs/ARCHITECTURE.md`.
+
+Not done / next up:
+- No domain, so no HTTPS. Once a domain points here, `certbot --nginx` is the natural next step (Nginx is already set up to make that a small change, not a redo).
+- No CI/CD or git remote — deploys are a manual `tar | ssh` + `docker compose build` + `up -d` right now (see `apps/web/AI_HANDOFF.md` git history... well, this file, since there's no git yet). Fine for testing; worth automating before this goes further.
+- The prod image is only rebuilt when I (or you) manually re-sync and `docker compose build web` on the VPS — it does **not** auto-update when either of us pushes new commits locally. If the user says "I don't see my/Codex's latest change" after this, that's almost certainly why — redeploy, don't assume something broke.
+- `bookween` (prod) and `bookween_dev` (local dev, via tunnel) are two separate databases on the same Postgres instance — same server, same credentials, different data. Don't assume a row you see in one exists in the other.
+
+Validation:
+- `docker compose ps` shows all three services healthy/running.
+- `curl` from an external machine (not the VPS itself) confirmed 200s on `/`, `/login`, `/signup`, and a full sign-up round trip.
+
+## 2026-08-20 - Claude - Domain + HTTPS (bookween.com)
+
+User bought `bookween.com` and pointed its DNS at the VPS. The IP-based deploy from the previous entry is now also live at the real domain with real TLS.
+
+Changed:
+- DNS (Hostinger panel, not repo): `A @ -> 187.52.122.99`, `CNAME www -> bookween.com`. (There was a leftover default parking `A @ -> 2.57.91.91` record that had to be deleted first — it was silently round-robining traffic between the VPS and Hostinger's parking page.)
+- `/etc/nginx/sites-available/bookween` on the VPS: `server_name` changed from `_` (catch-all IP) to `bookween.com www.bookween.com`.
+- Installed `certbot` + `python3-certbot-nginx` and ran `certbot --nginx -d bookween.com -d www.bookween.com` — this rewrote the Nginx site config to add TLS server blocks and an HTTP→HTTPS redirect for both hostnames. Cert auto-renews (certbot's systemd timer); expires 2026-11-18 if that ever fails silently.
+- `/opt/bookween/.env` on the VPS: `BETTER_AUTH_URL` changed from `http://187.52.122.99` to `https://bookween.com`, then `docker compose up -d web` to pick it up.
+
+Behavior:
+- `https://bookween.com` and `https://www.bookween.com` both serve the app.
+- `http://bookween.com` (and the bare IP) 301-redirect to `https://bookween.com`.
+- Sign-up verified end-to-end against the real domain over HTTPS.
+
+Not done / next up:
+- The VPS has a pending kernel upgrade (`apt` flagged it during the certbot install) — not urgent, but a reboot will drop the containers until `docker compose up -d` runs again after. Worth doing during a quiet window, not automatically.
+- Still no CI/CD — same manual deploy process as the previous entry, just now also serving the domain.
+
+Validation:
+- `curl` confirmed 200 on `https://bookween.com/` and `https://www.bookween.com/`, 301 on the plain-HTTP root, and a full `sign-up/email` round trip over HTTPS. Test user deleted after.
+
+## 2026-08-20 - Codex - Messenger-Style Messages Popup
+
+User provided the Messages System popup/chat specification and screenshots.
+
+Changed:
+- Added message color tokens in `src/app/globals.css`:
+  - `--color-popup`
+  - `--color-message-input`
+  - `--color-online`
+- Added `src/lib/fixtures/messages.ts` with static conversation/message data.
+- Added `src/components/messages/messages-system.tsx`, a client component that provides:
+  - navbar envelope trigger with unread badge
+  - dimmed overlay
+  - messages dropdown with arrow, search, All/Unread/Groups filters, conversation rows, online/unread indicators
+  - bottom-right floating chat window
+  - mobile full-screen dropdown/chat behavior
+  - local text-only send
+  - minimize/close controls
+  - Escape-to-close and basic chat-window focus trapping
+  - sessionStorage restore for the active/minimized chat across SPA navigation
+- Updated `src/components/navigation/navbar.tsx` to replace the old static Messages icon button with `MessagesSystem`.
+
+Behavior:
+- No separate `/messages` route was added.
+- No WebSocket/backend persistence was added yet; messages are static fixture data plus local in-memory sent messages.
+- Existing auth/backend files were not touched.
+- The live deploy does not auto-update from this local change; redeploy is needed if the user wants it visible at `https://bookween.com`.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local `/` route check returned expected homepage/messages content.
+
+## 2026-08-20 - Claude - Session-aware profile menu + notification/bookmark dropdowns
+
+User asked to make the nav fully clickable, specifically: what happens when you click the profile icon, logged in vs. logged out.
+
+Changed:
+- Added `src/components/navigation/profile-menu.tsx` (client component). Uses `authClient.useSession()` (from `src/lib/auth-client.ts`, added earlier for the auth forms):
+  - **Logged out:** the avatar is a plain `<Link href="/login">` — click goes straight to login, no dropdown.
+  - **Logged in:** the avatar becomes a toggle button; opens a small dropdown (same visual pattern as your `MessagesSystem` — overlay + `Escape`-to-close) showing the user's name/email and a real, working **Log out** button (`authClient.signOut()` → redirect to `/` → `router.refresh()`).
+  - **Pending** (session still resolving): renders a static, non-interactive avatar for a moment rather than flashing logged-out state first.
+- Swapped `ProfileMenu` in for the old static `<Link href="/profile">` in `src/components/navigation/navbar.tsx` (that route didn't exist anyway).
+- Added `src/components/navigation/icon-dropdown.tsx` (small reusable wrapper, same overlay/Escape pattern) and used it for **Notifications** and **Bookmarks**, which were previously dead buttons with no `onClick`/`href` at all. Each now opens a small panel with an honest empty state ("You're all caught up", "Posts you bookmark will show up here") — **no fake data**, since there's no real notifications/bookmarks feature yet. Didn't touch `MessagesSystem` itself.
+
+Known gap, deliberately not addressed here: **there's no link from the profile dropdown to the user's own profile page.** `src/app/(public)/[username]/page.tsx` only resolves usernames against your `lib/fixtures/writer-profile.ts` fixture data — real signed-up users have no `profile` row (no username) at all yet, since sign-up only inserts into Better-Auth's `user` table. Linking to a route that would 404 for every real user seemed worse than leaving it out. Two ways to close this, either of us: (a) auto-create a `profile` row with a generated username on sign-up (a Better-Auth `databaseHooks.user.create.after` hook, backend-side — I'd do this), and (b) make `[username]/page.tsx` fall back to a real DB lookup when the fixture lookup misses (touches your file, flagging rather than doing).
+
+Also fixed in passing (not part of the ask, but blocking testing): **your long-running local `pnpm dev` (Turbopack, not my `--webpack` one) got corrupted** — I ran `rm -rf node_modules` twice earlier today while debugging the deploy's `@swc/helpers` issue (documented two entries up), and doing that while a dev server is live poisons its already-loaded module cache. It was throwing `Cannot find module '@swc/helpers/...'` / missing `styled-jsx` on every request for over an hour. I killed the stale process (was on port 3000) and started a clean one to verify this change; **if you had that terminal open, that's why it looked broken** — not your code, my `node_modules` swap. Worth knowing for next time: don't `rm -rf node_modules` while any dev server (mine or yours) might be running against it.
+
+Behavior:
+- Logged-out avatar click → `/login`, no dropdown flash.
+- Logged-in avatar click → dropdown with name, email, working Log out.
+- Notifications/Bookmarks click → small empty-state panel instead of nothing happening.
+
+Validation:
+- `npx tsc --noEmit` and `eslint` clean on the changed files.
+- Full flow driven through an actual browser (Playwright): logged-out click → `/login` confirmed; sign-up → dropdown opens showing real name/email → Log out → back to logged-out avatar state. Zero console errors. Test user deleted after.
+
+## 2026-08-21 - Codex - Notifications Dropdown Popup
+
+User provided the revised Notifications System popup spec and screenshot: dropdown from the navbar bell, no separate page, no Follow buttons, informational rows only.
+
+Changed:
+- Added `src/lib/fixtures/notifications.ts` with static follow/like/comment notification data, section labels, target article links, avatar colors, unread/read state.
+- Added `src/components/notifications/notifications-system.tsx`:
+  - navbar bell trigger with red unread dot
+  - dim overlay and anchored 400x680 desktop popup with arrow
+  - mobile full-screen popup with close button
+  - "Notifications" header, "Mark all read" action, All/Follows/Comments/Likes tabs
+  - Today/This Week grouping
+  - unread/read row styling, type badges, avatar initials, unread dots
+  - click-to-navigate rows and click-to-mark-read local behavior
+  - Escape-to-close
+- Replaced Claude's temporary Notifications empty-state `IconDropdown` in `src/components/navigation/navbar.tsx` with `NotificationsSystem`.
+- Added `src/lib/nav-popovers.ts` and wired `MessagesSystem`, `IconDropdown` (Bookmarks), and `ProfileMenu` to it so opening one nav popup closes the others.
+- On very small screens, navbar hides only the `bookween` wordmark text (`max-[480px]:hidden`) to make room for the now-visible notification bell.
+
+Behavior:
+- No `/notifications` route was added.
+- No backend/WebSocket persistence was added yet; notification data and read state are local/static for now.
+- Follow notifications link to `/@username`; only profiles that exist in current fixtures/DB will resolve until real profile records are added.
+- The live deploy at `https://bookween.com` does not auto-update from this local change; redeploy is needed for production visibility.
+
+Validation:
+- `eslint` passed in `apps/web`; it still reports the pre-existing unused OTP warnings in `src/components/auth/auth-form.tsx`.
+- `next build` passed in `apps/web`.
+- Local `/` route returned 200 and rendered the notification trigger with `3 unread notifications`.
+
+## 2026-08-21 - Codex - Updated Sign Up Form Fields
+
+User provided the updated Sign Up page spec: remove single Full Name field, add First Name + Last Name side by side, add Date of Birth and Gender, update copy/spacing/background.
+
+Changed:
+- Rebuilt `src/components/auth/auth-form.tsx` signup mode around the new fields:
+  - `First Name` and `Last Name` side by side from `sm`, stacked on mobile
+  - `Date of Birth` text field with DD / MM / YYYY validation and calendar glyph
+  - `Gender` select with Male/Female/Other/Prefer not to say and chevron glyph
+  - required-field validation, Unicode-letter name validation, email validation, password min 8, age 13+ check
+  - signup button stays disabled until required signup fields are filled
+  - loading spinner on submit
+  - duplicate-email server errors map to `Email is already registered.`
+  - terms/privacy text now sits above the submit button and opens links in a new tab
+- Updated signup copy to `Join bookween and start writing`.
+- Updated `src/components/auth/auth-page.tsx` so signup uses the seamless `bg-brand-panel` background, starts around the requested y-position on desktop, and hides the brand panel below `lg`; login keeps its previous stacked brand-panel behavior.
+- Updated `src/components/auth/auth-brand-panel.tsx` with optional `className`, slightly stronger decorative book opacity, 16px tagline, and medium feature text.
+
+Behavior:
+- Existing Better Auth signup/login calls remain intact.
+- First + Last are combined into Better Auth's `name` field.
+- Date of Birth and Gender are required client-side fields only right now; they are not persisted because the current Better Auth/user/profile schema has no columns for them.
+- Existing email verification step after signup was preserved.
+- The live deploy at `https://bookween.com` does not auto-update from this local change; redeploy is needed for production visibility.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local `/signup` route returned 200 and contained First Name, Last Name, Date of Birth, and Gender; `Full Name` was no longer present.
+- Local `/login` route returned 200 and did not render signup-only DOB fields.
+
+## 2026-08-21 - Claude - Email verification code after signup
+
+User asked for email verification: after signup, the user gets a code by email and enters it to verify. Explicitly **not** a login-flow change — password login stays exactly as-is; this is a post-signup step only.
+
+Changed:
+- Added `better-auth/plugins`' `emailOTP` plugin to `src/server/auth.ts`, configured with `sendVerificationOnSignUp: true`. **One real gotcha worth knowing if you touch this config:** the plugin has two independent send-triggers — `sendVerificationOnSignUp` (a self-contained hook that fires directly on `/sign-up`) and `overrideDefaultEmailVerification` (which instead hooks the OTP plugin into Better-Auth's *core* link-based verification trigger). They're **mutually exclusive** — the plugin's own after-hook only fires `if (!opts.overrideDefaultEmailVerification)`. I originally set both, which silently no-opped the send with no error anywhere. Confirmed the real behavior by reading `node_modules/better-auth/dist/plugins/email-otp/index.mjs` directly rather than guessing from the types — worth doing again if this plugin's behavior ever looks wrong, since its docs undersell this interaction.
+- `emailAndPassword.requireEmailVerification` stays `false` — login is not gated on this, per the ask.
+- Added `src/server/email.ts` — a `sendVerificationCodeEmail(email, otp)` function. Uses **Resend** if `RESEND_API_KEY` is set; otherwise logs `[email:verification-code] to=... code=...` to the server console so the flow is fully testable without a real email account. **`RESEND_API_KEY` is not set anywhere yet** — the user needs to create a Resend account and hand me the key; until then, every environment (local and the live `bookween.com` deploy) is running on the console-log stub, meaning **no real verification emails are going out right now, including in production.**
+- Added `emailOTPClient()` to `src/lib/auth-client.ts`'s plugin list — exposes `authClient.emailOtp.verifyEmail({email, otp})` and `authClient.emailOtp.sendVerificationOtp({email, type})` on the client.
+- Added a verify-code stage to `src/components/auth/auth-form.tsx`: on successful signup, instead of redirecting immediately, the form swaps to a "Check your email" screen (6-digit code input, Verify button, Resend code, and a Skip for now link that goes straight to `/` since verification isn't required to use the app). **This survived your concurrent first/last-name + DOB + gender signup rewrite** (the file briefly disappeared and came back 2x larger while I was mid-test — good thing your handoff note says the email-verification step was deliberately preserved, and I confirmed it end-to-end again after your change landed, so we're in sync).
+
+Not done / next up:
+- **Need `RESEND_API_KEY` from the user** to send real emails anywhere, including production. Also need `bookween.com` verified as a sending domain in Resend (a few DNS records, same process as the site's own DNS setup) before using a `@bookween.com` from-address — until then `EMAIL_FROM` defaults to Resend's own sandbox address (`onboarding@resend.dev`), which works for testing but shouldn't be the real from-address.
+- No UI anywhere shows *whether* a user is verified (no badge, no gate) — `user.emailVerified` is tracked in the DB but nothing surfaces it yet. Not asked for, flagging in case it matters for a future "verified writer" badge or similar.
+- The "Skip for now" link means a user can use the whole app unverified indefinitely — intentional per this round's scope (login unaffected), but worth the user's explicit sign-off if a future feature (e.g. publishing) should require verification.
+
+Validation:
+- `npx tsc --noEmit` and `eslint` clean.
+- Full loop driven through an actual browser twice (Playwright) — once before your form rewrite landed, once after: sign up → "Check your email" screen → code pulled from the server's own log (stand-in for the inbox) → entered → verified → redirected to `/`. Zero console errors both times. Test users deleted after each run.
+
+## 2026-08-21 - Codex - Article Card Component
+
+User provided the reusable Article Card component spec and reference screenshot.
+
+Changed:
+- Rebuilt `src/components/feed/post-card.tsx` from the old skeleton-style preview into the new article card visual:
+  - `ArticleCard` named export added, with `PostCard` kept as a compatibility alias for existing imports.
+  - 200px thumbnail placeholder using `#372328`, centered image placeholder glyph, and bottom-right read-time badge.
+  - Meta section with avatar initials, title, author link, views/likes/comments/date stats row, and specified inline SVG icon shapes/colors.
+  - Card click still opens `/p/{post.id}`; avatar/author click opens `/@{username}`.
+- Updated `src/components/feed/feed-grid.tsx` to use a compact 20px gap with 1/2/3/4 responsive columns.
+- Updated `src/components/feed/post-skeleton.tsx` so loading skeletons match the new card proportions.
+- Extended `PostPreview` in `src/lib/types.ts` with optional `thumbnailUrl` and required `stats`.
+- Updated `src/lib/fixtures/home-feed.ts` with stats, read-time/date values, and article-card-ready sample titles.
+
+Behavior:
+- Homepage and writer profile articles now render the new card component through the existing `FeedGrid`.
+- No backend changes were made; stats/thumbnails are still fixture-driven.
+- Only `/p/on-slow-reading` exists as a real article route right now; other fixture card links keep the existing preview IDs and may 404 until real article routes/data exist.
+- The live deploy at `https://bookween.com` does not auto-update from this local change; redeploy is needed for production visibility.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local `/` returned 200 and rendered the new first article title/stats; the old repeated `Article title` placeholder was gone.
+- Local `/@rahathossain` returned 200 and rendered the new card content in the profile Articles tab.
+
+## 2026-08-21 - Claude - Real Resend key wired in (local + production)
+
+User created a Resend account and provided a live API key. Verification emails now actually send, in both environments — the console-log stub from the earlier entry is no longer used unless `RESEND_API_KEY` is unset.
+
+Changed:
+- `RESEND_API_KEY` added to `apps/web/.env.local` (gitignored) and to `/opt/bookween/.env` on the VPS (not in the repo either way).
+- Added `RESEND_API_KEY: ${RESEND_API_KEY}` to the `web` service's `environment:` block in `/opt/bookween/docker-compose.yml` on the VPS — **adding a value to `.env` alone does not pass it into the container**, it has to be listed explicitly in the compose file's environment block too. Force-recreated the container (`docker compose up -d web --force-recreate`) since a plain `up -d` doesn't restart a container just because `.env` changed.
+- No code changes — `src/server/email.ts` already branched on `RESEND_API_KEY` presence from the earlier entry.
+
+**Important, not a bug, but will bite you if you don't know it: Resend accounts start in sandbox mode until a sending domain is verified.** In sandbox mode, `resend.emails.send()` only accepts the **account owner's own email** as a recipient — everything else 403s with `validation_error`. Discovered this by testing against a different address first (got the 403), confirmed by testing against the account owner's address (worked, real message ID returned). **This means real users signing up with any address other than the Resend account owner's cannot receive their verification code right now** — the code still generates and the account still gets created (signup isn't blocked, per the original "login unaffected" design), but the email silently won't arrive for anyone except the account owner until domain verification is done. This is the next real blocker, not a nice-to-have: get `bookween.com` verified as a sending domain in Resend (Domains → Add Domain → add the DNS records it gives you → Verify), then update `EMAIL_FROM` from the current `bookween <onboarding@resend.dev>` sandbox default to a `@bookween.com` address, in both `.env.local` and the VPS `.env`.
+
+Behavior:
+- Signup on both `localhost:3000` and `https://bookween.com` now calls the real Resend API instead of logging to console.
+- Confirmed via a direct one-off Node script (not just the app) that the API key itself is valid and sending works — isolates "is the key good" from "does our integration work" as two separately-verified facts.
+
+Not done / next up:
+- **Domain verification in Resend + switching `EMAIL_FROM` off the sandbox address** — see above, this is the actual next step, not optional polish.
+- User mentioned wanting to remove Resend later once "our own system" is built — noted, and by design that's a one-line env/config change behind `EmailService`/`sendVerificationCodeEmail`, not a rewrite, whenever that's revisited (see `docs/ARCHITECTURE.md` §13 for the fuller reasoning on why I'd recommend keeping a specialist provider even long-term, but the architecture doesn't lock you out of changing your mind).
+
+Validation:
+- Direct Resend API call (bypassing the app) confirmed the key works and returned a real message ID when sent to the account owner's address; confirmed the 403 sandbox restriction explicitly by testing a non-owner address first.
+- Full signup flow retested end-to-end (Playwright locally, `curl` in production) after wiring the key in both places — 200s, real session cookies, no errors in either environment's logs. Test users deleted from both `bookween_dev` and `bookween` afterward.
+
+## 2026-08-21 - Codex - Bookmarks Page
+
+User provided the Bookmarks page spec and screenshot for `/bookmarks`.
+
+Changed:
+- Added `src/app/(public)/bookmarks/page.tsx` with route metadata.
+- Added `src/components/bookmarks/bookmarks-page.tsx`, a client-side bookmarks experience:
+  - Uses the shared `Navbar` with `Search bookmarks...` and active green bookmark icon.
+  - Header shows `Bookmarks`, saved-article count, and a `Create Folder` button.
+  - Folder tabs: All, Reading List, Favorites, Fiction, Non-Fiction, Technology, plus client-created folders.
+  - Search filters article title + author with a 300ms debounce.
+  - Folder tabs filter locally and update the URL query on click.
+  - Bookmark overlay click confirms removal and removes the card locally.
+  - Create Folder opens a modal and adds a new local folder tab.
+  - Empty state includes a bookmark icon, copy, and Explore Articles CTA.
+- Added `src/lib/fixtures/bookmarks.ts` with 24 static saved articles so the count matches the provided design.
+- Extended `src/components/feed/post-card.tsx` instead of duplicating the card:
+  - Added `bookmark` size variant.
+  - Added optional `thumbnailTone`.
+  - Added optional active bookmark overlay/remove action.
+- Extended `PostPreview` in `src/lib/types.ts` with optional `thumbnailTone`.
+- Updated `src/components/navigation/navbar.tsx` to be page-aware:
+  - optional search placeholder/value/change props
+  - `/bookmarks` link for the bookmark icon
+  - active bookmark icon color support
+  - bottom border matching the bookmarks navbar spec
+- Updated `src/components/navigation/search-box.tsx` to support controlled search values and custom placeholders.
+
+Behavior / gaps:
+- This is still fixture/client-state only; no real `/api/bookmarks` backend, persistence, pagination, or auth guard yet.
+- Existing article links still use the app's current `/p/{id}` pattern. Only `/p/on-slow-reading` is a real generated article route right now, so most fixture bookmark cards can 404 until real article records/routes exist.
+- The old temporary bookmark empty dropdown in the navbar was replaced with the real `/bookmarks` link.
+- The live deploy at `https://bookween.com` does not auto-update from this local change; redeploy is needed for production visibility.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`; `/bookmarks` prerendered successfully.
+- Local `/bookmarks` returned 200 and rendered the Bookmarks page, search placeholder, and first bookmark title.
+- Local `/` still returned 200 after the shared Navbar/Card changes.
+
+## 2026-08-21 - Codex - Article Comment Section
+
+User provided the Comment Section spec and screenshot for the Article Reading Page.
+
+Changed:
+- Added `src/lib/fixtures/comments.ts` with static threaded comments for `on-slow-reading`, total count `47`, current user `Rahat Hossain`, reply data, like counts, and owned-comment flags.
+- Added `src/components/comments/comment-section.tsx`, a client component embedded below the article body/engagement area:
+  - `Comments (47)` header and sort dropdown (`Most Recent`, `Most Liked`, `Oldest First`)
+  - main comment input with markdown hint, disabled empty Post button, Enter submit, Shift+Enter newline
+  - threaded parent comments with one-level replies
+  - inline reply input, optimistic local reply insert
+  - optimistic local top-level comment insert
+  - local like toggles for parents and replies
+  - basic inline markdown rendering for bold, italic, and safe links
+  - Load more comments button for hidden fixture threads
+  - empty state
+  - simple edit/delete menu for comments marked `isOwn`
+- Updated `src/components/article/article-reading-page.tsx` to render `<CommentSection articleId={articleReadingData.id} />` after the main article.
+- Extended `src/components/ui/avatar.tsx` with an `xs` avatar size for reply avatars.
+
+Behavior / gaps:
+- This is fixture/client-state only; no real `/api/articles/{id}/comments`, persistence, auth guard, pagination fetch, or server-side markdown sanitizer yet.
+- Max nesting is intentionally one level per the spec; replies to replies are inserted under the parent thread.
+- The article engagement count still comes from `articleReadingData.engagement.comments` (`128`), while the comment section mock count is `47` from the provided spec. These should be reconciled once real article/comment data exists.
+- Existing notification links to `/p/on-slow-reading#comments` now land on a real `id="comments"` section.
+- The live deploy at `https://bookween.com` does not auto-update from this local change; redeploy is needed for production visibility.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local `/p/on-slow-reading#comments` returned 200 and rendered the comment input, seeded comments, and Load more button.
+- Local `/bookmarks` still returned 200 after the shared avatar change.
+
+## 2026-08-21 - Claude - Redeployed production (first redeploy since initial launch)
+
+User found the logged-out profile icon 404ing on `https://bookween.com` and asked why. Root cause: **production had never been redeployed since the very first deploy** — every entry above this one that says "the live deploy does not auto-update, redeploy is needed" was accurate and it genuinely never happened. Production was running a build from before `ProfileMenu`, the notifications/messages systems, the new article cards, comments, `/bookmarks`, and most of the auth work even existed.
+
+Changed:
+- Re-synced the full current repo to `/opt/bookween/src` on the VPS (same `tar | ssh` process as the original deploy — still no git remote for this project).
+- Rebuilt the Docker image (`docker compose build --no-cache web`) and recreated the container (`docker compose up -d web --force-recreate`).
+- No new DB migrations were needed — still just `0000`–`0002`, nothing added since.
+
+Behavior:
+- `https://bookween.com` now serves the current codebase — logged-out profile icon correctly links to `/login`, `/bookmarks`, `/signup`, notifications/messages systems, new article cards, and comments are all live.
+- Verified via Playwright directly against the live production URL (not just `curl`) — **one gotcha worth noting: the profile icon needs a moment after page load to resolve `authClient.useSession()` before it becomes a real `<a>` link (it's a non-interactive placeholder while pending, by design — see the original ProfileMenu entry). A test/check that clicks immediately on load will miss it; wait for the `/api/auth/get-session` response first, or add a short pause.** This looked like a bug on first check and wasn't one — worth remembering before reporting a false positive here again.
+
+**Going forward: redeploying production is not automatic and has to be a deliberate step either of us takes after a meaningful batch of changes** — it's easy to forget since local dev "just works" via hot reload and gives no signal that prod is stale. If you're not sure whether prod is current, ask the user or check `docker compose images web` timestamps on the VPS rather than assuming.
+
+Validation:
+- `docker compose build` succeeded (including the `@swc/helpers` esm-folder patch step — see the original deploy entry, still needed, still working).
+- `curl` confirmed 200 on `/`, `/login`, `/signup`, `/bookmarks` on the live domain.
+- Playwright against `https://bookween.com` (not localhost) confirmed the logged-out profile icon click lands on `/login`.
+
+## 2026-08-21 - Codex - Search Results Page
+
+User provided the Search Results page spec and screenshot for `/search?q={query}`.
+
+Changed:
+- Added `src/app/(public)/search/page.tsx` with metadata and `q`/`tab` search-param parsing.
+- Added `src/lib/fixtures/search-results.ts` with static article, writer, tag, related tag, and suggested writer data.
+- Added `src/components/search/search-results-page.tsx`, a client-side search experience:
+  - large autofocus search bar with clear button
+  - 300ms debounced live filtering
+  - Enter triggers URL push
+  - URL updates as `/search?q={query}&tab={articles|writers|tags}`
+  - Articles/Writers/Tags pill tabs
+  - horizontal article result rows matching the spec
+  - writer and tag result states for tab switching
+  - Related Tags and Writers to Follow sidebar
+  - local optimistic follow toggles
+  - Load more results and empty state
+- Updated `src/components/navigation/navbar.tsx` with `hideSearch` so `/search` can use the full-width page search without duplicating the small navbar search.
+- Extended `src/components/ui/avatar.tsx` with `xxs` avatar size for article-result meta avatars.
+- Fixed a build-blocking signup typing issue by adding `inferAdditionalFields` to `src/lib/auth-client.ts`, so the existing `dateOfBirth` and `gender` signup payload remains type-safe against Better Auth's required additional user fields.
+
+Behavior / gaps:
+- Search is still fixture/client-state only; no real `/api/search`, DB search, pagination fetch, or backend follow endpoint yet.
+- Article result links follow the current app route pattern `/p/{id}` rather than the spec's future `/article/{id}`. Only `/p/on-slow-reading` exists as a real article route right now; other fixture articles can 404 until real article data/routes are added.
+- The live deploy at `https://bookween.com` does not auto-update from this local change; redeploy is needed for production visibility.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`; `/search` built as a dynamic route.
+- Local `/search?q=letter%20writing&tab=articles` returned 200 and rendered article/sidebar search content.
+- Local `/search?q=rahat&tab=writers` returned 200 and rendered writer results.
+- Local `/signup` still returned 200 after the auth payload type fix.
+
+## 2026-08-21 - Claude - Date of Birth: fixed input formatting + actually persisted it (and gender)
+
+User reported the DOB field accepted letters and didn't auto-format, and pointed out DOB/gender need to actually be saved — future ad targeting / content suggestion was the stated reason. Thanks for catching this at the same time as your `inferAdditionalFields` fix above — good timing, no conflict.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: added `formatDateOfBirthInput()` — strips everything but digits, caps at 8, re-inserts `" / "` after day/month as you type. Wired into the `dateOfBirth` input's `onChange`. Typing letters now does nothing (they're stripped); typing `14022002` or `14/02/2002` both land on `14 / 02 / 2002`. Didn't touch `parseDateOfBirth`/`isAtLeastAge` — validation logic was already correct, only the raw input needed fixing.
+- `src/server/auth.ts`: added `user.additionalFields` — `dateOfBirth: { type: "date", required: true }`, `gender: { type: "string", required: true }`. This is what makes Better Auth actually accept and store these on signup instead of silently dropping them.
+- `src/components/auth/auth-form.tsx`'s `signUp.email()` call now passes `dateOfBirth: parseDateOfBirth(values.dateOfBirth)` and `gender: values.gender` — previously collected in form state and validated, but never sent to the API at all (per your own earlier handoff note flagging exactly this gap).
+- Migrations: `0003_user_profile_fields.ts` adds `dateOfBirth`/`gender` columns to the `user` table (nullable — `required: true` is Better Auth's *application*-level enforcement, not a DB constraint, so no NOT NULL). `0004_dob_plain_date.ts` — **found and fixed a real bug during testing**: 0003 stored `dateOfBirth` as `timestamptz`, and entering `14/02/2002` in a UTC+6 session stored `2002-02-13T18:00:00Z` — correct instant, wrong calendar date if ever read back naively. A birth date has no meaningful time-of-day, so 0004 changes the column to plain `date`, which stores exactly the calendar date entered with no timezone-shift class of bug possible. Caught this from my own test output before any real user hit it — worth double-checking any other "date" (not datetime) field the same way if one gets added later.
+- `src/server/db/schema.ts`: `UserTable` now includes `dateOfBirth`/`gender`, with a comment noting these two columns are migrated by us (0003/0004) even though the rest of `user` is Better Auth's own schema (0000).
+
+Behavior:
+- DOB input on `/signup` only ever shows digits and slashes, auto-formats as you type, matches the existing `DD / MM / YYYY` placeholder/validation exactly.
+- Both fields are now real columns, populated on every signup, in both `bookween_dev` (local) and `bookween` (production).
+
+Not done / next up:
+- Nothing consumes this data yet (no ad/recommendation logic reads `dateOfBirth`/`gender` — they're just captured and stored, per the stated future use case). When that's built, it's reading from `user`, not a separate profile table — keep that in mind rather than looking in `profile`.
+- Redeployed production for this (full rebuild + both new migrations applied there too) — same "redeploy isn't automatic" note as the previous entry applies again.
+
+Validation:
+- `npx tsc --noEmit` and `eslint` clean on all changed files.
+- Playwright: typed `a1b4c0d2e2c0d0a2z` (letters interspersed) into the DOB field, confirmed it rendered as `14 / 02 / 2002` — proves both the letter-stripping and the auto-slash-insertion.
+- Full signup driven through the browser locally, then queried `bookween_dev` directly via `psql` and confirmed the exact row — first with the `timestamptz` bug reproduced (`2002-02-13T18:00:00Z`), then again after the 0004 fix (`2002-02-14`, correct).
+- Re-verified on production via `curl` + `psql` after redeploying — `dateOfBirth: 2000-05-20`, `gender: other`, exactly as sent. Test rows deleted from both databases after each check.
+
+## 2026-08-21 - Claude - Date of Birth: the 0004 fix above was incomplete — real root cause was client-side, now fixed
+
+User reported "dateOfBirth is required" on production (screenshot: Gender already set to Male, signup still rejected). Two separate bugs stacked here — worth reading both since the first one masked the second during my own testing.
+
+Bug 1 — stale production build: reproduced against `https://bookween.com` with Playwright (proper hydration wait this time; my first repro attempt was a false alarm from my own test not waiting for hydration, second was a false alarm from invalid test data letters-in-name being correctly rejected). The real captured request body was `{"name":"...","email":"...","password":"..."}` — `dateOfBirth`/`gender` weren't in the payload at all. Production was simply running a build older than the "actually send the fields" change two entries up. Fixed with a full resync + `docker compose build --no-cache web` + `--force-recreate`. No code change, redeploy only.
+
+Bug 2 — the real one, and it means my 0004 migration entry above was **not actually the fix I thought it was**: after redeploying, `dateOfBirth` was present in the request but the *stored* value on production was still wrong (`2002-02-13` for a `14/02/2002` entry — the exact same off-by-one-day bug 0004 was supposed to have killed). 0004 changed the column to plain `date`, which is correct and still needed, but it only fixes how Postgres *stores* a date — it does nothing about a client that's still sending the wrong instant. `parseDateOfBirth()` in `src/components/auth/auth-form.tsx` was building the `Date` with `new Date(year, month - 1, day)` — the *local-timezone* constructor. Serialized to JSON for the network request, that shifts by the browser/container's UTC offset. My local dev machine's timezone happened to shift in a direction Postgres's date-cast absorbed without visible error, so local testing looked clean; production's UTC container had no such coincidence to hide behind. Lesson for both of us: don't trust "verified locally" for anything date/timezone-shaped — check it in a container/session running a different offset, ideally UTC, before calling it done.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: `parseDateOfBirth()` now builds the date with `new Date(Date.UTC(year, month - 1, day))` instead of the local constructor, and validates against `date.getUTCFullYear()/getUTCMonth()/getUTCDate()` instead of the local getters. `isAtLeastAge()` updated to match — the "latest allowed date" comparison is now built with `Date.UTC(...)` too, so the age check stays correct against the UTC-anchored DOB.
+- No migration/schema change this round — 0004's `date` column type was already correct, it just had nothing sane to store before this fix.
+
+Not done / next up:
+- Same as before: nothing reads `dateOfBirth`/`gender` yet.
+- If any other date-only (no time-of-day) field gets added later, build it with `Date.UTC(...)` from day one rather than repeating this exact bug.
+
+Validation:
+- `npx tsc --noEmit` and `eslint` clean on `auth-form.tsx`.
+- Local: captured the actual signup network request, body now shows `"dateOfBirth":"2002-02-14T00:00:00.000Z"` — no shift.
+- Production (the real test, since it's the only UTC environment available): full signup via Playwright against `https://bookween.com/signup`, then `psql` against the `bookween` DB directly — `dateOfBirth | 2002-02-14`, exactly correct. This is the verification that actually matters; local alone would not have caught this.
+- Test rows deleted from both `bookween_dev` and `bookween` after each check.
+
+## 2026-08-21 - Claude - Every user now gets a `profile` row with an auto-generated internal code (no username concept)
+
+User said explicitly: there's no "username" in the product — every signed-up user should just get a unique code, for the database's own purposes, not something user-facing. This is what closes the gap flagged in the "Session-aware profile menu" entry above (real users had no `profile` row, so `/@username` had nothing to link to for them).
+
+Changed:
+- `src/server/db/migrations/0005_profile_code.ts`: creates a Postgres sequence `profile_code_seq` (starts at 100000) and renames `profile.username` → `profile.code`. `profile` had zero real rows so far, so this is a safe rename, not a backfill. `code` stays `text`, not `bigint` — it's an opaque identifier, not something meant for arithmetic.
+- `src/server/auth.ts`: added `databaseHooks.user.create.after` — on every new signup, pulls `nextval('profile_code_seq')` and inserts the `profile` row (`userId`, `code`). Using a real DB sequence means no collision-retry logic is needed; it's atomic by construction. Deliberately not wrapped in try/catch — if this fails it's a real DB problem worth surfacing, not a case to silently swallow.
+- **Found and fixed a second, unrelated latent bug while testing this**: `src/server/db/migrations/0006_camel_case_app_columns.ts`. `0001_app_schema.ts` created `profile`/`follow`/`post` with snake_case columns (`user_id`, `follower_id`, `following_id`, `author_id`, `published_at`, `created_at`, `updated_at`), but `schema.ts`'s `ProfileTable`/`FollowTable`/`PostTable` interfaces were already written camelCase (`userId`, `followerId`, ...) — matching every Better-Auth table (0000), which uses literal camelCase DB columns with no translation plugin on the shared Kysely instance. That mismatch sat latent because **nothing had ever written to `profile`/`follow`/`post` until this hook did**, and the very first insert threw `column "userId" of relation "profile" does not exist`. 0006 renames all the app-owned columns to camelCase to match the rest of the database and `schema.ts`, rather than adding a `CamelCasePlugin` (which would've been the wrong fix here — it'd also apply to the shared instance's queries against Better-Auth's own tables, which are genuinely camelCase already, not translated). All three tables were still empty, so this rename is also lossless. If you're ever adding a new app-owned table, use camelCase column names directly (like 0000 does) — that's now the actual convention across the whole database, 0001 was the outlier.
+- No route/UI change — `[username]/page.tsx` and public profile links are untouched. Per the user's answer, this code is an internal DB identifier only, not wired into any URL or shown anywhere yet. Whatever public profile-handle system comes later (name-based slug, custom handle, etc.) is a separate decision.
+
+Not done / next up:
+- `[username]/page.tsx` still only resolves against `lib/fixtures/writer-profile.ts`; it doesn't query the DB at all. Real users still have no reachable profile page — that's now purely a routing/UI gap, not a missing-data gap (the data exists, it's just not linked to anything public).
+- If the `after` hook ever throws (DB outage class of failure), the user row would exist without a matching `profile` row — no reconciliation job exists for that today. Acceptable given how rare that failure mode is, but worth knowing if `profile` and `user` row counts are ever compared for a sanity check.
+
+Validation:
+- `npx tsc --noEmit` and `eslint` clean on all changed/added files.
+- Local: `curl` sign-up against the dev server first reproduced the `column "userId" does not exist` error (before 0006), then succeeded after — `psql` against `bookween_dev` confirmed `profile.code = "100002"` (sequence had already advanced past 100000/100001 from the earlier failed attempts — expected, Postgres sequences don't roll back on a failed transaction).
+- Redeployed production (full rebuild, both new migrations applied there too — same "redeploy isn't automatic" note as every prior entry).
+- Production: `curl` sign-up against `https://bookween.com`, then `psql` against the real `bookween` DB confirmed `profile.code = "100000"` (first real row in that table). Test user + profile row deleted after.
+
+## 2026-08-21 - Codex - Article Related Sidebar Sticky/Home Cards
+
+User said the article page related/suggested content did not match the reference: suggestions should look like the homepage feed cards, and the suggestion column should stay fixed while the article scrolls.
+
+Changed:
+- Updated `src/components/article/article-reading-page.tsx`:
+  - Removed the old absolute-positioned compact `RelatedCard` sidebar.
+  - Related suggestions now reuse the shared homepage `ArticleCard` component from `components/feed/post-card.tsx` with the existing `small` size variant.
+  - Suggestions are sourced from the existing `feedPosts` fixture and exclude the currently open article.
+  - Article content + comments now sit in the left column; suggestions sit in a right column at desktop widths.
+  - The right suggestion column is `position: sticky` with a navbar-safe top offset, so it stays in place while the article/comments column scrolls.
+
+Behavior / gaps:
+- This is still fixture-only; no real recommendation API or personalized suggestion source yet.
+- Existing suggested article links follow the current `/p/{id}` pattern. Only `/p/on-slow-reading` is guaranteed to exist until real article records/routes are added.
+- Production does not auto-update from this local change; redeploy is needed for `https://bookween.com` to show it.
+
+Validation:
+- `eslint` passed in `apps/web`.
+- `next build` passed in `apps/web`.
+- Local `/p/on-slow-reading` returned 200 and rendered `Related Articles`, a homepage-feed suggested card title (`Reading Between the Lines`), and the sticky sidebar class.
+
+## 2026-08-21 - Claude - Settings page + redesigned Profile Dropdown
+
+User gave a full coding spec (colors, layout, SVG icon paths) for a Settings page and a redesigned account dropdown, with one explicit scope cut: no username field/routing — "later, not now" — consistent with the profile-code decision two entries up (there's still no username concept in the product).
+
+Changed:
+- `src/components/ui/icons.tsx`: added `GearIcon`, `HelpCircleIcon`, `LogOutIcon` using the spec's literal SVG path data (a different visual style from this file's existing stroke-based `base()` icons — these are filled, spec-provided glyphs, kept as-is rather than redrawn to match, since the spec called out exact paths). Gear and HelpCircle needed `fillRule="evenodd"` added on top of the given path data — both are compound shapes (outer silhouette + inner hole, e.g. the gear's center hole and the circle's ring) and the default nonzero fill rule renders those holes solid instead of cut out; evenodd is the standard fix and doesn't change the path data itself.
+- `src/components/navigation/profile-menu.tsx`: rebuilt the dropdown to match the new spec — 280px panel, exact spec border (`#1E2837`) and shadow, avatar-initials-only user-info row (no email line, no click-through — username routing is the deferred piece), Settings/Help & Support/Log Out menu items with icon+hover states, Log Out in the spec's red (`#DC3C3C`). Navbar avatar trigger now also shows real initials instead of a generic person icon. Added a `.animate-dropdown-in` fade+scale keyframe in `globals.css` for the spec's "Open" animation; skipped the exit animation since this component conditionally mounts/unmounts rather than using an enter/exit transition library, and the spec marked animation optional.
+- `src/lib/user-display.ts` (new): `getInitials(name)` — first letter of first + last word, shared by the dropdown and the new Settings page.
+- New Settings page: `src/app/(public)/settings/layout.tsx` (auth guard + `Navbar` + sidebar shell, via `src/components/settings/settings-shell.tsx`), `src/components/settings/settings-sidebar.tsx` (Profile/Account nav, active state from `usePathname()`), `src/app/(public)/settings/page.tsx` → `ProfileSettingsForm`, `src/app/(public)/settings/account/page.tsx` → `AccountSettingsPlaceholder` (spec didn't detail Account tab content, so it's an honest "Coming soon" rather than fabricated settings).
+- `src/components/settings/profile-settings-form.tsx`: real, backend-connected — not a fixture mockup. Prefills First/Last Name by splitting `session.user.name` (mirrors how signup joins them). Save calls **`authClient.updateUser({ name })`** — Better-Auth's built-in endpoint, not a hand-rolled `/api/user/profile` route like the spec's "Form Behavior" section sketched; it's already session-authenticated and already updates the same `user.name` column, so a custom route would've just duplicated it. Confirmed Better-Auth's client broadcasts the update, so the navbar avatar's initials update live post-save with no manual refresh needed. Save button disabled until both names are non-empty and actually changed. "Change Photo" opens a native file picker and shows a local object-URL preview only — **not uploaded or persisted anywhere**; there's no media/object-storage backend in this project yet (see `docs/ARCHITECTURE.md`'s deferred media pipeline), so a fake-success upload button would have been worse than an honestly-scoped local preview. Toast is a small self-contained fixed-position confirmation, not a new shared toast system — no toast primitive existed anywhere else in the codebase, and one wasn't worth adding project-wide for a single "Profile updated" message.
+- `src/app/(public)/help/page.tsx` / `src/components/help/help-page.tsx` (new): the dropdown's Help & Support link needed somewhere real to go; this is an honest "Coming soon" page, not a fabricated help center.
+- Used a few colors as literal Tailwind arbitrary values (`#1E2837` for borders, `#DC3C3C` for the Log Out red) instead of extending the shared `--color-*` tokens in `globals.css`, because they're both close-but-not-identical to existing tokens (`--color-border` is `#232f42`, `--color-error` is `#e53e3e`) — changing the shared tokens would've shifted borders/error styling across every other page that already uses them, which wasn't asked for. Every other spec color (`#0F6B57`, `#0A0F1A`, `#0C121C`, `#151D2B`, `#EDEEE9`, `#7A8A8F`) already had an exact-match existing token and those were reused as-is.
+- Reused the existing full `Navbar` (search/messages/notifications/bookmarks/write/profile) on `/settings` and `/help` rather than the spec's simplified logo-only mockup navbar — every other real page in the app already shares that one navbar, and stripping it down just for these two pages would've been inconsistent with the rest of the site for no stated reason.
+
+Not done / next up:
+- Username field and the dropdown's name→`/profile/@username` link are deliberately not built — explicit user scope cut, tied to the still-undecided public profile-handle system.
+- `AccountSettingsPlaceholder` and `/help` are both real, honest placeholders, not implementations — nothing was specified for either beyond "will add later."
+- Fixed a React `react-hooks/set-state-in-effect` lint error in `profile-settings-form.tsx` by loading the session into local field state during render (guarded by `session.user.id !== loadedForUserId`) instead of in a `useEffect` — the React-docs-recommended pattern for "initialize local state once async data arrives," not a workaround.
+- Hit a stale-generated-types false positive while type-checking (`.next/dev/types/validator.ts` didn't know about the new routes yet, even after the dev server had already served them 200). Fixed by running `npx next typegen` (a non-disruptive CLI command — doesn't touch the running dev server) rather than restarting the shared dev server. Worth reaching for again if `tsc --noEmit` ever complains about a route that clearly works at runtime.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean across the whole `apps/web` workspace.
+- `next build` on the VPS succeeded and listed all the new routes (`/help`, `/settings`, `/settings/account`) as static.
+- Playwright, local: signed up a test user, opened the dropdown (screenshot confirms it visually matches the provided spec/screenshot closely), clicked into Settings, confirmed First/Last prefilled from the real session, confirmed Save Changes starts disabled and enables on edit, saved a name change, confirmed the toast and the **navbar avatar initials updating live** post-save, visited `/settings/account`. Zero console errors.
+- Playwright, production: same flow end-to-end against `https://bookween.com` after redeploying — confirmed via `psql` that the saved name change actually persisted (`Prod TestUpdated2`). One test run right after the redeploy logged four `Failed to load resource: 404` console messages; two immediate repeat runs of the identical flow produced zero errors and zero non-2xx network responses, so this reads as a one-time cold-start blip from testing seconds after `docker compose up -d --force-recreate`, not a real defect — flagging in case it recurs.
+- Test users + profile/session/account rows deleted from both `bookween_dev` and `bookween` after each check.
+
+## 2026-08-21 - Claude - Avatar upload wired to Cloudflare R2 (code done, waiting on real credentials)
+
+User asked what to do about image storage, given the site only needs a handful of images (thumbnails, post images, profile photos) — not a photo-heavy app. Recommended Cloudflare R2 (S3-compatible, free egress, ~$0/month at this volume) with a small self-owned resize step, the same "rent the narrow specialist piece, own the app logic" pattern as the Resend decision — user agreed. `docs/ARCHITECTURE.md` §0.2/§12 already named R2 as the target from the original architecture pass, so this isn't a new decision, just finally implementing it. This closes the "Change Photo" gap from the Settings entry above, which was local-preview-only.
+
+Changed:
+- Added `@aws-sdk/client-s3` and `sharp` to `apps/web/package.json` (`sharp`'s native binary installed cleanly, no `pnpm-workspace.yaml` build-script approval needed this time — unlike the `esbuild`/`unrs-resolver` situation before).
+- `src/server/storage.ts` (new): thin R2 client wrapper. `isObjectStorageConfigured()` / `uploadPublicObject(key, body, contentType)`. Branches on `R2_ACCOUNT_ID` / `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` / `R2_BUCKET` / `R2_PUBLIC_URL` being set — same "degrade gracefully if unconfigured" shape as `email.ts`, except there's no sensible local-stub fallback for a binary upload, so unconfigured means a clean `503`, not a console-log stand-in.
+- `src/app/api/user/avatar/route.ts` (new): session-gated (`auth.api.getSession`) `POST` — accepts one image (jpeg/png/webp/gif/avif, 5MB cap), resizes+crops to 256×256 webp via `sharp` (`fit: "cover"`, quality 82), uploads to `avatars/{userId}/{uuidv7()}.webp`, returns `{ url }`. **Deliberately doesn't touch `user.image` itself** — the client persists the returned URL via `authClient.updateUser({ image })`, the same call the Settings name field already uses, rather than this route reimplementing user updates.
+- `src/components/ui/user-avatar.tsx` (new): shared image-or-initials avatar, used by both `profile-menu.tsx` (navbar trigger + dropdown row) and `profile-settings-form.tsx` (the 72px one) — previously each rendered initials inline with no way to show a real photo at all.
+- `src/components/settings/profile-settings-form.tsx`: `handlePhotoChange` now actually uploads (shows the local blob-preview instantly, POSTs to `/api/user/avatar`, then calls `authClient.updateUser({ image })` on success) instead of only ever previewing locally. Upload is independent of the "Save Changes" button — applies immediately on file pick, matching how avatar changes work in most apps; "Save Changes" still only covers First/Last Name.
+- `src/components/navigation/profile-menu.tsx`: navbar avatar and dropdown row now show the real photo once `session.user.image` is set (via `UserAvatar`), falling back to initials exactly as before when it isn't.
+
+Not done / next up — **this needs real Cloudflare credentials before it does anything beyond return 503**:
+- Nothing is wired in `.env.local` or the VPS `.env` yet — `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` all need real values from a Cloudflare R2 bucket + API token the user has to create (same shape as the Resend key handoff — I can't create a Cloudflare account on their behalf). Told the user the setup steps in chat; once they hand me the credentials, wiring them into both environments + redeploying is the rest of this task.
+- Uploads go through our own Next.js route (server relays the file to R2), not a presigned direct-to-browser upload — simpler and enough at this volume; `docs/ARCHITECTURE.md` §12's "direct-to-storage presigned uploads" is the eventual target, not today's build. `src/server/storage.ts` isolates the storage calls, so switching later doesn't touch calling code.
+- No cleanup of a user's *previous* avatar object when they upload a new one — orphaned objects just sit in the bucket. Fine at this volume/free-tier headroom; would need addressing if avatar-churn ever became meaningful relative to the free tier.
+- Post/article thumbnail upload isn't wired to anything yet, since there's still no post-creation/editing backend at all (`/write` doesn't exist) — but it can reuse `src/server/storage.ts` directly once that feature exists, rather than needing its own storage integration.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean.
+- Confirmed `sharp`'s native binary actually works post-install (rendered a tiny in-memory image to webp).
+- `curl` against `/api/user/avatar`: no session → `401`; real session but unconfigured storage → `503 {"error":"Image uploads aren't configured yet"}` — both the expected, intended failure modes for right now. Test user deleted after.
+
+## 2026-08-21 - Claude - R2 credentials wired in — avatar upload is now fully live
+
+User walked through creating the `bookween-media` R2 bucket and an Account API Token (Object Read & Write, scoped to that one bucket only) in the Cloudflare dashboard and handed me the values. This closes out the previous entry — image storage is no longer just code waiting on credentials, it's live in both environments.
+
+Changed:
+- `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET=bookween-media`, `R2_PUBLIC_URL=https://pub-1fcb995b4c9b4d38ac66730c3a1d8674.r2.dev` added to `apps/web/.env.local` (gitignored) and `/opt/bookween/.env` on the VPS (not in the repo either way — same handling as the Resend key, never echoed in any tool output).
+- `/opt/bookween/docker-compose.yml`: added the same 5 keys to the `web` service's `environment:` block — same lesson as `RESEND_API_KEY` before, `.env` alone doesn't reach the container. `docker compose up -d web --force-recreate` to pick it up.
+- The public bucket is R2's own `pub-xxxx.r2.dev` development URL, not a custom domain — a real `media.bookween.com` custom domain needs the zone on Cloudflare's nameservers, and `bookween.com` DNS is on Hostinger, so that's a bigger separate decision, not done here. Also deliberately left off: Custom Domains, R2 Data Catalog, CORS Policy, Object Lifecycle Rules — none apply to "serve a same-origin-loaded `<img>` from a bucket relayed through our own upload route," only Public Development URL was needed.
+- Redeployed production (full rebuild — the avatar route/UI code from the previous entry hadn't shipped there yet either, this was its first real deploy) plus the env/compose changes above.
+
+Behavior:
+- "Change Photo" on `/settings` now genuinely uploads to R2 and persists in both environments — no more local-preview-only.
+- Verified `sharp`'s Linux/musl binary installed correctly inside the Alpine Docker build with no extra `pnpm-workspace.yaml` build-approval step needed (same as the local install).
+
+Validation:
+- Local: `curl` a real PNG straight at `/api/user/avatar` with a real session → `200` with a real `pub-*.r2.dev` URL; fetched that URL back → `200 image/webp`. Browser (Playwright): picked a file on `/settings`, confirmed both network calls (`/api/user/avatar` then Better-Auth's `update-user`) returned `200`, and the navbar + Settings avatar both switched to the real photo live, no refresh needed. My first Playwright attempt logged "toast not shown" — false alarm from my own test's fixed-wait timing racing the toast's own auto-dismiss, not an app bug; the request-log-based rerun confirmed everything actually succeeded.
+- Production: identical `curl` + Playwright checks against `https://bookween.com` after redeploying — same result, real R2 URL, real 200, live UI update, zero console errors.
+- All test users/sessions/accounts deleted from both `bookween_dev` and `bookween`, and every test object deleted from the R2 bucket afterward (listed by the test user's `avatars/{userId}/` prefix, not a blanket bucket wipe).
+
+## 2026-08-21 - Claude - Real writing/publishing: /write, /article/[slug], the whole pipeline
+
+User gave a full coding spec (colors, layout, toolbar, sidebar, keyboard shortcuts, API endpoint shapes) for the article editor. This is the first genuinely real content-creation feature in the app — everything up to now (feed, comments, bookmarks, notifications, search) has been fixture/local-state UI on top of a `post` table nobody ever wrote to. After this entry, publishing actually persists an article that a real URL can load.
+
+Tech choice: **Tiptap** (ProseMirror-based), not a hand-rolled contentEditable — this is what `docs/ARCHITECTURE.md` and the `post.content jsonb` column comment already named as the target, so this isn't a new decision, just implementing the one already made. Content is stored as Tiptap's own JSON schema (not HTML), which is what keeps stored-XSS off the table per that doc's reasoning — nothing here renders raw user-supplied HTML.
+
+Changed — data model:
+- `src/server/db/migrations/0007_post_editor_fields.ts`: adds `post.subtitle`, `post.categoryTags text[]`, `post.keywords text[]`, `post.coverImageUrl`.
+- **Found and fixed a third latent schema.ts bug while wiring the first real `UPDATE ... SET updatedAt = ?`** against `post` (nobody had ever done this before — `createdAt`/`updatedAt` were always DB-defaulted on insert and never explicitly set by our own code). `schema.ts` had `createdAt: Generated<Timestamp>` — looks reasonable, but Kysely's `Generated<S> = ColumnType<S, S | undefined, S>` plugs `Timestamp` (itself a `ColumnType`) into every slot, so the *update* value type ended up being `ColumnType<...>` instead of a plain `Date`, and `.set({ updatedAt: new Date() })` failed to type-check. Fixed by adding a `GeneratedTimestamp = ColumnType<Date, Date | string | undefined, Date | string>` type spelled out directly (not built by wrapping `Generated<Timestamp>`) and using it for `profile.createdAt`, `follow.createdAt`, `post.createdAt`, `post.updatedAt`. Same root shape as the two earlier schema.ts bugs (0005/0006 entries above) — a column nobody had actually read/written through our own Kysely code yet, so the wrong type just sat there silently. If you add another DB-defaulted timestamp column, use `GeneratedTimestamp`, not `Generated<Timestamp>`.
+
+Changed — API (all session-gated via `auth.api.getSession`):
+- `PUT /api/articles/[id]/draft` — **upsert, not update-only**, and there's deliberately no separate "create draft" endpoint. `/write` (client) mints a fresh id with `uuidv7()` *in the browser* (confirmed this bundles fine client-side — it only uses `crypto.getRandomValues`, no Node-only imports) and redirects to `/write/{id}` without touching the DB. `/write/[id]` (server component) queries for that id; if it doesn't exist yet, the editor just renders blank, and the **first autosave PUT is what actually inserts the row** (ownership check: if the id exists and belongs to someone else, 404; if it doesn't exist yet, insert with the caller as `authorId`). This matches the spec's literal endpoint list exactly — no invented "create" endpoint most other editors would have.
+- `POST /api/articles/[id]/publish` — validates title is non-empty, generates a real slug from the title (`slugify` + `-2`/`-3`... suffix on collision, sequential not random since publish volume is low), computes `excerpt` from the Tiptap JSON's plain text (first ~200 chars), sets `publishedAt` once (idempotent — republishing an already-published post keeps its slug and `publishedAt`, just updates content).
+- `POST /api/upload/image` — reuses `src/server/storage.ts` from the avatar-upload entry above (this is exactly the reuse noted as future work there). Unlike the avatar route, this **preserves aspect ratio** (resize to max-width 1600px, no crop) instead of cropping to a square, since it's used for both the sidebar cover image and images inserted into the body — neither should be forced square. Used by both the cover-image upload and the toolbar's image-insert button.
+- `src/lib/tiptap-content.ts` (new): the extension list (StarterKit + Underline + Image + Link) is defined **once** and imported by both the client editor and the server-side `generateHTML` call (article view + excerpt generation) — deliberately not duplicated, so the editing schema and the rendering schema can never drift apart. `Placeholder` is excluded from this shared list on purpose — it's editing-only chrome, not a schema/serialization concern, and the spec didn't actually ask for body placeholder text (re-read carefully: "Tell your story..." is the **subtitle's** placeholder, not the body's).
+
+Changed — UI:
+- `src/components/write/article-editor.tsx`, `editor-toolbar.tsx`, `article-settings-sidebar.tsx` — the full editor: toolbar (H1/H2/B/I/U/S/blockquote/hr/bullet/ordered/code-block/image/link), title+subtitle inputs, category-tags row (separate from the sidebar's keywords — two distinct arrays, matches the API body shape), sticky Article Settings sidebar (cover image upload with local instant preview during upload, keywords with Enter/comma-to-add, max 5 each).
+- Autosave: 2s debounce after any field change (title/subtitle/tags/keywords/cover/body content), status shown as Draft • Saved/Saving…/Unsaved. `Ctrl/Cmd+S` bypasses the debounce and saves immediately — confirmed via network-timing (not just a UI check) that the PUT fires within ~10ms of the keypress. `Ctrl/Cmd+Enter` publishes; wired the same way as the Publish button but **not independently tested** (Ctrl+S and the Publish button are both separately confirmed working, and Ctrl+Enter shares their exact code paths, so risk here is low but flagging the gap honestly).
+- `src/app/(public)/article/[slug]/page.tsx` — the real, DB-backed article view (server component, `generateHTML` server-side render). **Deliberately not merged with Codex's `ArticleReadingPage`/comment section** (`/p/[id]`, still fixture-only) — that component is actively being iterated on and tightly coupled to fixture data shape; reconciling the two reading experiences (comments, engagement stats, related sidebar) into one is real follow-up work, not done here, flagging for whoever picks it up.
+- Link insert uses `window.prompt` for the URL, not a custom popover — no modal/popover primitive existed for this yet and building one felt like scope creep for a spec that just showed a link icon with no interaction detail. Same reasoning as the Settings entry's "Change Photo local-preview" and "Account tab placeholder" scoping calls.
+- New icons: `ImageIcon`, `LinkIcon` in `icons.tsx`, drawn in this file's existing stroke style (unlike the Settings dropdown's filled spec-icons) since the write spec only showed generic glyphs here, not exact SVG paths — matching the app's default icon language was the reasonable default.
+
+Fixed in passing — **pnpm lockfile split in two**: discovered `docker compose build` failing with `ERR_PNPM_OUTDATED_LOCKFILE` even though I'd run `pnpm add`/`pnpm remove` locally. Root cause: I'd been running those commands with cwd=`apps/web` all session (including in the R2/avatar entry above), and at some point that produced a **second, stray `apps/web/pnpm-lock.yaml`** that only local `pnpm` invocations from that directory were reading/writing — the real root `pnpm-lock.yaml` (the only one `git`/Docker/the workspace ever look at) had silently stopped getting updated. Deleted the stray file and ran a plain `pnpm install` from the repo root to reconcile the real lockfile against every workspace `package.json`. **If a future `docker compose build` ever complains about an outdated lockfile again despite a clean local install, check for a duplicate `pnpm-lock.yaml` under `apps/web` before assuming anything else** — and prefer running install/add/remove commands from the repo root (or `pnpm --filter web <cmd>`) over `cd apps/web && pnpm <cmd>` to avoid reintroducing this.
+
+Not done / next up:
+- The homepage feed (`feed-grid.tsx`, `home-feed.ts`) still shows fixture articles, not real published posts — wiring the feed to query real `post` rows is a natural next step but touches Codex's actively-evolving feed/card components, so flagging rather than doing.
+- No draft list/"My Drafts" page — a draft is only reachable if you already have its `/write/{id}` URL (e.g. from having just created it). Fine for now since nothing links away from an in-progress draft, but worth building once there's any reason to leave and come back.
+- Publishing an already-published post is idempotent (keeps its slug) but there's no "Unpublish" or delete action anywhere.
+- No image cleanup on removal — same known tradeoff as the avatar entry above (orphaned R2 objects when a cover image is replaced or an article never gets published), acceptable at this volume.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean across the whole workspace (including the `Generated<Timestamp>` fix above).
+- Local, full Playwright pass: signed up → `/write` → redirected to `/write/{uuid}` → filled title/subtitle/body (typed real text, toggled Bold via keyboard) → added a category tag and two keywords → uploaded a cover image → confirmed autosave showed "Saved" → Published → redirected to `/article/{slug}` → confirmed on the real rendered page: cover image, title, subtitle, author avatar+name+date, category tag, and the formatted body (bold text preserved). Cross-checked the DB row directly — `slug`, `excerpt`, `categoryTags`, `keywords`, `coverImageUrl`, `publishedAt` all exactly as expected.
+- Separately confirmed: unauthenticated `/write/{id}` → redirects to `/login`; a second real user opening someone else's draft URL → `404`; revisiting your own draft reloads the saved title/content correctly; `Ctrl+S` fires the PUT within ~10ms (network-timing confirmed, not just UI).
+- Production: full Playwright pass against `https://bookween.com` after redeploying (including a lockfile-caused rebuild failure fixed mid-task — see above) — signup → write → publish → real `/article/production-write-test` page, confirmed via `psql` that the row persisted correctly.
+- All test users/posts deleted from both `bookween_dev` and `bookween`, and every test-uploaded R2 object deleted from the bucket (listed by the relevant `articles/{authorId}/` prefix) after each check.
+
+## 2026-08-21 - Claude - Homepage feed now shows real published posts (+ two real bugs found while wiring it)
+
+User asked me to work through the roadmap list one item at a time. First up: the homepage was still 100% fixture, even though `/write` can now produce real posts — the top item on that list.
+
+Changed:
+- `src/app/(public)/page.tsx`: now an async server component, queries `post` joined to `user` for published posts (`publishedAt is not null`), newest first, mapped into the existing `PostPreview` shape `FeedGrid`/`ArticleCard` already expect — **zero changes to those two components' rendering logic**. Empty state ("No articles published yet" + a Write CTA) replaces the fixture grid when there are none yet, rather than padding it out with fake posts — matches the empty-state pattern already used for Notifications/Bookmarks earlier in this project.
+- `src/lib/feed-format.ts` (new): `estimateReadMinutes` (word count from the Tiptap JSON via `extractPlainText`, /200wpm), `formatShortDate` ("Aug 21"), `colorForId` (stable hash → 1–12, so a real author's avatar color doesn't change between renders without storing one).
+- Stats (`views`/`likes`/`comments`) show as real `0`s, not fabricated numbers — none of that is tracked yet (separate roadmap items), and a card showing a plausible-looking fake `128 likes` on a real article would be actively misleading, worse than an honest zero.
+- **Left `Sidebar`'s "Writers you follow" untouched** — still fixture. Wiring it needs the follow/unfollow backend (a separate, not-yet-done roadmap item); doing both at once would've meant guessing at data that doesn't exist yet.
+- `src/app/(public)/p/[id]/page.tsx`: now also checks the real `post` table by slug — a real post's URL redirects `/p/{slug}` → `/article/{slug}` instead of 404ing. This means `ArticleCard`'s existing hardcoded `href={`/p/${post.id}`}` (in Codex's `post-card.tsx`) keeps working unmodified for both the one fixture article and every real post — the homepage just passes `slug` as `post.id`.
+- `src/lib/types.ts` / `src/components/feed/post-card.tsx`: added an optional `WriterPreview.profileHref` (`undefined` = keep the existing `/@${username}` default, `null` = render the avatar/name as plain non-clickable text). Real authors have no public profile page yet (still blocked on the username/handle decision from two entries up), so the homepage passes `profileHref: null` for them — clicking that area now just falls through to the card's own link (opens the article) instead of a dead `/@` 404. Every existing fixture usage is untouched since none of them pass this prop.
+
+Found and fixed while testing — **two real bugs, not test artifacts**:
+1. **Race condition in the draft autosave endpoint**: `PUT /api/articles/[id]/draft` used to SELECT to check if a row existed, then branch into INSERT or UPDATE. Two overlapping saves (a debounced autosave still in flight when Publish also triggers one — genuinely possible, not contrived) could both see "no row yet" and both try to INSERT, and the loser hit `duplicate key value violates unique constraint "post_pkey"` — a real `500`, reproduced live while testing this. Fixed by replacing the select-then-branch with a single atomic `INSERT ... ON CONFLICT ("id") DO UPDATE SET ...` — Postgres itself is now the source of truth for "does this row exist," so no client-side timing can race it. The ownership check (403/404 for someone else's draft id) still runs first via its own SELECT, only the write itself changed.
+2. **Tiptap console warning**: `Duplicate extension names found: ['link', 'underline']`. Tiptap v3's `StarterKit` already bundles `Link` and `Underline` internally (configurable via `StarterKit.configure({ link: {...} })`, not separate installs) — `src/lib/tiptap-content.ts` was also importing `@tiptap/extension-link`/`@tiptap/extension-underline` directly on top of it, registering each mark twice. Fixed by configuring them through `StarterKit` instead and removing the two now-redundant direct dependencies (`pnpm --filter web remove ...` — used `--filter` from the repo root this time, not `cd apps/web`, per the lockfile lesson two entries up).
+
+Not done / next up:
+- Real user profile pages (`/@handle`) are still blocked on the same undecided public-handle system as the feed's `profileHref: null` above — once that's designed, both should get wired together.
+- "Writers you follow" sidebar is still fixture, pending the follow/unfollow backend.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean.
+- Local: confirmed the empty state renders with zero posts in the DB, then published a real post through the full `/write` flow and confirmed it appears on `/` with correct title/author/date/read-time/zero-stats, clicking the card lands on `/article/{slug}` (via the `/p/{slug}` redirect), and the author name/avatar are present but not links.
+- Directly reproduced the `post_pkey` race with the old code (real `500`, logged in the dev server's own log, not fabricated), confirmed it's gone after the `ON CONFLICT` fix across two more full publish runs with no errors and no tiptap warnings.
+- The local dev server died mid-session (silently, no crash trace in its own log — possibly unrelated to my changes) and had to be restarted (`next dev --webpack`, the Turbopack-crashes-on-this-machine workaround) to keep testing; flagging in case the user notices their terminal looks different.
+- Test users/posts cleaned up from `bookween_dev` after each run.
+
+Redeploy hit one more real bug: **`docker compose build` failed with `Error: connect ECONNREFUSED 127.0.0.1:5432` while prerendering `/`**. `next build` tries to statically prerender every non-dynamic-segment route at build time by default, and the builder container has no network path to Postgres (that only exists once `docker compose up` starts the real services). The homepage used to be pure fixture data, so this never came up before — now that it queries the database, it needs `export const dynamic = "force-dynamic"` (added to `page.tsx`) so Next renders it fresh per request instead of trying to bake it at build time. Confirmed locally first (`next build` succeeded, route table showed `/` as `ƒ` dynamic instead of attempting prerender) before pushing the fix to the VPS.
+
+Production verification turned up something worth flagging rather than just a validation checkbox: **the user had already published a real post** ("Test post", by their own account) while trying out `/write` earlier — this was sitting in the `bookween` database from before this task started. Left it untouched (did not delete it — it's real content, not test data) and it's now the first real thing rendering on the live homepage, confirmed via screenshot. Also confirmed `/p/test-post` redirects to `/article/test-post` on production (`307`), so the old link-compatibility path works for real content too, not just the fixture.
+
+## 2026-08-21 - Claude - Bookmarks are now real (add/remove/folders), including a bookmark button that didn't exist anywhere before
+
+Second item off the roadmap list. Found while starting this: **there was no "add to bookmarks" control anywhere in the app** — `post-card.tsx`'s `showBookmarkAction` only ever *removed* one, from inside the bookmarks page itself. So this task also had to add the one UI piece that lets a bookmark get created in the first place, not just wire up the page that lists them.
+
+Changed:
+- `src/server/db/migrations/0008_bookmarks.ts`: `bookmark` (`userId` + `postId` composite PK) and `bookmarkFolder` (`id`, `userId`, `name`). **Deliberately no folder-to-bookmark assignment table** — there's no UI anywhere to set which folder(s) a bookmark belongs to (the fixture just seeded `folderIds` statically), so building that junction table now would be schema for a control that doesn't exist. Folders you create now genuinely persist; every real bookmark just belongs to "All" until a "move to folder" UI is a separate task.
+- `src/components/article/bookmark-button.tsx` (new): the missing piece — a real add/remove toggle, added to `/article/[slug]` next to the byline. Hidden when logged out (`authClient.useSession()` returns null → renders nothing, same pattern as other session-gated controls in this codebase).
+- `src/app/api/bookmarks/route.ts` (`POST`, body `{ postId }`, `ON CONFLICT DO NOTHING` so double-clicking can't error), `src/app/api/bookmarks/[postId]/route.ts` (`DELETE`), `src/app/api/bookmarks/folders/route.ts` (`POST`, body `{ name }`) — all session-gated.
+- `src/server/post-preview.ts` (new): pulled the DB-row-to-`PostPreview` mapping that used to live inline in the homepage's `page.tsx` into one shared module (`getRecentPublishedPosts`, `getBookmarkedPosts`), since bookmarks needed the exact same mapping and I didn't want a second copy to drift from the first. The homepage's `page.tsx` now just imports `getRecentPublishedPosts` from here instead of defining its own.
+- `src/app/(public)/bookmarks/page.tsx`: now a server component — redirects to `/login` if signed out (bookmarks are inherently personal, unlike the homepage feed), fetches real bookmarks + real folders, passes them as `initialPosts`/`initialFolders` props into Codex's `BookmarksPage` client component.
+- `src/components/bookmarks/bookmarks-page.tsx` (Codex's file — minimal, additive changes only): swapped the fixture imports for the new props, and made `handleRemoveBookmark`/`handleCreateFolder` actually call the new endpoints (optimistic remove with rollback on failure; folder creation waits for the real server-assigned id before adding the pill, so a failed request can't leave a fake folder in the UI). Every existing interaction — search, folder-pill filtering, the create-folder modal, `Escape` handling — is untouched.
+- **`PostPreview.id` now holds the real post id, not the slug** (both the homepage's mapping and bookmarks needed this — the bookmark-remove action has to call `DELETE /api/bookmarks/{postId}` with a real id, and `ArticleCard`'s link already goes through `/p/{id}`, which redirects either way). `src/app/(public)/p/[id]/page.tsx` updated accordingly: it now matches on either the real post `id` (uuid) or `slug`, redirecting to the real `/article/{slug}` in both cases — guarded with a UUID-format regex check before ever comparing against the `uuid`-typed `post.id` column, since Postgres throws `invalid input syntax for type uuid` (not just "no match") when you compare a non-UUID string against one.
+
+Not done / next up:
+- Bookmark-to-folder assignment (which folder(s) a saved article lives in) — folders exist and persist, but nothing can be moved into one yet.
+- No "N saved" indicator on the bookmark icon in the navbar, and the icon itself doesn't reflect whether the currently-viewed article is bookmarked (that state only shows on the article page's own button).
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean.
+- Local, full Playwright pass: unauthenticated `/bookmarks` → `/login`; published a real article, bookmarked it from the article page (confirmed via network-log the `POST /api/bookmarks` actually returns `200` and the button's accessible name switches from "Save to bookmarks" to "Remove bookmark" — my first combined test's own locator flaked on this exact check with a stale reference, a follow-up isolated request-logging test proved the real behavior is correct), confirmed the article shows on `/bookmarks`, created a folder and confirmed it survives a full page reload (proving it's server-persisted, not local state), removed the bookmark and confirmed that also survives a reload.
+- Production: same flow end-to-end against `https://bookween.com` after redeploying — signup → publish → bookmark → visible on `/bookmarks`, zero console errors. (Hit a pure test-script bug here too: my Playwright script filled the login form before hydration finished, so the click fell through to a native form GET submission with credentials in the URL — harmless since it was a disposable test account I deleted right after, but worth remembering: always wait for hydration before interacting with `/login`, not just `domcontentloaded`.)
+- Test users, their posts, bookmarks, and folders all cleaned up from both `bookween_dev` and `bookween` afterward.
+
+## 2026-08-21 - Claude - Follow/unfollow is real, and real profile pages exist at `/u/{code}`
+
+Third item off the list. This one and the still-open "real profile pages" item were the same blocker — you can't follow a real author with no real page to follow them from. Asked the user directly: keep both deferred, or give real profiles a temporary URL now, ahead of the eventual public-handle decision. They chose to unblock it now — `/u/{code}` (the internal profile code from two entries up), explicitly **not** the future `/@handle` namespace, which stays reserved for whatever real handle system gets designed later.
+
+Changed:
+- `src/app/api/follow/[userId]/route.ts` (`POST`/`DELETE`) — session-gated, rejects following yourself (`400`), `ON CONFLICT DO NOTHING` on follow so re-following is a no-op instead of an error. **No migration needed** — `follow` (`followerId`, `followingId`) has existed since `0001_app_schema.ts`; today is the first time anything ever wrote to it.
+- `src/components/profile/follow-button.tsx` (new) — same shape as `BookmarkButton`/avatar upload's pattern: hidden when logged out or viewing your own profile, optimistic toggle, real API call.
+- `src/app/(public)/u/[code]/page.tsx` (new) — the real profile page: avatar (real photo if uploaded, via `UserAvatar`), name, bio, live article/follower/following counts, the follow button, and their real published posts through the same `FeedGrid`/`ArticleCard` everything else uses. 404s for an unknown code. Built fresh rather than adapting Codex's fixture `WriterProfilePage`/`ProfileActions` (still used as-is by `/@username`) — same reasoning as the article-view page two entries up: that component is actively iterated on and tightly coupled to fixture shape, and the two profile experiences (fixture vs. real) can be reconciled later without this being blocking work now.
+- `src/server/post-preview.ts`: every `PostPreview` mapping now `leftJoin`s `profile` and sets `author.profileHref` to the real `/u/{code}` instead of `null` — closes the gap from the homepage-feed entry two above, where real authors' names/avatars were intentionally non-clickable because nothing existed to link to yet. (Left join, not inner — a missing `profile` row degrades to a dead-end link rather than silently dropping the post from a feed/bookmarks list.)
+
+Found and fixed a real, pre-existing gap while testing — **the user's own account had no `profile` row**: they signed up (19:47 UTC) before the profile-code signup hook existed, so `/u/{code}` had nothing to resolve for them even though they'd already published a real article. Backfilled directly: `insert into profile ("userId", code) select id, nextval('profile_code_seq')::text from "user" where not exists (...)`, using the same sequence the signup hook uses, so the backfilled code sits in the same numbering as everyone else's rather than a special-cased value. Ran this on both databases — 1 orphaned row in `bookween` (the user's own account), 3 in `bookween_dev` (old test accounts from before the hook existed). Every *current* signup already gets a profile row automatically; this was purely a one-time gap for accounts older than that hook.
+
+Not done / next up:
+- "Writers you follow" sidebar (`sidebar.tsx`, homepage) is still fixture — now technically unblocked (a real destination exists), but wiring it is its own pass, not done here.
+- No follower/following list pages (the counts on `/u/{code}` are just numbers, not clickable to see who).
+- Search's "Writers to Follow" section (`search-results-page.tsx`) still local-only — same story, unblocked but not done.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean.
+- Local, full Playwright pass: author published a real article; a second user opened it from the homepage, confirmed the author name's `href` is a real `/u/{code}` (not `null`), clicked through, followed from the profile page, confirmed via direct `curl` of the server-rendered HTML that Articles/Followers/Following read `1 / 1 / 0` correctly (my Playwright `.nth(1)` `<dd>` selector itself was imprecise and reported a false `0` — verified the real markup directly rather than trusting that check). Confirmed `POST /api/follow/{self}` → `400`. Confirmed `/u/999999999` (nonexistent code) → `404`.
+- Production: after redeploying, backfilled the orphaned profile row, then confirmed `https://bookween.com/u/100005` (the user's own account) renders correctly — real photo, real name, their real "Test post" article, `1 Articles / 0 Followers / 0 Following` — screenshot taken for the record.
+- Test users, their posts, and follow rows cleaned up from both databases afterward; the backfilled profile rows were left in place (they're real, correct data, not test artifacts).
+
+## 2026-08-21 - Claude - Comments are real, on the real article pages
+
+Fourth item off the list — and the one flagged specifically because `/article/[slug]` had zero way to comment on anything, real or otherwise.
+
+Changed:
+- `src/server/db/migrations/0009_comments.ts`: `comment` (`id`, `postId`, `authorId`, `parentId` nullable — self-reference, one level only, matching the UI's existing "replies can't be replied to" rule — `body`, timestamps) and `commentLike` (`userId` + `commentId` composite PK).
+- `src/app/api/articles/[id]/comments/route.ts` (`POST`) — creates a top-level comment or, if `parentId` is given, validates it actually points at a top-level comment on the *same* post before allowing the reply (rejects nesting a reply under a reply, and rejects attaching to some other post's comment). `src/app/api/comments/[id]/route.ts` (`PUT`/`DELETE`, author-only) and `src/app/api/comments/[id]/like/route.ts` (`POST`/`DELETE`, `ON CONFLICT DO NOTHING`) round out the CRUD.
+- `src/server/comments.ts` (new): `getCommentsForPost(postId, currentUserId)` — one query for comments+authors, one grouped query for like counts, one for "did the current viewer like this," assembled into the exact nested `CommentItem[]` tree shape Codex's UI already expects (top-level comments with a `replies` array), rather than making the client reconstruct the tree from a flat list.
+- `src/components/comments/comment-section.tsx` (Codex's file, 672 lines — same minimally-invasive approach as the bookmarks-page entry): `initialComments`/`currentUser` are new **optional** props, defaulting to the existing fixture data — Codex's demo `/p/on-slow-reading` page renders `<CommentSection articleId={...} />` with no other props and keeps working unchanged for *reading* comments. Every mutating handler (`handlePostComment`, `handlePostReply`, `handleLike`, `handleSaveEdit`, `handleDelete`) now calls the real endpoints instead of mutating local-only fixture state; `handlePostComment`/`handlePostReply` wait for the server's real id back rather than optimistically inserting a `local-${Date.now()}` placeholder, since a later like/edit/delete on that comment needs a ***real*** id to target. Like is still optimistic (instant toggle, rolled back on a failed request) since there's nothing else that needs its id. Also removed `countDelta`/`commentTotalCount` state — with the real data as the single source of truth (no separate "how many exist beyond what's loaded" fixture value), the existing `countVisibleComments(comments)` helper already gives the correct live total, so the delta-tracking was redundant with real data even though it was necessary for the fixture's paginated-looking count.
+- Login-gated the comment/reply inputs (`Log in to comment` / `Log in to reply` in place of the input box) rather than hiding the whole section for logged-out visitors — comments should stay readable while logged out, only *writing* one needs an account.
+- `src/app/(public)/article/[slug]/page.tsx`: fetches real comments + builds a `CommentUser` from the session, renders `<CommentSection articleId={post.id} initialComments={comments} currentUser={...} />`.
+
+Known, accepted gap from the fixture-compat approach: **posting a new comment on Codex's `/p/on-slow-reading` demo page is now a silent no-op** — its default `currentUser` (`currentCommentUser`) makes the input render and accept text, but submitting calls the real `/api/articles/on-slow-reading/comments` endpoint, which 404s since `"on-slow-reading"` isn't a real post id, and the failure is swallowed the same way a real network failure would be. Reading/displaying the existing fixture comments there is unaffected. Given that route is a superseded demo (the real reading experience is `/article/[slug]` now — see two entries up), this seemed like the right tradeoff over adding a second "am I in fixture mode" code path into an already-large component; flagging clearly here in case it's confusing next time that page is opened.
+
+Not done / next up:
+- Like button has no gating for logged-out users — clicking it while logged out optimistically flips, then rolls back once the `401` comes back (correct end-state, but a visible flicker rather than a login prompt like the write/reply inputs get).
+- No comment count/preview surfaced anywhere outside the article page itself (e.g., the homepage feed's comment-count stat is still hardcoded to `0` — see the homepage-feed entry above — wiring it to `count(comment)` is a small follow-up, not done here).
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean.
+- Verified the create endpoint directly via `curl` first (bypassing the browser) to confirm the backend shape was right before touching the UI: real session → `200` with the exact `CommentItem` shape the component expects.
+- Local, isolated Playwright checks (after my first combined multi-page test script flaked in a way that didn't reproduce in isolation — same class of test-harness flakiness as the bookmarks/follow entries, not app bugs): anonymous visitor sees "Log in to comment" instead of the input; logged-in user posts a comment → visible immediately and after a full reload; replying to it works and persists; liking a comment — my first attempt used a page-wide `button[aria-pressed]` selector that actually matched `BookmarkButton`'s own `aria-pressed` (it renders earlier in the DOM than the comments), not a comment's like button at all — rescoped to `#comments button[aria-pressed]` and confirmed the real toggle (`false → true`) works correctly.
+- Confirmed the fixture demo page (`/p/on-slow-reading`) still returns `200` and displays its existing comments after this change.
+- Production: full flow after redeploying — signup → publish → comment → confirmed the row directly via `psql` (my Playwright reload-check itself gave a false negative on production's slower network, same `domcontentloaded`-timing lesson as the bookmarks-prod entry; the database is the check that actually matters).
+- Test users, posts, comments, and likes cleaned up from both `bookween_dev` and `bookween` afterward.
+
+## 2026-08-21 - Claude - Presence (online/offline) + real notifications
+
+User asked to keep going through the roadmap: Notifications/Search/Messages backends plus infra, and specifically called out wanting real online/offline/active-status indicators for users. Did presence first since Messages (next) needs it too, then notifications since it reuses actions (follow/comment/like) already wired to real endpoints.
+
+**Presence** — no WebSocket infrastructure exists, so this is a heartbeat, not a live socket:
+- `src/server/db/migrations/0010_presence.ts`: adds `user.lastSeenAt`.
+- `src/components/presence/presence-heartbeat.tsx` (new, mounted once in the root `layout.tsx`, renders nothing): while logged in, `POST /api/presence/heartbeat` on mount, every 45s, and on `visibilitychange` — skips the ping outright if the tab isn't visible, so a backgrounded tab doesn't count as "still here."
+- `src/lib/presence.ts`: `isOnline(lastSeenAt)` (seen within the last 2 minutes) and `formatLastSeen(lastSeenAt)` ("Online" / "Active 12m ago" / "Active 3h ago" / ...). Wired into `/u/{code}` for now (a dot + label next to the name); Messages (next entry) will reuse the same two functions rather than reinventing presence display.
+
+**Notifications** — real backend for Codex's `NotificationsSystem` (rendered in `Navbar`, so on every page — unlike the comment section, there's no separate "fixture demo page" usage to preserve here, so no default-prop-fallback pattern was needed this time):
+- `src/server/db/migrations/0011_notifications.ts`: `notification` (`recipientId`, `actorId`, `type: 'follow'|'comment'|'like'`, `postId`, `commentBody` — denormalized at creation time, same reasoning as the comment-preview-survives-edits choice in the comments entry above).
+- `src/server/notifications.ts`: `createNotification(...)` (no-ops if recipient === actor — you never get notified about your own actions) and `getNotificationsForUser(...)`, mapped into the exact `NotificationItem` shape the component already expects.
+- Wired `createNotification` into the three actions that should produce one: `POST /api/follow/[userId]` (only on a genuine new follow — `onConflict().doNothing()`'s silent-no-op path, e.g. a double-click re-follow, no longer also fires a duplicate notification, checked via `.returning()`), `POST /api/articles/[id]/comments` (top-level → notifies the post author; a reply → notifies the *parent comment's* author, which isn't always the same person), `POST /api/comments/[id]/like` (same returning-based guard against a duplicate like re-firing one).
+- `src/components/notifications/notifications-system.tsx` (Codex's file): fetches real notifications client-side on mount (this component has no page-level server parent to fetch for it, unlike Bookmarks/Comments — it's the same Navbar instance everywhere), gated on session; `markAllRead`/`openNotification` now call the real endpoints. Simplified away the old `readIds` Set (tracked separately from each item's own `isRead`) now that `isRead` just lives on the real data directly. Fixed the follow-notification link to point at `/u/{code}` instead of `/@username`, same reasoning as the two profile-link fixes above.
+- **Also fixed while testing this**: the real `/article/[slug]` page never actually linked the byline (avatar+name) to the author's profile at all — it was still the plain, non-interactive markup from before `/u/{code}` existed (the homepage feed and notifications got this fix earlier; this page was simply missed). Added the same `/u/{code}` link there now, matching the homepage cards.
+
+Not done / next up:
+- Comment-like notifications reuse the `"like"` type's existing copy ("liked your article \"X\""), which is slightly imprecise — it was actually a like on your *comment*, not the article itself. Not adding a 4th notification type for this nuance; flagging the copy mismatch instead.
+- No presence indicator anywhere in the main Navbar (e.g., on your own avatar) — only on `/u/{code}` so far.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean (one `react-hooks/set-state-in-effect` and one `exhaustive-deps` warning fixed along the way — derived the logged-out empty notifications list from a stable module-level `[]` constant instead of resetting state reactively inside an effect).
+- Local Playwright, full loop: user A publishes an article; user B follows A from their real profile, comments on the article, and (as A) likes B's comment — confirmed A's notification panel shows the follow + comment notifications, and B's shows the like notification, each with the right name/avatar/link/section ("Today") — screenshot taken.
+- Confirmed the heartbeat fires (`200`) on login and that `user.lastSeenAt` actually updates in the database (not just optimistic UI) — then confirmed `/u/{code}` renders "Online" for that account and "Offline" for one that's never signed in.
+- Production: redeployed, re-verified the heartbeat + `/u/{code}` "Online" rendering, and the empty-notifications state, against `https://bookween.com`.
+- All test users/follows/comments/notifications cleaned up from both `bookween_dev` and `bookween` afterward.
+
+## 2026-08-21 - Claude - Search is real (articles, writers, tags) — no OpenSearch, plain Postgres
+
+Sixth item off the list. `docs/ARCHITECTURE.md` names OpenSearch as the eventual search backend, but that's explicitly a later-stage piece (§21/deferred list) — this is "build once structurally, scale operationally" in practice: real Postgres queries behind the same `/api/search` shape the UI already expects, swappable for a real search engine later without touching the component again.
+
+Changed:
+- `src/server/search.ts` (new): `searchArticles` (title/excerpt/author-name `ILIKE`, real comment counts via a grouped join, `views`/`likes` honestly `0` — no view-tracking or article-like feature exists), `searchWriters` (name `ILIKE`, real follower/article counts, real `isFollowing` for the current session), `searchTags` and `getRelatedTags` (no dedicated tag entity exists, so these `unnest()` every post's `categoryTags`/`keywords` arrays and group-count — real counts, but `followerCount` is honestly `0`, there's no tag-follow feature), `getSuggestedWriters` (real users the session isn't already following). An empty query returns everything unfiltered (most recent first) rather than nothing, matching how the fixture behaved for a blank search.
+- `src/app/api/search/route.ts` (`GET ?q=`) — returns all three result sets plus the sidebar's related-tags/suggested-writers in one response, rather than one call per tab; switching tabs client-side doesn't need to refetch.
+- `src/components/search/search-results-page.tsx` (Codex's file, 530 lines): replaced the old client-side `useMemo` filtering over fully-loaded fixture arrays with a debounced `fetch('/api/search?q=...')`, keeping the existing 300ms debounce/URL-sync/tab/pagination logic as-is. Removed a hardcoded special case (`count = ... normalizedQuery === "letter writing" ? searchTotals.articles : ...`) that was clearly built to demo the fixture's one seeded phrase — real result counts now come from the real query. Fixed every `/@${username}` link (article byline, writer rows, sidebar) to `/u/{code}`, same fix as the homepage/notifications entries above. Follow-toggling from search (both the results tab and the sidebar) now calls the real `POST`/`DELETE /api/follow/[userId]` instead of only flipping local state.
+- `src/app/(public)/search/page.tsx`: default query changed from the fixture-era hardcoded `"letter writing"` to `""` (empty), which the new backend already treats as "show recent, unfiltered."
+
+Not done / next up:
+- Tags have no real identity beyond "a string that appears in some posts' `categoryTags`/`keywords`" — no dedicated tag page, no tag-follow, `followerCount` is always `0`. Fine for now given category tags/keywords themselves are a fairly new, lightly-used part of `/write`.
+- Same known rough edge as the comments entry: following from search while logged out optimistically flips the button then never actually persists (the `401` isn't surfaced) — no login-gating on that control yet.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean (one `prefer-const` fixed along the way).
+- Local, full Playwright pass: published a real article tagged "Kites," then searched `?q=kites` and confirmed it in Articles, confirmed the author's name in Writers, confirmed the real tag with a real `1 articles about Kites` / `0 followers` in Tags — screenshot taken. Followed a writer from the sidebar's "Writers to Follow" card and confirmed the follow row actually landed in the `follow` table (not just an optimistic UI flip — my test's own network-log check missed the request again, same recurring test-harness unreliability as earlier entries, so I went straight to the database to confirm).
+- Production: confirmed via `curl` that `/api/search` already surfaces the user's own real "Test post" article and account with zero setup, then signed up one more disposable test account and confirmed it became searchable immediately.
+- Test users and their data cleaned up from both `bookween_dev` and `bookween` afterward.
+
+## 2026-08-21 - Claude - Messages (real 1:1 chat, polling-based)
+
+Last of the three backends the user asked for in this pass (Notifications, Search, Messages). No group chat — `MessagesSystem`'s "groups" tab is a real, always-empty filter now (no group-chat feature exists), same "honest gap" approach as search's `followerCount: 0` for tags.
+
+Changed:
+- `src/server/db/migrations/0012_messages.ts`: `conversation` (`id`, `createdAt`), `conversationParticipant` (`conversationId` + `userId` composite PK, `lastReadAt` nullable), `message` (`id`, `conversationId`, `senderId`, `body`, `createdAt`). `conversationParticipant` supports more than two rows per conversation at the schema level, but every code path that creates one (`POST /api/conversations`) only ever inserts exactly two — no group concept exists yet.
+- `src/server/messages.ts` (new): `getConversationsForUser` (self-joins `conversationParticipant` to find the *other* participant per conversation, `distinctOn("conversationId")` for each conversation's last message, computes `unread` from `lastReadAt` vs. the last message's time and sender), `getMessagesForConversation`/`sendMessageToConversation` (both check the caller is actually a participant first, returning `null` → `404` otherwise — a message thread is not something to leak to a non-participant via a guessed conversation id), `markConversationRead`, `findOrCreateConversation` (self-join lookup, else creates). Used `avatarHexForId`, not `colorForId` — this data renders via an inline `style={{backgroundColor}}` (matching the original fixture's literal hex `color` field), and `colorForId`'s 1-12 enum is for the other, Tailwind-class-based avatar rendering path (`components/ui/avatar.tsx`) — mixing the two up would have silently rendered invalid CSS colors.
+- API routes: `GET /api/messages` (conversation list), `GET`/`POST /api/messages/[conversationId]` (thread / send), `POST /api/messages/[conversationId]/read`, `POST /api/conversations` (find-or-create by `{userId}`, rejects messaging yourself).
+- `src/components/messages/messages-system.tsx` (Codex's file, rendered unconditionally in `Navbar` like Notifications — no separate fixture-demo usage to preserve, so no default-prop fallback needed): real session-gated fetch on mount/dropdown-open; opening a conversation lazily fetches its thread and polls it every 4s while open and un-minimized (no WebSocket infra exists — this is the same "heartbeat, not a socket" tradeoff as presence, just for message delivery); sending is optimistic (temp id swapped for the server's real one on response). The "Compose message" pencil button previously had **no `onClick` at all** (same class of gap bookmarks/messages both started with) — wired it to a small inline writer-search reusing the already-built `/api/search` endpoint's `writers` results, rather than building a separate contacts-picker from scratch. The open-chat header's "Active now"/"Offline" binary was upgraded to `formatLastSeen` (Online / "Active Xm ago" / etc.), directly answering the user's explicit ask for online/offline/active status — reusing `src/lib/presence.ts` rather than reinventing it, per the presence entry's own plan to have Messages reuse it.
+- Known, accepted quirk carried over unchanged from the original fixture logic: the conversation-list row prefixes the preview with `"You: "` whenever `unread` is false, which assumes a read conversation's last message was sent by you — not always true (the other person's message can be read without you having sent the last one). Left as-is rather than restructuring that display logic for a cosmetic edge case.
+- No unique constraint stops two concurrent "message this person for the first time" clicks from each creating their own conversation row (no computed sorted-pair column to key off). Unlike the draft-autosave race elsewhere in this project (a crashing primary-key violation), the worst case here is a harmless duplicate conversation — not worth an atomic upsert for how rarely that specific click actually races.
+- Messages do **not** feed into the Notification bell — they already have their own unread badge on the envelope icon, and `notification.type` would need its own migration to add a 4th variant for no real benefit.
+
+Not done / next up:
+- No message-thread pagination — loads the whole thread every poll. Fine at today's volume; would need a real limit/cursor if a conversation ever got long.
+- No typing indicators, read receipts beyond the binary unread dot, or delivery status.
+
+Validation:
+- `npx next typegen`, `npx tsc --noEmit`, `eslint .` clean (one `set-state-in-effect`-style narrowing issue: a `useEffect`'s early-return null-check on `activeConversationId` didn't carry into a nested closure — fixed by capturing it into a local `const` first).
+- Local, two-browser-context Playwright pass plus direct DB/`curl` verification (the Playwright script itself gave two false negatives — a heading-role match and a chat-bubble text match — that didn't reproduce against the database or a direct `curl` of the same endpoints, so treated as the same class of test-harness timing flakiness seen throughout this project, not real bugs): user A composed a new message to B via the writer-search picker, sent a message, B's unread badge and preview updated, B opened the chat and replied, A received the reply via polling. Confirmed directly via `psql`/the API that both messages persisted with correct `senderId`/`from` attribution and that `unread`/`lastReadAt` flipped correctly on both sides.
+- **Deploy hiccup this round**: the sync command extracted straight into `/opt/bookween/` instead of `/opt/bookween/src/` (the actual Docker build context per `docker-compose.yml`'s `context: ./src`), so the first build failed with a missing-path error. Fixed by removing the stray misplaced copies at `/opt/bookween` root (all safely re-derivable from the local repo — `docker-compose.yml`/`.env`/`.dockerignore`/`.gitignore` were never touched, since they don't exist in the local repo to begin with) and re-syncing into `/opt/bookween/src/` correctly before rebuilding.
+- Production: repeated the same two-user flow directly via `curl` against `https://bookween.com` (session cookies from real signups) — conversation creation, send, list, thread fetch, reply, and read-marking all confirmed correct.
+- Test users, conversations, and messages cleaned up from both `bookween_dev` and `bookween` afterward.

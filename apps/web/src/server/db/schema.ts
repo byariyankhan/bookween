@@ -1,0 +1,153 @@
+import type { ColumnType, Generated } from "kysely";
+
+type Timestamp = ColumnType<Date, Date | string, Date | string>;
+// For DB-defaulted timestamp columns (`defaultTo(sql\`now()\`)` in a
+// migration) that our own code sometimes sets explicitly on update.
+// `Generated<Timestamp>` looks like the obvious spelling but is wrong here —
+// Kysely's `Generated<S> = ColumnType<S, S | undefined, S>` plugs the same
+// `S` into every slot, so `Generated<Timestamp>` ends up expecting the
+// *insert/update* values to themselves be `ColumnType` objects instead of a
+// plain `Date`/string. Spelling out the three slots directly is the fix.
+type GeneratedTimestamp = ColumnType<Date, Date | string | undefined, Date | string>;
+
+// Core columns managed by Better-Auth (see src/server/auth.ts), migrated by
+// 0000_auth_schema.ts. dateOfBirth/gender are Better-Auth `additionalFields`
+// (also configured in auth.ts) but migrated by us in 0003_user_profile_fields.ts —
+// collected at signup for future content/ad personalization.
+export interface UserTable {
+  id: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  image: string | null;
+  dateOfBirth: Timestamp | null;
+  gender: string | null;
+  // Presence heartbeat (0010_presence.ts) — see src/lib/presence.ts for how
+  // this becomes an online/offline/"last seen" label.
+  lastSeenAt: Timestamp | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface SessionTable {
+  id: string;
+  userId: string;
+  token: string;
+  expiresAt: Timestamp;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+// App-owned tables (migrated via src/server/db/migrations).
+export interface ProfileTable {
+  userId: string;
+  // Auto-generated internal identifier (see 0005_profile_code.ts and the
+  // signup hook in src/server/auth.ts) — not a user-chosen handle, and not
+  // used in any public URL. There's no username/public-handle system yet.
+  code: string;
+  bio: string | null;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface FollowTable {
+  followerId: string;
+  followingId: string;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface PostTable {
+  id: Generated<string>;
+  authorId: string;
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  content: unknown; // structured JSON document (ProseMirror/Tiptap) — see docs/ARCHITECTURE.md §0.2
+  excerpt: string | null;
+  categoryTags: string[];
+  keywords: string[];
+  coverImageUrl: string | null;
+  publishedAt: Timestamp | null;
+  createdAt: GeneratedTimestamp;
+  updatedAt: GeneratedTimestamp;
+}
+
+export interface BookmarkTable {
+  userId: string;
+  postId: string;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface BookmarkFolderTable {
+  id: string;
+  userId: string;
+  name: string;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface CommentTable {
+  id: string;
+  postId: string;
+  authorId: string;
+  parentId: string | null;
+  body: string;
+  createdAt: GeneratedTimestamp;
+  updatedAt: GeneratedTimestamp;
+}
+
+export interface CommentLikeTable {
+  userId: string;
+  commentId: string;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface NotificationTable {
+  id: string;
+  recipientId: string;
+  actorId: string;
+  type: "follow" | "comment" | "like";
+  postId: string | null;
+  commentBody: string | null;
+  isRead: Generated<boolean>;
+  createdAt: GeneratedTimestamp;
+}
+
+// Real 1:1 direct messages (0012_messages.ts) for Codex's MessagesSystem.
+// `conversationParticipant` supports more than two rows per conversation at
+// the schema level, but every code path that creates one only ever inserts
+// exactly two — no group-chat concept exists.
+export interface ConversationTable {
+  id: string;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface ConversationParticipantTable {
+  conversationId: string;
+  userId: string;
+  lastReadAt: Timestamp | null;
+}
+
+export interface MessageTable {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface Database {
+  user: UserTable;
+  session: SessionTable;
+  profile: ProfileTable;
+  follow: FollowTable;
+  post: PostTable;
+  bookmark: BookmarkTable;
+  bookmarkFolder: BookmarkFolderTable;
+  comment: CommentTable;
+  commentLike: CommentLikeTable;
+  notification: NotificationTable;
+  conversation: ConversationTable;
+  conversationParticipant: ConversationParticipantTable;
+  message: MessageTable;
+}

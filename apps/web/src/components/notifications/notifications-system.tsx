@@ -1,0 +1,383 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { BellIcon } from "@/components/ui/icons";
+import {
+  type NotificationItem,
+  type NotificationSection,
+  type NotificationType,
+  notificationSectionLabels,
+} from "@/lib/fixtures/notifications";
+import { authClient } from "@/lib/auth-client";
+import {
+  announceNavPopoverOpen,
+  isOtherNavPopoverEvent,
+  NAV_POPOVER_OPEN_EVENT,
+} from "@/lib/nav-popovers";
+
+const tabs = [
+  { id: "all", label: "All" },
+  { id: "follow", label: "Follows" },
+  { id: "comment", label: "Comments" },
+  { id: "like", label: "Likes" },
+] as const;
+
+type NotificationTab = (typeof tabs)[number]["id"];
+
+const orderedSections: NotificationSection[] = ["today", "this-week", "earlier"];
+// Stable reference (not a fresh `[]` per render) so deriving "notifications"
+// from session presence below doesn't look like a new value to useMemo/deps
+// on every render when logged out.
+const EMPTY_NOTIFICATIONS: NotificationItem[] = [];
+
+function notificationHref(notification: NotificationItem) {
+  if (notification.type === "follow") {
+    // `fromUser.username` carries the real internal profile code for real
+    // notifications (see src/server/notifications.ts) — there's no public
+    // handle system yet, so this points at the temporary `/u/{code}` profile
+    // route instead of the fixture-era `/@username`.
+    return `/u/${notification.fromUser.username}`;
+  }
+
+  if (notification.type === "comment") {
+    return `/p/${notification.targetArticle?.id ?? "on-slow-reading"}#comments`;
+  }
+
+  return `/p/${notification.targetArticle?.id ?? "on-slow-reading"}`;
+}
+
+function notificationText(notification: NotificationItem) {
+  if (notification.type === "follow") {
+    return "started following you";
+  }
+
+  if (notification.type === "comment") {
+    return `commented on your article: "${notification.commentPreview ?? ""}"`;
+  }
+
+  return `liked your article "${notification.targetArticle?.title ?? ""}"`;
+}
+
+function HeartBadgeIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-2.5"
+      viewBox="0 0 12 11"
+      fill="currentColor"
+    >
+      <path d="M6 10.4 1.1 5.6A3.2 3.2 0 0 1 .2 3.3 3 3 0 0 1 3.1.4 3.1 3.1 0 0 1 6 2.1 3.1 3.1 0 0 1 8.9.4a3 3 0 0 1 2.9 2.9 3.2 3.2 0 0 1-.9 2.3L6 10.4Z" />
+    </svg>
+  );
+}
+
+function CommentBadgeIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-2.5"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.8}
+    >
+      <path d="m3 9 1.2-3.1L8.8 1.3a1.2 1.2 0 0 1 1.7 1.7L5.9 7.6 3 9Z" />
+      <path d="m7.8 2.3 1.9 1.9" />
+    </svg>
+  );
+}
+
+function TypeBadge({
+  type,
+  isUnread,
+}: {
+  type: NotificationType;
+  isUnread: boolean;
+}) {
+  const badgeClassName = isUnread ? "size-5 text-[14px]" : "size-[18px] text-xs";
+  const colorClassName = {
+    follow: "bg-accent",
+    like: "bg-[#DC3C3C]",
+    comment: "bg-gold",
+  }[type];
+
+  return (
+    <span
+      className={`absolute -bottom-0.5 -right-0.5 inline-flex items-center justify-center rounded-full font-bold leading-none text-text ${badgeClassName} ${colorClassName}`}
+    >
+      {type === "follow" && <span aria-hidden="true">+</span>}
+      {type === "like" && <HeartBadgeIcon />}
+      {type === "comment" && <CommentBadgeIcon />}
+    </span>
+  );
+}
+
+function NotificationRow({
+  notification,
+  isRead,
+  onOpen,
+}: {
+  notification: NotificationItem;
+  isRead: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const isUnread = !isRead;
+  const avatarClassName = isUnread
+    ? "size-11 text-sm"
+    : "size-10 text-[13px]";
+  const rowClassName = isUnread
+    ? "h-[76px] bg-accent/4"
+    : "h-[72px] bg-transparent";
+
+  return (
+    <Link
+      href={notificationHref(notification)}
+      className={`flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-text/3 focus-visible:ring-2 focus-visible:ring-accent ${rowClassName}`}
+      onClick={() => onOpen(notification.id)}
+    >
+      <span className="relative inline-flex shrink-0">
+        <span
+          className={`inline-flex items-center justify-center rounded-full font-semibold text-text ${avatarClassName}`}
+          style={{ backgroundColor: notification.fromUser.avatarColor }}
+        >
+          {notification.fromUser.initials}
+        </span>
+        <TypeBadge type={notification.type} isUnread={isUnread} />
+      </span>
+
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="truncate text-[13px] font-semibold leading-5 text-text">
+            {notification.fromUser.name}
+          </span>
+          <span
+            className={`shrink-0 text-[11px] leading-4 ${
+              isUnread ? "text-accent" : "text-text-muted"
+            }`}
+          >
+            {notification.time}
+          </span>
+        </span>
+        <span
+          className={`mt-0.5 block max-w-[300px] truncate text-xs leading-5 ${
+            isUnread ? "text-body" : "text-text-muted"
+          }`}
+        >
+          {notificationText(notification)}
+        </span>
+      </span>
+
+      {isUnread && (
+        <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+      )}
+    </Link>
+  );
+}
+
+export function NotificationsSystem() {
+  const { data: session } = authClient.useSession();
+  const [fetchedNotifications, setFetchedNotifications] = useState<NotificationItem[]>([]);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<NotificationTab>("all");
+  // Derived, not stored — a logged-out visitor never has anything fetched to
+  // show in the first place, so there's no separate "clear on logout" state
+  // to manage (and nothing to reset via an effect).
+  const notifications = session ? fetchedNotifications : EMPTY_NOTIFICATIONS;
+
+  useEffect(() => {
+    if (!session) return;
+
+    let cancelled = false;
+    fetch("/api/notifications")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { notifications: NotificationItem[] } | null) => {
+        if (!cancelled && data) setFetchedNotifications(data.notifications);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
+
+  const unreadCount = notifications.filter((notification) => !notification.isRead).length;
+
+  const visibleNotifications = useMemo(() => {
+    if (activeTab === "all") {
+      return notifications;
+    }
+
+    return notifications.filter((notification) => notification.type === activeTab);
+  }, [activeTab, notifications]);
+
+  const groupedNotifications = useMemo(
+    () =>
+      orderedSections
+        .map((section) => ({
+          section,
+          items: visibleNotifications.filter(
+            (notification) => notification.section === section,
+          ),
+        }))
+        .filter((group) => group.items.length > 0),
+    [visibleNotifications],
+  );
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, []);
+
+  useEffect(() => {
+    function handleNavPopoverOpen(event: Event) {
+      if (isOtherNavPopoverEvent(event, "notifications")) {
+        setIsOpen(false);
+      }
+    }
+
+    window.addEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
+    return () =>
+      window.removeEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
+  }, []);
+
+  function toggleOpen() {
+    if (!isOpen) {
+      announceNavPopoverOpen("notifications");
+    }
+
+    setIsOpen((current) => !current);
+  }
+
+  function markAllRead() {
+    setFetchedNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
+    void fetch("/api/notifications/read-all", { method: "POST" });
+  }
+
+  function openNotification(id: string) {
+    setFetchedNotifications((current) =>
+      current.map((notification) =>
+        notification.id === id ? { ...notification, isRead: true } : notification,
+      ),
+    );
+    setIsOpen(false);
+    void fetch(`/api/notifications/${id}/read`, { method: "POST" });
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label="Notifications"
+        aria-expanded={isOpen}
+        className="relative inline-flex size-11 items-center justify-center rounded-control text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+        onClick={toggleOpen}
+      >
+        <BellIcon className="size-[18px]" aria-hidden="true" />
+        {unreadCount > 0 && (
+          <span className="absolute right-2 top-2 size-2 rounded-full bg-[#DC3C3C]" />
+        )}
+        <span className="sr-only" aria-live="polite">
+          {unreadCount > 0
+            ? `${unreadCount} unread notifications`
+            : "No unread notifications"}
+        </span>
+      </button>
+
+      {isOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close notifications"
+            className="fixed inset-0 z-overlay cursor-default bg-black/25"
+            onClick={() => setIsOpen(false)}
+          />
+
+          <section
+            aria-label="Notifications"
+            className="fixed inset-0 z-[80] md:absolute md:bottom-auto md:left-1/2 md:right-auto md:top-[calc(100%+14px)] md:h-[680px] md:max-h-[calc(100dvh-var(--size-nav-height)-20px)] md:w-[400px] md:-translate-x-1/2"
+          >
+            <span className="absolute -top-2 left-1/2 hidden size-0 -translate-x-1/2 border-x-8 border-b-8 border-x-transparent border-b-popup md:block" />
+            <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-popup shadow-[0_8px_32px_rgb(0_0_0/0.5)] md:rounded-card">
+              <header className="px-5 pb-2 pt-[18px]">
+                <div className="flex items-center justify-between gap-4">
+                  <h2 className="text-[22px] font-bold leading-7 text-text">
+                    Notifications
+                  </h2>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      className="text-[11px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+                      onClick={markAllRead}
+                    >
+                      Mark all read
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Close notifications"
+                      className="flex size-7 items-center justify-center rounded-full text-base leading-none text-text-muted transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+                      onClick={() => setIsOpen(false)}
+                    >
+                      <span aria-hidden="true">x</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-[14px] flex gap-1.5">
+                  {tabs.map((tab) => {
+                    const isActive = tab.id === activeTab;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        className={`h-7 rounded-pill px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                          isActive
+                            ? "bg-accent/12 font-semibold text-accent"
+                            : "font-medium text-text-muted hover:text-text"
+                        }`}
+                        onClick={() => setActiveTab(tab.id)}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </header>
+
+              <div className="min-h-0 flex-1 overflow-y-auto pb-3">
+                {groupedNotifications.length > 0 ? (
+                  groupedNotifications.map((group) => (
+                    <section key={group.section}>
+                      <h3 className="px-5 pb-2 pt-2 text-xs font-semibold text-text-muted">
+                        {notificationSectionLabels[group.section]}
+                      </h3>
+                      {group.items.map((notification) => (
+                        <NotificationRow
+                          key={notification.id}
+                          notification={notification}
+                          isRead={notification.isRead}
+                          onOpen={openNotification}
+                        />
+                      ))}
+                    </section>
+                  ))
+                ) : (
+                  <div className="flex h-full items-center justify-center px-5 text-center text-sm text-text-muted">
+                    No notifications yet
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

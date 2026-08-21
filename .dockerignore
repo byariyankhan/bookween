@@ -1,0 +1,8 @@
+**/node_modules
+**/.next
+.git
+PSD
+figma
+*.log
+.env*
+!.env.production.example

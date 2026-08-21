@@ -1,0 +1,96 @@
+import { uuidv7 } from "uuidv7";
+import type { NotificationItem, NotificationSection } from "@/lib/fixtures/notifications";
+import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
+import { getInitials } from "@/lib/user-display";
+import { db } from "@/server/db/client";
+
+type CreateNotificationInput = {
+  recipientId: string;
+  actorId: string;
+  type: "follow" | "comment" | "like";
+  postId?: string;
+  commentBody?: string;
+};
+
+export async function createNotification(input: CreateNotificationInput): Promise<void> {
+  // Nobody gets notified about their own actions — every call site already
+  // guards this at the point where it'd otherwise apply (e.g. commenting on
+  // your own post), but enforcing it here too means a future call site can't
+  // forget to.
+  if (input.recipientId === input.actorId) return;
+
+  await db
+    .insertInto("notification")
+    .values({
+      id: uuidv7(),
+      recipientId: input.recipientId,
+      actorId: input.actorId,
+      type: input.type,
+      postId: input.postId ?? null,
+      commentBody: input.commentBody?.slice(0, 200) ?? null,
+    })
+    .execute();
+}
+
+function sectionFor(date: Date): NotificationSection {
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (date >= startOfToday) return "today";
+
+  const weekAgo = new Date(startOfToday);
+  weekAgo.setDate(weekAgo.getDate() - 7);
+  if (date >= weekAgo) return "this-week";
+
+  return "earlier";
+}
+
+export async function getNotificationsForUser(
+  recipientId: string,
+  limit = 50,
+): Promise<NotificationItem[]> {
+  const rows = await db
+    .selectFrom("notification")
+    .innerJoin("user", "user.id", "notification.actorId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin("post", "post.id", "notification.postId")
+    .select([
+      "notification.id",
+      "notification.type",
+      "notification.commentBody",
+      "notification.isRead",
+      "notification.createdAt",
+      "user.id as actorId",
+      "user.name as actorName",
+      "profile.code as actorCode",
+      "post.slug as postSlug",
+      "post.title as postTitle",
+    ])
+    .where("notification.recipientId", "=", recipientId)
+    .orderBy("notification.createdAt", "desc")
+    .limit(limit)
+    .execute();
+
+  return rows.map((row) => {
+    const createdAt = new Date(row.createdAt);
+    return {
+      id: row.id,
+      type: row.type,
+      fromUser: {
+        id: row.actorId,
+        // Real profile URL is `/u/{code}` (see notificationHref's follow
+        // branch in NotificationsSystem) — reusing the `username` slot
+        // rather than adding a new field to an already-shared fixture type.
+        username: row.actorCode ?? "",
+        name: row.actorName,
+        initials: getInitials(row.actorName),
+        avatarColor: avatarHexForId(row.actorId),
+      },
+      targetArticle:
+        row.postSlug && row.postTitle ? { id: row.postSlug, title: row.postTitle } : null,
+      commentPreview: row.commentBody,
+      time: formatShortRelativeTime(createdAt),
+      isRead: row.isRead,
+      section: sectionFor(createdAt),
+    };
+  });
+}

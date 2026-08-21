@@ -1,0 +1,145 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { GearIcon, HelpCircleIcon, LogOutIcon, PersonIcon } from "@/components/ui/icons";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { authClient } from "@/lib/auth-client";
+import {
+  announceNavPopoverOpen,
+  isOtherNavPopoverEvent,
+  NAV_POPOVER_OPEN_EVENT,
+} from "@/lib/nav-popovers";
+
+export function ProfileMenu() {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const [isOpen, setIsOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+
+  useEffect(() => {
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleEscape);
+    return () => document.removeEventListener("keydown", handleEscape);
+  }, []);
+
+  useEffect(() => {
+    function handleNavPopoverOpen(event: Event) {
+      if (isOtherNavPopoverEvent(event, "profile")) {
+        setIsOpen(false);
+      }
+    }
+
+    window.addEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
+    return () =>
+      window.removeEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
+  }, []);
+
+  const avatarLinkClassName =
+    "inline-flex size-[42px] items-center justify-center overflow-hidden rounded-full bg-accent/35 text-text transition-colors hover:bg-accent/45 focus-visible:ring-2 focus-visible:ring-accent";
+
+  if (isPending) {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-flex size-[42px] items-center justify-center overflow-hidden rounded-full bg-accent/35 text-text"
+      >
+        <PersonIcon className="size-6" />
+      </span>
+    );
+  }
+
+  if (!session) {
+    return (
+      <Link href="/login" aria-label="Log in" className={avatarLinkClassName}>
+        <PersonIcon className="size-6" aria-hidden="true" />
+      </Link>
+    );
+  }
+
+  async function handleSignOut() {
+    setIsSigningOut(true);
+    await authClient.signOut();
+    setIsOpen(false);
+    router.push("/");
+    router.refresh();
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        aria-label="Your account"
+        aria-expanded={isOpen}
+        className="rounded-full transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+        onClick={() => {
+          if (!isOpen) {
+            announceNavPopoverOpen("profile");
+          }
+
+          setIsOpen((current) => !current);
+        }}
+      >
+        <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
+      </button>
+
+      {isOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Close account menu"
+            className="fixed inset-0 z-overlay cursor-default bg-black/25 md:bg-transparent"
+            onClick={() => setIsOpen(false)}
+          />
+
+          <section
+            aria-label="Account"
+            className="animate-dropdown-in fixed left-4 right-4 top-nav z-[80] rounded-card border border-[#1E2837] bg-surface py-4 shadow-[0_8px_24px_rgba(0,0,0,0.3),0_2px_6px_rgba(0,0,0,0.15)] md:absolute md:left-auto md:right-0 md:top-[calc(100%+10px)] md:w-[280px]"
+          >
+            <div className="flex items-center gap-3 px-5 pb-4">
+              <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
+              <p className="truncate text-[15px] font-semibold text-text">
+                {session.user.name}
+              </p>
+            </div>
+            <div className="h-px bg-[#1E2837]" />
+            <nav className="py-2">
+              <Link
+                href="/settings"
+                onClick={() => setIsOpen(false)}
+                className="flex w-full items-center gap-3.5 px-5 py-3.5 text-sm font-medium text-text transition-colors hover:bg-white/[0.04]"
+              >
+                <GearIcon className="size-[18px] text-text-muted" aria-hidden="true" />
+                Settings
+              </Link>
+              <Link
+                href="/help"
+                onClick={() => setIsOpen(false)}
+                className="flex w-full items-center gap-3.5 px-5 py-3.5 text-sm font-medium text-text transition-colors hover:bg-white/[0.04]"
+              >
+                <HelpCircleIcon className="size-[18px] text-text-muted" aria-hidden="true" />
+                Help & Support
+              </Link>
+            </nav>
+            <div className="h-px bg-[#1E2837]" />
+            <button
+              type="button"
+              disabled={isSigningOut}
+              onClick={handleSignOut}
+              className="mt-2 flex w-full items-center gap-3.5 px-5 py-3.5 text-left text-sm font-medium text-[#DC3C3C] transition-colors hover:bg-[#DC3C3C]/[0.08] disabled:opacity-60"
+            >
+              <LogOutIcon className="size-4" aria-hidden="true" />
+              {isSigningOut ? "Signing out…" : "Log Out"}
+            </button>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

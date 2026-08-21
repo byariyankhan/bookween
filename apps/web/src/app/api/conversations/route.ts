@@ -1,0 +1,22 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/server/auth";
+import { findOrCreateConversation } from "@/server/messages";
+
+export async function POST(request: Request) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  const body = await request.json().catch(() => null);
+  const userId = typeof body?.userId === "string" ? body.userId : "";
+  if (!userId) {
+    return NextResponse.json({ error: "userId is required" }, { status: 400 });
+  }
+  if (userId === session.user.id) {
+    return NextResponse.json({ error: "Can't message yourself" }, { status: 400 });
+  }
+
+  const conversationId = await findOrCreateConversation(session.user.id, userId);
+  return NextResponse.json({ conversationId });
+}

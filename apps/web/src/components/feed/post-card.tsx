@@ -1,0 +1,229 @@
+import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { Avatar } from "@/components/ui/avatar";
+import { BookmarkFilledIcon } from "@/components/ui/icons";
+import type { PostPreview } from "@/lib/types";
+
+const sizes = {
+  default: {
+    card: "w-full",
+    thumb: "h-[200px]",
+    avatar: "md",
+    metaPadding: "px-3 pb-3.5 pt-3",
+  },
+  bookmark: {
+    card: "w-full",
+    thumb: "h-[214px] sm:h-[230px]",
+    avatar: "md",
+    metaPadding: "px-3.5 pb-3.5 pt-3",
+  },
+  small: {
+    card: "w-full max-w-[320px]",
+    thumb: "h-[150px]",
+    avatar: "sm",
+    metaPadding: "px-3 pb-3 pt-3",
+  },
+} as const;
+
+function formatCount(value: number) {
+  if (value >= 1_000_000) {
+    return `${Number((value / 1_000_000).toFixed(1))}M`;
+  }
+
+  if (value >= 1_000) {
+    return `${Number((value / 1_000).toFixed(1))}K`;
+  }
+
+  return String(value);
+}
+
+function ImagePlaceholderIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="h-[30px] w-10 text-text-muted/15"
+      viewBox="0 0 40 30"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M 0 4 C 0 2 2 0 4 0 L 36 0 C 38 0 40 2 40 4 L 40 26 C 40 28 38 30 36 30 L 4 30 C 2 30 0 28 0 26 L 0 4 Z M 28 10 C 28 7.8 29.8 6 32 6 C 34.2 6 36 7.8 36 10 C 36 12.2 34.2 14 32 14 C 29.8 14 28 12.2 28 10 Z M 4 24 L 12 16 L 18 22 L 26 12 L 36 24 L 4 24 Z" />
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg aria-hidden="true" className="h-2.5 w-4" viewBox="0 0 16 10" fill="currentColor">
+      <path d="M 0 5 C 2.5 0.8 5.5 0 8 0 C 10.5 0 13.5 0.8 16 5 C 13.5 9.2 10.5 10 8 10 C 5.5 10 2.5 9.2 0 5 Z M 8 2.5 C 6.6 2.5 5.5 3.6 5.5 5 C 5.5 6.4 6.6 7.5 8 7.5 C 9.4 7.5 10.5 6.4 10.5 5 C 10.5 3.6 9.4 2.5 8 2.5 Z" />
+    </svg>
+  );
+}
+
+function HeartIcon() {
+  return (
+    <svg aria-hidden="true" className="h-2.5 w-[11px]" viewBox="0 0 11 10" fill="currentColor">
+      <path d="M 5.5 1 C 4.2 -0.2 2.2 -0.3 1 0.8 C -0.2 2 -0.2 4 0.8 5.2 L 5.5 10 L 10.2 5.2 C 11.2 4 11.2 2 10 0.8 C 8.8 -0.3 6.8 -0.2 5.5 1 Z" />
+    </svg>
+  );
+}
+
+function CommentIcon() {
+  return (
+    <svg aria-hidden="true" className="size-3" viewBox="0 0 12 12" fill="currentColor">
+      <path d="M 1.5 0 L 10.5 0 C 11.3 0 12 0.7 12 1.5 L 12 7 C 12 7.8 11.3 8.5 10.5 8.5 L 5 8.5 L 2 11.5 C 1.6 11.9 1 11.6 1 11 L 1 8.5 C 0.4 8.5 0 7.8 0 7 L 0 1.5 C 0 0.7 0.7 0 1.5 0 Z" />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3"
+      viewBox="0 0 12 12"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={1.4}
+    >
+      <path d="M 1 2 L 11 2 C 11.6 2 12 2.4 12 3 L 12 11 C 12 11.6 11.6 12 11 12 L 1 12 C 0.4 12 0 11.6 0 11 L 0 3 C 0 2.4 0.4 2 1 2 Z M 3 0 L 3 2 M 9 0 L 9 2 M 0 5 L 12 5" />
+    </svg>
+  );
+}
+
+function Stat({
+  icon,
+  value,
+  iconColor = "text-accent",
+}: {
+  icon: ReactNode;
+  value: string;
+  iconColor?: string;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-medium leading-4 text-text-muted">
+      <span className={iconColor}>{icon}</span>
+      <span>{value}</span>
+    </span>
+  );
+}
+
+type ArticleCardProps = {
+  post: PostPreview;
+  size?: keyof typeof sizes;
+  showBookmarkAction?: boolean;
+  onBookmarkRemove?: (postId: string) => void;
+};
+
+export function ArticleCard({
+  post,
+  size = "default",
+  showBookmarkAction = false,
+  onBookmarkRemove,
+}: ArticleCardProps) {
+  const s = sizes[size];
+  const authorHref =
+    post.author.profileHref !== undefined
+      ? post.author.profileHref
+      : `/@${post.author.username}`;
+  const thumbnailStyle: CSSProperties = {
+    backgroundColor: post.thumbnailTone ?? "#372328",
+    ...(post.thumbnailUrl
+      ? { backgroundImage: `url(${post.thumbnailUrl})` }
+      : undefined),
+  };
+
+  return (
+    <article
+      className={`group relative overflow-hidden rounded-card bg-surface transition-[background-color,transform] duration-200 hover:bg-surface-hover ${s.card}`}
+    >
+      <Link
+        href={`/p/${post.id}`}
+        aria-label={post.title}
+        className="absolute inset-0 z-10 rounded-card focus-visible:ring-2 focus-visible:ring-accent"
+      />
+
+      <div
+        className={`relative flex w-full items-center justify-center overflow-hidden bg-cover bg-center ${s.thumb}`}
+        style={thumbnailStyle}
+      >
+        {!post.thumbnailUrl && <ImagePlaceholderIcon />}
+        {showBookmarkAction && (
+          <button
+            type="button"
+            aria-label={`Remove ${post.title} from bookmarks`}
+            className="absolute right-3 top-3 z-30 inline-flex size-7 items-center justify-center rounded-control text-accent transition-colors hover:text-error focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              onBookmarkRemove?.(post.id);
+            }}
+          >
+            <BookmarkFilledIcon className="h-[18px] w-3.5" aria-hidden="true" />
+          </button>
+        )}
+        <span className="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium leading-4 text-text">
+          {post.readMinutes} min
+        </span>
+      </div>
+
+      <div
+        className={`pointer-events-none relative z-20 flex items-start gap-2.5 ${s.metaPadding}`}
+      >
+        {authorHref === null ? (
+          <span className="shrink-0 rounded-full">
+            <Avatar
+              initials={post.author.initials}
+              color={post.author.color}
+              size={s.avatar}
+            />
+          </span>
+        ) : (
+          <Link
+            href={authorHref}
+            aria-label={`${post.author.name}'s profile`}
+            className="pointer-events-auto shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <Avatar
+              initials={post.author.initials}
+              color={post.author.color}
+              size={s.avatar}
+            />
+          </Link>
+        )}
+
+        <div className="min-w-0 flex-1">
+          <h2 className="overflow-hidden text-[14px] font-semibold leading-5 text-text transition-colors group-hover:text-accent group-hover:underline [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
+            {post.title}
+          </h2>
+          {authorHref === null ? (
+            <span className="mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body">
+              {post.author.name}
+            </span>
+          ) : (
+            <Link
+              href={authorHref}
+              className="pointer-events-auto mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {post.author.name}
+            </Link>
+          )}
+          <div className="mt-[5px] flex min-w-0 items-center gap-3 overflow-hidden">
+            <Stat
+              icon={<EyeIcon />}
+              value={formatCount(post.stats.views)}
+              iconColor="text-text-muted"
+            />
+            <Stat icon={<HeartIcon />} value={formatCount(post.stats.likes)} />
+            <Stat icon={<CommentIcon />} value={formatCount(post.stats.comments)} />
+            <span className="text-[11px] leading-4 text-text-muted">&middot;</span>
+            <Stat icon={<CalendarIcon />} value={post.publishedAt} />
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export const PostCard = ArticleCard;

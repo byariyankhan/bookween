@@ -1,0 +1,181 @@
+"use client";
+
+import { useEffect, useState, type ChangeEvent } from "react";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { authClient } from "@/lib/auth-client";
+
+function splitName(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { firstName: parts[0] ?? "", lastName: "" };
+  }
+  return { firstName: parts[0], lastName: parts.slice(1).join(" ") };
+}
+
+export function ProfileSettingsForm() {
+  const { data: session } = authClient.useSession();
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [initialName, setInitialName] = useState("");
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+  // Loads the editable fields from the session once it resolves (and again if
+  // the signed-in user changes) — adjusting state during render rather than in
+  // an effect, per https://react.dev/learn/you-might-not-need-an-effect.
+  const [loadedForUserId, setLoadedForUserId] = useState<string | null>(null);
+
+  if (session && session.user.id !== loadedForUserId) {
+    const { firstName: f, lastName: l } = splitName(session.user.name);
+    setFirstName(f);
+    setLastName(l);
+    setInitialName(session.user.name);
+    setLoadedForUserId(session.user.id);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (avatarPreview) URL.revokeObjectURL(avatarPreview);
+    };
+  }, [avatarPreview]);
+
+  if (!session) return null;
+
+  const trimmedFirst = firstName.trim();
+  const trimmedLast = lastName.trim();
+  const currentName = `${trimmedFirst} ${trimmedLast}`.trim();
+  const isDirty =
+    trimmedFirst !== "" && trimmedLast !== "" && currentName !== initialName.trim();
+
+  function showToast(message: string) {
+    setToast(message);
+    window.setTimeout(() => setToast(null), 2500);
+  }
+
+  async function handleSave() {
+    if (!isDirty) return;
+    setIsSaving(true);
+    const { error } = await authClient.updateUser({ name: currentName });
+    setIsSaving(false);
+
+    if (error) {
+      showToast("Couldn't update profile — try again.");
+      return;
+    }
+
+    setInitialName(currentName);
+    showToast("Profile updated");
+  }
+
+  async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setAvatarPreview((previous) => {
+      if (previous) URL.revokeObjectURL(previous);
+      return URL.createObjectURL(file);
+    });
+
+    setIsUploadingPhoto(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/user/avatar", {
+        method: "POST",
+        body: formData,
+      });
+      const body = (await response.json()) as { url?: string; error?: string };
+
+      if (!response.ok || !body.url) {
+        showToast(body.error ?? "Couldn't upload photo — try again.");
+        return;
+      }
+
+      const { error } = await authClient.updateUser({ image: body.url });
+      if (error) {
+        showToast("Couldn't save photo — try again.");
+        return;
+      }
+
+      showToast("Photo updated");
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6 rounded-card bg-input px-7 py-8">
+      <div>
+        <h1 className="text-lg font-semibold text-text">Profile Information</h1>
+        <p className="mt-1 text-[13px] text-text-muted">
+          Update your personal details and public profile
+        </p>
+        <div className="mt-4 h-px bg-[#1E2837]" />
+      </div>
+
+      <div className="flex items-center gap-4">
+        <UserAvatar
+          name={session.user.name}
+          image={avatarPreview ?? session.user.image}
+          className="size-[72px] text-2xl"
+        />
+        <label
+          className={`inline-flex items-center rounded-pill bg-accent px-4 py-2 text-xs font-medium text-text transition-opacity hover:opacity-90 ${isUploadingPhoto ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+        >
+          {isUploadingPhoto ? "Uploading…" : "Change Photo"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+            className="hidden"
+            disabled={isUploadingPhoto}
+            onChange={handlePhotoChange}
+          />
+        </label>
+      </div>
+
+      <div className="flex flex-col gap-6 sm:flex-row">
+        <div className="flex flex-1 flex-col gap-1.5">
+          <label htmlFor="firstName" className="text-[13px] text-text-muted">
+            First Name
+          </label>
+          <input
+            id="firstName"
+            value={firstName}
+            onChange={(event) => setFirstName(event.target.value)}
+            className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+          />
+        </div>
+        <div className="flex flex-1 flex-col gap-1.5">
+          <label htmlFor="lastName" className="text-[13px] text-text-muted">
+            Last Name
+          </label>
+          <input
+            id="lastName"
+            value={lastName}
+            onChange={(event) => setLastName(event.target.value)}
+            className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+          />
+        </div>
+      </div>
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          disabled={!isDirty || isSaving}
+          onClick={handleSave}
+          className="rounded-[8px] bg-accent px-5 py-2.5 text-[13px] font-semibold text-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSaving ? "Saving…" : "Save Changes"}
+        </button>
+      </div>
+
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-[200] rounded-control border border-[#1E2837] bg-surface px-4 py-3 text-sm text-text shadow-card">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
