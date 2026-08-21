@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { BookIcon, BookmarkFilledIcon, PencilIcon } from "@/components/ui/icons";
+import { BookmarkFilledIcon, PencilIcon } from "@/components/ui/icons";
 import { MessagesSystem } from "@/components/messages/messages-system";
 import { NotificationsSystem } from "@/components/notifications/notifications-system";
+import { AnimatedBookLogo } from "./animated-book-logo";
 import { ProfileMenu } from "./profile-menu";
 import { SearchBox } from "./search-box";
 
@@ -34,8 +35,8 @@ export function Navbar({
           href="/"
           className="flex shrink-0 items-center gap-2 text-2xl font-bold text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <BookIcon className="size-6 text-accent" aria-hidden="true" />
-          <span className="max-[480px]:hidden">bookween</span>
+          <AnimatedBookLogo />
+          <span className="max-[480px]:hidden">BOOKWEEN</span>
         </Link>
 
         <div className="ml-auto flex shrink-0 items-center gap-2.5 sm:gap-4">

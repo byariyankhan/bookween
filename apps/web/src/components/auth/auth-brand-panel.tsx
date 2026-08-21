@@ -106,10 +106,12 @@ export function AuthBrandPanel({ className = "" }: { className?: string }) {
 
       <div className="relative z-10 flex min-h-[430px] flex-col justify-center px-8 py-12 sm:px-20 lg:min-h-screen">
         <div>
-          <BrandLogo />
-          <p className="mt-3.5 text-[40px] font-bold leading-none text-text">
-            bookween
-          </p>
+          <div className="flex items-center gap-3">
+            <BrandLogo />
+            <p className="text-[40px] font-bold leading-none text-text">
+              BOOKWEEN
+            </p>
+          </div>
           <p className="mt-3.5 text-base leading-6 text-text-muted">
             Where readers meet writers.
           </p>

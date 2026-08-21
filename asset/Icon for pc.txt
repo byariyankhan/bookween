@@ -1,0 +1,89 @@
+══════════════════════════════════════════════════════════
+  BOOKWEEN — ANIMATED BOOK LOGO (NAVBAR)
+  Lottie Animation Implementation
+══════════════════════════════════════════════════════════
+
+📍 LOCATION: Navbar → Left side, before "bookween" text
+
+📁 FILE: Icon for pc.json (Lottie v5.8.1)
+
+📐 SIZE:
+  • Width: 26px, Height: 21px
+  • Original canvas: 500×500, scale down proportionally
+
+🎨 COLOR CHANGE (REQUIRED):
+  • Original stroke color: rgb(17, 24, 39) / #111827 (dark)
+  • Change to: #EDEEE9 (warm white) — to match navbar text
+  • In the JSON, replace all stroke color values:
+    [0.066666666667, 0.094117654539, 0.152941176471, 1]
+    → [0.929, 0.933, 0.914, 1]
+
+⏱️ ANIMATION DETAILS:
+  • Frame rate: 30fps
+  • Duration: 73 frames (~2.43 seconds)
+  • Type: Book pages flipping (6 animated layers + 2 static spine layers)
+  • Loop: true (continuous page flip)
+
+📦 IMPLEMENTATION:
+
+  Option 1 — lottie-web (recommended):
+  ─────────────────────────────────────
+  npm install lottie-web
+
+  import lottie from 'lottie-web';
+  import bookAnimation from './Icon-for-pc.json';
+
+  // Modify colors before loading
+  const animData = JSON.parse(JSON.stringify(bookAnimation));
+  // Replace dark stroke with warm white in all layers
+  animData.layers.forEach(layer => {
+    layer.shapes?.forEach(shape => {
+      shape.it?.forEach(item => {
+        if (item.ty === 'st') {
+          item.c.k = [0.929, 0.933, 0.914, 1];
+        }
+      });
+    });
+  });
+
+  const container = document.getElementById('book-logo');
+  lottie.loadAnimation({
+    container,
+    renderer: 'svg',
+    loop: true,
+    autoplay: true,
+    animationData: animData
+  });
+
+  Option 2 — React (react-lottie-player):
+  ─────────────────────────────────────────
+  npm install react-lottie-player
+
+  import Lottie from 'react-lottie-player';
+  import bookAnimation from './Icon-for-pc.json';
+
+  // Pre-process: change colors (same as above)
+
+  <Lottie
+    animationData={modifiedAnimData}
+    play
+    loop
+    style={{ width: 26, height: 21 }}
+  />
+
+🏗️ NAVBAR HTML STRUCTURE:
+  <nav class="navbar">
+    <div class="navbar-left">
+      <div id="book-logo" style="width:26px;height:21px;"></div>
+      <span class="brand-name">bookween</span>
+    </div>
+    ...
+  </nav>
+
+🎯 BEHAVIOR:
+  • Autoplay on page load
+  • Loop continuously
+  • SVG renderer (for crisp scaling)
+  • No user interaction needed
+
+══════════════════════════════════════════════════════════

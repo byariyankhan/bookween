@@ -4,7 +4,7 @@ import { AuthForm, type AuthMode } from "./auth-form";
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const isSignup = mode === "signup";
   const pageBackground = isSignup ? "bg-brand-panel" : "bg-canvas";
-  const panelVisibility = isSignup ? "hidden lg:block" : "";
+  const panelVisibility = "hidden lg:block";
   const formMinHeight = isSignup ? "min-h-screen" : "min-h-[560px] lg:min-h-screen";
 
   return (
