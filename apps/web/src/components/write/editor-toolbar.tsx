@@ -55,7 +55,7 @@ export function EditorToolbar({
   }
 
   return (
-    <div className="mb-8 flex h-12 w-full max-w-[720px] items-center overflow-x-auto rounded-control bg-surface px-2">
+    <div className="fixed inset-x-0 bottom-0 z-nav flex h-16 items-center gap-0.5 overflow-x-auto border-t border-border bg-chrome px-3 md:relative md:inset-auto md:z-auto md:mb-8 md:h-12 md:w-full md:max-w-[720px] md:rounded-control md:border-0 md:bg-surface md:px-2">
       <ToolbarButton
         label="H1"
         ariaLabel="Heading 1"

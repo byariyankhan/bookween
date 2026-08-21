@@ -179,3 +179,53 @@ No fixture data or stand-in fields were introduced — this route was already fu
 Deliberate deviation from the supplied spec: the `Bookmarks` tab was intentionally left out. Bookmarks are private per-user data (`/api/bookmarks` requires `session.user.id` ownership); showing another user's saved articles publicly would be a privacy leak, not a fixture gap. Flagging this instead of building it — worth a product decision if a "public reading list" feature is actually wanted later.
 
 Location remains the same known gap as the previous entry (frontend fallback string, no location column yet).
+
+## 2026-08-21 - Codex - Responsive Mobile Write Editor
+
+Made `/write/[id]` responsive for mobile, matching the supplied mobile reference (status row with gear + Publish, inline cover image, fixed bottom formatting toolbar):
+- `Navbar` gained an optional `hideMobileBottomNav` prop; the write page passes it so its own fixed toolbar replaces the standard 5-tab mobile bottom nav instead of stacking under it.
+- `EditorToolbar` is now `fixed inset-x-0 bottom-0` (horizontally scrollable) on mobile, and unchanged as an inline block on `md:`+.
+- Extracted `CoverImageField` (`components/write/cover-image-field.tsx`) and `KeywordsField` (`components/write/keywords-field.tsx`) out of `ArticleSettingsSidebar` so the same upload/keyword logic can be reused inline on mobile instead of duplicated.
+- On mobile, the cover image field now renders inline in the content column (between category tags and the article body), matching the reference; `ArticleSettingsSidebar` (cover + keywords, desktop layout) is `hidden md:block`.
+- Keywords have no inline mobile spot in the reference, so they're reachable via a new gear icon button in the status row, opening a bottom-sheet modal (mobile-only) with just the `KeywordsField`.
+- Title/subtitle, status row, and page padding all got responsive sizing (`text-[28px] md:text-[36px]`, `px-4 sm:px-6 md:px-10`, etc.).
+
+No fixture data, new routes, or dependencies — this reuses the existing `/api/upload/image`, `/api/articles/[id]/draft`, and `/api/articles/[id]/publish` endpoints already wired to this page.
+
+Open note: the mobile toolbar keeps the full desktop button set (H1/H2/B/I/U/S/quote/rule/lists/code/image/link) in a horizontally scrollable row, rather than the shorter curated set shown in the reference image, to avoid removing functionality — flagging in case a trimmed mobile set is wanted instead.
+
+## 2026-08-21 - Codex - Category/Keywords Chip Restyle
+
+Restyled the Category tag row (inline, `article-editor.tsx`) and `KeywordsField` (`components/write/keywords-field.tsx`, used in both the desktop sidebar and mobile settings sheet) to match a supplied reference: uppercase `CATEGORY`/`KEYWORDS` section labels, full-pill chip shape, and a matching pill-shaped `+` add button. Keywords switched from an always-visible text input to the same click-to-add-chip pattern already used by Category, for a consistent interaction between the two.
+
+No data model, route, or dependency changes — purely a visual restyle of existing state/handlers.
+
+## 2026-08-21 - Codex - Category Is Now a Select Menu
+
+Changed Category from a free-text multi-tag input to a real single-select dropdown (`components/write/category-field.tsx`): the writer picks one value from a fixed list (`Literature`, `Technology`, `Personal`, `Philosophy`, `Culture`, `Science`, `Business`, `Health`, `Travel`, `Politics`) and can no longer type an arbitrary category. Keywords is unchanged — still free text, typed by the writer via the existing click-`+`-to-add-chip flow.
+
+The fixed option list is a frontend-only constant, not backed by a database table/enum — flagging this since the `post.categoryTags` column has no such constraint today; an integration pass may want to move this list server-side (e.g. a `category` enum/table) if it should be enforced or centrally editable. The existing `categoryTags: string[]` field/API shape was kept as-is for compatibility (now holds 0 or 1 entries instead of up to 5) to avoid touching `/api/articles/[id]/draft` or the `post` schema.
+
+## 2026-08-21 - Codex - Keywords Now Inline on Mobile
+
+Removed the gear-icon "Article Settings" bottom sheet from the mobile write editor — Keywords was only reachable through it and easy to miss. `KeywordsField` now renders directly inline on mobile (`md:hidden`), right after the Cover Image field, matching how Category and Cover Image are already always visible. Desktop is unchanged (`ArticleSettingsSidebar` still holds Cover Image + Keywords in the sticky sidebar).
+
+## 2026-08-21 - Codex - Removed Subtitle Input
+
+Removed the "Tell your story..." subtitle input from the write editor (`article-editor.tsx`), on both desktop and mobile — there's now just the Title field before Category.
+
+Design work only touches `components/`, so the backend/schema side was deliberately left as-is here, but flagging clearly for the integration pass: **subtitle is no longer a writer-facing field and its backend plumbing should be removed too** if this is a permanent product decision, not just a UI hide. That means:
+- `post.subtitle` column (`server/db/schema.ts`, added by `0007_post_editor_fields.ts`) — either drop it or stop treating it as writer input.
+- `subtitle` handling in `POST/PUT /api/articles/[id]/draft` (`api/articles/[id]/draft/route.ts`).
+- Every place that still reads/displays it: the article reading page (`app/(public)/article/[slug]/page.tsx`), `server/post-preview.ts` (`excerpt: row.excerpt ?? row.subtitle ?? ""`), and `server/search.ts` (same fallback).
+- `InitialArticleState.subtitle`/`setSubtitle` still in `article-editor.tsx` — dead now that there's no UI for it, safe to delete once the backend side is decided.
+
+Until that decision is made, any subtitle already saved on an existing post will keep showing up read-only wherever it's displayed — nothing is deleted, just no longer editable.
+
+## 2026-08-21 - Codex - Continuous Mobile Logo Loop
+
+Removed the 4-second pause between plays on the mobile navbar logo animation (`animated-book-logo.tsx`) — it now loops back-to-back with no gap (`loop: true` in lottie-web instead of a `complete` listener + `setTimeout`). Desktop's animation is unchanged and still pauses 4s between loops.
+
+## 2026-08-21 - Codex - Profile Article Grid Cap at 3 Columns
+
+`FeedGrid` gained an optional `maxColumns?: 3 | 4` prop (default `4`, same as before) — when `3`, it drops the `2xl:grid-cols-4` step so cards stay at 3-up instead of squeezing to 4 in a narrower container. `ProfileTabs`'s Articles tab now passes `maxColumns={3}`, since the profile page's 1120px-wide column was making cards look cramped/small next to the homepage's wider, unconstrained 4-up grid at large screens. Homepage still uses the default 4-column cap; card sizing itself (`PostCard`) is unchanged, this only affects column count.

@@ -11,3 +11,25 @@ export function announceNavPopoverOpen(id: NavPopoverId) {
 export function isOtherNavPopoverEvent(event: Event, currentId: NavPopoverId) {
   return (event as CustomEvent<NavPopoverId>).detail !== currentId;
 }
+
+// Lets a page (e.g. a profile's Message button) open a real conversation in
+// the navbar's `MessagesSystem` popup — which already has a full working
+// chat UI on both desktop and mobile — instead of navigating to a URL. The
+// popup is mounted once in the navbar and persists across page navigations,
+// so this is a plain window event rather than React state passed down.
+export const OPEN_CONVERSATION_EVENT = "bookween:open-conversation";
+
+export type OpenConversationDetail = {
+  conversationId: string;
+  name: string;
+  initials: string;
+  color: string;
+  image: string | null;
+  profileHref: string | null;
+};
+
+export function requestOpenConversation(detail: OpenConversationDetail) {
+  window.dispatchEvent(
+    new CustomEvent<OpenConversationDetail>(OPEN_CONVERSATION_EVENT, { detail }),
+  );
+}

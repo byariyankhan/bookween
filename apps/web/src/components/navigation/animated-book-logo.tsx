@@ -42,13 +42,17 @@ export function AnimatedBookLogo({ isMobile = false }: { isMobile?: boolean }) {
       ),
       autoplay: true,
       container: containerRef.current,
-      loop: false,
+      // Mobile loops immediately, no pause between plays — desktop keeps
+      // its 4s pause between loops.
+      loop: isMobile,
       renderer: "svg",
     });
 
-    animation.addEventListener("complete", () => {
-      pauseTimer = setTimeout(() => animation.goToAndPlay(0), 4000);
-    });
+    if (!isMobile) {
+      animation.addEventListener("complete", () => {
+        pauseTimer = setTimeout(() => animation.goToAndPlay(0), 4000);
+      });
+    }
 
     return () => {
       if (pauseTimer) clearTimeout(pauseTimer);

@@ -15,6 +15,8 @@ import {
   announceNavPopoverOpen,
   isOtherNavPopoverEvent,
   NAV_POPOVER_OPEN_EVENT,
+  OPEN_CONVERSATION_EVENT,
+  type OpenConversationDetail,
 } from "@/lib/nav-popovers";
 
 const tabs = ["all", "unread", "groups"] as const;
@@ -328,6 +330,46 @@ export function MessagesSystem() {
     window.addEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
     return () =>
       window.removeEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
+  }, []);
+
+  // Lets a "Message" button on another page (e.g. a profile) open a real
+  // conversation here instead of navigating anywhere — this popup is the
+  // one place with a real, working chat UI, on both desktop and mobile.
+  useEffect(() => {
+    function handleOpenConversation(event: Event) {
+      const detail = (event as CustomEvent<OpenConversationDetail>).detail;
+
+      setFetchedConversations((current) => {
+        if (current.some((item) => item.id === detail.conversationId)) {
+          return current;
+        }
+        return [
+          {
+            id: detail.conversationId,
+            name: detail.name,
+            initials: detail.initials,
+            color: detail.color,
+            image: detail.image,
+            profileHref: detail.profileHref,
+            online: false,
+            lastSeenAt: null,
+            time: "",
+            preview: "",
+            unread: false,
+            kind: "person",
+          },
+          ...current,
+        ];
+      });
+
+      setActiveConversationId(detail.conversationId);
+      setIsMinimized(false);
+      setIsDropdownOpen(false);
+    }
+
+    window.addEventListener(OPEN_CONVERSATION_EVENT, handleOpenConversation);
+    return () =>
+      window.removeEventListener(OPEN_CONVERSATION_EVENT, handleOpenConversation);
   }, []);
 
   useEffect(() => {

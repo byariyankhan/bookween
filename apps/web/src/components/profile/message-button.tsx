@@ -3,13 +3,29 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { avatarHexForId } from "@/lib/feed-format";
+import { requestOpenConversation } from "@/lib/nav-popovers";
+import { getInitials } from "@/lib/user-display";
 
-export function MessageButton({ userId }: { userId: string }) {
+export function MessageButton({
+  userId,
+  name,
+  image,
+  profileHref,
+}: {
+  userId: string;
+  name: string;
+  image: string | null;
+  profileHref: string;
+}) {
   const router = useRouter();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [isStarting, setIsStarting] = useState(false);
 
-  // No messaging yourself — that's the only case fully hidden.
+  // No messaging yourself — that's the only case fully hidden. Rendering
+  // nothing until the session is known avoids a flash of this button on
+  // your own profile while the session is still loading in.
+  if (isPending) return null;
   if (session && session.user.id === userId) return null;
 
   async function openConversation() {
@@ -32,7 +48,19 @@ export function MessageButton({ userId }: { userId: string }) {
     if (!response.ok) return;
 
     const data: { conversationId: string } = await response.json();
-    router.push(`/messages/${data.conversationId}`);
+    // Opens the real chat UI in the navbar's MessagesSystem popup (works on
+    // both desktop and mobile there) instead of navigating to `/messages/
+    // {id}` — that route only ever had a mobile-only view built for it, so
+    // a fresh conversation opened this way used to render as a blank page
+    // on desktop.
+    requestOpenConversation({
+      conversationId: data.conversationId,
+      name,
+      initials: getInitials(name),
+      color: avatarHexForId(userId),
+      image,
+      profileHref,
+    });
   }
 
   return (

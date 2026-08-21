@@ -17,6 +17,9 @@ type NavbarProps = {
   onSearchChange?: (value: string) => void;
   hideSearch?: boolean;
   activeItem?: "bookmarks";
+  // The write/editor page renders its own fixed mobile toolbar in this
+  // space instead of the usual 5-tab bottom nav.
+  hideMobileBottomNav?: boolean;
 };
 
 export function Navbar({
@@ -25,6 +28,7 @@ export function Navbar({
   onSearchChange,
   hideSearch = false,
   activeItem,
+  hideMobileBottomNav = false,
 }: NavbarProps = {}) {
   const isBookmarksActive = activeItem === "bookmarks";
   const [isWritersOpen, setIsWritersOpen] = useState(false);
@@ -83,7 +87,7 @@ export function Navbar({
         <div className="md:hidden"><ProfileMenu mobile /></div>
       </nav>
       <MobileWritersDrawer isOpen={isWritersOpen} onClose={() => setIsWritersOpen(false)} />
-      <MobileBottomNav />
+      {!hideMobileBottomNav && <MobileBottomNav />}
     </header>
   );
 }

@@ -50,7 +50,7 @@ export function ProfileTabs({
       <div className="mt-7">
         {active === "articles" ? (
           posts.length > 0 ? (
-            <FeedGrid posts={posts} showAuthor={false} />
+            <FeedGrid posts={posts} showAuthor={false} maxColumns={3} />
           ) : (
             <p className="py-16 text-center text-sm text-text-muted">
               {name} hasn&apos;t published anything yet.

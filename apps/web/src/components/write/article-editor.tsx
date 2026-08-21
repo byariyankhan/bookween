@@ -6,9 +6,10 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "reac
 import { Navbar } from "@/components/navigation/navbar";
 import { tiptapExtensions } from "@/lib/tiptap-content";
 import { ArticleSettingsSidebar } from "./article-settings-sidebar";
+import { CategoryField } from "./category-field";
+import { CoverImageField } from "./cover-image-field";
 import { EditorToolbar } from "./editor-toolbar";
-
-const MAX_CATEGORY_TAGS = 5;
+import { KeywordsField } from "./keywords-field";
 
 export type InitialArticleState = {
   title: string;
@@ -36,8 +37,6 @@ export function ArticleEditor({
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [isPublishing, setIsPublishing] = useState(false);
-  const [isAddingCategory, setIsAddingCategory] = useState(false);
-  const [categoryInput, setCategoryInput] = useState("");
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -145,15 +144,6 @@ export function ArticleEditor({
     }
   }
 
-  function addCategoryTag() {
-    const value = categoryInput.trim();
-    setCategoryInput("");
-    setIsAddingCategory(false);
-    if (!value || categoryTags.includes(value) || categoryTags.length >= MAX_CATEGORY_TAGS) return;
-    setCategoryTags((tags) => [...tags, value]);
-    scheduleSave();
-  }
-
   if (!editor) return null;
 
   const statusLabel =
@@ -162,9 +152,9 @@ export function ArticleEditor({
 
   return (
     <div className="min-h-screen bg-canvas">
-      <Navbar />
+      <Navbar hideMobileBottomNav />
 
-      <div className="flex h-14 items-center justify-between px-10">
+      <div className="flex h-14 items-center justify-between px-4 sm:px-6 md:px-10">
         <div className="flex items-center gap-2 text-[13px] text-text-muted">
           <span>Draft</span>
           <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
@@ -180,8 +170,8 @@ export function ArticleEditor({
         </button>
       </div>
 
-      <div className="flex justify-center gap-10 pt-4">
-        <div className="w-full max-w-[720px] px-10">
+      <div className="flex flex-col gap-6 pb-20 pt-4 md:flex-row md:justify-center md:gap-10 md:pb-0">
+        <div className="w-full max-w-[720px] px-4 sm:px-6 md:px-10">
           <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
           <input
             ref={imageInputRef}
@@ -198,68 +188,38 @@ export function ArticleEditor({
               scheduleSave();
             }}
             placeholder="Title"
-            className="w-full bg-transparent text-[36px] font-bold text-text outline-none placeholder:text-text/30"
-          />
-          <input
-            value={subtitle}
-            onChange={(event) => {
-              setSubtitle(event.target.value);
-              scheduleSave();
-            }}
-            placeholder="Tell your story..."
-            className="mt-2 w-full bg-transparent text-lg text-text-muted outline-none placeholder:text-text-muted"
+            className="w-full bg-transparent text-[28px] font-bold text-text outline-none placeholder:text-text/30 md:text-[36px]"
           />
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {categoryTags.map((tag) => (
-              <span
-                key={tag}
-                className="inline-flex items-center gap-1.5 rounded-[14px] bg-accent/[0.12] px-3 py-1.5 text-xs font-medium text-accent"
-              >
-                {tag}
-                <button
-                  type="button"
-                  aria-label={`Remove ${tag}`}
-                  onClick={() => {
-                    setCategoryTags((tags) => tags.filter((item) => item !== tag));
-                    scheduleSave();
-                  }}
-                  className="text-accent/70 hover:text-[#DC3C3C]"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-            {isAddingCategory ? (
-              <input
-                autoFocus
-                value={categoryInput}
-                onChange={(event) => setCategoryInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addCategoryTag();
-                  } else if (event.key === "Escape") {
-                    setIsAddingCategory(false);
-                    setCategoryInput("");
-                  }
-                }}
-                onBlur={addCategoryTag}
-                placeholder="Category"
-                className="h-7 w-24 rounded-[14px] bg-white/[0.04] px-2.5 text-xs text-text outline-none"
-              />
-            ) : (
-              categoryTags.length < MAX_CATEGORY_TAGS && (
-                <button
-                  type="button"
-                  aria-label="Add category"
-                  onClick={() => setIsAddingCategory(true)}
-                  className="flex size-7 items-center justify-center rounded-full bg-white/[0.04] text-text-muted transition-colors hover:text-text"
-                >
-                  +
-                </button>
-              )
-            )}
+          <div className="mt-4">
+            <CategoryField
+              category={categoryTags[0] ?? null}
+              onCategoryChange={(next) => {
+                setCategoryTags([next]);
+                scheduleSave();
+              }}
+            />
+          </div>
+
+          <div className="mt-6 md:hidden">
+            <CoverImageField
+              coverImageUrl={coverImageUrl}
+              onCoverImageChange={(url) => {
+                setCoverImageUrl(url);
+                scheduleSave();
+              }}
+              size="inline"
+            />
+          </div>
+
+          <div className="mt-6 md:hidden">
+            <KeywordsField
+              keywords={keywords}
+              onKeywordsChange={(next) => {
+                setKeywords(next);
+                scheduleSave();
+              }}
+            />
           </div>
 
           <div className="mt-6">

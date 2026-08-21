@@ -1301,3 +1301,26 @@ Changed:
 Validation:
 - `tsc --noEmit`, `eslint .` clean.
 - Local, via Playwright: seeded one real post, screenshotted the profile page (card now shows only thumbnail/title/stats, no avatar or name) and the home page (unaffected — avatar and name still there). Test post deleted afterward.
+
+## 2026-08-21 - Claude - Fixed Message button going to a blank page; fixed the Follow/Message flash on your own profile
+
+User reported two bugs on the `/id/[code]` profile route: (1) clicking "Message" on someone's profile went to a blank page, and (2) refreshing your own profile flashed the Follow/Message buttons for about a second before they (correctly) disappeared.
+
+Root cause of (1): `MessageButton` created/found the conversation via `POST /api/conversations`, then did `router.push(\`/messages/${conversationId}\`)`. That route (`src/app/(public)/messages/[conversationId]/page.tsx` → `MessagesChatPage` in `messages-page.tsx`) was built as a **mobile-only** view — its top-level `<main>` is `md:hidden` — so at desktop width, navigating there rendered literally nothing. The existing navbar-mounted `MessagesSystem` popup already has a complete, working chat UI on both desktop and mobile (with its own `startConversationWith` flow, used by its own search/compose UI) — `MessageButton` just wasn't using it.
+
+Root cause of (2): both `FollowButton` and `MessageButton` guarded "hide on your own profile" with `if (session && session.user.id === userId) return null` — while `authClient.useSession()` is still resolving, `session` is falsy, so that guard doesn't fire and the button renders as if logged out; once the session resolves a moment later confirming "this is you," it disappears. Same class of bug `ProfileMenu` was already written to avoid (see its "Pending" state, 2026-08-20 entry) — these two just didn't follow that precedent.
+
+Changed:
+- `src/lib/nav-popovers.ts`: added `OPEN_CONVERSATION_EVENT`/`requestOpenConversation()` — a plain `window` `CustomEvent`, following the exact pattern already used here for cross-component nav-popover coordination (`NAV_POPOVER_OPEN_EVENT`), since `MessagesSystem` is mounted once in the navbar and persists across page navigations rather than being page-local state.
+- `src/components/messages/messages-system.tsx`: listens for that event — inserts the conversation into its own list (if not already there, same shape `startConversationWith` builds) and opens it as the active chat, unminimized.
+- `src/components/profile/message-button.tsx`: now takes `name`/`image`/`profileHref` (from the profile page, which already has them) in addition to `userId`, and on a successful `POST /api/conversations` calls `requestOpenConversation(...)` instead of navigating anywhere. Also added the same `isPending` guard as below.
+- `src/components/profile/follow-button.tsx`: added `if (isPending) return null` before the existing own-profile check, so nothing renders until the session state is actually known.
+- `src/app/(public)/id/[code]/page.tsx`: passes the new `name`/`image`/`profileHref` props to `MessageButton`.
+
+Not touched: the mobile-only `/messages`/`/messages/[conversationId]` pages themselves — still fine as the destination for the mobile bottom-nav's Messages tab, just no longer where a profile's Message button sends anyone.
+
+Also shipped alongside (each already documented above in `DESIGN_HANDOFF.md`, all reviewed and passing the same build below): the profile article grid's 3-column cap (`FeedGrid`'s new `maxColumns` prop), the mobile write-editor responsive pass (cover image/keywords inline, bottom-sheet keywords modal, fixed mobile toolbar), Category's switch to a single-select dropdown, the Category/Keywords chip restyle, subtitle's removal from the write UI (backend/schema left as-is per Codex's own note — existing posts' subtitles still exist and still display, just not editable through this UI anymore), and the continuous mobile logo loop.
+
+Validation:
+- `tsc --noEmit`, `eslint .` (one pre-existing warning, an unused `setSubtitle` in `article-editor.tsx` — already flagged by its own author as dead code pending the subtitle backend decision, not touched here), and a full `next build` all clean against the entire combined change set.
+- Local, via Playwright with two real signed-up accounts: signed in as A, visited B's profile, clicked Message — confirmed the URL never changed (no navigation) and the real chat popup opened in the corner showing B's name, correctly "Offline," ready to type. Signed in as A on A's *own* profile and sampled the DOM every 100ms for 1.5s after load — Follow/Message never appeared even once. Both test accounts and the conversation they created deleted afterward.

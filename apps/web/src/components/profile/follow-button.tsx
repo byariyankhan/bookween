@@ -12,11 +12,15 @@ export function FollowButton({
   initiallyFollowing: boolean;
 }) {
   const router = useRouter();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [isFollowing, setIsFollowing] = useState(initiallyFollowing);
   const [isSaving, setIsSaving] = useState(false);
 
   // No follow-yourself button — that's the only case fully hidden.
+  // Rendering nothing until the session is known (rather than as soon as
+  // `session` is merely falsy) avoids a flash of this button on your own
+  // profile while the session is still loading in on refresh.
+  if (isPending) return null;
   if (session && session.user.id === userId) return null;
 
   async function toggle() {

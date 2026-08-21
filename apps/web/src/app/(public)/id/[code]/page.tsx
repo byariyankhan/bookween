@@ -172,7 +172,12 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
 
           <div className="flex gap-3">
             <FollowButton userId={profile.id} initiallyFollowing={isFollowing} />
-            <MessageButton userId={profile.id} />
+            <MessageButton
+              userId={profile.id}
+              name={profile.name}
+              image={profile.image}
+              profileHref={`/id/${profile.code}`}
+            />
           </div>
         </header>
 
