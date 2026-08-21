@@ -187,6 +187,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           location="Dhaka, Bangladesh"
           joinedLabel={joinedLabel}
           posts={posts}
+          profileUserId={profile.id}
         />
       </main>
     </div>

@@ -1324,3 +1324,25 @@ Also shipped alongside (each already documented above in `DESIGN_HANDOFF.md`, al
 Validation:
 - `tsc --noEmit`, `eslint .` (one pre-existing warning, an unused `setSubtitle` in `article-editor.tsx` — already flagged by its own author as dead code pending the subtitle backend decision, not touched here), and a full `next build` all clean against the entire combined change set.
 - Local, via Playwright with two real signed-up accounts: signed in as A, visited B's profile, clicked Message — confirmed the URL never changed (no navigation) and the real chat popup opened in the corner showing B's name, correctly "Offline," ready to type. Signed in as A on A's *own* profile and sampled the DOM every 100ms for 1.5s after load — Follow/Message never appeared even once. Both test accounts and the conversation they created deleted afterward.
+
+## 2026-08-21 - Claude - Edit/Delete/Change-cover on a profile's own article cards
+
+User asked for two [sic] new options on their own posts: edit, delete, and change (cover) image.
+
+Turned out edit was mostly already there at the backend level — `/write/[id]` already loads any post you own (published or not) into the real editor, and `POST /api/articles/[id]/publish` already keeps an already-published post's slug/`publishedAt` untouched on re-publish (only bumps title/excerpt/`updatedAt`) — so "Edit" just needed a real entry point. Delete and a standalone cover-image change didn't exist at all yet.
+
+Changed:
+- `src/app/api/articles/[id]/route.ts` (new): `PATCH` — cover-image-only update (ownership-checked), deliberately narrow so it can't blank out title/content the way sending a partial body to the `/draft` autosave endpoint would. `DELETE` — ownership-checked, and (since no `postId` column anywhere has a real FK/cascade — confirmed by grepping every migration) explicitly cleans up `commentLike`/`comment`/`bookmark`/`postView`/`notification` rows for that post inside one transaction before deleting the `post` row itself, so nothing is left pointing at a post that no longer exists.
+- `src/components/feed/post-manage-menu.tsx` (new): the kebab (⋯) menu — Edit (a real `Link` to `/write/{id}`), Change cover (hidden file input → `POST /api/upload/image` → `PATCH /api/articles/{id}`, same upload pattern as `CoverImageField`), Delete (`window.confirm` then `DELETE /api/articles/{id}`). Every item stops click propagation — the card itself is a full-bleed `<Link>` overlay to `/p/{id}`.
+- `src/components/feed/post-card.tsx`: new `showManageActions`/`onDelete`/`onCoverImageChange` props; renders the menu top-right on the thumbnail (same corner `showBookmarkAction` uses on Bookmarks — never both true at once).
+- `src/components/feed/feed-grid.tsx`: passes the three new props through.
+- `src/components/profile/profile-tabs.tsx`: now holds `posts` as local state (was a direct prop pass-through) so a delete/cover-change can update the grid without a full reload; computes `isOwnProfile` from `authClient.useSession()` vs. the new `profileUserId` prop (same "wait for `isPending`" pattern as `FollowButton`/`MessageButton`, so the menu doesn't flash on someone else's profile before the session resolves) and only passes `showManageActions` when true.
+- `src/app/(public)/id/[code]/page.tsx`: passes `profileUserId={profile.id}` to `ProfileTabs`.
+
+Known, deliberately-unfixed cosmetic issue noticed while testing (pre-existing, not touched): the write editor's status pill always reads "Draft" (`article-editor.tsx` line ~159, a literal hardcoded string) even for an already-published post being re-edited — purely a label, the actual publish/re-publish logic underneath is correct.
+
+Not done: the profile header's "N Articles" count is a separate static number computed server-side in `page.tsx`, not connected to `ProfileTabs`'s local post list — deleting a post updates the grid instantly but that count needs a page refresh to catch up. Small, scoped tradeoff rather than restructuring the whole page into one client component for this.
+
+Validation:
+- `tsc --noEmit`, `eslint .` (same one pre-existing `setSubtitle` warning, untouched), full `next build` — all clean.
+- Local, via Playwright with a real signed-up account and two real posts: confirmed the menu renders only on the profile's own posts and only for the owner (0 for a logged-out visitor, 0 for a second different logged-in account); clicked Change cover, uploaded a real image, confirmed both the upload and the `PATCH` returned 200 and the card's thumbnail updated live; clicked Edit, confirmed real navigation to `/write/{id}` with the existing title/content/cover image all correctly loaded; clicked Delete, confirmed the row actually disappeared from the database (not just the screen) after confirming the dialog. Test account and posts deleted afterward.

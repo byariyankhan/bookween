@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FeedGrid } from "@/components/feed/feed-grid";
+import { authClient } from "@/lib/auth-client";
 import type { PostPreview } from "@/lib/types";
 
 type TabId = "articles" | "about";
@@ -11,15 +12,20 @@ export function ProfileTabs({
   bio,
   location,
   joinedLabel,
-  posts,
+  posts: initialPosts,
+  profileUserId,
 }: {
   name: string;
   bio: string | null;
   location: string;
   joinedLabel: string;
   posts: PostPreview[];
+  profileUserId: string;
 }) {
   const [active, setActive] = useState<TabId>("articles");
+  const [posts, setPosts] = useState(initialPosts);
+  const { data: session, isPending } = authClient.useSession();
+  const isOwnProfile = !isPending && session?.user.id === profileUserId;
 
   const tabs: { id: TabId; label: string }[] = [
     { id: "articles", label: "Articles" },
@@ -50,7 +56,22 @@ export function ProfileTabs({
       <div className="mt-7">
         {active === "articles" ? (
           posts.length > 0 ? (
-            <FeedGrid posts={posts} showAuthor={false} maxColumns={3} />
+            <FeedGrid
+              posts={posts}
+              showAuthor={false}
+              maxColumns={3}
+              showManageActions={isOwnProfile}
+              onDelete={(postId) =>
+                setPosts((current) => current.filter((post) => post.id !== postId))
+              }
+              onCoverImageChange={(postId, url) =>
+                setPosts((current) =>
+                  current.map((post) =>
+                    post.id === postId ? { ...post, thumbnailUrl: url } : post,
+                  ),
+                )
+              }
+            />
           ) : (
             <p className="py-16 text-center text-sm text-text-muted">
               {name} hasn&apos;t published anything yet.

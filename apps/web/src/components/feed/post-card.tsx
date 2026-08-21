@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { BookmarkFilledIcon } from "@/components/ui/icons";
+import { PostManageMenu } from "./post-manage-menu";
 import type { PostPreview } from "@/lib/types";
 
 const sizes = {
@@ -113,6 +114,13 @@ type ArticleCardProps = {
   // suggestions, bookmarks), where a grid can mix posts from many authors.
   showAuthor?: boolean;
   onBookmarkRemove?: (postId: string) => void;
+  // On for a profile's own article grid, viewed by that profile's owner —
+  // adds the Edit/Change cover/Delete kebab menu. Never on at the same time
+  // as showBookmarkAction (different pages), but both use the same
+  // top-right thumbnail corner.
+  showManageActions?: boolean;
+  onDelete?: (postId: string) => void;
+  onCoverImageChange?: (postId: string, url: string) => void;
 };
 
 export function ArticleCard({
@@ -121,6 +129,9 @@ export function ArticleCard({
   showBookmarkAction = false,
   showAuthor = true,
   onBookmarkRemove,
+  showManageActions = false,
+  onDelete,
+  onCoverImageChange,
 }: ArticleCardProps) {
   const s = sizes[size];
   const authorHref =
@@ -160,6 +171,15 @@ export function ArticleCard({
           >
             <BookmarkFilledIcon className="h-[18px] w-3.5" aria-hidden="true" />
           </button>
+        )}
+        {showManageActions && (
+          <div className="absolute right-3 top-3 z-30">
+            <PostManageMenu
+              postId={post.id}
+              onDeleted={() => onDelete?.(post.id)}
+              onCoverImageChange={(url) => onCoverImageChange?.(post.id, url)}
+            />
+          </div>
         )}
         <span className="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium leading-4 text-text">
           {post.readMinutes} min
