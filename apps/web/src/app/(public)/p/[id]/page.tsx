@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArticleReadingPage } from "@/components/article/article-reading-page";
 import { Navbar } from "@/components/navigation/navbar";
 import { articleReadingData } from "@/lib/article-reading-data";
+import { slugLookupCandidates } from "@/lib/slugify";
 import { db } from "@/server/db/client";
 
 export function generateStaticParams() {
@@ -28,18 +29,21 @@ export const dynamic = "force-dynamic";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function findRealSlug(rawId: string) {
-  // See slugify.ts / article/[slug]/page.tsx — the URL segment can arrive
-  // under a different Unicode normalization form than the stored slug.
-  const id = rawId.normalize("NFC");
+  // UUIDs are plain ASCII (no normalization/decoding ambiguity), but a real
+  // slug used as an old-style id can be non-ASCII — see slugLookupCandidates.
+  const isUuid = UUID_PATTERN.test(rawId.normalize("NFC"));
+  const slugMatches = slugLookupCandidates(rawId);
   // `post.id` is a `uuid` column — comparing it against a non-UUID string
   // (e.g. a slug, or the fixture's "on-slow-reading") makes Postgres raise
   // "invalid input syntax for type uuid" instead of just finding no match,
-  // so only try that branch when `id` actually looks like one.
+  // so only try that branch when `rawId` actually looks like one.
   const post = await db
     .selectFrom("post")
     .select("slug")
     .where((eb) =>
-      UUID_PATTERN.test(id) ? eb.or([eb("id", "=", id), eb("slug", "=", id)]) : eb("slug", "=", id),
+      isUuid
+        ? eb.or([eb("id", "=", rawId.normalize("NFC")), eb("slug", "in", slugMatches)])
+        : eb("slug", "in", slugMatches),
     )
     .where("publishedAt", "is not", null)
     .executeTakeFirst();
@@ -68,7 +72,13 @@ export default async function ArticleRoute({ params }: PageProps<"/p/[id]">) {
   if (id !== articleReadingData.id) {
     const slug = await findRealSlug(id);
     if (slug) {
-      redirect(`/article/${slug}`);
+      // A raw non-ASCII slug (e.g. Bengali) breaks `redirect()`'s Location
+      // header outright (Node throws ERR_INVALID_CHAR building the response)
+      // — a `<Link href>` with the same raw slug is fine since the browser
+      // encodes it when navigating, but a server-set header needs it done
+      // by hand. Confirmed this in production: it 500'd the moment a real
+      // slug stopped being plain ASCII.
+      redirect(`/article/${encodeURIComponent(slug)}`);
     }
     notFound();
   }

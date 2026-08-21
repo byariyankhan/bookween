@@ -8,6 +8,7 @@ import { CommentSection } from "@/components/comments/comment-section";
 import { Navbar } from "@/components/navigation/navbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId } from "@/lib/feed-format";
+import { slugLookupCandidates } from "@/lib/slugify";
 import { getInitials } from "@/lib/user-display";
 import { tiptapExtensions } from "@/lib/tiptap-content";
 import { auth } from "@/server/auth";
@@ -15,10 +16,6 @@ import { getCommentsForPost } from "@/server/comments";
 import { db } from "@/server/db/client";
 
 async function getPublishedPost(rawSlug: string) {
-  // The URL segment can arrive under a different Unicode normalization form
-  // than what's stored (see slugify.ts) — normalize here too so a byte-exact
-  // `=` comparison still matches instead of silently 404ing.
-  const slug = rawSlug.normalize("NFC");
   const post = await db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
@@ -36,7 +33,7 @@ async function getPublishedPost(rawSlug: string) {
       "user.image as authorImage",
       "profile.code as authorCode",
     ])
-    .where("post.slug", "=", slug)
+    .where("post.slug", "in", slugLookupCandidates(rawSlug))
     .where("post.publishedAt", "is not", null)
     .executeTakeFirst();
 

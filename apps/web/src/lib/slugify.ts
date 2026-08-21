@@ -28,3 +28,21 @@ export function slugify(value: string) {
   const lastHyphen = truncated.lastIndexOf("-");
   return (lastHyphen > 0 ? truncated.slice(0, lastHyphen) : truncated).replace(/-+$/, "");
 }
+
+// For a non-ASCII route param, Next.js has been observed handing
+// `generateMetadata` and the page component differently-decoded copies of
+// the same value for a single request — one still percent-encoded (literal
+// "%E0%A6..." text), the other properly decoded. Rather than depend on
+// which one a given call site got, a slug lookup should try both:
+// `decodeURIComponent` is a no-op on a string that's already decoded
+// (nothing left to unescape) and recovers the real value on one that isn't.
+export function slugLookupCandidates(rawValue: string): string[] {
+  const candidates = new Set([rawValue.normalize("NFC")]);
+  try {
+    candidates.add(decodeURIComponent(rawValue).normalize("NFC"));
+  } catch {
+    // Not actually percent-encoded (decodeURIComponent throws on a lone "%"
+    // that isn't a valid escape) — the first candidate already covers it.
+  }
+  return [...candidates];
+}
