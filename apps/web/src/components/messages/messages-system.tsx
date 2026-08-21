@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   EnvelopeIcon,
@@ -26,6 +27,8 @@ type ConversationSummary = {
   name: string;
   initials: string;
   color: string;
+  image: string | null;
+  profileHref: string | null;
   online: boolean;
   lastSeenAt: string | null;
   time: string;
@@ -39,6 +42,10 @@ type ComposeWriter = {
   name: string;
   initials: string;
   color: string;
+  image: string | null;
+  // Real profile code (search API's `username` field) — used to build the
+  // new conversation's `profileHref` without a second round trip.
+  profileCode: string;
 };
 
 const EMPTY_CONVERSATIONS: ConversationSummary[] = [];
@@ -50,7 +57,7 @@ function AvatarBadge({
   dotBorder,
   showOnline = true,
 }: {
-  conversation: Pick<ConversationSummary, "initials" | "color" | "online">;
+  conversation: Pick<ConversationSummary, "initials" | "color" | "image" | "online">;
   size: "sm" | "md" | "lg";
   dotBorder: string;
   showOnline?: boolean;
@@ -70,10 +77,17 @@ function AvatarBadge({
   return (
     <span className="relative inline-flex shrink-0">
       <span
-        className={`inline-flex items-center justify-center rounded-full font-semibold text-text ${sizeClass}`}
-        style={{ backgroundColor: conversation.color }}
+        className={`inline-flex items-center justify-center overflow-hidden rounded-full font-semibold text-text ${sizeClass}`}
+        style={conversation.image ? undefined : { backgroundColor: conversation.color }}
       >
-        {size === "sm" ? conversation.initials.slice(0, 1) : conversation.initials}
+        {conversation.image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
+          <img src={conversation.image} alt="" className="size-full object-cover" />
+        ) : size === "sm" ? (
+          conversation.initials.slice(0, 1)
+        ) : (
+          conversation.initials
+        )}
       </span>
       {showOnline && conversation.online && (
         <span
@@ -358,23 +372,31 @@ export function MessagesSystem() {
       const trimmed = composeQuery.trim();
       fetch(`/api/search?q=${encodeURIComponent(trimmed)}`)
         .then((response) => (response.ok ? response.json() : null))
-        .then((data: { writers: { id: string; name: string; initials: string }[] } | null) => {
-          if (data) {
-            setComposeResults(
-              data.writers
-                .filter((writer) => writer.id !== session?.user.id)
-                .map((writer) => ({
-                  id: writer.id,
-                  name: writer.name,
-                  initials: writer.initials,
-                  // The search API's `color` is the 1-12 Tailwind-class enum
-                  // (see AvatarColor), not the literal hex this inline style
-                  // needs — recomputed from the same id via the hex variant.
-                  color: avatarHexForId(writer.id),
-                })),
-            );
-          }
-        });
+        .then(
+          (
+            data: {
+              writers: { id: string; name: string; initials: string; username: string; image?: string | null }[];
+            } | null,
+          ) => {
+            if (data) {
+              setComposeResults(
+                data.writers
+                  .filter((writer) => writer.id !== session?.user.id)
+                  .map((writer) => ({
+                    id: writer.id,
+                    name: writer.name,
+                    initials: writer.initials,
+                    // The search API's `color` is the 1-12 Tailwind-class enum
+                    // (see AvatarColor), not the literal hex this inline style
+                    // needs — recomputed from the same id via the hex variant.
+                    color: avatarHexForId(writer.id),
+                    image: writer.image ?? null,
+                    profileCode: writer.username,
+                  })),
+              );
+            }
+          },
+        );
     }, 250);
 
     return () => window.clearTimeout(timer);
@@ -422,6 +444,8 @@ export function MessagesSystem() {
           name: writer.name,
           initials: writer.initials,
           color: writer.color,
+          image: writer.image,
+          profileHref: `/u/${writer.profileCode}`,
           online: false,
           lastSeenAt: null,
           time: "",
@@ -629,10 +653,15 @@ export function MessagesSystem() {
                         onClick={() => void startConversationWith(writer)}
                       >
                         <span
-                          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-text"
-                          style={{ backgroundColor: writer.color }}
+                          className="inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold text-text"
+                          style={writer.image ? undefined : { backgroundColor: writer.color }}
                         >
-                          {writer.initials}
+                          {writer.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
+                            <img src={writer.image} alt="" className="size-full object-cover" />
+                          ) : (
+                            writer.initials
+                          )}
                         </span>
                         <span className="truncate text-sm font-medium text-text">
                           {writer.name}
@@ -701,7 +730,13 @@ export function MessagesSystem() {
             />
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-semibold leading-5 text-text">
-                {activeConversation.name}
+                {activeConversation.profileHref ? (
+                  <Link href={activeConversation.profileHref} className="hover:underline">
+                    {activeConversation.name}
+                  </Link>
+                ) : (
+                  activeConversation.name
+                )}
               </h2>
               <p className="text-[11px] leading-4 text-text/70">
                 {formatLastSeen(activeConversation.lastSeenAt)}

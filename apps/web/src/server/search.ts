@@ -30,6 +30,7 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
       "post.publishedAt",
       "user.id as authorId",
       "user.name as authorName",
+      "user.image as authorImage",
       "profile.code as authorCode",
     ])
     .where("post.publishedAt", "is not", null)
@@ -77,6 +78,7 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
       name: row.authorName,
       initials: getInitials(row.authorName),
       color: colorForId(row.authorId),
+      image: row.authorImage,
     },
     stats: {
       views: 0,
@@ -94,7 +96,7 @@ export async function searchWriters(
   const rows = await db
     .selectFrom("user")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select(["user.id", "user.name", "profile.bio", "profile.code"])
+    .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code"])
     .$if(trimmed !== "", (qb) => qb.where("user.name", "ilike", `%${trimmed}%`))
     .orderBy("user.createdAt", "desc")
     .limit(RESULT_LIMIT)
@@ -141,6 +143,7 @@ export async function searchWriters(
     bio: row.bio ?? "",
     initials: getInitials(row.name),
     color: colorForId(row.id),
+    image: row.image,
     followers: followerCountById.get(row.id) ?? 0,
     articles: articleCountById.get(row.id) ?? 0,
     isFollowing: followingIds.has(row.id),
@@ -194,7 +197,7 @@ export async function getSuggestedWriters(
   let rows = await db
     .selectFrom("user")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select(["user.id", "user.name", "profile.bio", "profile.code"])
+    .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code"])
     .$if(currentUserId !== null, (qb) => qb.where("user.id", "!=", currentUserId!))
     .orderBy("user.createdAt", "desc")
     .limit(limit + 10)
@@ -241,6 +244,7 @@ export async function getSuggestedWriters(
     bio: row.bio ?? "",
     initials: getInitials(row.name),
     color: colorForId(row.id),
+    image: row.image,
     followers: followerCountById.get(row.id) ?? 0,
     articles: articleCountById.get(row.id) ?? 0,
     isFollowing: false,

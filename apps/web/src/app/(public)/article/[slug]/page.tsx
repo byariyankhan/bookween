@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { BookmarkButton } from "@/components/article/bookmark-button";
 import { CommentSection } from "@/components/comments/comment-section";
 import { Navbar } from "@/components/navigation/navbar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { tiptapExtensions } from "@/lib/tiptap-content";
@@ -28,6 +29,7 @@ async function getPublishedPost(slug: string) {
       "post.publishedAt",
       "user.id as authorId",
       "user.name as authorName",
+      "user.image as authorImage",
       "profile.code as authorCode",
     ])
     .where("post.slug", "=", slug)
@@ -107,9 +109,12 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
               aria-label={`${post.authorName}'s profile`}
               className="flex items-center gap-3 rounded-control transition-opacity hover:opacity-80"
             >
-              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/35 text-sm font-semibold text-text">
-                {getInitials(post.authorName)}
-              </span>
+              <UserAvatar
+                name={post.authorName}
+                image={post.authorImage}
+                color={colorForId(post.authorId)}
+                className="size-10 text-sm"
+              />
               <div className="text-sm">
                 <p className="font-medium text-text">{post.authorName}</p>
                 {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
@@ -117,9 +122,12 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
             </Link>
           ) : (
             <div className="flex items-center gap-3">
-              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-accent/35 text-sm font-semibold text-text">
-                {getInitials(post.authorName)}
-              </span>
+              <UserAvatar
+                name={post.authorName}
+                image={post.authorImage}
+                color={colorForId(post.authorId)}
+                className="size-10 text-sm"
+              />
               <div className="text-sm">
                 <p className="font-medium text-text">{post.authorName}</p>
                 {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
@@ -157,6 +165,7 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
                   name: session.user.name,
                   initials: getInitials(session.user.name),
                   color: colorForId(session.user.id),
+                  image: session.user.image,
                 }
               : null
           }

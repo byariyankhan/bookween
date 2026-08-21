@@ -6,6 +6,9 @@ export type WriterPreview = {
   name: string;
   initials: string;
   color: AvatarColor;
+  // Real uploaded profile photo — undefined/null falls back to the
+  // initials+color avatar (fixture writers never set this).
+  image?: string | null;
   hasNew: boolean;
   // Overrides the default `/@${username}` profile link. Omit to keep the
   // default; pass `null` when there's no profile page to link to yet (real

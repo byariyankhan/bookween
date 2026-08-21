@@ -21,6 +21,7 @@ export async function getCommentsForPost(
   const rows = await db
     .selectFrom("comment")
     .innerJoin("user", "user.id", "comment.authorId")
+    .leftJoin("profile", "profile.userId", "user.id")
     .select([
       "comment.id",
       "comment.parentId",
@@ -28,6 +29,8 @@ export async function getCommentsForPost(
       "comment.createdAt",
       "comment.authorId",
       "user.name as authorName",
+      "user.image as authorImage",
+      "profile.code as authorCode",
     ])
     .where("comment.postId", "=", postId)
     .orderBy("comment.createdAt", "asc")
@@ -75,6 +78,8 @@ export async function getCommentsForPost(
         name: row.authorName,
         initials: getInitials(row.authorName),
         color: colorForId(row.authorId),
+        image: row.authorImage,
+        profileHref: row.authorCode ? `/u/${row.authorCode}` : null,
       },
       replies: [],
     };

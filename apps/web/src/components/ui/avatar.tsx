@@ -1,6 +1,6 @@
 import type { AvatarColor } from "@/lib/types";
 
-const colorClass: Record<AvatarColor, string> = {
+export const colorClass: Record<AvatarColor, string> = {
   1: "bg-avatar-1",
   2: "bg-avatar-2",
   3: "bg-avatar-3",

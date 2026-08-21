@@ -140,10 +140,15 @@ function NotificationRow({
     >
       <span className="relative inline-flex shrink-0">
         <span
-          className={`inline-flex items-center justify-center rounded-full font-semibold text-text ${avatarClassName}`}
-          style={{ backgroundColor: notification.fromUser.avatarColor }}
+          className={`inline-flex items-center justify-center overflow-hidden rounded-full font-semibold text-text ${avatarClassName}`}
+          style={notification.fromUser.image ? undefined : { backgroundColor: notification.fromUser.avatarColor }}
         >
-          {notification.fromUser.initials}
+          {notification.fromUser.image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
+            <img src={notification.fromUser.image} alt="" className="size-full object-cover" />
+          ) : (
+            notification.fromUser.initials
+          )}
         </span>
         <TypeBadge type={notification.type} isUnread={isUnread} />
       </span>

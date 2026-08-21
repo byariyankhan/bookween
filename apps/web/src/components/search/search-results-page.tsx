@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Avatar } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { Navbar } from "@/components/navigation/navbar";
 import { SearchIcon } from "@/components/ui/icons";
 import type {
@@ -149,10 +149,12 @@ function ResultMeta({ article }: { article: SearchArticleResult }) {
         href={`/u/${article.author.username}`}
         className="inline-flex items-center gap-2 rounded-full transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <Avatar
+        <UserAvatar
+          name={article.author.name}
+          image={article.author.image}
           initials={article.author.initials}
           color={article.author.color}
-          size="xxs"
+          className="size-[22px] text-[8px]"
         />
         <span className="text-xs font-medium">{article.author.name}</span>
       </Link>
@@ -245,7 +247,13 @@ function WriterResultRow({
         href={`/u/${writer.username}`}
         className="flex min-w-0 items-center gap-3 rounded-control focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <Avatar initials={writer.initials} color={writer.color} size="md" />
+        <UserAvatar
+          name={writer.name}
+          image={writer.image}
+          initials={writer.initials}
+          color={writer.color}
+          className="size-9 text-sm"
+        />
         <div className="min-w-0">
           <h2 className="truncate text-base font-semibold text-text">{writer.name}</h2>
           <p className="mt-1 truncate text-[13px] text-body">{writer.bio}</p>
@@ -316,7 +324,13 @@ function WritersToFollowCard({
               href={`/u/${writer.username}`}
               className="flex min-w-0 items-center gap-2.5 rounded-control focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <Avatar initials={writer.initials} color={writer.color} size="md" />
+              <UserAvatar
+          name={writer.name}
+          image={writer.image}
+          initials={writer.initials}
+          color={writer.color}
+          className="size-9 text-sm"
+        />
               <div className="min-w-0">
                 <p className="truncate text-[13px] font-semibold text-text">
                   {writer.name}

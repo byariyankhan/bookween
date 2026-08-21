@@ -10,6 +10,7 @@ export type NotificationItem = {
     name: string;
     initials: string;
     avatarColor: string;
+    image?: string | null;
   };
   targetArticle: {
     id: string;

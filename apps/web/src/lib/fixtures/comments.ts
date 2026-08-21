@@ -5,6 +5,12 @@ export type CommentUser = {
   name: string;
   initials: string;
   color: AvatarColor;
+  // Real uploaded profile photo — undefined/null falls back to initials+color.
+  image?: string | null;
+  // `/u/{code}` profile link — undefined/null (fixture commenters, or a real
+  // commenter somehow missing a profile row) renders the name/avatar as
+  // plain, non-clickable text instead.
+  profileHref?: string | null;
 };
 
 export type CommentItem = {

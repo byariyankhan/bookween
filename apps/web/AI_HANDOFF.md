@@ -198,6 +198,65 @@ Findings summary:
 - The main maintainability risks are missing shared design primitives, duplicated book/logo SVG logic, fixture/DB shape drift, and many hard-coded layout values spread across components.
 - `eslint` and `next build` both passed after the review.
 
+## 2026-08-21 - Codex - Writers You Follow Sidebar Status Revision
+
+User requested a frontend-only revision of the homepage sidebar writer rows.
+
+Changed:
+- Updated `src/components/layout/sidebar.tsx`:
+  - Sidebar uses the specified 270px width, 52px writer rows, and transparent background.
+  - Removed the old standalone far-right gold `hasNew` dot.
+  - Added unread post count badges at the avatar top-right.
+  - Added online status indicators at the avatar bottom-right.
+  - Added accessible writer labels, keyboard focus styling, and name truncation.
+- Added `src/lib/fixtures/sidebar-writers.ts` with the typed `FollowedWriter` model and frontend-only mock values for `isOnline` and `unreadPosts`.
+
+Behavior:
+- All four online/unread combinations are represented in the mock data.
+- No backend APIs, database logic, WebSockets, authentication, or server infrastructure were changed.
+
+Validation:
+- TypeScript check passed from `apps/web`.
+- Full frontend lint passed with `pnpm lint` from the repository root.
+- Diagnostics reported no errors in the changed files.
+
+## 2026-08-21 - Codex - Auth Form Desktop Alignment Fix
+
+User reported that the login form appeared shifted too far left on large screens.
+
+Changed:
+- Updated `src/components/auth/auth-page.tsx` to remove the fixed desktop `lg:pl-[140px]` and `lg:justify-start` alignment from the shared auth form container.
+- The login and signup forms now remain centered within their available auth panel while preserving mobile spacing and the existing auth logic.
+
+Validation:
+- TypeScript check passed from `apps/web`.
+- Focused ESLint passed for `src/components/auth/auth-page.tsx`.
+
+## 2026-08-21 - Codex - Equal Auth Panel Widths
+
+User requested a larger or equal right login panel because the previous layout made the two sides feel unbalanced.
+
+Changed:
+- Updated `src/components/auth/auth-page.tsx` to use equal desktop grid columns instead of a fixed 640px left column.
+- Updated `src/components/auth/auth-brand-panel.tsx` to remove its fixed desktop width so both auth panels fill their grid columns evenly.
+
+Validation:
+- TypeScript check passed from `apps/web`.
+- Focused ESLint passed for both changed auth components.
+
+## 2026-08-21 - Codex - Auth Panel Contrast and Alignment Pass
+
+User reported that the left and right login designs lacked contrast and did not feel aligned.
+
+Changed:
+- Updated `src/app/globals.css` to give the brand panel and auth inputs clearer surface separation.
+- Updated `src/components/auth/auth-page.tsx` to vertically center the auth form, add a desktop divider between panels, and keep the left/right layout visually aligned.
+- Removed the previous mode-specific desktop top offsets so login and signup share the same panel alignment behavior.
+
+Validation:
+- TypeScript check passed from `apps/web`.
+- Focused ESLint passed for `src/components/auth/auth-page.tsx`.
+
 ## 2026-08-20 - Claude - Deployed the app to the VPS (live for testing)
 
 User asked to make the site live so they could start testing it. It's now reachable at `http://187.52.122.99` (no domain yet, so plain HTTP — no TLS is possible without one; add a domain + certbot when ready).
@@ -964,3 +1023,25 @@ Validation:
 - Verified the `actions_to_vps` key independently with a direct `ssh -i` call before wiring it into the workflow.
 - Built and ran the `migrate` service manually against production twice (both exit `0`, no pending migrations since everything was already applied manually earlier this session) before trusting it inside the automated workflow.
 - `docker compose config --quiet` clean after editing `docker-compose.yml`.
+- First live deploy actually failed (`VPS_SSH_KEY` secret got corrupted by a manual copy/paste through Notepad — `error in libcrypto`), diagnosed from the Actions log, fixed by having the user re-copy the key with `Get-Content -Raw | Set-Clipboard` (byte-exact, no manual text selection) instead. Second push deployed cleanly end to end — confirmed via the VPS's own `git log` and a live `curl` against `https://bookween.com`, not just the Actions UI.
+
+## 2026-08-21 - Claude - Real profile photos everywhere + clickable names on comments/messages
+
+User's ask: profile pictures should show up wherever a user appears, and names should always be clickable through to that user's account. Audit found real photos only ever rendered in 3 places (profile menu, Settings, `/u/{code}`) — every other surface (post cards, comments, notifications, messages, search) only ever rendered the initials+color fallback, because none of those server queries selected `user.image` in the first place, and the shared initials-only `Avatar` component has no concept of a real photo at all.
+
+Changed:
+- `src/components/ui/user-avatar.tsx`: `UserAvatar` (previously just image-or-flat-fallback, used only in the 3 real-photo spots) now takes optional `initials`/`color` so its fallback matches the same per-user colored circle the initials-only `Avatar` component renders — one component, used everywhere, instead of every call site branching between two.
+- Added `image?: string | null` to every shared "author"-shaped type that didn't have it: `WriterPreview` (types.ts), `CommentUser` (fixtures/comments.ts, plus a new `profileHref?: string | null` — comment authors were **not clickable at all** before this, a real gap, not just a missing photo), `NotificationItem.fromUser` (fixtures/notifications.ts), `SearchArticleResult.author` / `SearchWriterResult` (fixtures/search-results.ts). All optional, so fixture data (the `/p/on-slow-reading` and `/@username` demo pages) is untouched and still renders its initials-only look.
+- Selected `user.image` (and, where a clickable link was missing, `profile.code`) in every real query that builds one of those shapes: `post-preview.ts`, `comments.ts`, `notifications.ts`, `search.ts` (all three writer/article functions), `messages.ts` (the other participant's photo + `/u/{code}` link), and the comment-creation route (`POST /api/articles/[id]/comments` — the freshly-created comment's own `user` object, so a just-posted comment is immediately correct without waiting for a refetch).
+- Swapped the initials-only `Avatar` for `UserAvatar` (real photo, same colored fallback) in every real-data render site: `post-card.tsx`, `comment-section.tsx` (also added the missing clickable avatar+name link, using the new `profileHref`), `notifications-system.tsx` and `messages-system.tsx` (both render via their own existing hex-based inline-style pattern rather than `UserAvatar`, since their `color` is a literal hex string — see the presence/notifications entry — not the 1-12 enum `UserAvatar`'s fallback expects; just added the same image-or-fallback branch inline instead), `search-results-page.tsx` (all three avatar spots: article byline, writer row, sidebar suggested-writers card).
+- Messages: the open-chat header's name is now a link to the other person's `/u/{code}` (new `profileHref` on `ConversationSummary`); the "Compose message" writer-search picker also shows real photos now (reuses `/api/search`'s `writers`, which already carry `image` after the fix above).
+- Deliberately **not** touched: `sidebar.tsx`'s "Writers you follow" (still 100% fixture data — no real users to show a real photo for), and the two superseded fixture-demo pages (`/p/on-slow-reading`'s reading page, `/@username`'s writer profile page) — both already documented as intentionally left alone in earlier entries.
+
+Not done / next up:
+- The conversation-list row in Messages (as opposed to the open-chat header) still opens the chat on click rather than also linking the name to the profile — it's a `<button>`, and nesting a `<Link>` inside one is invalid; would need restructuring the row itself to split the two click targets.
+
+Validation:
+- `npx tsc --noEmit` and `eslint .` clean.
+- Local, two-user Playwright pass covering every touched surface in one flow: user A uploaded a real avatar via Settings, published an article; user B confirmed A's real photo on the homepage post card, the article byline, search results, and (after A followed B) the notification row; B messaged A via the compose picker (real photo confirmed there too) and confirmed the open chat header showed A's real photo with the name linking to `/u/100026`. Two checks gave false negatives on the first pass (compose-picker image, chat-header image+link) that both flipped to true on an isolated re-run with longer waits and request logging — dev-server Fast Refresh rebuilding mid-request, confirmed by the `[Fast Refresh] rebuilding` console line landing right in the middle of the flaky attempts — not a real bug.
+- Confirmed directly via `curl` (bypassing the browser entirely) that a freshly-posted comment's JSON already carried the correct `image:null` (B has no photo) and `profileHref:"/u/100027"` before trusting the one Playwright run that had shown a stale "0 comments" count.
+- Test users, their post, comment, follow, notification, and conversation all cleaned up from `bookween_dev` afterward.

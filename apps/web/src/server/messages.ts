@@ -17,6 +17,10 @@ export type ConversationSummary = {
   // inline `style` (matching the fixture's `MessageConversation.color`),
   // not the Tailwind `bg-avatar-N` classes `colorForId` is meant for.
   color: string;
+  image: string | null;
+  // `/u/{code}` profile link for the other participant — null if their
+  // profile row is somehow missing (see the leftJoin below).
+  profileHref: string | null;
   online: boolean;
   lastSeenAt: string | null;
   time: string;
@@ -30,12 +34,15 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
     .selectFrom("conversationParticipant as cp")
     .innerJoin("conversationParticipant as other", "other.conversationId", "cp.conversationId")
     .innerJoin("user", "user.id", "other.userId")
+    .leftJoin("profile", "profile.userId", "other.userId")
     .select([
       "cp.conversationId",
       "cp.lastReadAt",
       "other.userId as otherUserId",
       "user.name as otherName",
+      "user.image as otherImage",
       "user.lastSeenAt as otherLastSeenAt",
+      "profile.code as otherCode",
     ])
     .where("cp.userId", "=", userId)
     .where("other.userId", "!=", userId)
@@ -68,6 +75,8 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         name: row.otherName,
         initials: getInitials(row.otherName),
         color: avatarHexForId(row.otherUserId),
+        image: row.otherImage,
+        profileHref: row.otherCode ? `/u/${row.otherCode}` : null,
         online: isOnline(row.otherLastSeenAt),
         lastSeenAt: row.otherLastSeenAt ? new Date(row.otherLastSeenAt).toISOString() : null,
         time: lastMessageAt ? formatShortRelativeTime(lastMessageAt) : "",

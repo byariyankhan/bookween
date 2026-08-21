@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { Avatar } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   articleComments,
   currentCommentUser,
@@ -145,7 +145,7 @@ function CommentInput({
 }) {
   const [body, setBody] = useState("");
   const trimmedBody = body.trim();
-  const avatarSize = size === "reply" ? "xs" : "md";
+  const avatarClassName = size === "reply" ? "size-8 text-xs" : "size-9 text-sm";
 
   function submit() {
     if (!trimmedBody) {
@@ -173,7 +173,13 @@ function CommentInput({
       onSubmit={handleSubmit}
       className={`flex items-start gap-3 ${size === "reply" ? "mt-3" : ""}`}
     >
-      <Avatar initials={user.initials} color={user.color} size={avatarSize} />
+      <UserAvatar
+        name={user.name}
+        image={user.image}
+        initials={user.initials}
+        color={user.color}
+        className={avatarClassName}
+      />
       <div className="flex-1 rounded-lg border border-transparent bg-message-input px-3.5 py-3 transition-colors focus-within:border-accent">
         <textarea
           value={body}
@@ -331,18 +337,41 @@ function CommentRow({
   return (
     <div className={`${isReply ? "ml-10 sm:ml-12" : ""}`}>
       <div className="group/comment flex items-start gap-3">
-        <Avatar
-          initials={comment.user.initials}
-          color={comment.user.color}
-          size={isReply ? "xs" : "md"}
-        />
+        {comment.user.profileHref ? (
+          <Link href={comment.user.profileHref} aria-label={`${comment.user.name}'s profile`} className="shrink-0">
+            <UserAvatar
+              name={comment.user.name}
+              image={comment.user.image}
+              initials={comment.user.initials}
+              color={comment.user.color}
+              className={isReply ? "size-8 text-xs" : "size-9 text-sm"}
+            />
+          </Link>
+        ) : (
+          <UserAvatar
+            name={comment.user.name}
+            image={comment.user.image}
+            initials={comment.user.initials}
+            color={comment.user.color}
+            className={isReply ? "size-8 text-xs" : "size-9 text-sm"}
+          />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[13px] font-semibold leading-5 text-text">
-                  {comment.user.name}
-                </p>
+                {comment.user.profileHref ? (
+                  <Link
+                    href={comment.user.profileHref}
+                    className="text-[13px] font-semibold leading-5 text-text hover:underline"
+                  >
+                    {comment.user.name}
+                  </Link>
+                ) : (
+                  <p className="text-[13px] font-semibold leading-5 text-text">
+                    {comment.user.name}
+                  </p>
+                )}
                 <time className="text-[11px] leading-5 text-text-muted">
                   {comment.timestamp}
                 </time>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { Avatar } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { BookmarkFilledIcon } from "@/components/ui/icons";
 import type { PostPreview } from "@/lib/types";
 
@@ -8,19 +8,19 @@ const sizes = {
   default: {
     card: "w-full",
     thumb: "h-[200px]",
-    avatar: "md",
+    avatar: "size-9 text-sm",
     metaPadding: "px-3 pb-3.5 pt-3",
   },
   bookmark: {
     card: "w-full",
     thumb: "h-[214px] sm:h-[230px]",
-    avatar: "md",
+    avatar: "size-9 text-sm",
     metaPadding: "px-3.5 pb-3.5 pt-3",
   },
   small: {
     card: "w-full max-w-[320px]",
     thumb: "h-[150px]",
-    avatar: "sm",
+    avatar: "size-8 text-xs",
     metaPadding: "px-3 pb-3 pt-3",
   },
 } as const;
@@ -173,10 +173,12 @@ export function ArticleCard({
       >
         {authorHref === null ? (
           <span className="shrink-0 rounded-full">
-            <Avatar
+            <UserAvatar
+              name={post.author.name}
+              image={post.author.image}
               initials={post.author.initials}
               color={post.author.color}
-              size={s.avatar}
+              className={s.avatar}
             />
           </span>
         ) : (
@@ -185,10 +187,12 @@ export function ArticleCard({
             aria-label={`${post.author.name}'s profile`}
             className="pointer-events-auto shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Avatar
+            <UserAvatar
+              name={post.author.name}
+              image={post.author.image}
               initials={post.author.initials}
               color={post.author.color}
-              size={s.avatar}
+              className={s.avatar}
             />
           </Link>
         )}

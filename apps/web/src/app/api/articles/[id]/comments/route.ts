@@ -53,6 +53,12 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     notifyRecipientId = parent.authorId;
   }
 
+  const authorProfile = await db
+    .selectFrom("profile")
+    .select("code")
+    .where("userId", "=", session.user.id)
+    .executeTakeFirst();
+
   const id = uuidv7();
   const createdAt = new Date();
 
@@ -94,6 +100,8 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
       name: session.user.name,
       initials: getInitials(session.user.name),
       color: colorForId(session.user.id),
+      image: session.user.image,
+      profileHref: authorProfile ? `/u/${authorProfile.code}` : null,
     },
     replies: [],
   });

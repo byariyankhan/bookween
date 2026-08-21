@@ -23,6 +23,7 @@ const postPreviewSelect = [
   "post.publishedAt",
   "user.id as authorId",
   "user.name as authorName",
+  "user.image as authorImage",
   "profile.code as authorCode",
 ] as const;
 
@@ -38,6 +39,7 @@ type PostPreviewRow = {
   publishedAt: Date | null;
   authorId: string;
   authorName: string;
+  authorImage: string | null;
   authorCode: string | null;
 };
 
@@ -57,6 +59,7 @@ function toPostPreview(row: PostPreviewRow): PostPreview {
       name: row.authorName,
       initials: getInitials(row.authorName),
       color: colorForId(row.authorId),
+      image: row.authorImage,
       hasNew: false,
       // `/u/{code}` is the temporary real-profile URL (see AI_HANDOFF.md) —
       // an internal-code-based stand-in until a real public handle exists.
