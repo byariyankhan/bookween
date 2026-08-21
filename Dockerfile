@@ -19,11 +19,21 @@ RUN rm -rf PSD figma
 # build` time, not read at container runtime — the compose file's
 # `environment:` block (which this stage never sees) is the wrong place for
 # them. Docker build args are the only way to get them into this stage;
-# docker-compose.yml passes this one through as a build arg for exactly that
-# reason. Confirmed this was missing entirely before: NEXT_PUBLIC_SITE_URL
-# was set in production's .env but every build still baked in the
-# `undefined` fallback, silently pointing every share link at localhost.
-ARG NEXT_PUBLIC_SITE_URL
+# docker-compose.yml's `web` service passes this one through as a build arg
+# for exactly that reason. Confirmed this was missing entirely before:
+# NEXT_PUBLIC_SITE_URL was set in production's .env but every build still
+# baked in the `undefined` fallback, silently pointing every share link at
+# localhost.
+#
+# The default here matters on its own, separate from that fix: this same
+# `builder` stage doubles as the base for the `migrate` service (`target:
+# builder`), which has no reason to pass this arg at all — an ARG with no
+# default becomes an *empty string* when nothing supplies it, not
+# `undefined`, so `process.env.NEXT_PUBLIC_SITE_URL ?? fallback` in app code
+# never kicks in and `new URL("")` throws, crashing that build outright
+# (confirmed: this exact thing happened the moment the arg was added to the
+# Dockerfile without also being declared on both compose services).
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 RUN pnpm --filter web build
 

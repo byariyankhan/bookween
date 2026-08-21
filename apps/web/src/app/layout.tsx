@@ -8,8 +8,11 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+// `||`, not `??` — an unset Docker build ARG (see Dockerfile) becomes an
+// empty string, not `undefined`, and `??` doesn't fall through for that;
+// `new URL("")` throws and takes the whole build down with it.
 const metadataBase = new URL(
-  process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
 );
 
 export const metadata: Metadata = {

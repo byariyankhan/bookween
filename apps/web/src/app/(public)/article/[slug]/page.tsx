@@ -125,7 +125,8 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
     session?.user.id ?? null,
   );
   const suggestedPosts = await getSuggestedPosts(post.id);
-  const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/article/${post.slug}`;
+  // `||`, not `??` — see the matching note in layout.tsx.
+  const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/article/${post.slug}`;
 
   const html = generateHTML(post.content as object, tiptapExtensions);
   const publishedDate = post.publishedAt
