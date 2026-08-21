@@ -124,6 +124,15 @@ export interface PostReactionTable {
   createdAt: GeneratedTimestamp;
 }
 
+// One row per (post, user) — a real signed-in read, unlike `postView`'s
+// anonymous per-browser visitor id (see 0018_post_reads.ts). Powers the
+// followed-writers sidebar's unread count; never shown as a public number.
+export interface PostReadTable {
+  postId: string;
+  userId: string;
+  createdAt: GeneratedTimestamp;
+}
+
 export interface NotificationTable {
   id: string;
   recipientId: string;
@@ -169,6 +178,7 @@ export interface Database {
   comment: CommentTable;
   commentLike: CommentLikeTable;
   postView: PostViewTable;
+  postRead: PostReadTable;
   postReaction: PostReactionTable;
   notification: NotificationTable;
   conversation: ConversationTable;

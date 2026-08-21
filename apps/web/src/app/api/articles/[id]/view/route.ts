@@ -35,6 +35,21 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
   }
 
   const session = await auth.api.getSession({ headers: request.headers });
+
+  // Real per-account read, distinct from the anonymous visitorId-based view
+  // count below — powers the followed-writers sidebar's unread count, which
+  // needs to know whether *this signed-in user* has read a post, not just
+  // whether *some browser* has. Recorded regardless of the author-check
+  // below (harmless no-op for an author reading their own post — you can't
+  // follow yourself, so it never affects anything).
+  if (session) {
+    await db
+      .insertInto("postRead")
+      .values({ postId: id, userId: session.user.id })
+      .onConflict((oc) => oc.columns(["postId", "userId"]).doNothing())
+      .execute();
+  }
+
   if (session?.user.id === post.authorId) {
     return NextResponse.json({ counted: false });
   }

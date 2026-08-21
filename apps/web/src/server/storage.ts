@@ -1,4 +1,4 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 const accountId = process.env.R2_ACCOUNT_ID;
 const bucket = process.env.R2_BUCKET;
@@ -44,4 +44,26 @@ export async function uploadPublicObject(
   );
 
   return `${publicBaseUrl.replace(/\/$/, "")}/${key}`;
+}
+
+// Every uploaded image gets its own fresh uuidv7 key (see uploadPublicObject)
+// and is only ever referenced from the one place it was inserted — there's
+// no shared media library/picker that could reuse a URL across posts — so
+// deleting whichever post/profile stopped referencing a URL is always safe.
+// Takes full public URLs (what's actually stored in `post.coverImageUrl` /
+// embedded in the Tiptap content) and strips the public base URL back down
+// to the raw R2 key `uploadPublicObject` originally wrote.
+export async function deletePublicObjects(urls: string[]): Promise<void> {
+  if (!s3 || !bucket || !publicBaseUrl || urls.length === 0) return;
+
+  const base = `${publicBaseUrl.replace(/\/$/, "")}/`;
+  const keys = urls.filter((url) => url.startsWith(base)).map((url) => url.slice(base.length));
+  if (keys.length === 0) return;
+
+  await s3.send(
+    new DeleteObjectsCommand({
+      Bucket: bucket,
+      Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+    }),
+  );
 }

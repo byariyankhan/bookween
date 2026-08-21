@@ -38,6 +38,17 @@ export function extractPlainText(node: unknown): string {
   return "";
 }
 
+export function extractImageUrls(node: unknown): string[] {
+  if (!node || typeof node !== "object") return [];
+  const typed = node as { type?: string; attrs?: { src?: unknown }; content?: unknown[] };
+
+  const own =
+    typed.type === "image" && typeof typed.attrs?.src === "string" ? [typed.attrs.src] : [];
+  const nested = Array.isArray(typed.content) ? typed.content.flatMap(extractImageUrls) : [];
+
+  return [...own, ...nested];
+}
+
 export function excerptFrom(content: unknown, maxLength = 200): string {
   const text = extractPlainText(content).replace(/\s+/g, " ").trim();
   if (text.length <= maxLength) return text;
