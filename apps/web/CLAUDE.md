@@ -1,2 +1,3 @@
 @AGENTS.md
 @AI_HANDOFF.md
+@DESIGN_HANDOFF.md
