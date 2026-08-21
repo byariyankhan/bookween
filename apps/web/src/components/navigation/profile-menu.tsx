@@ -17,6 +17,22 @@ export function ProfileMenu() {
   const { data: session, isPending } = authClient.useSession();
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [profileCode, setProfileCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+
+    let cancelled = false;
+    fetch("/api/user/profile-code")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { code: string | null } | null) => {
+        if (!cancelled && data) setProfileCode(data.code);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -102,12 +118,26 @@ export function ProfileMenu() {
             aria-label="Account"
             className="animate-dropdown-in fixed left-4 right-4 top-nav z-[80] rounded-card border border-[#1E2837] bg-surface py-4 shadow-[0_8px_24px_rgba(0,0,0,0.3),0_2px_6px_rgba(0,0,0,0.15)] md:absolute md:left-auto md:right-0 md:top-[calc(100%+10px)] md:w-[280px]"
           >
-            <div className="flex items-center gap-3 px-5 pb-4">
-              <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
-              <p className="truncate text-[15px] font-semibold text-text">
-                {session.user.name}
-              </p>
-            </div>
+            {profileCode ? (
+              <Link
+                href={`/u/${profileCode}`}
+                onClick={() => setIsOpen(false)}
+                aria-label="Your profile"
+                className="flex items-center gap-3 rounded-control px-5 pb-4 transition-opacity hover:opacity-80"
+              >
+                <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
+                <p className="truncate text-[15px] font-semibold text-text">
+                  {session.user.name}
+                </p>
+              </Link>
+            ) : (
+              <div className="flex items-center gap-3 px-5 pb-4">
+                <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
+                <p className="truncate text-[15px] font-semibold text-text">
+                  {session.user.name}
+                </p>
+              </div>
+            )}
             <div className="h-px bg-[#1E2837]" />
             <nav className="py-2">
               <Link
