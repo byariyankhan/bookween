@@ -21,6 +21,8 @@ export function ProfileSettingsForm() {
   const [lastName, setLastName] = useState("");
   const [bio, setBio] = useState("");
   const [initialBio, setInitialBio] = useState("");
+  const [location, setLocation] = useState("");
+  const [initialLocation, setInitialLocation] = useState("");
   const [initialName, setInitialName] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -42,11 +44,14 @@ export function ProfileSettingsForm() {
   useEffect(() => {
     if (session) {
       void fetch("/api/user/profile")
-        .then((response) => response.json() as Promise<{ bio?: string }>)
+        .then((response) => response.json() as Promise<{ bio?: string; location?: string }>)
         .then((profile) => {
           const loadedBio = profile.bio ?? "";
           setBio(loadedBio);
           setInitialBio(loadedBio);
+          const loadedLocation = profile.location ?? "";
+          setLocation(loadedLocation);
+          setInitialLocation(loadedLocation);
         });
     }
 
@@ -63,20 +68,22 @@ export function ProfileSettingsForm() {
   const isDirty =
     trimmedFirst !== "" &&
     trimmedLast !== "" &&
-    (currentName !== initialName.trim() || bio.trim() !== initialBio);
+    (currentName !== initialName.trim() ||
+      bio.trim() !== initialBio ||
+      location.trim() !== initialLocation);
 
   async function handleSave() {
     if (!isDirty) return;
     setIsSaving(true);
     const { error } = await authClient.updateUser({ name: currentName });
-    const bioResponse = await fetch("/api/user/profile", {
+    const profileResponse = await fetch("/api/user/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bio }),
+      body: JSON.stringify({ bio, location }),
     });
     setIsSaving(false);
 
-    if (error || !bioResponse.ok) {
+    if (error || !profileResponse.ok) {
       showToast("Couldn't update profile — try again.");
       return;
     }
@@ -84,6 +91,8 @@ export function ProfileSettingsForm() {
     setInitialName(currentName);
     setBio(bio.trim());
     setInitialBio(bio.trim());
+    setLocation(location.trim());
+    setInitialLocation(location.trim());
     showToast("Profile updated");
   }
 
@@ -182,6 +191,20 @@ export function ProfileSettingsForm() {
             className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
           />
         </div>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="location" className="text-[13px] text-text-muted">
+          Location
+        </label>
+        <input
+          id="location"
+          value={location}
+          maxLength={100}
+          onChange={(event) => setLocation(event.target.value)}
+          placeholder="City, Country"
+          className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+        />
       </div>
 
       <div className="flex flex-col gap-1.5">

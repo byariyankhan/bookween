@@ -44,6 +44,7 @@ async function getProfile(code: string) {
       "user.lastSeenAt",
       "user.createdAt",
       "profile.bio",
+      "profile.location",
       "profile.code",
     ])
     .where("profile.code", "=", code)
@@ -136,12 +137,14 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
             <div className="max-w-[520px]">
               <h1 className="text-[26px] font-bold leading-tight text-text">{profile.name}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 text-text-muted">
-                  <svg aria-hidden="true" className="size-[11px]" viewBox="0 0 12 16" fill="currentColor">
-                    <path fillRule="evenodd" d="M6 0C2.69 0 0 2.69 0 6c0 4.5 6 10 6 10s6-5.5 6-10c0-3.31-2.69-6-6-6zm0 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
-                  </svg>
-                  <span>Dhaka, Bangladesh</span>
-                </span>
+                {profile.location && (
+                  <span className="inline-flex items-center gap-1.5 text-text-muted">
+                    <svg aria-hidden="true" className="size-[11px]" viewBox="0 0 12 16" fill="currentColor">
+                      <path fillRule="evenodd" d="M6 0C2.69 0 0 2.69 0 6c0 4.5 6 10 6 10s6-5.5 6-10c0-3.31-2.69-6-6-6zm0 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
+                    </svg>
+                    <span>{profile.location}</span>
+                  </span>
+                )}
                 <span className={`inline-flex items-center gap-1.5 font-medium ${activityStatus.online ? "text-online" : "text-text-muted"}`}>
                   <span className={`size-1.5 rounded-full ${activityStatus.online ? "bg-online" : "bg-text-muted"}`} />
                   <span>{activityStatus.text}</span>
@@ -184,7 +187,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
         <ProfileTabs
           name={profile.name}
           bio={profile.bio}
-          location="Dhaka, Bangladesh"
+          location={profile.location}
           joinedLabel={joinedLabel}
           posts={posts}
           profileUserId={profile.id}

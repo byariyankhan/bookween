@@ -17,19 +17,31 @@ export function baseHandleFromName(name: string): string {
   return base || "user";
 }
 
-// The number is the person's global registration number, not a per-name
-// count — the 100,000th person to ever sign up (whatever their name) gets
-// ...100000, so the id itself tells you which-numbered customer someone
-// was at a glance. `profile_code_seq` (0005_profile_code.ts, starts at
-// 100000) already existed for exactly this before names were added to the
-// front of it — reused as-is, so numbering carries on rather than
-// restarting. A Postgres sequence's `nextval()` is atomic on its own, so
-// unlike the very first version of this function, there's no conflict to
-// retry here.
-export async function createProfileForUser(userId: string, name: string): Promise<string> {
+// The site owner's own account gets a bare, digit-free code — a deliberate
+// one-off special case, not a bug. Every other real signup gets
+// {name}{number}, where the number is that account's own small, sequential
+// registration rank starting at 01 (0020_profile_number_scheme.ts), NOT
+// counting the owner's account at all — the owner's row never consumes a
+// slot in `profile_number_seq`, so the very next real signup after them is
+// "01", not "02".
+const FOUNDER_EMAIL = "ariyanfiles@gmail.com";
+
+export async function createProfileForUser(
+  userId: string,
+  name: string,
+  email: string,
+): Promise<string> {
   const base = baseHandleFromName(name);
-  const { rows } = await sql<{ n: string }>`select nextval('profile_code_seq')::text as n`.execute(db);
-  const code = `${base}${rows[0].n}`;
+
+  if (email.trim().toLowerCase() === FOUNDER_EMAIL) {
+    await db.insertInto("profile").values({ userId, code: base }).execute();
+    return base;
+  }
+
+  const { rows } = await sql<{ n: string }>`select nextval('profile_number_seq')::text as n`.execute(
+    db,
+  );
+  const code = `${base}${rows[0].n.padStart(2, "0")}`;
 
   await db.insertInto("profile").values({ userId, code }).execute();
   return code;

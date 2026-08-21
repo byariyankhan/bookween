@@ -49,6 +49,7 @@ export interface ProfileTable {
   // `/id/{code}`.
   code: string;
   bio: string | null;
+  location: string | null;
   createdAt: GeneratedTimestamp;
 }
 

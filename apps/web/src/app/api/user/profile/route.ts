@@ -14,11 +14,11 @@ export async function GET(request: Request) {
 
   const profile = await db
     .selectFrom("profile")
-    .select("bio")
+    .select(["bio", "location"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
-  return NextResponse.json({ bio: profile?.bio ?? "" });
+  return NextResponse.json({ bio: profile?.bio ?? "", location: profile?.location ?? "" });
 }
 
 export async function PATCH(request: Request) {
@@ -27,16 +27,19 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const body = (await request.json()) as { bio?: unknown };
+  const body = (await request.json()) as { bio?: unknown; location?: unknown };
   if (typeof body.bio !== "string" || body.bio.length > 500) {
     return NextResponse.json({ error: "Bio must be 500 characters or fewer." }, { status: 400 });
+  }
+  if (typeof body.location !== "string" || body.location.length > 100) {
+    return NextResponse.json({ error: "Location must be 100 characters or fewer." }, { status: 400 });
   }
 
   await db
     .updateTable("profile")
-    .set({ bio: body.bio.trim() || null })
+    .set({ bio: body.bio.trim() || null, location: body.location.trim() || null })
     .where("userId", "=", session.user.id)
     .execute();
 
-  return NextResponse.json({ bio: body.bio.trim() });
+  return NextResponse.json({ bio: body.bio.trim(), location: body.location.trim() });
 }

@@ -79,11 +79,13 @@ export const auth = betterAuth({
         // There's no username/@handle concept, and never will be one the
         // user picks themselves — every new user just needs a row in
         // `profile` to exist at all. `code` is auto-generated from their
-        // name (see profile-code.ts): first+last name plus a per-name
-        // sequence number, e.g. "ariyankhan01" — not a public handle they
-        // chose, just a readable, guaranteed-unique internal identifier.
+        // name (see profile-code.ts): first+last name plus a small
+        // sequential registration number, e.g. "rahathossain01" — not a
+        // public handle they chose, just a readable, guaranteed-unique
+        // internal identifier. The site owner's own account is a special
+        // case with no number at all (see FOUNDER_EMAIL in profile-code.ts).
         async after(user) {
-          await createProfileForUser(user.id, user.name);
+          await createProfileForUser(user.id, user.name, user.email);
         },
       },
     },

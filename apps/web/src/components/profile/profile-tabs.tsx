@@ -17,7 +17,7 @@ export function ProfileTabs({
 }: {
   name: string;
   bio: string | null;
-  location: string;
+  location: string | null;
   joinedLabel: string;
   posts: PostPreview[];
   profileUserId: string;
@@ -87,7 +87,7 @@ export function ProfileTabs({
             </div>
             <div>
               <dt className="text-xs text-text-muted">Location</dt>
-              <dd className="mt-1 text-sm text-body">{location}</dd>
+              <dd className="mt-1 text-sm text-body">{location || "No location set."}</dd>
             </div>
             <div>
               <dt className="text-xs text-text-muted">Joined</dt>
