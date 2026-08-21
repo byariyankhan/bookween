@@ -27,6 +27,7 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
       "post.excerpt",
       "post.subtitle",
       "post.content",
+      "post.viewCount",
       "post.publishedAt",
       "user.id as authorId",
       "user.name as authorName",
@@ -81,7 +82,7 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
       image: row.authorImage,
     },
     stats: {
-      views: 0,
+      views: row.viewCount,
       likes: 0,
       comments: commentCountById.get(row.id) ?? 0,
     },

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BookmarkButton } from "@/components/article/bookmark-button";
+import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
 import { Navbar } from "@/components/navigation/navbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -89,6 +90,7 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
 
   return (
     <div className="min-h-screen bg-canvas">
+      <ViewTracker postId={post.id} />
       <Navbar />
       <main className="mx-auto max-w-[720px] px-6 py-12">
         {post.coverImageUrl && (

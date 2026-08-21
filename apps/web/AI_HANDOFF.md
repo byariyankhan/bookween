@@ -1112,3 +1112,27 @@ Validation:
 - Local: signed up a test user, published an article with that exact Bengali title, confirmed the publish redirected to a real (non-"untitled") slug — confirmed via the dev server's own request log (`GET /article/<bengali-slug> 200`), not just a Playwright assertion, after a couple of Playwright runs gave inconsistent results because the local dev server crashed mid-session on an unrelated native Node assertion failure (restarted it, unrelated to this change) and a Tiptap/Fast-Refresh "keyed plugin" error transiently blocked `/write` (cleared by the same restart).
 - Production: fixed the one real stuck post directly in the database, confirmed via `curl -I` on `/p/{id}` that the redirect still pointed at the stale `/article/untitled` (proving the caching bug was real and separate from the slugify bug), then fixed and deployed the `force-dynamic` change.
 - Test user and article cleaned up from `bookween_dev` afterward.
+
+## 2026-08-21 - Claude - Real post view counts (anonymous visitors included)
+
+User asked for post view counting, explicitly including logged-out/no-account visitors — `stats.views` had been an honest hardcoded `0` everywhere (post-preview.ts, search.ts) since no view-tracking existed yet.
+
+Changed:
+- `src/server/db/migrations/0013_post_view_count.ts`: `post.viewCount integer not null default 0` — the fast, denormalized number every card/list query reads.
+- `src/server/db/migrations/0014_post_views.ts`: `postView` (`postId`, `visitorId`, composite PK) — exists purely to make "have we already counted this visitor for this post" atomic via `ON CONFLICT DO NOTHING`, never queried for display.
+- `POST /api/articles/[id]/view` (new): no auth required — anonymous visitors count, that was the whole point. Session is only consulted to exclude the *author's own* views from their own count (matching how most publishing platforms define "views"). Takes `{visitorId}` in the body (see below for why not a server-set cookie), inserts into `postView` with `ON CONFLICT DO NOTHING`, and only increments `post.viewCount` when that insert genuinely happened.
+- `src/components/article/view-tracker.tsx` (new): a `ViewTracker` client component mounted once in `article/[slug]/page.tsx`, fires the view POST on mount.
+- `post-preview.ts` and `search.ts`'s `searchArticles`: select `post.viewCount`, use it for `stats.views` instead of the literal `0`.
+
+Two real races found and fixed while building this, both the same underlying lesson — **don't let "have I already counted this" depend on a value that isn't established yet by the time two requests race**:
+1. First attempt used a server-set, check-then-set cookie (`pv_{postId}`, read via `cookies()`). Caught a genuine double-count in testing: React's dev-mode double-effect-invocation fires the view request twice for one real page load, and since a `Set-Cookie` response hasn't round-tripped back by the time the second request goes out, *both* requests see "no cookie yet" — the intended de-dupe never engages.
+2. Fixed the *symptom* by moving the de-dupe into a real DB uniqueness constraint (`postView`'s PK + `ON CONFLICT DO NOTHING`) — but the *same* race just moved one level up: both concurrent requests still independently minted a *different* random visitor id (since neither had received the other's cookie yet), so the uniqueness check never collided either. Root-caused it to needing a visitor id that's available *synchronously*, not one that depends on a network round-trip at all — switched to a client-generated id in `localStorage` (`ViewTracker` reads-or-creates it before firing the fetch), sent explicitly in the request body. `localStorage` is synchronous, so React's second effect invocation in the same tab reads back the exact id the first one just wrote, and the DB-level `ON CONFLICT` now actually has something to collide on. Verified by literally replaying the same failing scenario after each fix: attempt 1 still double-counted (`counted:true` twice), attempt 2 correctly split into `counted:false` / `counted:true` and the database's own view count landed on exactly `1`, not `2`.
+
+Not done / next up: a genuinely-simultaneous first-ever visit from two *separate* fresh browser tabs (never having run `ViewTracker` before in either) could in principle still both mint their own `localStorage` id before either finishes — an accepted, much narrower residual risk than the one that was actually observed, in the same spirit as the `findOrCreateConversation` race noted in the Messages entry.
+
+Validation:
+- `npx next typegen`, `npx tsc --noEmit`, `eslint .` clean.
+- Direct `curl`-driven test sequence (author's own view → confirmed `counted:false` and count stayed `0`; a fresh anonymous visitor → `counted:true`, count → `1`; the *same* anonymous visitor again → `counted:false`, count stayed `1`; a *different* anonymous visitor → `counted:true`, count → `2`) before ever touching the browser, to nail down the core logic independent of any client-side timing.
+- The two race incidents above were each caught and fixed by literally reproducing them with Playwright against the real `/article/[slug]` page (not a synthetic unit test) and reading the actual response bodies/database state — not assumed away.
+- Confirmed the real count renders on the homepage post card (eye icon) after all of this, not just via the API.
+- Test user, post, and `postView` rows cleaned up from `bookween_dev` afterward.

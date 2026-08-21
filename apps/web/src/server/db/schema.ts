@@ -68,6 +68,7 @@ export interface PostTable {
   categoryTags: string[];
   keywords: string[];
   coverImageUrl: string | null;
+  viewCount: Generated<number>;
   publishedAt: Timestamp | null;
   createdAt: GeneratedTimestamp;
   updatedAt: GeneratedTimestamp;
@@ -99,6 +100,14 @@ export interface CommentTable {
 export interface CommentLikeTable {
   userId: string;
   commentId: string;
+  createdAt: GeneratedTimestamp;
+}
+
+// Exists only to make view-counting race-safe (see 0014_post_views.ts) —
+// never read for display, `post.viewCount` is.
+export interface PostViewTable {
+  postId: string;
+  visitorId: string;
   createdAt: GeneratedTimestamp;
 }
 
@@ -146,6 +155,7 @@ export interface Database {
   bookmarkFolder: BookmarkFolderTable;
   comment: CommentTable;
   commentLike: CommentLikeTable;
+  postView: PostViewTable;
   notification: NotificationTable;
   conversation: ConversationTable;
   conversationParticipant: ConversationParticipantTable;
