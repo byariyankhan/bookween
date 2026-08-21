@@ -107,6 +107,11 @@ type ArticleCardProps = {
   post: PostPreview;
   size?: keyof typeof sizes;
   showBookmarkAction?: boolean;
+  // Off on a profile's own article grid — the author's name/photo are
+  // already shown once at the top of that page, so repeating them on every
+  // card of theirs is pure redundancy. Still on everywhere else (home,
+  // suggestions, bookmarks), where a grid can mix posts from many authors.
+  showAuthor?: boolean;
   onBookmarkRemove?: (postId: string) => void;
 };
 
@@ -114,6 +119,7 @@ export function ArticleCard({
   post,
   size = "default",
   showBookmarkAction = false,
+  showAuthor = true,
   onBookmarkRemove,
 }: ArticleCardProps) {
   const s = sizes[size];
@@ -163,48 +169,50 @@ export function ArticleCard({
       <div
         className={`pointer-events-none relative z-20 flex items-start gap-2.5 ${s.metaPadding}`}
       >
-        {authorHref === null ? (
-          <span className="shrink-0 rounded-full">
-            <UserAvatar
-              name={post.author.name}
-              image={post.author.image}
-              initials={post.author.initials}
-              color={post.author.color}
-              className={s.avatar}
-            />
-          </span>
-        ) : (
-          <Link
-            href={authorHref}
-            aria-label={`${post.author.name}'s profile`}
-            className="pointer-events-auto shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <UserAvatar
-              name={post.author.name}
-              image={post.author.image}
-              initials={post.author.initials}
-              color={post.author.color}
-              className={s.avatar}
-            />
-          </Link>
-        )}
+        {showAuthor &&
+          (authorHref === null ? (
+            <span className="shrink-0 rounded-full">
+              <UserAvatar
+                name={post.author.name}
+                image={post.author.image}
+                initials={post.author.initials}
+                color={post.author.color}
+                className={s.avatar}
+              />
+            </span>
+          ) : (
+            <Link
+              href={authorHref}
+              aria-label={`${post.author.name}'s profile`}
+              className="pointer-events-auto shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <UserAvatar
+                name={post.author.name}
+                image={post.author.image}
+                initials={post.author.initials}
+                color={post.author.color}
+                className={s.avatar}
+              />
+            </Link>
+          ))}
 
         <div className="min-w-0 flex-1">
           <h2 className="h-10 overflow-hidden text-[14px] font-semibold leading-5 text-text transition-colors group-hover:text-accent group-hover:underline [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
             {post.title}
           </h2>
-          {authorHref === null ? (
-            <span className="mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body">
-              {post.author.name}
-            </span>
-          ) : (
-            <Link
-              href={authorHref}
-              className="pointer-events-auto mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              {post.author.name}
-            </Link>
-          )}
+          {showAuthor &&
+            (authorHref === null ? (
+              <span className="mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body">
+                {post.author.name}
+              </span>
+            ) : (
+              <Link
+                href={authorHref}
+                className="pointer-events-auto mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                {post.author.name}
+              </Link>
+            ))}
           <div className="mt-[5px] flex min-w-0 items-center gap-3 overflow-hidden">
             <Stat
               icon={<EyeIcon />}

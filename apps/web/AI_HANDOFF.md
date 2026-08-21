@@ -1288,3 +1288,16 @@ Not shipped: two loose `asset/*.txt` files sitting untracked at the repo root (r
 Validation:
 - `npx next typegen`, `tsc --noEmit`, `eslint .`, and a full `next build` all clean against the entire combined change set (not just my own file).
 - Local, via Playwright against real dev data: seeded a short-title/long-title post pair, confirmed both cards on the profile grid now measure identically; clicked into the About tab and confirmed the new Message button, tabs, bio/location/joined fields all render correctly. Test posts deleted afterward.
+
+## 2026-08-21 - Claude - Hide author name/photo on a profile's own article cards
+
+User's point: on a profile page, every card in the Articles grid already belongs to the person whose name/photo is right there at the top of the page — repeating their avatar and name on each individual card underneath is pure redundancy specific to that one page. Home, the article page's suggestion rail, and bookmarks all mix posts from different authors, so they still need it.
+
+Changed:
+- `src/components/feed/post-card.tsx`: `ArticleCard` takes a new optional `showAuthor` prop (default `true`) — when `false`, skips rendering the avatar and the author-name line entirely (title + stats still render as normal).
+- `src/components/feed/feed-grid.tsx`: `FeedGrid` takes the same optional `showAuthor` prop and passes it straight through to each card.
+- `src/components/profile/profile-tabs.tsx`: passes `showAuthor={false}` to its `FeedGrid` — the only call site changed. Home page, the article page's related-articles rail, and bookmarks all still call `FeedGrid`/`ArticleCard` without the prop, so they default to `true` and are unaffected.
+
+Validation:
+- `tsc --noEmit`, `eslint .` clean.
+- Local, via Playwright: seeded one real post, screenshotted the profile page (card now shows only thumbnail/title/stats, no avatar or name) and the home page (unaffected — avatar and name still there). Test post deleted afterward.
