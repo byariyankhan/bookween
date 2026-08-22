@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { slugify } from "@/lib/slugify";
 import { excerptFrom } from "@/lib/tiptap-content";
 
@@ -44,8 +45,18 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     return NextResponse.json({ error: "Draft not found" }, { status: 404 });
   }
 
-  if (!post.title.trim()) {
+  const titleLength = post.title.trim().length;
+  if (!titleLength) {
     return NextResponse.json({ error: "Add a title before publishing" }, { status: 400 });
+  }
+
+  if (titleLength < MIN_TITLE_LENGTH || titleLength > MAX_TITLE_LENGTH) {
+    return NextResponse.json(
+      {
+        error: `Title must be between ${MIN_TITLE_LENGTH} and ${MAX_TITLE_LENGTH} characters (currently ${titleLength})`,
+      },
+      { status: 400 },
+    );
   }
 
   if (post.categoryTags.length === 0) {

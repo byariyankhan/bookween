@@ -12,6 +12,7 @@ import {
 } from "react";
 import { Navbar } from "@/components/navigation/navbar";
 import { Toast, useToast } from "@/components/ui/toast";
+import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { tiptapExtensions } from "@/lib/tiptap-content";
 import { ArticleSettingsSidebar } from "./article-settings-sidebar";
@@ -192,6 +193,8 @@ export function ArticleEditor({
   const statusLabel =
     saveStatus === "saving" ? "Saving…" : saveStatus === "unsaved" ? "Unsaved" : "Saved";
   const statusDotClass = saveStatus === "saved" ? "bg-online" : "bg-text-faint";
+  const titleLength = title.trim().length;
+  const isTitleLengthValid = titleLength >= MIN_TITLE_LENGTH && titleLength <= MAX_TITLE_LENGTH;
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -236,6 +239,13 @@ export function ArticleEditor({
             rows={1}
             className="w-full resize-none overflow-hidden break-words bg-transparent text-[20px] font-bold leading-tight text-text outline-none placeholder:text-text/30 md:text-[26px]"
           />
+          <p
+            className={`mt-1 text-right text-[11px] ${
+              titleLength > 0 && !isTitleLengthValid ? "text-error" : "text-text-muted"
+            }`}
+          >
+            {titleLength}/{MAX_TITLE_LENGTH} characters (minimum {MIN_TITLE_LENGTH})
+          </p>
 
           <div className="mt-4 flex flex-wrap gap-6">
             <CategoryField

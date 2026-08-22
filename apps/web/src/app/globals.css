@@ -139,6 +139,28 @@ input {
   outline-color: var(--color-accent);
 }
 
+/* Site-wide thin, dark scrollbar matching the theme instead of the OS
+   default (used for the main page scroll and any other scrollable area
+   that isn't explicitly hidden with .no-scrollbar). */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-accent) var(--color-canvas);
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: var(--color-canvas);
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-accent);
+  border-radius: var(--radius-pill);
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-accent-hover);
+}
+
 /* Hides the native scrollbar on a scrollable element while keeping scroll
    functionality intact (e.g. the article page's Related Articles rail). */
 .no-scrollbar {

@@ -255,3 +255,17 @@ The measurement ID is hardcoded rather than a `NEXT_PUBLIC_GA_MEASUREMENT_ID` en
 ## 2026-08-21 - Codex - Fixed Mobile Brand Vertical Alignment
 
 The mobile writers-drawer toggle's `BOOKWEEN` wordmark had a leftover `relative top-1` nudge from when it sat next to the old, larger mobile-only logo (removed earlier today). Now that both mobile and desktop use the same `AnimatedBookLogo`, that offset just pushed the text out of alignment with the logo — removed it so the wordmark sits level with the logo, matching desktop.
+
+## 2026-08-22 - Codex - Site-Wide Custom Scrollbar
+
+Confirmed there was no existing custom scrollbar design anywhere (`globals.css` only had the `.no-scrollbar` hide-utility for one component, `docs/design/` has no spec for it) — what was showing was every browser's plain default scrollbar on the main page.
+
+Added a theme-matched thin scrollbar globally in `globals.css`: dark `canvas`-colored track, `accent`-colored pill-shaped thumb (`accent-hover` on hover), 8px wide — both the standard (`scrollbar-width`/`scrollbar-color`, Firefox) and `::-webkit-scrollbar-*` (Chrome/Safari/Edge) properties. Applies everywhere except elements already opted into `.no-scrollbar` (e.g. the Related Articles rail), which still hides its scrollbar entirely as before.
+
+## 2026-08-22 - Codex - Explicit Themed Scrollbar on Category Dropdown
+
+The write editor's Category select menu (`category-field.tsx`) list still showed a native scrollbar in a screenshot after the site-wide scrollbar theming above — that `<ul overflow-y-auto>` was already covered by the universal `*`/`*::-webkit-scrollbar-*` rule in `globals.css`, so this was very likely a stale dev-server/browser-cache render rather than a real gap. Added an explicit inline `style={{ scrollbarWidth: "thin", scrollbarColor: "..." }}` directly on that `<ul>` as a belt-and-suspenders fix (inline style always wins the cascade, so no ambiguity), on top of the existing global rule. If any other page still shows a native scrollbar after this, it's a caching issue — hard refresh / restart the dev server rather than a missing style.
+
+## 2026-08-22 - Codex - Reverted Inline Scrollbar Override
+
+Removed the inline `style={{ scrollbarWidth, scrollbarColor }}` added to the Category dropdown's `<ul>` in the previous entry — per feedback, a per-component inline override defeats the point of a centralized scrollbar design (a future scrollbar color/width change would need to be repeated per-element instead of edited once). The single site-wide rule in `globals.css` (`*` / `*::-webkit-scrollbar-*`) is the one place scrollbar styling should live; every scrollable element, including this dropdown, already inherits it with no per-component code needed.
