@@ -51,11 +51,22 @@ export const metadata: Metadata = {
   // Page-level metadata (profile, article) sets its own `openGraph` object
   // with real images — Next.js's metadata resolution replaces this whole
   // object rather than deep-merging into it, so this is just the fallback
-  // for pages that don't override it.
+  // for pages that don't override it (e.g. the homepage, settings, search).
   openGraph: {
     siteName: "bookween",
     type: "website",
+    images: [{ url: "/og-image.png", width: 1731, height: 909 }],
   },
+  icons: {
+    icon: [
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/android-chrome-192x192.png", sizes: "192x192", type: "image/png" },
+      { url: "/android-chrome-512x512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/site.webmanifest",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
