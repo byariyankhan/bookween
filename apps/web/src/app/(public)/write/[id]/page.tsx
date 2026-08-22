@@ -32,6 +32,7 @@ export default async function WriteEditorRoute({
         content: post.content ?? emptyTiptapDoc(),
         categoryTags: post.categoryTags,
         keywords: post.keywords,
+        language: post.language,
         coverImageUrl: post.coverImageUrl,
       }
     : {
@@ -40,6 +41,7 @@ export default async function WriteEditorRoute({
         content: emptyTiptapDoc(),
         categoryTags: [],
         keywords: [],
+        language: null,
         coverImageUrl: null,
       };
 

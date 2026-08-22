@@ -69,6 +69,7 @@ export interface PostTable {
   excerpt: string | null;
   categoryTags: string[];
   keywords: string[];
+  language: string | null;
   coverImageUrl: string | null;
   viewCount: Generated<number>;
   likeCount: Generated<number>;

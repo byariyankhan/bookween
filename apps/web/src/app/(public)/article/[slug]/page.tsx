@@ -153,7 +153,9 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
               />
             )}
 
-            <h1 className="text-[40px] font-bold leading-tight text-text">{post.title}</h1>
+            <h1 className="text-[26px] font-bold leading-tight text-text sm:text-[32px]">
+              {post.title}
+            </h1>
             {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
 
             <div className="mt-6 flex items-center gap-3">

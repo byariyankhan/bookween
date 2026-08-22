@@ -1514,3 +1514,28 @@ Validation:
 - Location: signed up a fresh account, confirmed no location badge/pin icon rendered anywhere on their profile before setting one; set "Chittagong, Bangladesh" through the real Settings form; confirmed it now renders on their real `/id/{code}` page (screenshotted) and persists across a reload.
 - Confirmed `/id/ariyankhan` (new) resolves `200` and the prior dev-only test code (`ariyankhan100032`) now `404`s, consistent with this project's existing no-legacy-redirect decision.
 - All test accounts created for this pass deleted from `bookween_dev` afterward.
+
+## 2026-08-22 - Claude - Category + new mandatory Language field; title no longer overflows while writing or reading
+
+User sent a screenshot of the write editor: a long title ("April sun was directly overhead. Her...") rendered as one giant line running off the right edge of the screen, cut off — plus four related asks in one message.
+
+**1. Category wasn't actually required.** `POST /api/articles/[id]/publish` only ever validated `title` — `categoryTags` could be empty and the post would still publish. Added a real server-side check (`categoryTags.length === 0` → `400`), confirmed via a direct API call bypassing the client entirely (not just a UI nicety).
+
+**2. New required Language field**, same shape as Category: a fixed two-option set (English/Bengali) for now. `0021_post_language.ts` adds `post.language text` (nullable at the column level — a draft can exist before it's chosen); enforced at publish time exactly like category and title. `src/components/write/language-field.tsx` (new) is Category's field component with the options and label swapped — same pill-button/listbox pattern, so the two sit side by side and behave identically.
+
+**3/4. Title overflow + oversized text, both while writing and while reading — same root cause.** The write editor's title was a plain single-line `<input>`, which by definition never wraps — a long title just scrolled off-screen instead, exactly matching the screenshot. Converting it to an auto-growing `<textarea>` (height recalculated via a ref on every keystroke, `resize-none` so the user can't manually drag it) fixes the overflow and lets the title wrap onto additional lines like any normal block of text; `Enter` is suppressed (`preventDefault`) and moves focus into the body instead, since the title should still read as one logical line that happens to wrap, not something a person manually breaks with newlines. Separately (but requested together), reduced the font size on both ends: the editor's title from `28px/36px` (mobile/desktop) down to `20px/26px`, and the published article page's `<h1>` from a flat `40px` down to `26px/32px` (mobile/`sm:`).
+
+Changed:
+- `api/articles/[id]/publish/route.ts`: category + language checks, same shape as the existing title check.
+- `0021_post_language.ts`, `schema.ts`: `post.language`.
+- `api/articles/[id]/draft/route.ts`: persists `language` alongside the other draft fields.
+- `components/write/language-field.tsx` (new), wired into `article-editor.tsx` next to `CategoryField`.
+- `article-editor.tsx`: title `<input>` → auto-growing `<textarea>` (new `titleRef` + a `useEffect` recalculating height on every `title` change, plus once on mount for an existing multi-line title), smaller font classes, `handleTitleKeyDown` to suppress manual Enter.
+- `app/(public)/write/[id]/page.tsx`: loads/passes `post.language` into `InitialArticleState`.
+- `app/(public)/article/[slug]/page.tsx`: smaller `<h1>`.
+
+Validation:
+- `npx tsc --noEmit`, `eslint .`, full `next build` clean; `0021` applied to `bookween_dev`.
+- Direct Playwright pass: typed the user's exact reported title into the editor at both a 1280px desktop and a real 390px mobile viewport — confirmed `scrollWidth === clientWidth` (no horizontal overflow) at both, confirmed `scrollHeight` grew to fit multiple wrapped lines, screenshotted both and visually confirmed the title now wraps cleanly inside its box instead of running off-screen. Confirmed the new font sizes via `getComputedStyle` (26px/20px in the editor, 32px on the published page, all down from their old values).
+- Confirmed the validation is real, not cosmetic: publishing with neither field set showed "Choose a category before publishing" (checked first, matching the server's check order) via the existing `window.alert` mechanism; setting only category then retrying showed "Choose a language before publishing"; a raw `fetch()` call straight at the publish endpoint (bypassing the editor UI entirely) returned a real `400` with the same message, confirming the rule can't be routed around. Setting both fields let the exact same post publish successfully.
+- All test accounts and posts created for this pass deleted from `bookween_dev` afterward.

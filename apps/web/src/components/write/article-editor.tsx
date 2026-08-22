@@ -2,7 +2,14 @@
 
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { Navbar } from "@/components/navigation/navbar";
 import { Toast, useToast } from "@/components/ui/toast";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
@@ -12,6 +19,7 @@ import { CategoryField } from "./category-field";
 import { CoverImageField } from "./cover-image-field";
 import { EditorToolbar } from "./editor-toolbar";
 import { KeywordsField } from "./keywords-field";
+import { LanguageField } from "./language-field";
 
 export type InitialArticleState = {
   title: string;
@@ -19,6 +27,7 @@ export type InitialArticleState = {
   content: unknown;
   categoryTags: string[];
   keywords: string[];
+  language: string | null;
   coverImageUrl: string | null;
 };
 
@@ -36,20 +45,33 @@ export function ArticleEditor({
   const [subtitle, setSubtitle] = useState(initial.subtitle);
   const [categoryTags, setCategoryTags] = useState(initial.categoryTags);
   const [keywords, setKeywords] = useState(initial.keywords);
+  const [language, setLanguage] = useState(initial.language);
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   const [isPublishing, setIsPublishing] = useState(false);
   const { toast, showToast } = useToast();
 
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const titleRef = useRef<HTMLTextAreaElement>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Fields the debounced/manual save reads at fire time, kept current after
   // every render so a save triggered from a stale closure (the timer, a
   // keyboard shortcut) still sends the latest values.
-  const latest = useRef({ title, subtitle, categoryTags, keywords, coverImageUrl });
+  const latest = useRef({ title, subtitle, categoryTags, keywords, language, coverImageUrl });
   useEffect(() => {
-    latest.current = { title, subtitle, categoryTags, keywords, coverImageUrl };
+    latest.current = { title, subtitle, categoryTags, keywords, language, coverImageUrl };
   });
+
+  // The title field auto-grows to fit wrapped text (see the textarea below)
+  // instead of scrolling off-screen — recalculated on every value change,
+  // and once on mount so an existing multi-line title is sized correctly
+  // before the user types anything.
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [title]);
 
   const editor = useEditor({
     extensions: tiptapExtensions,
@@ -76,6 +98,7 @@ export function ArticleEditor({
         content: editor.getJSON(),
         categoryTags: latest.current.categoryTags,
         keywords: latest.current.keywords,
+        language: latest.current.language,
         coverImageUrl: latest.current.coverImageUrl,
       }),
     }).catch(() => {});
@@ -154,6 +177,16 @@ export function ArticleEditor({
     }
   }
 
+  function handleTitleKeyDown(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
+    // The title is one logical line that wraps visually when it's too wide
+    // for the box — Enter shouldn't insert a manual line break into it, so
+    // move focus into the body instead of doing nothing silently.
+    if (event.key === "Enter") {
+      event.preventDefault();
+      editor?.commands.focus("start");
+    }
+  }
+
   if (!editor) return null;
 
   const statusLabel =
@@ -191,21 +224,31 @@ export function ArticleEditor({
             onChange={handleInsertImage}
           />
 
-          <input
+          <textarea
+            ref={titleRef}
             value={title}
             onChange={(event) => {
               setTitle(event.target.value);
               scheduleSave();
             }}
+            onKeyDown={handleTitleKeyDown}
             placeholder="Title"
-            className="w-full bg-transparent text-[28px] font-bold text-text outline-none placeholder:text-text/30 md:text-[36px]"
+            rows={1}
+            className="w-full resize-none overflow-hidden break-words bg-transparent text-[20px] font-bold leading-tight text-text outline-none placeholder:text-text/30 md:text-[26px]"
           />
 
-          <div className="mt-4">
+          <div className="mt-4 flex flex-wrap gap-6">
             <CategoryField
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
                 setCategoryTags([next]);
+                scheduleSave();
+              }}
+            />
+            <LanguageField
+              language={language}
+              onLanguageChange={(next) => {
+                setLanguage(next);
                 scheduleSave();
               }}
             />

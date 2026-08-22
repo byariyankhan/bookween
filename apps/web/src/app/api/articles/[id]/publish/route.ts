@@ -48,6 +48,14 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     return NextResponse.json({ error: "Add a title before publishing" }, { status: 400 });
   }
 
+  if (post.categoryTags.length === 0) {
+    return NextResponse.json({ error: "Choose a category before publishing" }, { status: 400 });
+  }
+
+  if (!post.language) {
+    return NextResponse.json({ error: "Choose a language before publishing" }, { status: 400 });
+  }
+
   const slug = post.publishedAt ? post.slug : await uniqueSlug(slugify(post.title), post.id);
 
   await db
