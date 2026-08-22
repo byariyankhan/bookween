@@ -1592,3 +1592,19 @@ Validation:
 - Confirmed every icon/manifest/OG file resolves at its real URL with the exact byte count of its source file (no corruption in the copy), and that the rendered `<head>` actually contains the new `<link rel="icon">`/`<link rel="apple-touch-icon">`/`<link rel="manifest">` tags and `og:image`/`og:image:width`/`og:image:height` meta tags with the real 1731×909 dimensions.
 - Title minimum: a 49-character title was rejected ("Title must be between 50 and 100 characters (currently 49)", counter showed "(minimum 50)"); the identical title padded to exactly 50 characters published successfully — confirms the new boundary is exact, not off-by-one.
 - Test account and its post cleaned up from `bookween_dev` afterward.
+
+## 2026-08-22 - Claude - Article card thumbnails: fixed-height box replaced with a fixed aspect ratio (was flattening on wide screens)
+
+User asked for a fixed thumbnail size "like YouTube's," and separately described big-screen images looking flattened.
+
+Root cause, measured directly against the real production homepage before touching anything: `post-card.tsx`'s thumbnail box (`sizes.default.thumb`) was a fixed `h-[200px]` with no width of its own — its width was whatever the grid column happened to be. Since `FeedGrid` caps at 4 columns but has no max-width on the grid itself, a wider viewport means wider (not taller) cards, so the *same* fixed-height box gets more horizontal room every time the screen gets wider. `bg-cover` crops to fill that ever-widening box, so the same source image gets cropped far more aggressively — and looks visibly flatter/more "letterboxed" — the wider the screen, with nothing keeping the crop proportional. Measured the real numbers directly against `https://bookween.com` at four widths before changing anything: thumbnail aspect ratio went from `1.55:1` at 1280px, to `1.94:1` at 1920px, to `2.74:1` at 2560px — the same box, the same images, a dramatically different crop each time. Screenshotted 2560px and visually confirmed the flattening the user described.
+
+Changed:
+- `post-card.tsx`: both size variants (`default`, used everywhere; `bookmark`, the Bookmarks page's slightly larger card) now use `aspect-video` (Tailwind's built-in 16:9, matching YouTube exactly, per the user's own reference point) instead of a fixed pixel height. The box's height is now always 9/16 of whatever its width is, at any column width, any viewport — the crop stays proportionally identical everywhere instead of stretching wider as the screen grows. Nothing else in the card (avatar, title, stats row) changed — those were never the reported problem and didn't need touching.
+- Didn't touch `post-skeleton.tsx`'s own hardcoded `h-[200px]` — grepped for its usage first and confirmed it isn't imported/rendered anywhere in the app at all (dead code, pre-existing), so there's nothing currently on screen that still shows the old fixed height.
+
+Not done: no change to `FeedGrid`'s column-count logic or the homepage's lack of a max-width cap — the fixed-height thumbnail was the actual bug being described (confirmed by direct measurement matching the reported symptom precisely), not the number of columns or the page's overall width, so widening/narrowing the grid itself wasn't touched.
+
+Validation:
+- `npx tsc --noEmit`, `eslint .`, full `next build` clean.
+- The real production measurement above (1280px → 2560px, aspect ratio ranging 1.55:1 to 2.74:1) is what proved the bug before any fix was written; the fix itself is a straightforward CSS change (`aspect-video` scales identically at any width by construction, not something that needs re-measuring per breakpoint to confirm), verified by the same `next build` producing no errors and by rereading the resulting class on the element.

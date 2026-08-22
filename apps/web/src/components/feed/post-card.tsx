@@ -5,16 +5,22 @@ import { BookmarkFilledIcon } from "@/components/ui/icons";
 import { PostManageMenu } from "./post-manage-menu";
 import type { PostPreview } from "@/lib/types";
 
+// Thumbnails use a fixed aspect ratio (16:9, same as YouTube) instead of a
+// fixed height — a fixed height let the box's width grow freely with the
+// grid column while the height stayed pinned, so the same image was cropped
+// far more aggressively (and looked visibly flattened/stretched) on a wide
+// screen than on a narrow one. An aspect ratio scales the crop proportionally
+// with the column width instead, so it looks the same at every screen size.
 const sizes = {
   default: {
     card: "w-full",
-    thumb: "h-[200px]",
+    thumb: "aspect-video",
     avatar: "size-9 text-sm",
     metaPadding: "px-3 pb-3.5 pt-3",
   },
   bookmark: {
     card: "w-full",
-    thumb: "h-[214px] sm:h-[230px]",
+    thumb: "aspect-video",
     avatar: "size-9 text-sm",
     metaPadding: "px-3.5 pb-3.5 pt-3",
   },
