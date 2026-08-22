@@ -84,6 +84,43 @@ export function ArticleEditor({
         class:
           "prose-editor min-h-[240px] text-[16px] leading-[1.8] text-body focus:outline-none",
       },
+      // Dropping an image file straight into the body inserts it at the
+      // drop position — the toolbar button was the only way to insert an
+      // image before this, and it's the natural expectation for a rich
+      // text editor. `moved` is true for an internal drag (reordering
+      // existing content), which ProseMirror should keep handling itself.
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false;
+        const file = event.dataTransfer?.files?.[0];
+        if (!file || !file.type.startsWith("image/")) return false;
+
+        event.preventDefault();
+        if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+          showToast(`Image is too large (max ${MAX_IMAGE_UPLOAD_LABEL})`);
+          return true;
+        }
+
+        const coords = { left: event.clientX, top: event.clientY };
+        const position = view.posAtCoords(coords)?.pos ?? view.state.selection.from;
+
+        void (async () => {
+          const formData = new FormData();
+          formData.append("file", file);
+          const response = await fetch("/api/upload/image", { method: "POST", body: formData });
+          const body = (await response.json().catch(() => ({}))) as {
+            url?: string;
+            error?: string;
+          };
+          if (response.ok && body.url) {
+            const node = view.state.schema.nodes.image.create({ src: body.url });
+            view.dispatch(view.state.tr.insert(position, node));
+          } else {
+            showToast(body.error ?? "Couldn't upload image — try again.");
+          }
+        })();
+
+        return true;
+      },
     },
   });
 
