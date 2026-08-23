@@ -2372,3 +2372,8 @@ Validation:
 - Verified directly on the VPS: `/opt/bookween/src` resolves to `ef1f997`, and the `postgres`, `redis`, and `web` Docker Compose services are running.
 - Verified the public site responds successfully: `https://bookween.com` returned HTTP `200`.
 - Local note: Git emitted a corrupt loose-object warning while attempting an automatic geometric repack during commit, but the commit and push both succeeded. Repair the local clone separately before future maintenance work if the warning persists; production was unaffected.
+## 2026-08-23 - Codex - Corrected Direct Production Navbar Deployment
+
+- The prior production verification only confirmed a `200` response and did not verify the rendered navbar markup. The VPS image was initially stale, and the animated mobile navbar layer was not present in the pushed source commit.
+- Restored the final mobile navbar implementation in source: semi-transparent brand-green surface, subtle motion-respecting radial light leak, and unchanged desktop chrome styling.
+- Deployment procedure for this correction: push the source commit, then use the configured `bookween-vps` SSH key to run a no-cache Docker Compose build, migration, and forced `web` recreate. Verify the deployed source and origin markup, not only the public HTTP status.

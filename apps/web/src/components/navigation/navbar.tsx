@@ -31,10 +31,11 @@ export function Navbar({
   const isBookmarksActive = activeItem === "bookmarks";
 
   return (
-    <header className="fixed inset-x-0 top-0 z-nav h-14 border-b border-border bg-chrome shadow-[0_1px_4px_rgb(0_0_0/0.3)] md:sticky md:h-nav md:shadow-none">
+    <header className="fixed inset-x-0 top-0 z-nav h-14 overflow-hidden border-b border-accent-hover/70 bg-[rgb(15_107_87/0.78)] shadow-[0_1px_4px_rgb(0_0_0/0.3)] backdrop-blur-md md:sticky md:h-nav md:border-border md:bg-chrome md:shadow-none">
+      <span aria-hidden="true" className="mobile-nav-light-leak pointer-events-none absolute inset-0 md:hidden" />
       <nav
         aria-label="Primary"
-        className="flex h-full w-full items-center justify-between gap-3 px-4 sm:gap-6 sm:px-12"
+        className="relative z-10 flex h-full w-full items-center justify-between gap-3 px-4 sm:gap-6 sm:px-12"
       >
         <Link
           href="/"
