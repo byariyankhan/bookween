@@ -2366,3 +2366,9 @@ Validation:
 - Removed the accidental extra mobile feed gap by changing the home-page main container from `py-10` to `pt-4 pb-10`.
 - The navbar's normal mobile offset still provides header clearance; the first article now begins 16px below it. Desktop retains its existing `lg:py-[52px]` spacing.
 - Validation: `pnpm exec tsc --noEmit`, focused `git diff --check`, and local home-page HTTP check passed.
+## 2026-08-23 - Codex - Production Deployment
+
+- Production deployment completed through the existing `.github/workflows/deploy.yml` workflow after pushing commit `ef1f997` to `main`.
+- Verified directly on the VPS: `/opt/bookween/src` resolves to `ef1f997`, and the `postgres`, `redis`, and `web` Docker Compose services are running.
+- Verified the public site responds successfully: `https://bookween.com` returned HTTP `200`.
+- Local note: Git emitted a corrupt loose-object warning while attempting an automatic geometric repack during commit, but the commit and push both succeeded. Repair the local clone separately before future maintenance work if the warning persists; production was unaffected.
