@@ -2388,3 +2388,7 @@ Validation:
 - Restored the original top header `bg-chrome`/border, removed the light-leak layer and its CSS, and restored the normal nav stacking. The mobile bottom nav remains fixed to the viewport bottom through its existing `bottom-0` class.
 - Validation: `pnpm exec tsc --noEmit`, focused `git diff --check`, and local HTTP markup check passed (`green_layer=removed`, bottom-nav markup present).
 - This correction is local only until explicitly deployed again.
+## 2026-08-23 - Codex - Mobile Navbar Rollback Deployed
+
+- Deployed the `7d155da` navbar rollback through the configured `bookween-vps` SSH key using a no-cache Docker Compose rebuild, migration, and forced web recreate.
+- A concurrent GitHub Actions build briefly left the prior image running; waited for the final SSH-origin build to complete before verifying. VPS origin and public `https://bookween.com` now return no `mobile-nav-light-leak`, HTTP `200`, and all web/postgres/redis services are running.
