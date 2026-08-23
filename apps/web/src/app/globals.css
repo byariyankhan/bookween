@@ -221,32 +221,6 @@ input {
   }
 }
 
-@keyframes mobile-nav-light-leak {
-  0%,
-  100% {
-    background-position: -60% 50%;
-    opacity: 0.2;
-  }
-
-  50% {
-    background-position: 160% 50%;
-    opacity: 0.34;
-  }
-}
-
-.mobile-nav-light-leak {
-  background-image: radial-gradient(ellipse 42% 160% at 50% 50%, rgb(237 238 233 / 0.12), transparent 70%);
-  background-repeat: no-repeat;
-  background-size: 220% 100%;
-  animation: mobile-nav-light-leak 7s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .mobile-nav-light-leak {
-    animation: none;
-  }
-}
-
 @keyframes shimmer {
   from {
     background-position: -200% 0;

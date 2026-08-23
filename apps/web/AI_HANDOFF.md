@@ -2382,3 +2382,9 @@ Validation:
 - Direct SSH redeploy completed for commit `c6c8b49`: VPS source reset to that commit, `docker compose build --no-cache web migrate`, migration, and forced web recreate were run through the configured `bookween-vps` key.
 - Verified after the container settled: the container bundle, VPS localhost response, and public `https://bookween.com` response all contain `mobile-nav-light-leak` and `Bookween`; public HTTP status is `200` and `web` is running.
 - Do not treat source SHA or an HTTP `200` alone as a visual deploy verification. For this UI, check the rendered marker in origin/public HTML after the container is ready.
+## 2026-08-23 - Codex - Reverted Broken Mobile Navbar Treatment Locally
+
+- Reverted the mobile navbar green/radial treatment locally after it broke the fixed mobile bottom navigation: `backdrop-filter` created a containing block, causing the nested fixed bottom nav to render inside the top header and obscure it.
+- Restored the original top header `bg-chrome`/border, removed the light-leak layer and its CSS, and restored the normal nav stacking. The mobile bottom nav remains fixed to the viewport bottom through its existing `bottom-0` class.
+- Validation: `pnpm exec tsc --noEmit`, focused `git diff --check`, and local HTTP markup check passed (`green_layer=removed`, bottom-nav markup present).
+- This correction is local only until explicitly deployed again.
