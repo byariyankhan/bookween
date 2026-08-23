@@ -2377,3 +2377,8 @@ Validation:
 - The prior production verification only confirmed a `200` response and did not verify the rendered navbar markup. The VPS image was initially stale, and the animated mobile navbar layer was not present in the pushed source commit.
 - Restored the final mobile navbar implementation in source: semi-transparent brand-green surface, subtle motion-respecting radial light leak, and unchanged desktop chrome styling.
 - Deployment procedure for this correction: push the source commit, then use the configured `bookween-vps` SSH key to run a no-cache Docker Compose build, migration, and forced `web` recreate. Verify the deployed source and origin markup, not only the public HTTP status.
+## 2026-08-23 - Codex - Confirmed SSH Production Redeploy
+
+- Direct SSH redeploy completed for commit `c6c8b49`: VPS source reset to that commit, `docker compose build --no-cache web migrate`, migration, and forced web recreate were run through the configured `bookween-vps` key.
+- Verified after the container settled: the container bundle, VPS localhost response, and public `https://bookween.com` response all contain `mobile-nav-light-leak` and `Bookween`; public HTTP status is `200` and `web` is running.
+- Do not treat source SHA or an HTTP `200` alone as a visual deploy verification. For this UI, check the rendered marker in origin/public HTML after the container is ready.
