@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GearIcon, HelpCircleIcon, LogOutIcon, PersonIcon } from "@/components/ui/icons";
+import { MobileProfilePopup } from "@/components/navigation/mobile-profile-popup";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
 import {
@@ -106,7 +107,17 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
       </button>
 
       {isOpen && (
-        <>
+        mobile ? (
+          <MobileProfilePopup
+            name={session.user.name}
+            image={session.user.image}
+            profileCode={profileCode}
+            isSigningOut={isSigningOut}
+            onClose={() => setIsOpen(false)}
+            onSignOut={() => void handleSignOut()}
+          />
+        ) : (
+          <>
           <button
             type="button"
             aria-label="Close account menu"
@@ -168,7 +179,8 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
               {isSigningOut ? "Signing out…" : "Log Out"}
             </button>
           </section>
-        </>
+          </>
+        )
       )}
     </div>
   );

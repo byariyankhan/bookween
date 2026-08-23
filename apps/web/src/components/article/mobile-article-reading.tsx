@@ -1,0 +1,132 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ArrowLeftIcon, EyeIcon } from "@/components/ui/icons";
+import { FollowButton } from "@/components/profile/follow-button";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { colorForId } from "@/lib/feed-format";
+import { MobileArticleToolbar } from "./mobile-article-toolbar";
+
+export function MobileArticleReading({
+  post,
+  html,
+  publishedDate,
+  readMinutes,
+  initiallyFollowing,
+  initiallyBookmarked,
+  shareUrl,
+  footer,
+}: {
+  post: {
+    id: string;
+    title: string;
+    coverImageUrl: string | null;
+    coverImageCredit: string | null;
+    authorId: string;
+    authorName: string;
+    authorImage: string | null;
+    authorCode: string | null;
+    viewCount: number;
+  };
+  html: string;
+  publishedDate: string | null;
+  readMinutes: number;
+  initiallyFollowing: boolean;
+  initiallyBookmarked: boolean;
+  shareUrl: string;
+  footer: ReactNode;
+}) {
+  const author = (
+    <>
+      <UserAvatar
+        name={post.authorName}
+        image={post.authorImage}
+        color={colorForId(post.authorId)}
+        className="size-10 shrink-0 text-sm"
+      />
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
+          {post.authorCode ? (
+            <Link
+              href={`/id/${post.authorCode}`}
+              aria-label={`${post.authorName}'s profile`}
+              className="truncate rounded-control text-sm font-semibold text-text focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {post.authorName}
+            </Link>
+          ) : (
+            <p className="truncate text-sm font-semibold text-text">{post.authorName}</p>
+          )}
+          <FollowButton
+            userId={post.authorId}
+            initiallyFollowing={initiallyFollowing}
+            variant="compact"
+            className="shrink-0"
+          />
+        </div>
+        <p className="mt-0.5 text-xs text-text-muted">
+          <EyeIcon className="mr-1 inline-block size-3 align-[-2px]" aria-hidden="true" />
+          {formatCount(post.viewCount)}
+          <span className="px-1">-</span>
+          {publishedDate}
+          {publishedDate && <span className="px-1">-</span>}
+          {readMinutes} min read
+        </p>
+      </div>
+    </>
+  );
+
+  return (
+    <main className="min-h-screen bg-canvas pb-10 md:hidden">
+      <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4">
+        <Link
+          href="/"
+          aria-label="Back to articles"
+          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ArrowLeftIcon className="size-5" aria-hidden="true" />
+        </Link>
+        <MobileArticleToolbar
+          postId={post.id}
+          initiallyBookmarked={initiallyBookmarked}
+          shareUrl={shareUrl}
+          shareTitle={post.title}
+        />
+      </header>
+
+      <article className="px-4 pb-6 pt-7">
+        <h1 className="text-[21px] font-bold leading-9 text-text">{post.title}</h1>
+
+        <div className="mt-6 flex min-w-0 items-center gap-3 border-b border-border pb-6">
+          {author}
+        </div>
+
+        {post.coverImageUrl && (
+          <figure className="mt-4">
+            {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
+            <img
+              src={post.coverImageUrl}
+              alt=""
+              className="aspect-[1.78] w-full rounded-card object-cover"
+            />
+            {post.coverImageCredit && (
+              <figcaption className="mt-1.5 text-[11px] text-text-muted">
+                Image: {post.coverImageCredit}
+              </figcaption>
+            )}
+          </figure>
+        )}
+
+        <div
+          className="prose-editor mt-5 text-[16px] leading-7 text-body"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      </article>
+      {footer}
+    </main>
+  );
+}
+
+function formatCount(value: number) {
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1)}K`;
+  return String(value);
+}

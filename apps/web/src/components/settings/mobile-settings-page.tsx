@@ -1,0 +1,96 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
+import { ArrowLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { UserAvatar } from "@/components/ui/user-avatar";
+
+export function MobileSettingsPage({
+  name,
+  email,
+  image,
+}: {
+  name: string;
+  email: string;
+  image?: string | null;
+}) {
+  const router = useRouter();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  function goBack() {
+    if (window.history.length > 1) {
+      router.back();
+      return;
+    }
+    router.push("/");
+  }
+
+  return (
+    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-10 md:hidden">
+      <header className="flex h-14 items-center border-b border-border bg-chrome px-5">
+        <button
+          type="button"
+          aria-label="Go back"
+          onClick={goBack}
+          className="-ml-1 flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ArrowLeftIcon className="size-5" aria-hidden="true" />
+        </button>
+        <h1 className="ml-3 flex-1 text-[17px] font-semibold text-text">Settings</h1>
+        <UserAvatar name={name} image={image} isOnline className="size-8 text-[11px]" />
+      </header>
+
+      <SettingsGroup title="Account">
+        <SettingsLink href="/settings/profile" label="Edit Profile" value={name} />
+        <SettingsLink href="/settings/account" label="Email Address" value={maskEmail(email)} />
+        <SettingsLink href="/settings/account" label="Password" value="********" />
+      </SettingsGroup>
+      <SettingsGroup title="Preferences">
+        <SettingsLink href="/onboarding/language" label="Language" value="Bangla, English" />
+        <SettingsLink href="/onboarding/interests" label="Interests" value="Not set" />
+      </SettingsGroup>
+      <SettingsGroup title="Privacy &amp; Security">
+        <SettingsLink href="/settings/account" label="Blocked Users" />
+        <SettingsLink href="/settings/account" label="Data &amp; Privacy" />
+      </SettingsGroup>
+      <SettingsGroup title="Support">
+        <SettingsLink href="/help" label="Help &amp; Support" />
+        <SettingsLink href="/help" label="Report a Problem" />
+        <SettingsLink href="/help" label="About Bookween" value="v1.0" />
+      </SettingsGroup>
+    </div>
+  );
+}
+
+function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="border-b border-border pt-5 last:border-b-0">
+      <h2 className="px-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">{title}</h2>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+function SettingsLink({ href, label, value }: { href: string; label: string; value?: string }) {
+  return (
+    <Link
+      href={href}
+      className="flex h-12 items-center gap-3 px-5 text-sm text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+    >
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {value && <span className="max-w-[145px] truncate text-[13px] text-text-muted">{value}</span>}
+      <ChevronRightIcon className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+    </Link>
+  );
+}
+
+function maskEmail(email: string) {
+  const [local, domain] = email.split("@");
+  if (!domain) return email;
+  const visible = local.slice(0, Math.min(3, local.length));
+  return `${visible}${"*".repeat(Math.max(3, local.length - visible.length))}@${domain}`;
+}

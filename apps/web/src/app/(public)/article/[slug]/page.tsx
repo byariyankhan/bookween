@@ -4,12 +4,13 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EngagementBar } from "@/components/article/engagement-bar";
+import { MobileArticleReading } from "@/components/article/mobile-article-reading";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
 import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { colorForId } from "@/lib/feed-format";
+import { colorForId, estimateReadMinutes } from "@/lib/feed-format";
 import { slugLookupCandidates } from "@/lib/slugify";
 import { getInitials } from "@/lib/user-display";
 import { tiptapExtensions } from "@/lib/tiptap-content";
@@ -31,7 +32,9 @@ async function getPublishedPost(rawSlug: string) {
       "post.content",
       "post.categoryTags",
       "post.coverImageUrl",
+      "post.coverImageCredit",
       "post.likeCount",
+      "post.viewCount",
       "post.publishedAt",
       "user.id as authorId",
       "user.name as authorName",
@@ -120,6 +123,17 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
       )?.value ?? null)
     : null;
 
+  const isFollowing = session
+    ? Boolean(
+        await db
+          .selectFrom("follow")
+          .select("followerId")
+          .where("followerId", "=", session.user.id)
+          .where("followingId", "=", post.authorId)
+          .executeTakeFirst(),
+      )
+    : false;
+
   const { comments, totalCount: commentCount } = await getCommentsForPost(
     post.id,
     session?.user.id ?? null,
@@ -136,21 +150,71 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
         year: "numeric",
       })
     : null;
+  const readMinutes = estimateReadMinutes(post.content);
+  const currentUser = session
+    ? {
+        id: session.user.id,
+        name: session.user.name,
+        initials: getInitials(session.user.name),
+        color: colorForId(session.user.id),
+        image: session.user.image,
+      }
+    : null;
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
       <ViewTracker postId={post.id} />
-      <Navbar />
-      <main className="mx-auto max-w-[1200px] px-6 py-12">
+      <div className="hidden md:block">
+        <Navbar />
+      </div>
+      <MobileArticleReading
+        post={post}
+        html={html}
+        publishedDate={publishedDate}
+        readMinutes={readMinutes}
+        initiallyFollowing={isFollowing}
+        initiallyBookmarked={isBookmarked}
+        shareUrl={shareUrl}
+        footer={
+          <>
+            <div className="px-4">
+              <EngagementBar
+                postId={post.id}
+                initialLikeCount={post.likeCount}
+                initialReaction={reaction}
+                initiallyBookmarked={isBookmarked}
+                commentCount={commentCount}
+                shareUrl={shareUrl}
+                shareTitle={post.title}
+              />
+            </div>
+            <div id="comments">
+              <CommentSection
+                articleId={post.id}
+                initialComments={comments}
+                currentUser={currentUser}
+              />
+            </div>
+          </>
+        }
+      />
+      <main className="mx-auto hidden max-w-[1200px] px-6 py-12 md:block">
         <div className="grid items-start gap-10 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)]">
           <div className="mx-auto w-full min-w-0 max-w-[var(--size-article-content)] min-[1180px]:mx-0">
             {post.coverImageUrl && (
-              // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-              <img
-                src={post.coverImageUrl}
-                alt=""
-                className="mb-8 aspect-[16/9] w-full rounded-card object-cover"
-              />
+              <figure className="mb-8">
+                {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
+                <img
+                  src={post.coverImageUrl}
+                  alt=""
+                  className="aspect-[16/9] w-full rounded-card object-cover"
+                />
+                {post.coverImageCredit && (
+                  <figcaption className="mt-2 text-xs text-text-muted">
+                    Image: {post.coverImageCredit}
+                  </figcaption>
+                )}
+              </figure>
             )}
 
             <h1 className="text-[26px] font-bold leading-tight text-text sm:text-[32px]">
@@ -224,17 +288,7 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
               <CommentSection
                 articleId={post.id}
                 initialComments={comments}
-                currentUser={
-                  session
-                    ? {
-                        id: session.user.id,
-                        name: session.user.name,
-                        initials: getInitials(session.user.name),
-                        color: colorForId(session.user.id),
-                        image: session.user.image,
-                      }
-                    : null
-                }
+                currentUser={currentUser}
               />
             </div>
           </div>

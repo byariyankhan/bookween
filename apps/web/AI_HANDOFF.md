@@ -2,6 +2,670 @@
 
 Shared notes for Codex and Claude while both agents work on Bookween.
 
+## 2026-08-23 - Codex - Mobile profile popup
+
+User supplied `mobile-profile-popup.svg` as the reference for the mobile avatar/account menu.
+
+Changed:
+- Added `src/components/navigation/mobile-profile-popup.tsx`, a dedicated mobile bottom sheet matching the reference: handle, account identity row, Saved Articles, My Drafts, Monetization, Settings, Help & Support, and destructive Log Out row.
+- `ProfileMenu` now opens this sheet only when invoked from the mobile navbar; desktop retains its existing compact dropdown unchanged.
+- Saved Articles links to the real bookmarks page, My Drafts opens the real writer route, Settings/Help retain existing routes, and Log Out reuses the existing Better Auth sign-out flow.
+- Added shared `MonetizationIcon` in `src/components/ui/icons.tsx`, rather than embedding a new one-off SVG in the popup.
+
+Claude backend follow-up:
+- There is no monetization model, eligibility state, payout account, earnings API, or dashboard. The current Monetization row deliberately routes to the existing account settings surface as a safe placeholder; replace it with a dedicated authenticated monetization route only after those backend contracts exist.
+- The reference includes a verification badge beside the account name. Do not show one merely to match the visual reference; the existing verification application system still lacks a public review-authorized badge field.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed. `git diff --check` reported only existing CRLF conversion warnings.
+
+## 2026-08-23 - Codex - Fixed recurring mobile top blank space
+
+Root cause:
+- `globals.css` used `body:has(header)` to reserve room for the fixed mobile navbar. CSS `:has()` also matches a desktop-only navbar that remains in the DOM but is visually hidden below `md`, so custom mobile pages with their own header received an unwanted 64px offset.
+
+Changed:
+- Added the reusable `mobile-page-no-nav-offset` opt-out. At mobile widths, `body:has(.mobile-page-no-nav-offset)` resets only `padding-top` while keeping the standard bottom-nav reserve intact.
+- Applied it to the mobile writer profile, article reading, and write editor, replacing the previous per-page `-mt-16` compensation on article/write.
+
+Working agreement:
+- Any future custom mobile page with its own top toolbar should put `mobile-page-no-nav-offset` on its page root. Standard pages using the regular `Navbar` must not use it.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed. `git diff --check` reported only existing CRLF conversion warnings.
+
+## 2026-08-23 - Codex - Mobile writer profile
+
+User supplied `mobile-writer-profile.svg` as the reference for real `/id/[code]` profile routes.
+
+Changed:
+- Added `src/components/profile/mobile-writer-profile.tsx` and render it below `md` only. Desktop retains its existing profile header and tabs unchanged.
+- Implemented the reference mobile surface: compact back/share bar, online avatar, name/location/presence/bio, Follow and Message actions, three-stat panel, and `Articles / About / Bookmarks` tabs.
+- Reused the existing published-post list, real follow API, real message-conversation API, profile counts, and profile data. The mobile article list still uses the shared `FeedGrid`/`PostCard`, so card behavior and author-owned article management remain one implementation.
+- Added reusable `MapPinIcon` and `ShareNodesIcon`, and extended `MessageButton` with an optional className to support the reference-sized mobile action row without duplicating messaging logic.
+- The mobile bottom nav accepts a scoped `profileHref`, allowing this route to show the reference's active `Profile` item without changing the global navigation on other screens.
+
+Claude backend follow-up:
+- The reference depicts an author verification badge, but no public server-authorized verification field exists. Add a review-backed public badge value only after the verification application workflow is implemented; do not infer it from email verification or hard-code it in this UI.
+- The Bookmarks tab is intentionally a private-state placeholder. Only add profile-visible saved articles if product policy and an API explicitly define whose bookmarks can be exposed and with what authorization; do not leak a user's saved reading list by default.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed. `git diff --check` has no whitespace errors and reports only existing CRLF conversion warnings.
+
+## 2026-08-23 - Codex - Mobile delete article confirmation
+
+User supplied `mobile-delete-article-popup.svg` as the reference.
+
+Changed:
+- Added `src/components/feed/delete-article-sheet.tsx`, a mobile-only bottom-sheet confirmation with drag handle, destructive icon/copy, Cancel, backdrop close, Escape close, loading state, and inline failure feedback.
+- Updated `PostManageMenu` to open this sheet below the mobile breakpoint. Desktop keeps its existing native browser confirmation.
+- Added centralized `TrashIcon` in `src/components/ui/icons.tsx`; it is reusable rather than page-specific artwork.
+- The action reuses the existing authenticated `DELETE /api/articles/[id]` endpoint. It already authorizes ownership and removes the article, comments, engagement records, related notifications, and stored cover image; no client-side fake deletion was added.
+
+Claude backend follow-up:
+- No new API is required for this confirmation flow. If product requirements later add recovery, implement a server-side soft-delete/restore policy and audit trail rather than changing this client sheet alone.
+
+Validation:
+- `pnpm exec tsc --noEmit`, `pnpm build`, and `git diff --check` passed (the latter reported only existing CRLF conversion warnings).
+
+## 2026-08-23 - Codex - Mobile verification-pending popup
+
+User supplied `mobile-verify-pending-popup.svg` as the reference.
+
+Changed:
+- Added the mobile-first `/verify-author/pending` preview route and `src/components/profile/verify-author-pending.tsx`, reusing `AccountUpdateSheet` for the common mobile surface and handle.
+- Implemented the pending clock, under-review copy, gold review-time status row, and Go Back action from the reference. It reuses the centralized `ClockIcon`.
+- This remains a presentation route until the verification application service returns real `under_review` status.
+
+Claude backend follow-up:
+- Expose the authenticated caller's active verification application/status (`draft`, `submitted`, `under_review`, `approved`, `rejected`, `revoked`) plus submitted/review timestamps and any configured review SLA. Use it to route/render this pending state rather than a fixed path.
+- Enforce the same status rules server-side in both `/write` draft creation and `/api/articles/[id]/publish`; a browser-only pending screen cannot prevent direct requests or desktop access.
+- Send a transition notification when review begins, dedupe it per application, and let the user dismiss/read the event through the real notification API.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
+## 2026-08-23 - Codex - Mobile account update / verification-rejected popup
+
+User supplied `mobile-account-rejected-popup.svg` as the reference.
+
+Changed:
+- Added the mobile-first `/account-update/rejected` preview route and `src/components/profile/account-rejected-popup.tsx`, matching the rejection state: error mark, outcome copy, reason block, requested reapplication evidence, Reapply, and Dismiss actions.
+- Refactored the common approved/rejected mobile surface into `src/components/profile/account-update-sheet.tsx`; its outer sizing, surface, and drag handle now have one source of truth.
+- Added reusable `XIcon` to `src/components/ui/icons.tsx`. Reapply opens the existing `/verify-author` form, but it still cannot submit without the verification backend.
+
+Claude backend follow-up:
+- Include a reviewer-authored, sanitized rejection reason and a reapply eligibility/cooldown timestamp in the real `verification_rejected` event. Do not use the current illustrative reason as a persisted decision.
+- Enforce reapplication rate limits and carry forward only the fields/documents permitted by the privacy policy. The application service should decide whether Reapply is enabled, not this route.
+- Add `verification_rejected` alongside `verification_approved` to the account-update notification model/API, with an application ID, date, and notification read state; route it to this popup from a real notification.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
+## 2026-08-23 - Codex - Mobile account update / verification-approved popup
+
+User supplied `mobile-account-update-popup.svg` as the reference.
+
+Changed:
+- Added the mobile-first `/account-update` preview route and `src/components/profile/account-update-popup.tsx`, matching the approval sheet: handle, approved check, `Verified Writer` badge row, timestamp, View Profile, and Dismiss.
+- View Profile reuses `GET /api/user/profile-code` to open the signed-in user's real `/id/[code]` page, with settings as a safe fallback.
+- Added reusable `VerificationBadgeIcon` in `src/components/ui/icons.tsx`; it is the single artwork source for the approval badge.
+
+Claude backend follow-up:
+- An actual approved application must emit a new, authenticated `verification_approved` account-update/notification event with application ID, approved category/badge, and creation time. The existing `notification` table/API only supports follow, comment, and like.
+- Add a distinct public verified-author/badge field driven only by the review decision, then render it in profile/article author rows. Do not display this approval UI based on email verification or a local route alone.
+- Route the real account-update notification to this popup and use server-provided badge label/timestamp instead of the current reference copy (`Verified Writer`, `1 hour ago`).
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
+## 2026-08-23 - Codex - Mobile verification submitted status
+
+User supplied `mobile-verify-submitted.svg` as the reference.
+
+Changed:
+- Added the mobile-first `/verify-author/submitted` route and `src/components/profile/verify-author-submitted.tsx`, with the submitted-state handle, verification check, explanatory copy, estimated review-time row, and Done action back to home.
+- Added reusable `CheckIcon` and `ClockIcon` to `src/components/ui/icons.tsx`, keeping status artwork centralized for future verification states instead of creating one-off copies.
+- The route is deliberately presentation-only for now. The current application form still cannot navigate to it because there is no backend that safely confirms a submission.
+
+Claude backend follow-up:
+- After the verification submit endpoint has created and persisted an application, return the submitted status/application ID and navigate to this route (or render this component from real application status). Do not use it as a client-only success state.
+- Replace the fixed 3-5 business-day copy with configuration or the review SLA returned by the verification service if that varies by category/region.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
+## 2026-08-23 - Codex - Mobile verification application form
+
+User supplied `mobile-verify-application.svg` as the reference.
+
+Changed:
+- Added the mobile-first `/verify-author` route and `src/components/profile/verify-author-application.tsx` with the reference's back action, category control, document picker, notes/link textarea, and Submit Application action.
+- `Apply Now` from `VerifyAuthorSheet` now navigates to this page. Its Back action returns to the preceding sheet/page.
+- The document picker gives local browser feedback only and restricts selection to PDF/JPG/PNG up to 4 MB. Neither document nor form text is uploaded, persisted, or submitted.
+- Submit validates that the notes field has text and then truthfully reports that verification applications are not available yet; no approval, request, or upload is faked.
+
+Claude backend follow-up:
+- The author-verification model/API listed in the preceding handoff note remains required. Implement durable draft and submit endpoints for category, narrative/links, and document metadata; store documents in private object storage with malware/content-type checks and signed reviewer-only access.
+- Return the application's live status and field-level validation to this screen, block duplicate active applications, and render an immutable submitted state. Wire this page to that API before making Submit claim success.
+- Enforce approval server-side for draft creation/publish. A client-side mobile gate is presentation only and is not authorization.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
+## 2026-08-23 - Codex - Mobile author-verification application gate
+
+User supplied `mobile-verify-author-popup.svg` as the reference.
+
+Changed:
+- Added `src/components/profile/verify-author-sheet.tsx`, a mobile-only accessible bottom sheet matching the supplied copy, handle, dimmed backdrop, Dismiss action, and Apply Now primary action.
+- The mobile bottom-nav `Write` action opens this gate rather than creating a draft. Desktop Write and existing `/write` routes remain unchanged.
+- Dismiss, backdrop click, and Escape all close the sheet. `Apply Now` deliberately reports that applications are not yet available; it does not pretend to submit or grant author verification.
+
+Claude backend follow-up:
+- Add a distinct author-verification domain model; do not infer it from `user.emailVerified`. It needs applicant/user ID, status (`draft`, `submitted`, `under_review`, `approved`, `rejected`, `revoked`), submitted biography/credentials, optional supporting links/documents, reviewer/admin ID, decision reason, timestamps, and audit history.
+- Build an authenticated create/update/submit application API with validation, upload/storage safety, rate limiting, and immutable submitted snapshots; then replace the unavailable Apply Now feedback with the real application flow.
+- Add an authorized admin review queue and explicit publish permission enforcement in both draft creation and `/api/articles/[id]/publish`, not only in the mobile UI. Expose a public verified-author flag only after approval and only where the product intends it to be visible.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
+## 2026-08-23 - Codex - Cover image credit persistence and editor body placeholder
+
+This note supersedes the earlier mobile-write note that said cover credit metadata was unavailable.
+
+Changed:
+- Added nullable `post.coverImageCredit` with migration `0023_post_cover_image_credit.ts`; the local development database migration has been applied.
+- `ArticleEditor`, `CoverImageField`, desktop settings sidebar, and the draft autosave API now share one optional plain-text `Image credit` field. It is loaded for existing drafts, saved with the cover URL, and capped server-side at 240 characters.
+- Published desktop and mobile article reading views render the saved credit as an image caption. The same `post` field is selected on the article route for both views.
+- The Tiptap body now displays `Write your article here...` while its document is empty and removes the prompt as soon as the writer enters content.
+
+Remaining backend/product follow-up:
+- This is author-entered attribution text, not verified licensing data. Add structured source URL, creator, licence, and validation only if Bookween needs trusted photo-attribution workflows.
+
+Validation:
+- `pnpm db:migrate` applied `0023_post_cover_image_credit`.
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
+## 2026-08-23 - Codex - Mobile write editor layout
+
+User supplied `mobile-write-editor.svg` as the mobile `/write/[id]` reference.
+
+Changed:
+- `src/components/write/article-editor.tsx` now has a mobile-only writing shell: animated Bookween masthead, back/draft/save/publish bar, reference-ordered title/category/language/keywords/cover/body fields, and no mobile navbar actions that do not belong in the editor.
+- The mobile editor keeps the existing real autosave and publish flow, plus Tiptap editing, body-image upload, cover upload, category, language, and keyword persistence.
+- Moved the shared `EditorToolbar` to the mobile bottom as a compact floating control surface. Desktop keeps the existing editor toolbar placement and page layout.
+- `CoverImageField` now uses the reference-sized mobile inline area with no redundant mobile field label/upload helper copy; desktop keeps its label and helper text.
+- The root cancels the global mobile header offset only for this intentionally custom mobile editor, matching the earlier article reading fix.
+
+Claude backend follow-up:
+- The supplied reference has an image credit such as `© Unsplash`, but `post` only stores `coverImageUrl`; no cover source, creator, license, or attribution metadata can be persisted. It is intentionally omitted rather than falsified. Add structured cover attribution fields and validate trusted source data before adding a credit UI.
+
+Validation:
+- Focused lint passed with one pre-existing `setSubtitle` unused-variable warning in `article-editor.tsx`; TypeScript and production build passed.
+
+## 2026-08-23 - Codex - Mobile article comments layout
+
+User supplied `mobile-comments.svg` as the mobile comments reference.
+
+Changed:
+- `src/components/comments/comment-section.tsx` now has a dedicated below-`md` presentation: no desktop Comments heading/sort/top composer, compact comment threads, mobile reply connector, reference typography, and a persistent one-line composer at the bottom of the viewport.
+- Existing real comment post, reply, comment-like, edit, and delete behavior is retained. Mobile begins with seven top-level comments before the existing desktop-only "Load more" control is needed.
+- Replaced the local heart artwork with the shared `ArticleEngagementIcon` thumbs-up source. The fixed composer also uses its new shared `send` icon, so article/comment action artwork stays centralized.
+- Unauthenticated visitors receive a fixed `Log in to comment` action instead of a nonfunctional text input.
+
+Claude backend follow-up:
+- The reference includes a `Report` action on each comment. There is no comment-report endpoint, moderation queue, reason/status model, or admin resolution flow. It is visibly labelled but intentionally not treated as submitted; add the same moderation contract described for article reports, scoped to comment IDs, then replace the placeholder presentation with a real report flow.
+
+Validation:
+- Focused lint, TypeScript, and production build passed.
+
+## 2026-08-23 - Codex - Shared mobile/desktop article engagement bar
+
+User supplied `Engagement Bar - Mobile.svg` as the mobile article action-bar reference.
+
+Changed:
+- Rebuilt `src/components/article/engagement-bar.tsx` below `md` as the compact reference bar: like count, down-vote, comment count, share, bookmark, and flag positions. The old mobile card-style bar is replaced; desktop keeps its wider action layout.
+- Added `src/components/article/engagement-icons.tsx` as the sole article-action icon source for both layouts. Like, dislike, comment, share, bookmark, and report artwork must be changed there, never separately in mobile/desktop markup.
+- Reused all existing real behavior for reaction, comments anchor, native/clipboard sharing, and bookmarks. No hearts or duplicate article-action icons remain in this real article component.
+
+Claude backend follow-up:
+- The reference includes a report/flag action but the project has no report table, moderation queue, API, policy/status model, or authorization flow. The visible flag deliberately does not claim a report succeeded; its title says the feature is unavailable.
+- Add an authenticated article-report endpoint with reason/category, dedupe/rate limiting, moderation state, audit history, and admin resolution workflow. Then replace `reportUnavailable()` in `engagement-bar.tsx` with the real flow.
+
+Validation:
+- Focused lint and TypeScript checks passed.
+
+## 2026-08-23 - Codex - Mobile article reading; article metadata backend gaps
+
+User supplied `mobile-article-reading.svg` as the mobile `/article/[slug]` reference.
+
+Changed:
+- Added `src/components/article/mobile-article-reading.tsx` and rendered it on real article routes below `md`; desktop reading layout is retained unchanged at `md` and above.
+- Added a compact mobile reading header with back navigation plus `mobile-article-toolbar.tsx`. Its save/remove bookmark action uses the existing bookmark API, and Share uses the native mobile share sheet with clipboard fallback.
+- The mobile reading flow now has the reference order: title, compact author metadata (including the real persisted `post.viewCount`), real `FollowButton`, cover image, and readable article body. Existing real engagement, comments, and view tracking remain available below the body.
+- Extended the reusable `FollowButton` with an optional `className` and a real `compact` variant so the mobile article uses the reference's small inline Follow pill without CSS-width conflicts or duplicated follow logic.
+- The compact initial `Follow` state is an accent outline on transparent canvas, matching the mobile reference; the normal profile-page action remains filled.
+- The compact Follow control is intentionally in the author name row, directly after the author name (and immediately after a future authorized verification badge), never in a right-aligned column. This preserves the supplied mobile reading reference order.
+
+Existing APIs reused:
+- Bookmarks: `POST /api/bookmarks` and `DELETE /api/bookmarks/[postId]`.
+- Reactions, comments, follow/unfollow, and post view tracking already exist and are reused by the article page.
+
+Claude backend follow-up:
+- There is no public author verification/role field. Do not render a verification badge from `user.emailVerified`; add a distinct, authorized verification model/field if that product feature is wanted.
+- `post.coverImageUrl` has no caption, photo credit, or attribution field. The reference caption is intentionally omitted rather than hard-coded. Add structured cover metadata if captions/credits should display.
+- The article payload does not expose a trustworthy online/presence value for authors. Add a privacy-aware presence contract only if the reference's online indicator is required.
+- There is no reading-progress/resume API. None was faked in this UI; add a persisted per-user progress model only if resume/progress behavior is planned.
+
+Validation:
+- Focused lint and TypeScript checks passed.
+
+Follow-up:
+- `globals.css` currently applies `padding-top: 64px` to any mobile `body:has(header)`. This article route has a deliberately hidden desktop `Navbar` plus its own mobile toolbar, so the broad selector still matched and created blank space above the toolbar. The route root uses `-mt-16 md:mt-0` to cancel that global offset only on mobile. Do not remove it unless the global selector is narrowed safely for all mobile surfaces.
+
+## 2026-08-23 - Codex - Mobile bookmarks layout; folder assignment backend missing
+
+User supplied `mobile-bookmarks.svg` as the mobile `/bookmarks` reference.
+
+Changed:
+- Added `src/components/bookmarks/mobile-bookmarks-page.tsx`: full-page mobile bookmarks view with sticky bar, search, category pills, client-side sort, real saved-post cards, cover images when available, and real bookmark removal.
+- `BookmarksPage` now renders this mobile surface while retaining the existing desktop grid and folder creation flow at `md` and above.
+- Existing bookmark save/remove and folder-create endpoints are already real and were reused; no mock article data was added.
+
+Claude backend follow-up:
+- Folders currently have no bookmark-to-folder assignment table/column, endpoint, or UI. The page route passes every saved post `folderIds: []`, so neither desktop folders nor the new mobile category pills can represent a durable saved-item classification.
+- Add a normalized bookmark-folder membership model and assignment/removal APIs, then return folder/category membership with bookmarked posts. Replace the mobile client-only topic filtering with the agreed canonical data contract.
+
+## 2026-08-23 - Codex - Message Requests UI; backend required
+
+User replaced the nonfunctional `Groups` message filter with `Requests`.
+
+Changed:
+- `src/components/messages/messages-page.tsx` and `messages-system.tsx` now use `All`, `Unread`, and `Requests`; the old group-only client filtering was removed.
+- Requests deliberately render no ordinary conversations. The desktop dropdown makes that explicit with `No message requests yet.` rather than pretending existing chats are requests.
+
+Claude backend follow-up:
+- There is no message-request domain model, migration, API, or request-approval state today. `GET /api/messages` only returns existing `conversationParticipant` records.
+- Decide the policy for first contact (for example, create a pending request before a conversation becomes visible), then add a persisted request status, list endpoint/filter, and accept/decline actions with authorization rules.
+- Once implemented, return request summaries through `/api/messages` (or a dedicated endpoint) and replace the intentional empty `requests` client branch in both message components.
+
+## 2026-08-23 - Codex - Removed duplicate mobile Chats header offset
+
+User reported the same large blank gap between the mobile Chats header and search controls that had appeared on mobile Notifications.
+
+Changed:
+- `src/components/messages/messages-page.tsx`: `MessagesListPage` is now viewport-bound (`fixed inset-0 overflow-y-auto`), `MessageTopBar` is `sticky` in normal flow, and the former `pt-14` content offset was removed.
+- Search and message filters now begin directly beneath the header; this change intentionally affects the Chats list only, not the open conversation view.
+
+Validation:
+- Focused lint and TypeScript checks passed; local `/messages` responds with HTTP 200.
+
+## 2026-08-23 - Codex - Shared notification action badges and mobile notifications page
+
+User supplied `mobile-notifications.svg` and asked that notification action icons stay globally synchronized between desktop and mobile.
+
+Changed:
+- Added `src/components/notifications/notification-type-badge.tsx` as the single visual source for `follow`, `like`, and `comment` notification badges (icon artwork, color, size behavior, accessible label).
+- Removed the duplicate inline badge SVG/icon logic from `notifications-system.tsx`; the desktop notifications popup now imports the shared component.
+- Updated the authenticated mobile `/notifications` route: compact full-page header with back navigation and mark-all-read, reference-order filter pills (All, Likes, Comments, Follows), section dividers, and compact mobile rows. The mobile navbar bell opens this route; desktop retains the compact popup.
+- Follow-up: mobile page is viewport-bound (`fixed inset-0`) with a `sticky` header and the content container intentionally has no top padding. Do not re-add `pt-14` here: that creates a duplicate header offset and a large blank space before the filter pills.
+- `NotificationRow` now supports a layout-only `mobile` variant but always renders the same shared `NotificationTypeBadge`, so desktop and mobile cannot drift when a badge icon changes.
+
+Notes for future work:
+- The current notification domain intentionally supports only `follow`, `like`, and `comment` (database/API types match). Add any future system/verification notification type to the shared `NotificationTypeBadge` config at the same time as the server schema and fixture type.
+
+## 2026-08-23 - Codex - Mobile onboarding location UI; backend follow-up for Claude
+
+User supplied `mobile-onboarding-location.svg` and confirmed the onboarding API is not implemented.
+
+Changed:
+- Added public `/onboarding/location` at `src/app/(public)/onboarding/location/page.tsx` with `src/components/onboarding/location-form.tsx`.
+- Matched the reference: back arrow to language selection, intentionally lower form position, Dhaka/Bangladesh defaults, styled location and country controls, and `Done` action.
+- Added shared `ChevronDownIcon` rather than duplicating a chevron SVG in the new form.
+- `Done` currently stores `{ location, country }` under `bookween-onboarding-location` in localStorage and goes home; it does not persist to the user profile.
+- `src/proxy.ts` exempts the new public onboarding route.
+
+Claude backend follow-up:
+- Define the onboarding location data contract (country code plus exactly one city/state/region field, not just display strings) and a canonical locations source/search strategy.
+- Persist it through an authenticated profile/onboarding endpoint. There is already a generic profile `location` field and `/api/user/profile`, but do not silently overload it without deciding whether it supports the new structured location requirement.
+- Replace `LocationForm.finish()`'s temporary localStorage write with the API call and make completion/redirect consistent across interest, language, and location onboarding.
+
+Validation:
+- Focused lint, TypeScript, production build, and local `/onboarding/location` HTTP 200 check passed.
+
+## 2026-08-23 - Codex - Mobile onboarding language UI; backend follow-up for Claude
+
+User supplied `mobile-onboarding-language.svg` and confirmed there is no API/backend yet.
+
+Changed:
+- Added public `/onboarding/language` route at `src/app/(public)/onboarding/language/page.tsx` and `src/components/onboarding/language-form.tsx`.
+- Matched the supplied mobile screen: accessible back arrow to `/onboarding/interests`, all 16 language pills, Bengali/English initially selected, and `Save & Continue` action.
+- Added `ArrowLeftIcon` to shared `src/components/ui/icons.tsx` rather than duplicating an inline SVG.
+- The submit action temporarily writes selected stable language IDs to `localStorage` under `bookween-onboarding-languages`, then goes home. It is deliberately not represented as server persistence.
+- `src/proxy.ts` exempts the language onboarding URL.
+
+Claude backend follow-up:
+- Create an authoritative profile-language preference model/migration and authenticated read/write API using the stable IDs in `language-form.tsx` (not the translated display labels).
+- Replace `localStorage` in `LanguageForm.saveAndContinue()` with that endpoint, load preferences into reader/feed and content-language filtering, and define onboarding completion/redirect rules together with interests.
+- Keep the current selectable language list centralized or move it to backend-owned configuration once personalization is implemented.
+
+Validation:
+- Focused lint, TypeScript, production build, and local `/onboarding/language` HTTP 200 check passed.
+
+## 2026-08-23 - Codex - Vertically centered mobile onboarding interests content
+
+User asked to vertically center the onboarding screen's content.
+
+Changed:
+- `src/components/onboarding/interests-form.tsx`: made the mobile panel an `items-center` flex container and gave the inner content full width. On short screens it still safely scrolls rather than clipping the topic pills or action button.
+
+Validation:
+- Focused lint, TypeScript, and local `/onboarding/interests` HTTP 200 check passed.
+
+## 2026-08-23 - Codex - Stabilized Windows local dev preview
+
+User reported repeated `localhost:3000` failures. The browser error was not a CSS source error: Next 16's default Turbopack PostCSS subprocess was exiting natively on Windows with `0xc0000005`, leaving the dev server stale/unreachable.
+
+Changed:
+- `apps/web/package.json`: the `dev` script is now `next dev --webpack`, explicitly using webpack only for local development. `build` remains Next's normal default, so production build configuration is untouched.
+- Stopped the stale Turbopack development process and restarted the local server in webpack mode at `http://localhost:3000`.
+
+Validation:
+- Confirmed startup banner reads `Next.js 16.3.1 (webpack)`.
+- Opened `/onboarding/interests` five consecutive times and `/login` once: all returned HTTP 200 with no Turbopack/PostCSS subprocess crash.
+- `pnpm build` passed after the change.
+
+Note: old `.next` generated cache files may emit webpack cache warnings after a future restart, but they do not cause the native Turbopack crash. The dev script no longer starts Turbopack.
+
+## 2026-08-23 - Codex - Mobile onboarding interests UI; backend follow-up for Claude
+
+User supplied `mobile-onboarding-interests.svg` and explicitly said the API/backend does not exist yet.
+
+Changed:
+- Added the public, mobile-first `/onboarding/interests` route at `src/app/(public)/onboarding/interests/page.tsx`.
+- Added `src/components/onboarding/interests-form.tsx`, matching the reference: topic pills, the same four initially selected topics (Fiction, Poetry, Philosophy, Psychology), accessible toggle states, and `Pick & Proceed` action.
+- The action intentionally uses only `localStorage` (`bookween-onboarding-interests`) as a temporary browser-side bridge, then goes to `/`. It does not claim persistence to the user database.
+- `src/proxy.ts` allows the onboarding route for logged-out/unverified users.
+
+Claude backend follow-up:
+- Add a normalized interest/topic model and migration, an authenticated endpoint to save the selected topic names/IDs, and load them into the personalization/feed query.
+- Replace the temporary `localStorage` write in `InterestsForm.proceed()` with that API call; decide the authoritative onboarding-complete flag and redirect this route accordingly.
+- Wire a verified new user into this onboarding route at the intended point in the sign-up flow. Do not use localStorage as durable preference storage after the backend is available.
+
+Validation:
+- Focused lint, `npx tsc --noEmit`, production build, and local `/onboarding/interests` HTTP 200 check passed.
+
+## 2026-08-23 - Codex - Mobile forgot-password and reset-password flow
+
+User supplied `mobile-forgot-password.svg` as the mobile reference.
+
+Changed:
+- Added public `/forgot-password` and `/reset-password` routes with mobile-first dark auth surfaces, shared animated Bookween logo, low-contrast book artwork, email/password validation, accessible error states, and Login return links.
+- Added `forgot-password-form.tsx` and `reset-password-form.tsx`. The former requests a reset link through Better Auth; the latter accepts the callback token and saves a new password.
+- `auth-form.tsx`: replaced the old in-component, nonfunctional reset modal with the real `/forgot-password` link, removing its associated state and dead markup.
+- `src/server/auth.ts` and `src/server/email.ts`: enabled Better Auth's password-reset callback, sends the reset email in production, logs the reset URL in local development if mail delivery is unavailable, and revokes active sessions after a completed reset.
+- `src/proxy.ts`: exempted both reset routes so a logged-out user can open them.
+
+Validation:
+- Focused lint, `npx tsc --noEmit`, and `pnpm build` passed.
+- Local `/forgot-password` and `/reset-password` returned HTTP 200.
+- The Better Auth reset endpoint returned its generic success response for an unknown email, preserving account-enumeration protection.
+- The configured Resend key still returns `401 Unauthorized`, so real inbox delivery needs a valid key; local development logs the reset URL instead.
+
+## 2026-08-23 - Codex - Replaced mobile writers drawer with Following feed
+
+User supplied `mobile following-feed.svg` to replace the previous mobile sidebar-open experience.
+
+Changed:
+- Added `/following` at `src/app/(public)/following/page.tsx` and `src/components/following/mobile-following-feed.tsx`. Mobile shows the reference's following-feed header and horizontally scrollable writer avatars, using the existing real followed-writers hook and profile links. The empty state remains useful for new accounts.
+- `src/components/navigation/mobile-bottom-nav.tsx`: Following now routes to `/following` and is active there.
+- `src/components/navigation/navbar.tsx`: removed its drawer state and integration.
+- Deleted `src/components/layout/mobile-writers-drawer.tsx`, the now-replaced old mobile sidebar UI.
+
+Validation:
+- Focused navigation/following lint, TypeScript, production build, and local `/following` route check passed.
+
+## 2026-08-23 - Codex - Mobile navbar updated from supplied reference
+
+User supplied `Mobile Navbar.svg` to update the app's mobile navigation.
+
+Changed:
+- `src/components/navigation/navbar.tsx`: mobile top bar now uses a compact Bookween home link, provides the real Notifications control alongside profile, and moves the followed-writers drawer trigger out of the brand mark.
+- `src/components/navigation/mobile-bottom-nav.tsx`: mobile navigation now follows the reference order and treatment: Home, Search, outlined Write, Messages, and Following. `Following` opens the existing mobile writers drawer rather than routing to a nonexistent page. The scroll-hide behavior remains.
+- `src/components/ui/icons.tsx`: added the shared `UsersIcon` for the Following item.
+
+Validation:
+- Focused navigation lint, TypeScript, production build, and local route checks passed.
+
+## 2026-08-23 - Codex - Standardized visible sign-in copy to Login
+
+User requested all visible `Sign in` wording use `Login` instead.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: login page subtitle and submit button now use `Login`.
+- `src/app/(public)/login/page.tsx`: route metadata title and description use `Login`.
+- Internal Better Auth method names such as `signIn.email` remain unchanged because they are implementation APIs, not user-visible text.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Made OTP resend availability a real countdown
+
+User noticed `Resend available in 00:59` was static and did not match the button's behavior.
+
+Changed:
+- `src/components/auth/email-otp-form.tsx`: added a real 59-second countdown on OTP view load. Resend is locked until it reaches zero, the status updates each second, and a successful resend resets the countdown. Resend API failures now display the existing inline error state rather than failing silently.
+
+Validation:
+- Focused lint and TypeScript passed.
+- Current Resend configuration returns `401 Unauthorized`; it must be replaced with a valid API key before email delivery works. Local development uses the logged OTP fallback when delivery is unavailable.
+
+## 2026-08-23 - Codex - Added local OTP fallback for unavailable email delivery
+
+The current local Resend API key returns `401 Unauthorized`, which otherwise makes sign-up fail while the email OTP plugin tries to send the first verification code.
+
+Changed:
+- `src/server/email.ts`: delivery failures now fail closed in production, but local development logs the generated OTP and continues the sign-up flow. This makes the real account/OTP flow testable locally while preserving a production failure signal until a valid Resend key is configured.
+
+Validation:
+- Focused lint, TypeScript, and production build passed.
+
+## 2026-08-23 - Codex - Tightened OTP logo-wordmark spacing
+
+User requested less space between the animated logo and `Bookween` in the mobile OTP header.
+
+Changed:
+- `src/components/auth/email-otp-form.tsx`: changed the wordmark margin from `-ml-1` to `-ml-2`, reducing the gap by 4px. This nearby `-ml-*` utility is the manual spacing control.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Enlarged and aligned OTP Bookween wordmark
+
+User requested the mobile OTP header wordmark be larger and vertically aligned with the animated logo.
+
+Changed:
+- `src/components/auth/email-otp-form.tsx`: increased `Bookween` to `28px`, tightened its icon gap by 4px, and used a one-pixel vertical adjustment within a centered flex row.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - OTP mark now uses the shared animated logo
+
+User requested the static book icon in the mobile OTP verification mark be replaced with the same animated logo used in navigation.
+
+Changed:
+- `src/components/auth/email-otp-form.tsx`: replaced the local static `BookIcon` with `AnimatedBookLogo`, reusing the existing shared Lottie component and keeping the OTP copy/layout intact.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Restored local database tunnel for auth testing
+
+User reported that local sign-up returned the generic `Something went wrong. Please try again.` message.
+
+Root cause and action:
+- `apps/web/.env.local` targets PostgreSQL and Redis on `127.0.0.1`, but neither local port `5432` nor `6379` was listening. This prevented Better Auth from writing a new user.
+- Started the documented `pnpm db:tunnel` SSH port forward from the repository root. The tunnel is now active for the current local development session.
+
+Validation:
+- Both `127.0.0.1:5432` and `127.0.0.1:6379` accept TCP connections.
+- A direct PostgreSQL `select 1` query against `bookween_dev` succeeded.
+- No application source changes were needed.
+
+## 2026-08-23 - Codex - Mobile OTP verification redesigned from supplied reference
+
+User supplied `mobile-otp-verify.svg` for the email verification flow.
+
+Changed:
+- `src/components/auth/mobile-auth-artwork.tsx`: added the shared mobile-only decorative book artwork used by login and standalone email verification, avoiding duplicated positioning markup.
+- `src/components/auth/auth-page.tsx` and `src/app/(public)/verify-email/page.tsx`: both mobile verification entry paths now render in the rounded full-height auth surface with the shared artwork; desktop remains unchanged.
+- `src/components/auth/email-otp-form.tsx`: mobile now follows the reference with a Bookween mark, concise verification copy, six individual OTP inputs, resend/status treatment, Verify Email action, and Back to Sign Up action. The OTP inputs support digit advance, Backspace focus movement, and paste. Existing Better Auth verify/resend/sign-out behavior is retained; desktop keeps its original single OTP input layout.
+
+Validation:
+- Focused auth lint, TypeScript, production build, and local `/verify-email` route check passed.
+
+## 2026-08-23 - Codex - Renamed sign-up login link
+
+User requested the `/login` link on the sign-up page use `Login` instead of `Sign in`.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: updated only the sign-up page's bottom navigation link label to `Login`; its route and authentication behavior are unchanged.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Lowered mobile login wordmark alignment
+
+User requested the enlarged `Bookween` wordmark in the mobile login heading sit slightly lower.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: changed the wordmark vertical offset from one pixel to `translate-y-1` (4px), without changing the logo, surrounding text, or desktop layout.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Enlarged mobile login Bookween wordmark
+
+User requested a larger `Bookween` wordmark in the mobile login heading.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: increased only the mobile login wordmark from `24px` to `28px`; the animated logo and all desktop typography remain unchanged.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Mobile login redesigned from supplied reference
+
+User supplied `mobile-login.svg` and asked to build the login page with the same animated Bookween logo used by navigation.
+
+Changed:
+- `src/components/auth/auth-page.tsx`: mobile login now uses the same full-height rounded auth surface as mobile sign-up, with low-contrast, mobile-only book artwork. Desktop retains its existing split login presentation.
+- `src/components/auth/auth-form.tsx`: mobile login heading now reads `Log in to [animated logo] Bookween`; the shared Lottie logo replaces the reference icon. Mobile login subtitle and spacing now follow the reference, while desktop keeps `Welcome back` and its existing copy. Existing real sign-in submission, validation, password visibility toggle, reset action, and sign-up link are retained.
+
+Validation:
+- Focused auth lint, TypeScript, production build, and local `/login` route check passed.
+
+## 2026-08-23 - Codex - Lowered mobile Bookween wordmark alignment
+
+User requested the larger mobile `Bookween` wordmark sit a little lower in the sign-up heading.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: added the mobile-only `translate-y-1` offset to the wordmark; `lg:translate-y-0` preserves desktop alignment.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Enlarged and tightened mobile Bookween wordmark
+
+User requested a larger mobile `Bookween` wordmark positioned closer to the animated logo.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: the mobile-only wordmark is now `30px` with `-ml-3` spacing. At desktop it explicitly retains the original `36px` heading scale and no negative margin.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Tightened mobile sign-up heading spacing
+
+User asked to reduce the visual gap between `on` and the animated book logo in the mobile sign-up heading.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: added `-ml-3` to the mobile-only `AnimatedBookLogo` instance, compensating for the animation canvas's internal left whitespace. The nearby `-ml-3` is the single value to tune this gap: a more negative value tightens it, while a less negative value increases it.
+
+Validation:
+- Focused lint passed.
+
+## 2026-08-23 - Codex - Mobile sign-up heading logo scale aligned
+
+User asked for the animated Bookween logo in the mobile `Get started on Bookween` heading to match the surrounding text size.
+
+Changed:
+- `src/components/auth/auth-form.tsx`: reduced the mobile-only shared animated logo from `h-7 w-9` to `h-6 w-8` and adjusted its vertical alignment by one pixel. The heading text, desktop rendering, and navbar's default animated logo sizing are unchanged.
+
+Validation:
+- Focused lint and TypeScript checks passed.
+
+## 2026-08-23 - Codex - Desktop sign-up redesigned to the supplied 520/920 editorial reference
+
+User supplied `editorial-panel.svg` (520x900) and `form-container.svg` (920x900) as the new desktop sign-up reference. I treated their vector contents as visual reference only, retaining the existing working Better Auth sign-up and email-verification behavior.
+
+Changed:
+- `src/components/auth/auth-page.tsx`: `/signup` now uses a 520px left panel with the remaining desktop width assigned to the form panel, rather than the old 50/50 split. Login keeps its existing 50/50 layout and border treatment.
+- `src/components/auth/auth-brand-panel.tsx`: added a scoped `editorial` variant only for sign-up: compact top-left bookween mark, editorial copy, and a quieter bottom note. The pre-existing decorative brand panel remains the `standard` variant used by login and verification.
+- `src/components/auth/auth-form.tsx`: signup content now matches the reference's 460px form width, pill-shaped 48px fields, increased vertical rhythm, and ordering: first/last name, date of birth, email, password, gender. Date of birth is now three visual DD/MM/YYYY fields but is reassembled into the exact same `DD / MM / YYYY` value before existing validation and auth submission, so the server contract, 13+ age check, and timezone-safe date parsing are unchanged. Password visibility, inline errors, terms links, disabled-submit logic, sign-in link, and OTP handoff remain intact.
+
+Validation:
+- `pnpm lint` passed.
+- `npx tsc --noEmit` passed.
+- `pnpm build` passed.
+- Started local dev at `http://localhost:3000`, but runtime route validation is currently blocked because the local PostgreSQL service at `127.0.0.1:5432` is unavailable; Next/Better Auth fails while reading the session before `/signup` can render. This is an environment dependency issue, not a build/type/lint issue. Production deployment was not performed.
+
+## 2026-08-23 - Codex - Sign-up reference content corrected
+
+The user pointed out that the prior pass copied only the visual layout, not the actual content in the supplied SVG references. Corrected the `/signup` content to match the reference rather than retaining invented copy.
+
+Changed:
+- `src/components/auth/auth-brand-panel.tsx`: editorial copy now reads `A CALMER PLACE TO THINK`, `Write for people who still value reading.`, the reference paragraph, all three reference bullets, and the verification-system footer. Added the same pencil/book visual motif with existing local icon components.
+- `src/components/auth/auth-form.tsx`: heading now reads `Get started on Bookween` with `Bookween` in accent green; subtitle, `Name` group labels (`First name`, `Surname`), DOB sublabels (`Day`, `Month`, `Year`), `Select your gender`, and field order now mirror the reference. Gender is intentionally before Email/Password. Terms are now positioned below the Create Account button, followed by the existing sign-in link.
+- Auth behavior was not changed: the three birthday controls still reassemble into the pre-existing value and use the same validation/auth submission/OTP flow.
+
+Validation:
+- `/signup` returns HTTP 200 locally and contains the new left-panel headline, sign-up heading, and gender placeholder.
+- `npx tsc --noEmit` and `pnpm build` passed.
+- `pnpm lint` has no errors; it still reports Claude's pre-existing unused `setSubtitle` warning in `src/components/write/article-editor.tsx`.
+
+## 2026-08-23 - Codex - Mobile sign-up redesigned to the supplied reference
+
+User supplied `mobile-sign-up.svg` as the mobile `/signup` reference. The target is the existing sign-up route at mobile widths; desktop's 520/920 editorial layout must remain intact.
+
+Changed:
+- `src/components/auth/auth-page.tsx`: at mobile widths, signup now has the reference's full-height rounded dark form surface with 24px horizontal padding. The left editorial panel remains desktop-only; the desktop grid is unchanged.
+- `src/components/auth/auth-form.tsx`: signup heading is responsive (`24px` mobile / `36px` desktop) and includes the compact mobile Book icon. Mobile uses compact field spacing, 10px-radius controls, and a 10px-radius button; those become the pre-existing desktop pill controls at `lg`.
+- Mobile-only form treatment matches the reference: one `Name` group label above the two side-by-side inputs, hidden per-input labels, no DOB sublabels, and Day/Month/Year placeholders with visual chevrons. Desktop retains its individual first-name/surname labels and DOB sublabels. All three DOB controls continue to feed the same existing value/validation/submission flow.
+
+Validation:
+- Auth source lint passed.
+- `npx tsc --noEmit` passed.
+- `pnpm build` passed.
+- Local `/signup` returned HTTP 200 and includes the sign-up heading, accessible birth-date fields, and gender placeholder. Production was not deployed.
+
+## 2026-08-23 - Codex - Mobile sign-up heading now reuses the shared animated logo
+
+User asked to replace the small static book icon in the mobile `/signup` heading with the exact animated Bookween logo already used by the top navbar.
+
+Changed:
+- `src/components/navigation/animated-book-logo.tsx`: added an optional `className` prop, keeping its existing default size/classes unchanged for both navbar usages while allowing another consumer to request a smaller display size.
+- `src/components/auth/auth-form.tsx`: replaced the mobile-only static `BookIcon` in `Get started on [icon] Bookween` with `AnimatedBookLogo`, sized for the signup heading. It is the same Lottie animation and warm-white-stroke behavior as the navbar; desktop continues to render its existing textual heading.
+- `src/components/auth/auth-brand-panel.tsx`: moved the `BookIcon`/`PencilIcon` import to the file top. This is a small organization correction from the earlier sign-up redesign; behavior unchanged.
+
+Validation:
+- Focused auth/navigation lint passed.
+- `npx tsc --noEmit` passed.
+- `pnpm build` passed.
+- Local `/signup` returns HTTP 200. Production was not deployed.
+
 ## Working Agreement
 
 - Before starting a task, read `CLAUDE.md`, `AGENTS.md`, and this file.
@@ -1608,3 +2272,97 @@ Not done: no change to `FeedGrid`'s column-count logic or the homepage's lack of
 Validation:
 - `npx tsc --noEmit`, `eslint .`, full `next build` clean.
 - The real production measurement above (1280px → 2560px, aspect ratio ranging 1.55:1 to 2.74:1) is what proved the bug before any fix was written; the fix itself is a straightforward CSS change (`aspect-video` scales identically at any width by construction, not something that needs re-measuring per breakpoint to confirm), verified by the same `next build` producing no errors and by rereading the resulting class on the element.
+## 2026-08-23 - Codex - Mobile Settings
+
+- Added the mobile Settings index at `/settings` for screens below `md`: account, preferences, privacy/security, and support sections match the supplied mobile reference. It uses the signed-in user's name, avatar, and a masked email.
+- Added `/settings/profile` so the `Edit Profile` row keeps using the existing, real `ProfileSettingsForm`; desktop settings still use the existing navbar, sidebar, and form layout.
+- Added `MobileSettingsDetail` and updated `SettingsShell` so mobile settings pages use their own compact header and do not inherit the global mobile navbar offset that previously created blank top space.
+- The Language and Interests rows are presentation links for now: preference/language selection is not persisted for the current user. Account email/password, blocked users, data/privacy, help, and report-problem destinations still need product flows and backend APIs.
+- Recovery after power loss: the corrupted generated `.next` cache was moved to `apps/web/.next.recovery-20260823`, then rebuilt cleanly. Source files checked for NUL bytes. `pnpm build` and `pnpm exec tsc --noEmit` pass; local preview runs on `http://localhost:3000/settings`.
+## 2026-08-23 - Codex - Restored Local Auth Preview After PC Shutdown
+
+- Root cause of the browser's `Failed to get session` runtime error was not the UI or Next server: the PC shutdown stopped the documented SSH database tunnel, so PostgreSQL and Redis were unavailable on local ports `5432` and `6379`.
+- Restarted `pnpm db:tunnel` from the repository root. Both local ports now listen through the tunnel, and a direct PostgreSQL query against `bookween_dev` succeeds (`session` table reachable).
+- Restarted `pnpm dev` after the tunnel came up. `http://localhost:3000/login` and `/api/auth/get-session` both return HTTP 200. Keep the `pnpm db:tunnel` process running whenever validating signed-in/local-auth behavior; restarting the PC stops it.
+## 2026-08-23 - Codex - Mobile Settings Scroll Reset
+
+- Fixed the Settings entry opening at the scroll position of the page the user came from. `MobileSettingsPage` and `MobileSettingsDetail` now reset `window.scrollTo(0, 0)` on mount.
+- This is intentionally scoped to the custom mobile settings surfaces, so desktop navigation and normal browser back-scroll behavior are unchanged.
+- Validation: `pnpm exec tsc --noEmit` passed.
+## 2026-08-23 - Codex - Mobile Article Report Popup
+
+- Added `src/components/article/report-article-sheet.tsx`: a mobile-only report bottom sheet matching `mobile-report-popup.svg`, with six selectable reasons, required details, Cancel/backdrop/Escape close behavior, and accessible radio controls.
+- Wired the existing mobile article engagement report flag to open this sheet for signed-in users. Logged-out visitors still follow the app-wide convention of being sent to Login first. Desktop engagement is unchanged.
+- Added shared `FlagIcon` in `src/components/ui/icons.tsx`; the existing article engagement report icon now reuses it rather than owning duplicate SVG art.
+- There is intentionally no fake submission: once the form is complete, it tells the user that report submission is not available yet.
+
+Claude backend/API follow-up:
+- Implement an authenticated `POST /api/reports` contract with `{ targetType: "article", targetId, reason, details }`. The server must validate reason values and non-empty, length-limited details; identify reporter from the session, rate-limit submissions, prevent duplicate open reports by the same user, and never trust a user-supplied reporter ID.
+- Add a moderation `report` persistence model with status (`open`, `reviewing`, `resolved`, `dismissed`), timestamps, reviewer/audit information, and authorized moderator review endpoints. The client should replace its unavailable message only after that endpoint returns success.
+- Comment reporting needs the same backend foundation, but was not wired by this article-only reference. Do not duplicate a separate comment-report schema/API.
+
+Validation:
+- `pnpm exec tsc --noEmit` and focused `git diff --check` passed.
+## 2026-08-23 - Codex - Mobile Monetization
+
+- Added the mobile-only `/monetization` route and `src/components/monetization/mobile-monetization-page.tsx`, based on `mobile-monetization.svg`: compact header, revenue card, metrics, payout-history block, and fixed Withdraw Funds action.
+- Updated the mobile profile popup's Monetization entry to open this dedicated route rather than the unrelated account-settings placeholder.
+- Added the shared `HeartIcon` for the Tips metric. Existing shared `EyeIcon` and `OpenBookIcon` are reused.
+- There is no monetization backend, so this intentionally shows an honest zero/empty state, `Coming soon` status, and disabled withdrawal. It does not invent earnings, partner eligibility, payout history, or available balance to mimic the reference.
+
+Claude backend/API follow-up:
+- Add a monetization domain model: creator eligibility/program state, payout account/verification state, revenue ledger entries, payout requests, completed/failed payouts, and immutable currency/amount timestamps. All money arithmetic must be server-side in minor units or decimal-safe values.
+- Provide authenticated read endpoints for the caller's summary (available/pending/lifetime/monthly revenue), performance metrics with an explicit date range, and paginated payout history. Do not expose creator payment data to other users.
+- Implement a server-authorized withdrawal flow that verifies eligibility, payout setup, minimum payout, available balance, currency, rate limits, idempotency, and provider callbacks/webhooks. The API must atomically reserve funds before a payout is sent and reconcile final provider status.
+- Add an admin/moderation path to enable/disable partner eligibility and withhold payouts for policy/fraud review. Replace the current disabled UI only when these contracts exist.
+
+Validation:
+- `pnpm exec tsc --noEmit` and focused `git diff --check` passed. Local preview remained available on `http://localhost:3000`.
+## 2026-08-23 - Codex - Mobile Monetization Eligibility
+
+- Added `/monetization/apply` with `MobileMonetizationApplyPage`, matching `mobile-monetization-apply.svg`: compact header, earning introduction, eligibility criteria, programme-info panel, and fixed Apply action.
+- The existing mobile monetization overview now opens this screen through `View Eligibility`, giving the new flow a real in-app entry point.
+- Added shared `ShieldCheckIcon` for the eligibility info panel.
+- Current criteria use the reference thresholds, but no live status is fabricated: both are neutral and the apply action remains disabled because the application/eligibility service does not exist.
+
+Claude backend/API follow-up:
+- Expose an authenticated monetization eligibility endpoint returning policy-versioned thresholds plus the caller's current follower count, qualifying article-view count, programme state, and per-criterion completion. Compute it from trusted server-side counters, never client values.
+- Add `POST /api/monetization/applications` with an idempotent application lifecycle (`eligible`, `submitted`, `under_review`, `approved`, `rejected`, `suspended`) and an eligibility check inside the transaction. Return a safe user-facing reason/cooldown when not eligible.
+- Partner approvals, suspension/revocation, and payout-account setup need authorized admin and audit flows. Only an approved active programme state should enable the real Withdraw Funds endpoint.
+
+Validation:
+- `pnpm exec tsc --noEmit`, focused `git diff --check`, and `GET /monetization/apply` (HTTP 200) passed.
+## 2026-08-23 - Codex - Mobile Monetization Progress
+
+- Added `/monetization/progress` and `MobileMonetizationProgressPage`, matching `mobile-monetization-progress.svg`: under-review card, two milestone bars, and Stay Tuned notification panel.
+- Added `MobileMonetizationShell`, shared by the overview, eligibility, and progress screens. It centralizes signed-in routing, mobile top-scroll reset, compact header, and back navigation, removing repeated logic from the existing monetization screens.
+- The displayed 847 followers / 312,450 views progress is reference-only placeholder content for this isolated preview route; it is not derived from the signed-in user's data and must not be treated as a real eligibility result.
+
+Claude backend/API follow-up:
+- Use the eligibility endpoint described in the monetization-apply handoff to populate the status, current values, targets, and completion percentages. Calculate percentages server-side or from trusted returned values; clamp them to 0-100 and define the qualifying date range.
+- Return the actual application state before this route is reachable. Only `submitted`/`under_review` applications should show the review card; others should route to eligibility, approved monetization, or a rejected/cooldown state as applicable.
+- Emit and persist a user notification for each state transition and milestone completion, with read/dismiss support. Avoid using client polling alone as the source of truth for payout/eligibility status.
+
+Validation:
+- `pnpm exec tsc --noEmit`, focused `git diff --check`, and `GET /monetization/progress` (HTTP 200) passed.
+## 2026-08-23 - Codex - Mobile Monetization Flow
+
+- Updated the mobile entry flow to `Profile menu Monetization -> /monetization/apply -> /monetization/progress -> /monetization`. The progress screen includes a `View Monetization` action, and its header back action also opens the dashboard.
+- The Apply action is intentionally a UI-preview navigation only. It does not create an application, evaluate eligibility, or persist review state because the required backend APIs do not exist yet.
+- Backend follow-up: expose eligibility, application submission/status, review status, progress metrics, revenue, and payout endpoints. Replace the temporary route links with server-driven state and prevent resubmission when an application is pending or approved.
+- Validation: `pnpm exec tsc --noEmit`, focused `git diff --check`, and local `/monetization/apply` + `/monetization/progress` HTTP checks passed.
+## 2026-08-23 - Codex - Mobile Navbar Brand Label
+
+- Updated only the mobile navbar brand label in `src/components/navigation/navbar.tsx`: `BOOKWEEN` is now title-cased as `Bookween` and increased from the generic `text-lg` size to `21px`.
+- The desktop brand label remains unchanged, and both breakpoints continue to use the same `AnimatedBookLogo` component.
+- Validation: `pnpm exec tsc --noEmit`, focused `git diff --check`, and local home-page HTTP check passed.
+## 2026-08-23 - Codex - Mobile Brand Initial Emphasis
+
+- Adjusted the mobile navbar label so only the leading `B` in `Bookween` is `23px`; the remaining letters stay at `21px`.
+- This remains scoped to the mobile branch of the shared navbar. Desktop branding and the shared animated logo are unchanged.
+- Validation: `pnpm exec tsc --noEmit`, focused `git diff --check`, and local home-page HTTP check passed.
+## 2026-08-23 - Codex - Mobile Home Feed Top Spacing
+
+- Removed the accidental extra mobile feed gap by changing the home-page main container from `py-10` to `pt-4 pb-10`.
+- The navbar's normal mobile offset still provides header clearance; the first article now begins 16px below it. Desktop retains its existing `lg:py-[52px]` spacing.
+- Validation: `pnpm exec tsc --noEmit`, focused `git diff --check`, and local home-page HTTP check passed.

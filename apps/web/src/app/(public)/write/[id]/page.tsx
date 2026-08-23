@@ -34,6 +34,7 @@ export default async function WriteEditorRoute({
         keywords: post.keywords,
         language: post.language,
         coverImageUrl: post.coverImageUrl,
+        coverImageCredit: post.coverImageCredit,
       }
     : {
         title: "",
@@ -43,6 +44,7 @@ export default async function WriteEditorRoute({
         keywords: [],
         language: null,
         coverImageUrl: null,
+        coverImageCredit: null,
       };
 
   return <ArticleEditor postId={id} initial={initial} />;

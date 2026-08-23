@@ -9,9 +9,9 @@ import { NotificationRow, orderedSections } from "./notifications-system";
 
 const tabs = [
   { id: "all", label: "All" },
-  { id: "follow", label: "Follows" },
-  { id: "comment", label: "Comments" },
   { id: "like", label: "Likes" },
+  { id: "comment", label: "Comments" },
+  { id: "follow", label: "Follows" },
 ] as const;
 
 type NotificationTab = (typeof tabs)[number]["id"];
@@ -76,8 +76,8 @@ export function NotificationsPage() {
   if (isPending || !session) return <main className="min-h-screen bg-canvas" />;
 
   return (
-    <main className="min-h-screen bg-canvas pb-0 md:hidden">
-      <header className="fixed inset-x-0 top-0 z-[100] flex h-14 items-center justify-between bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+    <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:hidden">
+      <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
         <button
           type="button"
           aria-label="Back"
@@ -86,7 +86,7 @@ export function NotificationsPage() {
         >
           <BackIcon />
         </button>
-        <h1 className="text-xl font-bold text-text">Notifications</h1>
+        <h1 className="text-xl font-bold leading-none text-text">Notifications</h1>
         <button
           type="button"
           onClick={markAllRead}
@@ -96,8 +96,8 @@ export function NotificationsPage() {
         </button>
       </header>
 
-      <div className="pt-14">
-        <div className="flex gap-1.5 px-4 pb-2 pt-3">
+      <div>
+        <div className="flex gap-1.5 border-b border-border px-4 py-3">
           {tabs.map((tab) => {
             const isActive = tab.id === activeTab;
             return (
@@ -120,7 +120,7 @@ export function NotificationsPage() {
         {groupedNotifications.length > 0 ? (
           groupedNotifications.map((group) => (
             <section key={group.section}>
-              <h2 className="px-5 pb-2 pt-2 text-xs font-semibold text-text-muted">
+              <h2 className="px-4 pb-2 pt-4 text-xs font-semibold tracking-[0.04em] text-text-muted">
                 {notificationSectionLabels[group.section]}
               </h2>
               {group.items.map((notification) => (
@@ -129,6 +129,7 @@ export function NotificationsPage() {
                   notification={notification}
                   isRead={notification.isRead}
                   onOpen={openNotification}
+                  variant="mobile"
                 />
               ))}
             </section>

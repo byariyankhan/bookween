@@ -2,15 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  BookmarkFilledIcon,
-  BookmarkIcon,
-  MessageCircleIcon,
-  ShareIcon,
-  ThumbsDownIcon,
-  ThumbsUpIcon,
-} from "@/components/ui/icons";
 import { useMountedSession } from "@/lib/use-mounted-session";
+import { ArticleEngagementIcon } from "./engagement-icons";
+import { ReportArticleSheet } from "./report-article-sheet";
 
 type ReactionValue = "like" | "dislike" | null;
 
@@ -45,6 +39,7 @@ export function EngagementBar({
   const [isReacting, setIsReacting] = useState(false);
   const [isBookmarkSaving, setIsBookmarkSaving] = useState(false);
   const [shareStatus, setShareStatus] = useState<"idle" | "copied">("idle");
+  const [isReportOpen, setIsReportOpen] = useState(false);
 
   // Same "still show it, send to login on click" convention as
   // Follow/Message — never hide these outright for a logged-out visitor.
@@ -119,8 +114,98 @@ export function EngagementBar({
     window.setTimeout(() => setShareStatus("idle"), 2000);
   }
 
+  function openReport() {
+    if (!requireSession()) return;
+    setIsReportOpen(true);
+  }
+
   return (
-    <div className="mt-12 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-3">
+    <>
+      <div className="mt-8 flex h-14 items-center border border-accent/10 bg-canvas px-3 shadow-[0_10px_28px_rgb(0_0_0/0.25)] md:hidden">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="Like"
+            aria-pressed={reaction === "like"}
+            disabled={isReacting}
+            onClick={() => void setReactionValue(reaction === "like" ? null : "like")}
+            className={`flex h-[30px] items-center gap-1.5 rounded-pill border px-2.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              reaction === "like"
+                ? "border-accent/30 bg-accent/20 text-accent"
+                : "border-accent/20 bg-accent/[0.08] text-accent"
+            }`}
+          >
+            <ArticleEngagementIcon name="like" className="size-4 text-text" />
+            <span>{formatCount(likeCount)}</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Dislike"
+            aria-pressed={reaction === "dislike"}
+            disabled={isReacting}
+            onClick={() => void setReactionValue(reaction === "dislike" ? null : "dislike")}
+            className={`flex size-[30px] items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              reaction === "dislike"
+                ? "border-accent/30 bg-accent/20 text-accent"
+                : "border-accent/10 bg-accent/[0.08] text-text"
+            }`}
+          >
+            <ArticleEngagementIcon name="dislike" className="size-3.5" />
+          </button>
+        </div>
+
+        <span className="mx-1.5 h-5 w-px bg-accent/10" aria-hidden="true" />
+
+        <a
+          href="#comments"
+          aria-label={`${formatCount(commentCount)} comments`}
+          className="flex h-7 items-center gap-1 rounded-pill border border-accent/10 px-2 text-xs font-semibold text-accent transition-colors active:bg-accent/10"
+        >
+          <ArticleEngagementIcon name="comment" className="size-4" />
+          <span>{formatCount(commentCount)}</span>
+        </a>
+
+        <span className="mx-1.5 h-5 w-px bg-accent/10" aria-hidden="true" />
+
+        <button
+          type="button"
+          aria-label={shareStatus === "copied" ? "Link copied" : "Share article"}
+          onClick={() => void handleShare()}
+          className="flex size-7 items-center justify-center rounded-full border border-accent/10 text-accent transition-colors active:bg-accent/10"
+        >
+          <ArticleEngagementIcon name="share" className="size-4" />
+        </button>
+
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            aria-label={isBookmarked ? "Remove bookmark" : "Save article"}
+            aria-pressed={isBookmarked}
+            disabled={isBookmarkSaving}
+            onClick={() => void handleBookmark()}
+            className={`flex size-7 items-center justify-center rounded-full border border-accent/10 transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+              isBookmarked ? "bg-accent/15 text-accent" : "text-accent active:bg-accent/10"
+            }`}
+          >
+            <ArticleEngagementIcon
+              name={isBookmarked ? "bookmark-filled" : "bookmark"}
+              className="size-4"
+            />
+          </button>
+          <span className="h-5 w-px bg-accent" aria-hidden="true" />
+          <button
+            type="button"
+            aria-label="Report article"
+            onClick={openReport}
+            className="flex size-7 items-center justify-center text-accent focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <ArticleEngagementIcon name="report" className="size-4" />
+          </button>
+        </div>
+      </div>
+      {isReportOpen && <ReportArticleSheet onClose={() => setIsReportOpen(false)} />}
+
+      <div className="mt-12 hidden flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-3 md:flex">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center overflow-hidden rounded-pill border border-border">
           <button
@@ -133,7 +218,7 @@ export function EngagementBar({
               reaction === "like" ? "bg-accent/15 text-accent" : "text-text hover:bg-surface-hover"
             }`}
           >
-            <ThumbsUpIcon className="size-[18px]" aria-hidden="true" />
+            <ArticleEngagementIcon name="like" className="size-[18px]" />
             <span>{formatCount(likeCount)}</span>
           </button>
           <span className="h-6 w-px bg-border" aria-hidden="true" />
@@ -147,7 +232,7 @@ export function EngagementBar({
               reaction === "dislike" ? "bg-accent/15 text-accent" : "text-text hover:bg-surface-hover"
             }`}
           >
-            <ThumbsDownIcon className="size-[18px]" aria-hidden="true" />
+            <ArticleEngagementIcon name="dislike" className="size-[18px]" />
           </button>
         </div>
 
@@ -155,7 +240,7 @@ export function EngagementBar({
           href="#comments"
           className="flex h-9 items-center gap-2 rounded-pill border border-border px-3.5 text-sm font-medium text-text transition-colors hover:bg-surface-hover"
         >
-          <MessageCircleIcon className="size-[18px]" aria-hidden="true" />
+          <ArticleEngagementIcon name="comment" className="size-[18px]" />
           <span>{formatCount(commentCount)}</span>
           <span className="text-text-muted">Comment</span>
         </a>
@@ -165,7 +250,7 @@ export function EngagementBar({
           onClick={() => void handleShare()}
           className="flex h-9 items-center gap-2 rounded-pill border border-border px-3.5 text-sm font-medium text-text transition-colors hover:bg-surface-hover"
         >
-          <ShareIcon className="size-[18px]" aria-hidden="true" />
+          <ArticleEngagementIcon name="share" className="size-[18px]" />
           <span>{shareStatus === "copied" ? "Copied!" : "Share"}</span>
         </button>
       </div>
@@ -181,12 +266,13 @@ export function EngagementBar({
         }`}
       >
         {isBookmarked ? (
-          <BookmarkFilledIcon className="h-[15px] w-3" aria-hidden="true" />
+          <ArticleEngagementIcon name="bookmark-filled" className="h-[15px] w-3" />
         ) : (
-          <BookmarkIcon className="size-[15px]" aria-hidden="true" />
+          <ArticleEngagementIcon name="bookmark" className="size-[15px]" />
         )}
         <span>Save</span>
       </button>
-    </div>
+      </div>
+    </>
   );
 }

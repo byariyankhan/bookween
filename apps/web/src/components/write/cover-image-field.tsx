@@ -7,11 +7,15 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 
 export function CoverImageField({
   coverImageUrl,
+  coverImageCredit,
   onCoverImageChange,
+  onCoverImageCreditChange,
   size = "sidebar",
 }: {
   coverImageUrl: string | null;
+  coverImageCredit: string | null;
   onCoverImageChange: (url: string | null) => void;
+  onCoverImageCreditChange: (credit: string | null) => void;
   // "sidebar" matches the desktop settings panel's fixed small box;
   // "inline" fills the mobile content column width.
   size?: "sidebar" | "inline";
@@ -73,12 +77,12 @@ export function CoverImageField({
 
   const boxClass =
     size === "inline"
-      ? "h-[200px] w-full"
+      ? "h-[180px] w-full"
       : "h-[135px] w-[240px]";
 
   return (
     <div>
-      <p className="mb-2 text-xs font-medium text-text-muted">Cover Image</p>
+      <p className="mb-2 hidden text-xs font-medium text-text-muted md:block">Cover Image</p>
       {coverImageUrl ? (
         <div className={`relative overflow-hidden rounded-control ${boxClass}`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
@@ -105,7 +109,7 @@ export function CoverImageField({
           } ${boxClass}`}
         >
           <ImageIcon className="size-5" aria-hidden="true" />
-          <span className="text-[11px]">
+          <span className="hidden text-[11px] md:inline">
             {isUploading ? "Uploading…" : isDraggedOver ? "Drop to upload" : "Add or drop a cover image"}
           </span>
         </button>
@@ -117,6 +121,16 @@ export function CoverImageField({
         className="hidden"
         onChange={handleCoverChange}
       />
+      <label className="mt-2 flex h-7 items-center gap-1.5 text-[11px] text-text-muted">
+        <span aria-hidden="true">©</span>
+        <input
+          value={coverImageCredit ?? ""}
+          onChange={(event) => onCoverImageCreditChange(event.target.value || null)}
+          placeholder="Image credit (optional)"
+          maxLength={240}
+          className="min-w-0 flex-1 bg-transparent text-[11px] text-body outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent"
+        />
+      </label>
       <Toast message={toast} />
     </div>
   );

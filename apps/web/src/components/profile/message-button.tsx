@@ -12,11 +12,13 @@ export function MessageButton({
   name,
   image,
   profileHref,
+  className = "",
 }: {
   userId: string;
   name: string;
   image: string | null;
   profileHref: string;
+  className?: string;
 }) {
   const router = useRouter();
   const { data: session, isPending } = useMountedSession();
@@ -68,7 +70,7 @@ export function MessageButton({
       type="button"
       onClick={openConversation}
       disabled={isStarting}
-      className="h-10 w-[110px] rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:border-text-muted/50 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+      className={`h-10 w-[110px] rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:border-text-muted/50 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
     >
       Message
     </button>

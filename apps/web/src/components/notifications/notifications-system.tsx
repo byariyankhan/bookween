@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { BellIcon } from "@/components/ui/icons";
 import {
   type NotificationItem,
   type NotificationSection,
-  type NotificationType,
   notificationSectionLabels,
 } from "@/lib/fixtures/notifications";
 import { authClient } from "@/lib/auth-client";
@@ -16,6 +16,7 @@ import {
   isOtherNavPopoverEvent,
   NAV_POPOVER_OPEN_EVENT,
 } from "@/lib/nav-popovers";
+import { NotificationTypeBadge } from "./notification-type-badge";
 
 const tabs = [
   { id: "all", label: "All" },
@@ -60,78 +61,28 @@ export function notificationText(notification: NotificationItem) {
   return `liked your article "${notification.targetArticle?.title ?? ""}"`;
 }
 
-function HeartBadgeIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-2.5"
-      viewBox="0 0 12 11"
-      fill="currentColor"
-    >
-      <path d="M6 10.4 1.1 5.6A3.2 3.2 0 0 1 .2 3.3 3 3 0 0 1 3.1.4 3.1 3.1 0 0 1 6 2.1 3.1 3.1 0 0 1 8.9.4a3 3 0 0 1 2.9 2.9 3.2 3.2 0 0 1-.9 2.3L6 10.4Z" />
-    </svg>
-  );
-}
-
-function CommentBadgeIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-2.5"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={1.8}
-    >
-      <path d="m3 9 1.2-3.1L8.8 1.3a1.2 1.2 0 0 1 1.7 1.7L5.9 7.6 3 9Z" />
-      <path d="m7.8 2.3 1.9 1.9" />
-    </svg>
-  );
-}
-
-function TypeBadge({
-  type,
-  isUnread,
-}: {
-  type: NotificationType;
-  isUnread: boolean;
-}) {
-  const badgeClassName = isUnread ? "size-5 text-[14px]" : "size-[18px] text-xs";
-  const colorClassName = {
-    follow: "bg-accent",
-    like: "bg-[#DC3C3C]",
-    comment: "bg-gold",
-  }[type];
-
-  return (
-    <span
-      className={`absolute -bottom-0.5 -right-0.5 inline-flex items-center justify-center rounded-full font-bold leading-none text-text ${badgeClassName} ${colorClassName}`}
-    >
-      {type === "follow" && <span aria-hidden="true">+</span>}
-      {type === "like" && <HeartBadgeIcon />}
-      {type === "comment" && <CommentBadgeIcon />}
-    </span>
-  );
-}
-
 export function NotificationRow({
   notification,
   isRead,
   onOpen,
+  variant = "default",
 }: {
   notification: NotificationItem;
   isRead: boolean;
   onOpen: (id: string) => void;
+  variant?: "default" | "mobile";
 }) {
   const isUnread = !isRead;
   const avatarClassName = isUnread
     ? "size-11 text-sm"
-    : "size-10 text-[13px]";
+    : variant === "mobile"
+      ? "size-11 text-sm"
+      : "size-10 text-[13px]";
   const rowClassName = isUnread
     ? "h-[76px] bg-accent/4"
-    : "h-[72px] bg-transparent";
+    : variant === "mobile"
+      ? "h-[76px] bg-transparent"
+      : "h-[72px] bg-transparent";
 
   return (
     <Link
@@ -151,7 +102,11 @@ export function NotificationRow({
             notification.fromUser.initials
           )}
         </span>
-        <TypeBadge type={notification.type} isUnread={isUnread} />
+        <NotificationTypeBadge
+          type={notification.type}
+          isUnread={isUnread}
+          size={variant === "mobile" ? "compact" : "default"}
+        />
       </span>
 
       <span className="min-w-0 flex-1">
@@ -184,6 +139,7 @@ export function NotificationRow({
 }
 
 export function NotificationsSystem() {
+  const router = useRouter();
   const { data: session } = authClient.useSession();
   const [fetchedNotifications, setFetchedNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -255,6 +211,13 @@ export function NotificationsSystem() {
   }, []);
 
   function toggleOpen() {
+    // Mobile uses its dedicated full-page notifications route. The desktop
+    // navbar retains this component's compact dropdown.
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      router.push("/notifications");
+      return;
+    }
+
     if (!isOpen) {
       announceNavPopoverOpen("notifications");
     }

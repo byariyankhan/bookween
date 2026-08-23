@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { ArticleEngagementIcon } from "@/components/article/engagement-icons";
 import {
   articleComments,
   currentCommentUser,
@@ -18,19 +19,6 @@ const SORT_OPTIONS: Array<{ value: SortValue; label: string }> = [
   { value: "liked", label: "Most Liked" },
   { value: "oldest", label: "Oldest First" },
 ];
-
-function HeartIcon({ liked }: { liked: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={`h-2.5 w-[11px] ${liked ? "text-error" : "text-accent"}`}
-      viewBox="0 0 11 10"
-      fill="currentColor"
-    >
-      <path d="M 5.5 1 C 4.2 -0.2 2.2 -0.3 1 0.8 C -0.2 2 -0.2 4 0.8 5.2 L 5.5 10 L 10.2 5.2 C 11.2 4 11.2 2 10 0.8 C 8.8 -0.3 6.8 -0.2 5.5 1 Z" />
-    </svg>
-  );
-}
 
 function ChevronDownIcon() {
   return (
@@ -122,7 +110,7 @@ function renderInlineMarkdown(text: string) {
 
 function MarkdownText({ text }: { text: string }) {
   return (
-    <p className="whitespace-pre-wrap text-[13px] leading-5 text-body">
+    <p className="whitespace-pre-wrap text-[14px] leading-5 text-body md:text-[13px]">
       {renderInlineMarkdown(text)}
     </p>
   );
@@ -132,6 +120,7 @@ function CommentInput({
   user,
   placeholder = "Write a comment...",
   size = "parent",
+  variant = "default",
   autoFocus = false,
   onSubmit,
   onCancel,
@@ -139,6 +128,7 @@ function CommentInput({
   user: CommentUser;
   placeholder?: string;
   size?: "parent" | "reply";
+  variant?: "default" | "mobile";
   autoFocus?: boolean;
   onSubmit: (body: string) => void;
   onCancel?: () => void;
@@ -161,11 +151,43 @@ function CommentInput({
     submit();
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+  function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       submit();
     }
+  }
+
+  if (variant === "mobile") {
+    return (
+      <form
+        onSubmit={handleSubmit}
+        className="fixed inset-x-0 bottom-0 z-[110] flex items-center gap-2 border-t border-border bg-chrome px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-2.5 md:hidden"
+      >
+        <UserAvatar
+          name={user.name}
+          image={user.image}
+          initials={user.initials}
+          color={user.color}
+          className="size-8 shrink-0 text-xs"
+        />
+        <input
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder={placeholder}
+          className="h-8 min-w-0 flex-1 rounded-pill bg-surface px-4 text-xs text-text outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent"
+        />
+        <button
+          type="submit"
+          aria-label="Post comment"
+          disabled={!trimmedBody}
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-contrast transition-colors disabled:cursor-not-allowed disabled:opacity-45 focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ArticleEngagementIcon name="send" className="size-4" />
+        </button>
+      </form>
+    );
   }
 
   return (
@@ -335,7 +357,7 @@ function CommentRow({
   const isEditing = editingCommentId === comment.id;
 
   return (
-    <div className={`${isReply ? "ml-10 sm:ml-12" : ""}`}>
+    <div className={`${isReply ? "md:ml-12" : ""}`}>
       <div className="group/comment flex items-start gap-3">
         {comment.user.profileHref ? (
           <Link href={comment.user.profileHref} aria-label={`${comment.user.name}'s profile`} className="shrink-0">
@@ -344,7 +366,7 @@ function CommentRow({
               image={comment.user.image}
               initials={comment.user.initials}
               color={comment.user.color}
-              className={isReply ? "size-8 text-xs" : "size-9 text-sm"}
+              className={isReply ? "size-8 text-xs" : "size-10 text-sm md:size-9"}
             />
           </Link>
         ) : (
@@ -353,7 +375,7 @@ function CommentRow({
             image={comment.user.image}
             initials={comment.user.initials}
             color={comment.user.color}
-            className={isReply ? "size-8 text-xs" : "size-9 text-sm"}
+            className={isReply ? "size-8 text-xs" : "size-10 text-sm md:size-9"}
           />
         )}
         <div className="min-w-0 flex-1">
@@ -363,12 +385,12 @@ function CommentRow({
                 {comment.user.profileHref ? (
                   <Link
                     href={comment.user.profileHref}
-                    className="text-[13px] font-semibold leading-5 text-text hover:underline"
+                    className="text-[14px] font-semibold leading-5 text-text hover:underline md:text-[13px]"
                   >
                     {comment.user.name}
                   </Link>
                 ) : (
-                  <p className="text-[13px] font-semibold leading-5 text-text">
+                  <p className="text-[14px] font-semibold leading-5 text-text md:text-[13px]">
                     {comment.user.name}
                   </p>
                 )}
@@ -424,7 +446,10 @@ function CommentRow({
                 className="inline-flex items-center gap-1 text-[11px] font-medium leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
                 onClick={() => onLike(comment.id)}
               >
-                <HeartIcon liked={comment.isLiked} />
+                <ArticleEngagementIcon
+                  name="like"
+                  className={`size-3.5 ${comment.isLiked ? "text-accent" : "text-text-muted"}`}
+                />
                 <span>{comment.likeCount}</span>
               </button>
               <button
@@ -434,6 +459,12 @@ function CommentRow({
               >
                 Reply
               </button>
+              <span
+                title="Comment reports are not available yet"
+                className="text-[11px] font-medium leading-4 text-text-muted md:hidden"
+              >
+                Report
+              </span>
             </div>
           )}
 
@@ -459,7 +490,7 @@ export function CommentSection({
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
   const [sort, setSort] = useState<SortValue>("recent");
   const [isSortOpen, setIsSortOpen] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(3);
+  const [visibleLimit, setVisibleLimit] = useState(7);
   const [activeReplyThreadId, setActiveReplyThreadId] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
@@ -591,9 +622,9 @@ export function CommentSection({
     <section
       id="comments"
       aria-labelledby="comments-heading"
-      className="mx-auto mt-16 w-full max-w-[760px] border-t border-border pt-8"
+      className="mx-auto mt-0 w-full max-w-none border-0 pb-20 pt-0 md:mt-16 md:max-w-[760px] md:border-t md:border-border md:pb-0 md:pt-8"
     >
-      <div className="flex items-center justify-between gap-4">
+      <div className="hidden items-center justify-between gap-4 md:flex">
         <h2 id="comments-heading" className="text-xl font-bold text-text">
           Comments ({displayedCount})
         </h2>
@@ -631,9 +662,9 @@ export function CommentSection({
         </div>
       </div>
 
-      <div className="mt-8 h-px bg-border" />
+      <div className="mt-8 hidden h-px bg-border md:block" />
 
-      <div className="py-6">
+      <div className="hidden py-6 md:block">
         {currentUser ? (
           <CommentInput user={currentUser} onSubmit={handlePostComment} />
         ) : (
@@ -646,12 +677,28 @@ export function CommentSection({
         )}
       </div>
 
-      <div className="h-px bg-border" />
+      <div className="hidden h-px bg-border md:block" />
+
+      {currentUser ? (
+        <CommentInput
+          user={currentUser}
+          variant="mobile"
+          placeholder="Write a comment..."
+          onSubmit={handlePostComment}
+        />
+      ) : (
+        <Link
+          href="/login"
+          className="fixed inset-x-0 bottom-0 z-[110] flex h-14 items-center justify-center border-t border-border bg-chrome text-sm font-medium text-accent md:hidden"
+        >
+          Log in to comment
+        </Link>
+      )}
 
       {visibleComments.length > 0 ? (
         <div>
           {visibleComments.map((comment) => (
-            <article key={comment.id} className="border-b border-[#192330] py-6">
+            <article key={comment.id} className="px-4 py-5 md:border-b md:border-[#192330] md:px-0 md:py-6">
               <CommentRow
                 comment={comment}
                 threadId={comment.id}
@@ -674,7 +721,7 @@ export function CommentSection({
               />
 
               {comment.replies.length > 0 && (
-                <div className="mt-6 space-y-6">
+                <div className="mt-5 space-y-5 border-l border-border pl-4 md:mt-6 md:space-y-6 md:border-0 md:pl-0">
                   {comment.replies.map((reply) => (
                     <CommentRow
                       key={reply.id}
@@ -727,7 +774,7 @@ export function CommentSection({
           ))}
 
           {visibleLimit < sortedComments.length && (
-            <div className="pt-6 text-center">
+            <div className="hidden pt-6 text-center md:block">
               <button
                 type="button"
                 onClick={() => setVisibleLimit((currentLimit) => currentLimit + 3)}

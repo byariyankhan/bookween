@@ -20,7 +20,7 @@ import {
   type OpenConversationDetail,
 } from "@/lib/nav-popovers";
 
-const tabs = ["all", "unread", "groups"] as const;
+const tabs = ["all", "unread", "requests"] as const;
 type MessagesTab = (typeof tabs)[number];
 
 // Mirrors src/server/messages.ts's ConversationSummary — kept as a local
@@ -255,7 +255,9 @@ export function MessagesSystem() {
         return false;
       }
 
-      if (activeTab === "groups" && conversation.kind !== "group") {
+      // Requests will be populated when the message-request backend lands.
+      // Until then, never misrepresent normal conversations as requests.
+      if (activeTab === "requests") {
         return false;
       }
 
@@ -732,7 +734,9 @@ export function MessagesSystem() {
                       ))}
                       {visibleConversations.length === 0 && (
                         <p className="px-5 py-10 text-center text-sm text-text-muted">
-                          No conversations found.
+                          {activeTab === "requests"
+                            ? "No message requests yet."
+                            : "No conversations found."}
                         </p>
                       )}
                     </div>

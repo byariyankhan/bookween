@@ -11,7 +11,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { Navbar } from "@/components/navigation/navbar";
+import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
 import { Toast, useToast } from "@/components/ui/toast";
+import { ArrowLeftIcon } from "@/components/ui/icons";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { tiptapExtensions } from "@/lib/tiptap-content";
@@ -30,6 +32,7 @@ export type InitialArticleState = {
   keywords: string[];
   language: string | null;
   coverImageUrl: string | null;
+  coverImageCredit: string | null;
 };
 
 type SaveStatus = "saved" | "saving" | "unsaved";
@@ -48,7 +51,9 @@ export function ArticleEditor({
   const [keywords, setKeywords] = useState(initial.keywords);
   const [language, setLanguage] = useState(initial.language);
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
+  const [coverImageCredit, setCoverImageCredit] = useState(initial.coverImageCredit);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const [isBodyEmpty, setIsBodyEmpty] = useState(true);
   const [isPublishing, setIsPublishing] = useState(false);
   const { toast, showToast } = useToast();
 
@@ -58,10 +63,10 @@ export function ArticleEditor({
   // Fields the debounced/manual save reads at fire time, kept current after
   // every render so a save triggered from a stale closure (the timer, a
   // keyboard shortcut) still sends the latest values.
-  const latest = useRef({ title, subtitle, categoryTags, keywords, language, coverImageUrl });
+  const latest = useRef({ title, subtitle, categoryTags, keywords, language, coverImageUrl, coverImageCredit });
   useEffect(() => {
-    latest.current = { title, subtitle, categoryTags, keywords, language, coverImageUrl };
-  });
+    latest.current = { title, subtitle, categoryTags, keywords, language, coverImageUrl, coverImageCredit };
+  }, [title, subtitle, categoryTags, keywords, language, coverImageUrl, coverImageCredit]);
 
   // The title field auto-grows to fit wrapped text (see the textarea below)
   // instead of scrolling off-screen — recalculated on every value change,
@@ -78,7 +83,10 @@ export function ArticleEditor({
     extensions: tiptapExtensions,
     content: initial.content as object,
     immediatelyRender: false,
-    onUpdate: () => scheduleSave(),
+    onUpdate: ({ editor: nextEditor }) => {
+      setIsBodyEmpty(nextEditor.isEmpty);
+      scheduleSave();
+    },
     editorProps: {
       attributes: {
         class:
@@ -138,10 +146,15 @@ export function ArticleEditor({
         keywords: latest.current.keywords,
         language: latest.current.language,
         coverImageUrl: latest.current.coverImageUrl,
+        coverImageCredit: latest.current.coverImageCredit,
       }),
     }).catch(() => {});
     setSaveStatus("saved");
   }, [editor, postId]);
+
+  useEffect(() => {
+    setIsBodyEmpty(editor?.isEmpty ?? true);
+  }, [editor]);
 
   const scheduleSave = useCallback(() => {
     setSaveStatus("unsaved");
@@ -234,10 +247,19 @@ export function ArticleEditor({
   const isTitleLengthValid = titleLength >= MIN_TITLE_LENGTH && titleLength <= MAX_TITLE_LENGTH;
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <Navbar hideMobileBottomNav />
+    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
+      <div className="hidden md:block">
+        <Navbar hideMobileBottomNav />
+      </div>
 
-      <div className="flex h-14 items-center justify-between px-4 sm:px-6 md:px-10">
+      <header className="flex h-14 items-center border-b border-border px-4 md:hidden">
+        <div className="flex items-center gap-0 text-lg font-semibold text-text">
+          <AnimatedBookLogo className="!mr-1 !h-8 !w-10" />
+          <span className="lowercase">bookween</span>
+        </div>
+      </header>
+
+      <div className="hidden h-14 items-center justify-between px-4 sm:px-6 md:flex md:px-10">
         <div className="flex items-center gap-2 text-[13px] text-text-muted">
           <span>Draft</span>
           <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
@@ -253,9 +275,35 @@ export function ArticleEditor({
         </button>
       </div>
 
-      <div className="flex flex-col gap-6 pb-20 pt-4 md:flex-row md:justify-center md:gap-10 md:pb-0">
-        <div className="w-full max-w-[720px] px-4 sm:px-6 md:px-10">
-          <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
+      <div className="flex h-12 items-center justify-between border-b border-border px-5 md:hidden">
+        <div className="flex items-center gap-3 text-[13px] text-text-muted">
+          <button
+            type="button"
+            aria-label="Back to previous page"
+            onClick={() => router.back()}
+            className="flex size-7 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <ArrowLeftIcon className="size-5" aria-hidden="true" />
+          </button>
+          <span>Draft</span>
+          <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
+          <span>{statusLabel}</span>
+        </div>
+        <button
+          type="button"
+          onClick={handlePublish}
+          disabled={isPublishing}
+          className="btn-primary h-7 rounded-pill px-4 text-xs font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isPublishing ? "Publishing..." : "Publish"}
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-6 pb-20 pt-6 md:flex-row md:justify-center md:gap-10 md:pb-0 md:pt-4">
+        <div className="w-full max-w-[720px] px-5 sm:px-6 md:px-10">
+          <div className="hidden md:block">
+            <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
+          </div>
           <input
             ref={imageInputRef}
             type="file"
@@ -274,17 +322,17 @@ export function ArticleEditor({
             onKeyDown={handleTitleKeyDown}
             placeholder="Title"
             rows={1}
-            className="w-full resize-none overflow-hidden break-words bg-transparent text-[20px] font-bold leading-tight text-text outline-none placeholder:text-text/30 md:text-[26px]"
+            className="w-full resize-none overflow-hidden break-words bg-transparent text-[24px] font-bold leading-7 text-text outline-none placeholder:text-text/30 md:text-[26px] md:leading-tight"
           />
           <p
-            className={`mt-1 text-right text-[11px] ${
+            className={`mt-1 hidden text-right text-[11px] md:block ${
               titleLength > 0 && !isTitleLengthValid ? "text-error" : "text-text-muted"
             }`}
           >
             {titleLength}/{MAX_TITLE_LENGTH} characters (minimum {MIN_TITLE_LENGTH})
           </p>
 
-          <div className="mt-4 flex flex-wrap gap-6">
+          <div className="mt-3 flex flex-wrap gap-6 md:mt-4">
             <CategoryField
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
@@ -301,18 +349,7 @@ export function ArticleEditor({
             />
           </div>
 
-          <div className="mt-6 md:hidden">
-            <CoverImageField
-              coverImageUrl={coverImageUrl}
-              onCoverImageChange={(url) => {
-                setCoverImageUrl(url);
-                scheduleSave();
-              }}
-              size="inline"
-            />
-          </div>
-
-          <div className="mt-6 md:hidden">
+          <div className="mt-4 md:hidden">
             <KeywordsField
               keywords={keywords}
               onKeywordsChange={(next) => {
@@ -322,15 +359,46 @@ export function ArticleEditor({
             />
           </div>
 
-          <div className="mt-6">
+          <div className="mt-5 md:hidden">
+            <CoverImageField
+              coverImageUrl={coverImageUrl}
+              coverImageCredit={coverImageCredit}
+              onCoverImageChange={(url) => {
+                setCoverImageUrl(url);
+                if (!url) setCoverImageCredit(null);
+                scheduleSave();
+              }}
+              onCoverImageCreditChange={(credit) => {
+                setCoverImageCredit(credit);
+                scheduleSave();
+              }}
+              size="inline"
+            />
+          </div>
+
+          <div className="relative mt-6">
+            {isBodyEmpty && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-0 top-0 text-[16px] leading-[1.8] text-text-muted"
+              >
+                Write your article here...
+              </span>
+            )}
             <EditorContent editor={editor} />
           </div>
         </div>
 
         <ArticleSettingsSidebar
           coverImageUrl={coverImageUrl}
+          coverImageCredit={coverImageCredit}
           onCoverImageChange={(url) => {
             setCoverImageUrl(url);
+            if (!url) setCoverImageCredit(null);
+            scheduleSave();
+          }}
+          onCoverImageCreditChange={(credit) => {
+            setCoverImageCredit(credit);
             scheduleSave();
           }}
           keywords={keywords}
@@ -339,6 +407,9 @@ export function ArticleEditor({
             scheduleSave();
           }}
         />
+      </div>
+      <div className="md:hidden">
+        <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
       </div>
       <Toast message={toast} />
     </div>

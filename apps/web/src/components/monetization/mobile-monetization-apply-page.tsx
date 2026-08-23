@@ -1,0 +1,59 @@
+"use client";
+
+import Link from "next/link";
+import { CheckIcon, MonetizationIcon, ShieldCheckIcon } from "@/components/ui/icons";
+import { MobileMonetizationShell } from "./mobile-monetization-shell";
+
+const criteria = [
+  { title: "1,000+ Followers", description: "Grow your reader base to start monetizing" },
+  { title: "400,000+ Article Views", description: "Reach milestones through high-quality writing" },
+];
+
+export function MobileMonetizationApplyPage() {
+  return (
+    <MobileMonetizationShell backHref="/monetization" className="pb-24">
+      <div className="px-4 pt-10 text-center">
+        <div className="mx-auto flex size-[100px] items-center justify-center rounded-full border-2 border-accent bg-accent/[0.08] text-accent">
+          <MonetizationIcon className="size-11" strokeWidth={1.5} aria-hidden="true" />
+        </div>
+        <h2 className="mt-10 text-[23px] font-bold leading-7 text-text">Start Earning on Bookween</h2>
+        <p className="mx-auto mt-2 max-w-[330px] text-sm leading-5 text-text-muted">
+          Share your stories, grow your audience, and unlock direct revenue streams from your published articles.
+        </p>
+      </div>
+
+      <section className="mx-4 mt-6 border-t border-border pt-6">
+        <h3 className="text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">Eligibility criteria</h3>
+        <div className="mt-3 space-y-3">
+          {criteria.map((criterion) => (
+            <div key={criterion.title} className="flex min-h-[59px] items-center gap-3 rounded-card border border-border px-4 py-3 text-left">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-hover text-text-muted" aria-hidden="true">
+                <CheckIcon className="size-3.5" strokeWidth={2.25} />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold text-text">{criterion.title}</span>
+                <span className="mt-0.5 block text-xs leading-4 text-text-muted">{criterion.description}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-6 flex gap-3 rounded-card border border-border bg-surface px-3 py-3 text-left">
+          <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          <p className="text-xs leading-4 text-text-muted">
+            This preview shows the monetization application journey. Eligibility checks will be available when the programme launches.
+          </p>
+        </div>
+      </section>
+
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+        <Link
+          href="/monetization/progress"
+          className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover"
+        >
+          Apply for Monetization
+        </Link>
+      </div>
+    </MobileMonetizationShell>
+  );
+}

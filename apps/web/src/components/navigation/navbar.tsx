@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { BookmarkFilledIcon, PencilIcon } from "@/components/ui/icons";
-import { MobileWritersDrawer } from "@/components/layout/mobile-writers-drawer";
 import { MessagesSystem } from "@/components/messages/messages-system";
 import { NotificationsSystem } from "@/components/notifications/notifications-system";
 import { MobileBottomNav } from "./mobile-bottom-nav";
-import { useState } from "react";
 import { AnimatedBookLogo } from "./animated-book-logo";
 import { ProfileMenu } from "./profile-menu";
 import { SearchBox } from "./search-box";
@@ -31,10 +29,9 @@ export function Navbar({
   hideMobileBottomNav = false,
 }: NavbarProps = {}) {
   const isBookmarksActive = activeItem === "bookmarks";
-  const [isWritersOpen, setIsWritersOpen] = useState(false);
 
   return (
-    <header className="fixed inset-x-0 top-0 z-nav h-16 border-b border-border bg-chrome shadow-[0_1px_4px_rgb(0_0_0/0.3)] md:sticky md:h-nav md:shadow-none">
+    <header className="fixed inset-x-0 top-0 z-nav h-14 border-b border-border bg-chrome shadow-[0_1px_4px_rgb(0_0_0/0.3)] md:sticky md:h-nav md:shadow-none">
       <nav
         aria-label="Primary"
         className="flex h-full w-full items-center justify-between gap-3 px-4 sm:gap-6 sm:px-12"
@@ -46,10 +43,10 @@ export function Navbar({
           <AnimatedBookLogo />
           <span>BOOKWEEN</span>
         </Link>
-        <button type="button" aria-label="Toggle writers sidebar" aria-expanded={isWritersOpen} onClick={() => setIsWritersOpen((open) => !open)} className="-ml-2 flex min-w-0 shrink-0 items-center gap-0 text-[28px] font-bold tracking-[0.5px] text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden">
-          <AnimatedBookLogo />
-          <span>BOOKWEEN</span>
-        </button>
+        <Link href="/" aria-label="Bookween home" className="-ml-1 flex min-w-0 shrink-0 items-center gap-0 text-[21px] font-bold tracking-normal text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden">
+          <AnimatedBookLogo className="h-8 w-10" />
+          <span><span className="text-[23px]">B</span>ookween</span>
+        </Link>
 
         <div className="ml-auto hidden shrink-0 items-center gap-2.5 sm:gap-4 md:flex">
           {!hideSearch && (
@@ -84,9 +81,11 @@ export function Navbar({
 
           <ProfileMenu />
         </div>
-        <div className="md:hidden"><ProfileMenu mobile /></div>
+        <div className="ml-auto flex items-center gap-2 md:hidden">
+          <NotificationsSystem />
+          <ProfileMenu mobile />
+        </div>
       </nav>
-      <MobileWritersDrawer isOpen={isWritersOpen} onClose={() => setIsWritersOpen(false)} />
       {!hideMobileBottomNav && <MobileBottomNav />}
     </header>
   );

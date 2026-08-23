@@ -7,9 +7,13 @@ import { useMountedSession } from "@/lib/use-mounted-session";
 export function FollowButton({
   userId,
   initiallyFollowing,
+  variant = "default",
+  className = "",
 }: {
   userId: string;
   initiallyFollowing: boolean;
+  variant?: "default" | "compact";
+  className?: string;
 }) {
   const router = useRouter();
   const { data: session, isPending } = useMountedSession();
@@ -50,11 +54,15 @@ export function FollowButton({
       onClick={toggle}
       disabled={isSaving}
       aria-pressed={isFollowing}
-      className={`h-10 w-[110px] rounded-pill text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
+      className={`${
+        variant === "compact" ? "h-5 w-auto px-2 text-[11px]" : "h-10 w-[110px] text-sm"
+      } rounded-pill font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
         isFollowing
           ? "border border-text-muted/30 bg-surface text-text hover:bg-surface-hover"
-          : "btn-primary text-accent-contrast"
-      }`}
+          : variant === "compact"
+            ? "border border-accent bg-transparent text-accent hover:bg-accent/10"
+            : "btn-primary text-accent-contrast"
+      } ${className}`}
     >
       {isFollowing ? "Following" : "Follow"}
     </button>

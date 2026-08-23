@@ -35,7 +35,7 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { title, subtitle, content, categoryTags, keywords, coverImageUrl, language } =
+  const { title, subtitle, content, categoryTags, keywords, coverImageUrl, coverImageCredit, language } =
     body as Record<string, unknown>;
 
   const values = {
@@ -45,6 +45,10 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
     categoryTags: asStringArray(categoryTags, MAX_TAGS),
     keywords: asStringArray(keywords, MAX_TAGS),
     coverImageUrl: typeof coverImageUrl === "string" ? coverImageUrl : null,
+    coverImageCredit:
+      typeof coverImageCredit === "string" && coverImageCredit.trim() !== ""
+        ? coverImageCredit.trim().slice(0, 240)
+        : null,
     language: typeof language === "string" && language.trim() !== "" ? language.trim() : null,
   };
 

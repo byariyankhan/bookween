@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
 import { EmailOtpForm } from "@/components/auth/email-otp-form";
+import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
 import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 import { authClient } from "@/lib/auth-client";
 
@@ -36,17 +37,18 @@ const genderOptions: Array<{ value: Exclude<GenderValue, "">; label: string }> =
 
 const copy = {
   signup: {
-    title: "Create your account",
-    subtitle: "Join bookween and start writing",
+    title: "Get started on Bookween",
+    subtitle:
+      "Create an account to connect with readers, writers and communities who share your literary interests.",
     submit: "Create Account",
     bottomLead: "Already have an account?",
-    bottomLink: "Sign in",
+    bottomLink: "Login",
     bottomHref: "/login",
   },
   login: {
     title: "Welcome back",
-    subtitle: "Sign in to continue reading and writing",
-    submit: "Sign In",
+    subtitle: "Login to continue reading and writing",
+    submit: "Login",
     bottomLead: "Don't have an account?",
     bottomLink: "Sign up",
     bottomHref: "/signup",
@@ -103,14 +105,6 @@ function parseDateOfBirth(value: string) {
   }
 
   return date;
-}
-
-function formatDateOfBirthInput(raw: string) {
-  const digits = raw.replace(/\D/g, "").slice(0, 8);
-  const day = digits.slice(0, 2);
-  const month = digits.slice(2, 4);
-  const year = digits.slice(4, 8);
-  return [day, month, year].filter(Boolean).join(" / ");
 }
 
 function isAtLeastAge(date: Date, age: number) {
@@ -172,26 +166,6 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-function CalendarGlyph({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={className}
-      viewBox="0 0 16 16"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M 2 0 L 2 2 M 14 0 L 14 2 M 0 6 L 16 6 M 1 2 L 15 2 C 15.5 2 16 2.5 16 3 L 16 15 C 16 15.5 15.5 16 15 16 L 1 16 C 0.5 16 0 15.5 0 15 L 0 3 C 0 2.5 0.5 2 1 2 Z"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={1.4}
-      />
-    </svg>
-  );
-}
-
 function ChevronDownGlyph({ className }: { className?: string }) {
   return (
     <svg
@@ -234,13 +208,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   });
   const [errors, setErrors] = useState<FormErrors>({});
   const [showPassword, setShowPassword] = useState(false);
-  const [isResetOpen, setIsResetOpen] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stage, setStage] = useState<"form" | "verify">("form");
 
   const formCopy = copy[mode];
   const isSignup = mode === "signup";
+  const [birthDay = "", birthMonth = "", birthYear = ""] = values.dateOfBirth
+    .split("/")
+    .map((part) => part.trim());
   const isSignupComplete =
     !isSignup ||
     (values.firstName.trim().length > 0 &&
@@ -252,15 +228,15 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
   const inputClassName = `h-12 w-full border px-4 text-sm text-text transition-colors focus:border-accent focus:outline-none ${
     isSignup
-      ? "rounded-[8px] border-text-muted/15 bg-message-input placeholder:text-text-muted/40"
+      ? "rounded-control border-text/15 bg-[#0e1424] placeholder:text-text-muted/40 lg:rounded-pill"
       : "rounded-control border-text-muted/20 bg-input placeholder:text-text-muted/50"
   }`;
   const labelClassName = `block text-[13px] font-medium leading-4 ${
-    isSignup ? "mb-1.5 text-text-muted" : "mb-3 text-body"
+    isSignup ? "mb-2 text-text-muted" : "mb-3 text-body"
   }`;
-  const fieldSpacingClassName = isSignup ? "space-y-4" : "space-y-6";
-  const formSpacingClassName = isSignup ? "mt-7" : "mt-10";
-  const buttonRadiusClassName = isSignup ? "rounded-[8px]" : "rounded-control";
+  const fieldSpacingClassName = isSignup ? "space-y-6 lg:space-y-7" : "space-y-6";
+  const formSpacingClassName = isSignup ? "mt-5 lg:mt-11" : "mt-3 lg:mt-10";
+  const buttonRadiusClassName = isSignup ? "rounded-control lg:rounded-pill" : "rounded-control";
 
   function updateField<K extends FieldName>(field: K, value: FormValues[K]) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -274,6 +250,17 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       delete next[field];
       return next;
     });
+  }
+
+  function updateDatePart(part: "day" | "month" | "year", value: string) {
+    const digits = value.replace(/\D/g, "").slice(0, part === "year" ? 4 : 2);
+    const next = {
+      day: birthDay,
+      month: birthMonth,
+      year: birthYear,
+      [part]: digits,
+    };
+    updateField("dateOfBirth", `${next.day} / ${next.month} / ${next.year}`);
   }
 
   function setServerFormError(message: string) {
@@ -334,22 +321,51 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   return (
-    <section className="auth-form w-full max-w-[420px]" aria-labelledby={`${mode}-title`}>
+    <section
+      className={`auth-form w-full ${isSignup ? "max-w-[460px]" : "max-w-[420px]"}`}
+      aria-labelledby={`${mode}-title`}
+    >
       <h1
         id={`${mode}-title`}
-        className="text-[28px] font-bold leading-tight text-text"
+        className={`${isSignup ? "text-2xl lg:text-[36px]" : "text-[28px]"} font-bold leading-tight text-text`}
       >
-        {formCopy.title}
+        {isSignup ? (
+          <>
+            Get started on <AnimatedBookLogo className="-ml-3 mr-0 inline-block h-6 w-8 -translate-y-px align-middle lg:hidden" />
+            <span className="-ml-2 inline-block translate-y-1 text-[30px] text-accent lg:ml-0 lg:translate-y-0 lg:text-[36px] lg:text-text">Bookween</span>
+          </>
+        ) : (
+          <>
+            <span className="text-xl lg:hidden">
+              Log in to <AnimatedBookLogo className="-ml-3 mr-0 inline-block h-5 w-7 -translate-y-px align-middle" />
+              <span className="-ml-2 inline-block translate-y-1 text-[28px] text-accent">Bookween</span>
+            </span>
+            <span className="hidden lg:inline">{formCopy.title}</span>
+          </>
+        )}
       </h1>
-      <p className="mt-3 text-sm leading-5 text-text-muted">{formCopy.subtitle}</p>
+      <p className="mt-2 max-w-[460px] text-sm leading-5 text-text-muted lg:leading-4">
+        {isSignup ? (
+          formCopy.subtitle
+        ) : (
+          <>
+            <span className="lg:hidden">Log in to continue reading and writing.</span>
+            <span className="hidden lg:inline">{formCopy.subtitle}</span>
+          </>
+        )}
+      </p>
 
       <form className={formSpacingClassName} noValidate onSubmit={handleSubmit}>
         <div className={fieldSpacingClassName}>
           {isSignup && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <span className="mb-2 block text-[13px] font-medium leading-4 text-text-muted lg:hidden">
+                Name
+              </span>
+              <div className="grid grid-cols-2 gap-3 lg:gap-4">
               <div>
-                <label className={labelClassName} htmlFor="firstName">
-                  First Name
+                <label className={`hidden lg:block ${labelClassName}`} htmlFor="firstName">
+                  First name
                 </label>
                 <input
                   id="firstName"
@@ -372,8 +388,8 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               </div>
 
               <div>
-                <label className={labelClassName} htmlFor="lastName">
-                  Last Name
+                <label className={`hidden lg:block ${labelClassName}`} htmlFor="lastName">
+                  Surname
                 </label>
                 <input
                   id="lastName"
@@ -390,6 +406,84 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 />
                 <FieldError id="lastName-error" message={errors.lastName} />
               </div>
+              </div>
+            </div>
+          )}
+
+          {isSignup && (
+            <div>
+              <span className={labelClassName}>Date of birth</span>
+              <div className="mb-1.5 hidden grid-cols-3 gap-3 text-xs font-medium text-text-muted lg:grid">
+                <span>Day</span>
+                <span>Month</span>
+                <span>Year</span>
+              </div>
+              <div className="grid grid-cols-[1fr_1fr_1fr] gap-3">
+                {[
+                  { id: "day", label: "Day", value: birthDay },
+                  { id: "month", label: "Month", value: birthMonth },
+                  { id: "year", label: "Year", value: birthYear },
+                ].map((field) => (
+                  <div key={field.id} className="relative">
+                    <input
+                      id={`dateOfBirth-${field.id}`}
+                      name={`dateOfBirth-${field.id}`}
+                      inputMode="numeric"
+                      autoComplete={`bday-${field.id}`}
+                      aria-label={`Birth ${field.id}`}
+                      aria-invalid={Boolean(errors.dateOfBirth)}
+                      aria-describedby={
+                        field.id === "year" && errors.dateOfBirth
+                          ? "dateOfBirth-error"
+                          : undefined
+                      }
+                      className={`${inputClassName} pr-8 lg:text-center ${errors.dateOfBirth ? "border-error" : ""}`}
+                      placeholder={field.label}
+                      value={field.value}
+                      onChange={(event) =>
+                        updateDatePart(field.id as "day" | "month" | "year", event.target.value)
+                      }
+                    />
+                    <ChevronDownGlyph className="pointer-events-none absolute right-4 top-1/2 h-[5px] w-2.5 -translate-y-1/2 text-text-muted/50 lg:hidden" />
+                  </div>
+                ))}
+              </div>
+              <FieldError id="dateOfBirth-error" message={errors.dateOfBirth} />
+            </div>
+          )}
+
+          {isSignup && (
+            <div>
+              <label className={labelClassName} htmlFor="gender">
+                Gender
+              </label>
+              <div className="relative">
+                <select
+                  id="gender"
+                  name="gender"
+                  autoComplete="sex"
+                  aria-invalid={Boolean(errors.gender)}
+                  aria-describedby={errors.gender ? "gender-error" : undefined}
+                  className={`${inputClassName} appearance-none pr-12 ${
+                    values.gender ? "text-text" : "text-text-muted/40"
+                  } ${errors.gender ? "border-error" : ""}`}
+                  value={values.gender}
+                  onChange={(event) =>
+                    updateField("gender", event.target.value as GenderValue)
+                  }
+                >
+                  <option value="" disabled>
+                    Select your gender
+                  </option>
+                  {genderOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDownGlyph className="pointer-events-none absolute right-4 top-1/2 h-[5px] w-2.5 -translate-y-1/2 text-text-muted/50" />
+              </div>
+              <FieldError id="gender-error" message={errors.gender} />
             </div>
           )}
 
@@ -429,13 +523,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 Password
               </label>
               {!isSignup && (
-                <button
-                  type="button"
+                <Link
+                  href="/forgot-password"
                   className="text-[13px] font-medium leading-4 text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
-                  onClick={() => setIsResetOpen(true)}
                 >
                   Forgot password?
-                </button>
+                </Link>
               )}
             </div>
             <div className="relative">
@@ -470,78 +563,6 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             <FieldError id="password-error" message={errors.password} />
           </div>
 
-          {isSignup && (
-            <>
-              <div>
-                <label className={labelClassName} htmlFor="dateOfBirth">
-                  Date of Birth
-                </label>
-                <div className="relative">
-                  <input
-                    id="dateOfBirth"
-                    name="dateOfBirth"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="bday"
-                    aria-invalid={Boolean(errors.dateOfBirth)}
-                    aria-describedby={
-                      errors.dateOfBirth ? "dateOfBirth-error" : undefined
-                    }
-                    className={`${inputClassName} pr-12 ${
-                      errors.dateOfBirth ? "border-error" : ""
-                    }`}
-                    placeholder="DD / MM / YYYY"
-                    maxLength={14}
-                    value={values.dateOfBirth}
-                    onChange={(event) =>
-                      updateField(
-                        "dateOfBirth",
-                        formatDateOfBirthInput(event.target.value),
-                      )
-                    }
-                  />
-                  <CalendarGlyph className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-text-muted/50" />
-                </div>
-                <FieldError
-                  id="dateOfBirth-error"
-                  message={errors.dateOfBirth}
-                />
-              </div>
-
-              <div>
-                <label className={labelClassName} htmlFor="gender">
-                  Gender
-                </label>
-                <div className="relative">
-                  <select
-                    id="gender"
-                    name="gender"
-                    autoComplete="sex"
-                    aria-invalid={Boolean(errors.gender)}
-                    aria-describedby={errors.gender ? "gender-error" : undefined}
-                    className={`${inputClassName} appearance-none pr-12 ${
-                      values.gender ? "text-text" : "text-text-muted/40"
-                    } ${errors.gender ? "border-error" : ""}`}
-                    value={values.gender}
-                    onChange={(event) =>
-                      updateField("gender", event.target.value as GenderValue)
-                    }
-                  >
-                    <option value="" disabled>
-                      Select gender
-                    </option>
-                    {genderOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDownGlyph className="pointer-events-none absolute right-4 top-1/2 h-[5px] w-2.5 -translate-y-1/2 text-text-muted/50" />
-                </div>
-                <FieldError id="gender-error" message={errors.gender} />
-              </div>
-            </>
-          )}
         </div>
 
         {serverError && (
@@ -550,8 +571,19 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           </p>
         )}
 
+        <button
+          type="submit"
+          disabled={isSubmitting || (isSignup && !isSignupComplete)}
+          className={`btn-primary flex h-[50px] w-full items-center justify-center gap-2 ${buttonRadiusClassName} text-base font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
+            isSignup ? "mt-4" : "mt-3 lg:mt-[18px]"
+          }`}
+        >
+          {isSubmitting && <LoadingSpinner />}
+          {isSubmitting ? "Please wait..." : formCopy.submit}
+        </button>
+
         {isSignup && (
-          <p className="mt-[18px] text-xs leading-5 text-text-muted/60">
+          <p className="mt-6 text-center text-xs leading-5 text-text-muted/60">
             By creating an account, you agree to our{" "}
             <Link
               href="/terms"
@@ -572,22 +604,11 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             </Link>
           </p>
         )}
-
-        <button
-          type="submit"
-          disabled={isSubmitting || (isSignup && !isSignupComplete)}
-          className={`btn-primary flex h-[50px] w-full items-center justify-center gap-2 ${buttonRadiusClassName} text-base font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
-            isSignup ? "mt-3" : "mt-[18px]"
-          }`}
-        >
-          {isSubmitting && <LoadingSpinner />}
-          {isSubmitting ? "Please wait..." : formCopy.submit}
-        </button>
       </form>
 
       <p
         className={`text-center text-sm leading-5 text-text-muted ${
-          isSignup ? "mt-10" : "mt-[22px]"
+          isSignup ? "mt-6" : "mt-3 lg:mt-[22px]"
         }`}
       >
         {formCopy.bottomLead}{" "}
@@ -599,57 +620,6 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         </Link>
       </p>
 
-      {isResetOpen && (
-        <div
-          className="fixed inset-0 z-overlay flex items-center justify-center bg-canvas/80 px-6"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="password-reset-title"
-        >
-          <div className="w-full max-w-[420px] rounded-card border border-text-muted/20 bg-surface p-6 shadow-card">
-            <h2
-              id="password-reset-title"
-              className="text-xl font-bold leading-7 text-text"
-            >
-              Reset password
-            </h2>
-            <p className="mt-2 text-sm leading-5 text-text-muted">
-              Enter your email to start password reset.
-            </p>
-            <label
-              className="mt-6 block text-[13px] font-medium leading-4 text-body"
-              htmlFor="resetEmail"
-            >
-              Email
-            </label>
-            <input
-              id="resetEmail"
-              name="resetEmail"
-              type="email"
-              autoComplete="email"
-              className={`${inputClassName} mt-3`}
-              placeholder="you@example.com"
-              defaultValue={values.email}
-            />
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                className="h-10 rounded-control border border-text-muted/30 px-5 text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
-                onClick={() => setIsResetOpen(false)}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="h-10 rounded-control bg-accent px-5 text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
-                onClick={() => setIsResetOpen(false)}
-              >
-                Continue
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

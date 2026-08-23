@@ -1,3 +1,5 @@
+import { BookIcon, PencilIcon } from "@/components/ui/icons";
+
 const decorativeBookPathLeft =
   "M 70 4 C 70 4 50 0 10 0 C 5 0 2 1 0 3 L 0 87 C 2 86 5 85 10 85 C 50 85 70 90 70 90 L 70 4 Z";
 const decorativeBookPathRight =
@@ -20,6 +22,12 @@ const features = [
   "Write and publish articles freely",
   "Connect with your favorite writers",
   "Build your reading community",
+] as const;
+
+const editorialFeatures = [
+  "Read beyond the scroll",
+  "Follow verified minds",
+  "Publish with credibility",
 ] as const;
 
 function DecorativeBook({
@@ -95,39 +103,103 @@ function BrandLogo() {
   );
 }
 
-export function AuthBrandPanel({ className = "" }: { className?: string }) {
+function EditorialBrandPanel() {
+  return (
+    <>
+      <div className="absolute left-12 top-12 flex items-center gap-2.5">
+        <span className="flex size-8 items-center justify-center rounded-full bg-accent text-sm font-bold text-text">
+          B
+        </span>
+        <span className="text-[22px] font-bold tracking-normal text-text">Bookween</span>
+      </div>
+
+      <div className="absolute inset-x-12 top-[106px]">
+        <p className="text-xs font-semibold tracking-[0.1em] text-accent">A CALMER PLACE TO THINK</p>
+        <h2 className="mt-5 max-w-[400px] text-[30px] font-bold leading-[1.22] text-text">
+          Write for people who still value reading.
+        </h2>
+        <p className="mt-5 max-w-[410px] text-[15px] leading-[1.5] text-text-muted">
+          Bookween is a text-first social publishing network built for depth,
+          clarity, and trust. Follow verified voices, discover thoughtful
+          writing, and be part of a space where words still carry weight.
+        </p>
+        <ul className="mt-5 space-y-2.5">
+          {editorialFeatures.map((feature) => (
+            <li key={feature} className="flex items-center gap-3 text-sm text-body">
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+              {feature}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="absolute left-1/2 top-[568px] flex -translate-x-1/2 items-center gap-6 text-accent">
+        <PencilIcon className="size-8 -rotate-45 opacity-80" aria-hidden="true" />
+        <BookIcon className="size-[78px] stroke-[1.25] opacity-90" aria-hidden="true" />
+      </div>
+
+      <span className="absolute right-[72px] top-[426px] size-1 rounded-full bg-accent/30" aria-hidden="true" />
+      <span className="absolute right-[104px] top-[755px] size-1 rounded-full bg-accent/30" aria-hidden="true" />
+      <span className="absolute left-[72px] top-[789px] size-1 rounded-full bg-accent/20" aria-hidden="true" />
+
+      <div className="absolute inset-x-12 bottom-12">
+        <p className="max-w-[420px] text-xs leading-5 text-text-muted/70">
+          Every published voice on Bookween is reviewed through our verification
+          system.
+        </p>
+      </div>
+    </>
+  );
+}
+
+export function AuthBrandPanel({
+  className = "",
+  variant = "standard",
+}: {
+  className?: string;
+  variant?: "standard" | "editorial";
+}) {
+  const isEditorial = variant === "editorial";
+
   return (
     <aside
-      className={`relative min-h-[430px] overflow-hidden bg-brand-panel lg:min-h-screen ${className}`}
+      className={`relative min-h-[430px] overflow-hidden ${
+        isEditorial ? "bg-canvas" : "bg-brand-panel"
+      } lg:min-h-screen ${className}`}
     >
-      {decorativeBooks.map((book, index) => (
-        <DecorativeBook key={index} {...book} />
-      ))}
+      {!isEditorial &&
+        decorativeBooks.map((book, index) => (
+          <DecorativeBook key={index} {...book} />
+        ))}
 
-      <div className="relative z-10 flex min-h-[430px] flex-col justify-center px-8 py-12 sm:px-20 lg:min-h-screen">
-        <div>
-          <div className="flex items-center gap-3">
-            <BrandLogo />
-            <p className="text-[40px] font-bold leading-none text-text">
-              BOOKWEEN
+      {isEditorial ? (
+        <EditorialBrandPanel />
+      ) : (
+        <div className="relative z-10 flex min-h-[430px] flex-col justify-center px-8 py-12 sm:px-20 lg:min-h-screen">
+          <div>
+            <div className="flex items-center gap-3">
+              <BrandLogo />
+              <p className="text-[40px] font-bold leading-none text-text">
+                BOOKWEEN
+              </p>
+            </div>
+            <p className="mt-3.5 text-base leading-6 text-text-muted">
+              Where readers meet writers.
             </p>
-          </div>
-          <p className="mt-3.5 text-base leading-6 text-text-muted">
-            Where readers meet writers.
-          </p>
 
-          <ul className="mt-[60px] space-y-8 pl-1">
-            {features.map((feature) => (
-              <li key={feature} className="flex items-center gap-3">
-                <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
-                <span className="text-sm font-medium leading-5 text-body">
-                  {feature}
-                </span>
-              </li>
-            ))}
-          </ul>
+            <ul className="mt-[60px] space-y-8 pl-1">
+              {features.map((feature) => (
+                <li key={feature} className="flex items-center gap-3">
+                  <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+                  <span className="text-sm font-medium leading-5 text-body">
+                    {feature}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-      </div>
+      )}
     </aside>
   );
 }

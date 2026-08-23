@@ -26,7 +26,7 @@ function withWarmWhiteStrokes(value: unknown): unknown {
   return copy;
 }
 
-export function AnimatedBookLogo() {
+export function AnimatedBookLogo({ className = "" }: { className?: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export function AnimatedBookLogo() {
     <span
       ref={containerRef}
       aria-hidden="true"
-      className="-mr-2 inline-block h-11 w-14 shrink-0 overflow-hidden"
+      className={`-mr-2 inline-block h-11 w-14 shrink-0 overflow-hidden ${className}`}
     />
   );
 }

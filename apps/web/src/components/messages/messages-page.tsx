@@ -20,7 +20,7 @@ type Conversation = {
 
 type Message = { id: string; from: "me" | "them"; text: string };
 
-const tabs = ["all", "unread", "groups"] as const;
+const tabs = ["all", "unread", "requests"] as const;
 type Tab = (typeof tabs)[number];
 
 function BackIcon() {
@@ -50,7 +50,7 @@ function Avatar({ conversation, size = "md" }: { conversation: Pick<Conversation
 }
 
 function MessageTopBar({ title, onBack, onNew }: { title: string; onBack: () => void; onNew?: () => void }) {
-  return <header className="fixed inset-x-0 top-0 z-[100] flex h-14 items-center justify-between bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)]"><button type="button" aria-label="Back" onClick={onBack} className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"><BackIcon /></button><h1 className="text-xl font-bold text-text">{title}</h1>{onNew ? <button type="button" aria-label="New chat" onClick={onNew} className="flex size-8 items-center justify-center text-accent focus-visible:ring-2 focus-visible:ring-accent"><PencilIcon className="size-[22px]" /></button> : <span className="size-8" />}</header>;
+  return <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)]"><button type="button" aria-label="Back" onClick={onBack} className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"><BackIcon /></button><h1 className="text-xl font-bold text-text">{title}</h1>{onNew ? <button type="button" aria-label="New chat" onClick={onNew} className="flex size-8 items-center justify-center text-accent focus-visible:ring-2 focus-visible:ring-accent"><PencilIcon className="size-[22px]" /></button> : <span className="size-8" />}</header>;
 }
 
 function BottomSafeArea() {
@@ -74,13 +74,14 @@ export function MessagesListPage() {
 
   const filtered = useMemo(() => conversations.filter((conversation) => {
     const matchesSearch = `${conversation.name} ${conversation.preview}`.toLowerCase().includes(search.toLowerCase());
-    const matchesTab = tab === "all" || (tab === "unread" && conversation.unread) || (tab === "groups" && conversation.kind === "person" && conversation.name.toLowerCase().includes("weekly"));
+    const matchesTab = tab === "all" || (tab === "unread" && conversation.unread);
+    if (tab === "requests") return false;
     return matchesSearch && matchesTab;
   }), [conversations, search, tab]);
 
   if (isPending || !session) return <main className="min-h-screen bg-canvas" />;
 
-  return <main className="min-h-screen bg-canvas pb-0 md:hidden"><MessageTopBar title="Chats" onBack={() => router.back()} onNew={() => setNewChatOpen(true)} /><div className="pt-14"><label className="mx-4 mt-3 flex h-10 items-center gap-2 rounded-control bg-message-input px-3 text-text-muted"><SearchIcon className="size-4" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted" /></label><div className="flex gap-2 px-4 pb-2 pt-3">{tabs.map((item) => <button type="button" key={item} onClick={() => setTab(item)} className={`rounded-[14px] px-3.5 py-1.5 text-[13px] capitalize ${tab === item ? "border border-accent/30 bg-accent/15 font-semibold text-accent" : "text-text-muted"}`}>{item}</button>)}</div><div>{filtered.map((conversation) => <button type="button" key={conversation.id} onClick={() => router.push(`/messages/${conversation.id}`)} className="flex h-[72px] w-full items-center gap-3 border-b border-border px-4 text-left transition-colors active:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-accent"><Avatar conversation={conversation} /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-1"><span className={`truncate text-[15px] text-text ${conversation.unread ? "font-bold" : "font-medium"}`}>{conversation.name}</span><span className={`shrink-0 text-xs ${conversation.unread ? "text-accent" : "text-text-muted"}`}>&middot; {conversation.time}</span></span><span className={`mt-1 block truncate text-[13px] ${conversation.unread ? "text-body" : "text-text-muted"}`}>{conversation.unread ? conversation.preview : `You: ${conversation.preview}`}</span></span>{conversation.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}</button>)}</div><BottomSafeArea /></div>{newChatOpen && <NewChatModal onClose={() => setNewChatOpen(false)} />}</main>;
+  return <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:hidden"><MessageTopBar title="Chats" onBack={() => router.back()} onNew={() => setNewChatOpen(true)} /><div><label className="mx-4 mt-3 flex h-10 items-center gap-2 rounded-control bg-message-input px-3 text-text-muted"><SearchIcon className="size-4" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted" /></label><div className="flex gap-2 px-4 pb-2 pt-3">{tabs.map((item) => <button type="button" key={item} onClick={() => setTab(item)} className={`rounded-[14px] px-3.5 py-1.5 text-[13px] capitalize ${tab === item ? "border border-accent/30 bg-accent/15 font-semibold text-accent" : "text-text-muted"}`}>{item}</button>)}</div><div>{filtered.map((conversation) => <button type="button" key={conversation.id} onClick={() => router.push(`/messages/${conversation.id}`)} className="flex h-[72px] w-full items-center gap-3 border-b border-border px-4 text-left transition-colors active:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-accent"><Avatar conversation={conversation} /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-1"><span className={`truncate text-[15px] text-text ${conversation.unread ? "font-bold" : "font-medium"}`}>{conversation.name}</span><span className={`shrink-0 text-xs ${conversation.unread ? "text-accent" : "text-text-muted"}`}>&middot; {conversation.time}</span></span><span className={`mt-1 block truncate text-[13px] ${conversation.unread ? "text-body" : "text-text-muted"}`}>{conversation.unread ? conversation.preview : `You: ${conversation.preview}`}</span></span>{conversation.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}</button>)}</div><BottomSafeArea /></div>{newChatOpen && <NewChatModal onClose={() => setNewChatOpen(false)} />}</main>;
 }
 
 function NewChatModal({ onClose }: { onClose: () => void }) {

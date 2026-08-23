@@ -45,8 +45,8 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/art
 }
 
 // No FK/cascade exists on any `postId` column (comment, commentLike via
-// comment.id, bookmark, postView, postRead, postReaction, notification) —
-// deleting a post without also clearing these leaves orphaned rows other
+// comment.id, bookmark, postRead, postReaction, notification) — deleting a
+// post without also clearing these leaves orphaned rows other
 // pages would otherwise have to defend against (e.g. a bookmark pointing at
 // a post that no longer exists). Done inside a transaction so a failure
 // partway through can't leave the post gone but its comments still around,
@@ -89,7 +89,6 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/ar
 
     await trx.deleteFrom("comment").where("postId", "=", id).execute();
     await trx.deleteFrom("bookmark").where("postId", "=", id).execute();
-    await trx.deleteFrom("postView").where("postId", "=", id).execute();
     await trx.deleteFrom("postRead").where("postId", "=", id).execute();
     await trx.deleteFrom("postReaction").where("postId", "=", id).execute();
     await trx.deleteFrom("notification").where("postId", "=", id).execute();

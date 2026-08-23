@@ -1,8 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import {
+  type ClipboardEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
+import { MobileAuthArtwork } from "@/components/auth/mobile-auth-artwork";
 import { authClient } from "@/lib/auth-client";
+
+const RESEND_DELAY_SECONDS = 59;
 
 function LoadingSpinner() {
   return (
@@ -43,6 +54,51 @@ export function EmailOtpForm({
   const [otpError, setOtpError] = useState<string | null>(null);
   const [isVerifying, setIsVerifying] = useState(false);
   const [resendState, setResendState] = useState<"idle" | "sending" | "sent">("idle");
+  const [resendSeconds, setResendSeconds] = useState(RESEND_DELAY_SECONDS);
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const otpDigits = Array.from({ length: 6 }, (_, index) => otp[index] ?? "");
+  const resendAvailable = resendSeconds === 0;
+  const resendCountdown = `00:${resendSeconds.toString().padStart(2, "0")}`;
+
+  useEffect(() => {
+    if (resendAvailable) return;
+
+    const timer = window.setInterval(() => {
+      setResendSeconds((current) => Math.max(current - 1, 0));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [resendAvailable]);
+
+  function updateOtpDigit(index: number, value: string) {
+    const digits = value.replace(/\D/g, "");
+    const nextOtp = `${otp.slice(0, index)}${digits}${otp.slice(index + 1)}`.slice(0, 6);
+
+    setOtp(nextOtp);
+    setOtpError(null);
+
+    const nextIndex = Math.min(index + Math.max(digits.length, 1), 5);
+    if (digits) {
+      otpInputRefs.current[nextIndex]?.focus();
+    }
+  }
+
+  function handleOtpPaste(index: number, event: ClipboardEvent<HTMLInputElement>) {
+    const digits = event.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6 - index);
+    if (!digits) return;
+
+    event.preventDefault();
+    const nextOtp = `${otp.slice(0, index)}${digits}${otp.slice(index + digits.length)}`.slice(0, 6);
+    setOtp(nextOtp);
+    setOtpError(null);
+    otpInputRefs.current[Math.min(index + digits.length, 5)]?.focus();
+  }
+
+  function handleOtpKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Backspace" && !otpDigits[index] && index > 0) {
+      otpInputRefs.current[index - 1]?.focus();
+    }
+  }
 
   async function handleVerify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,12 +126,22 @@ export function EmailOtpForm({
   }
 
   async function handleResendCode() {
+    if (!resendAvailable || resendState === "sending") return;
+
     setResendState("sending");
-    await authClient.emailOtp.sendVerificationOtp({
+    const { error } = await authClient.emailOtp.sendVerificationOtp({
       email,
       type: "email-verification",
     });
+
+    if (error) {
+      setOtpError(error.message ?? "We couldn't resend the code. Please try again.");
+      setResendState("idle");
+      return;
+    }
+
     setResendState("sent");
+    setResendSeconds(RESEND_DELAY_SECONDS);
   }
 
   async function handleLogOut() {
@@ -85,12 +151,22 @@ export function EmailOtpForm({
   }
 
   return (
-    <section className="w-full max-w-[420px]" aria-labelledby="verify-title">
-      <h1 id="verify-title" className="text-[28px] font-bold leading-tight text-text">
+    <>
+      <MobileAuthArtwork />
+      <section className="w-full max-w-[420px]" aria-labelledby="verify-title">
+      <div className="mb-3 flex items-center gap-2 lg:hidden">
+        <AnimatedBookLogo className="h-6 w-8" />
+        <span className="-ml-2 inline-block translate-y-px text-[28px] font-bold leading-none text-text">Bookween</span>
+      </div>
+      <h1 id="verify-title" className="text-xl font-bold leading-tight text-text lg:text-[28px]">
         Check your email
       </h1>
       <p className="mt-3 text-sm leading-5 text-text-muted">
-        {isSignup ? (
+        <span className="lg:hidden">
+          We sent a 6-digit verification code to your email address. Enter it below to verify your account.
+        </span>
+        <span className="hidden lg:inline">
+          {isSignup ? (
           <>
             We sent a 6-digit code to <span className="text-text">{email}</span>. Enter it
             below to verify your account.
@@ -100,11 +176,12 @@ export function EmailOtpForm({
             <span className="text-text">{email}</span> still needs to be verified before you
             can use bookween. Enter the code we sent, or request a new one below.
           </>
-        )}
+          )}
+        </span>
       </p>
 
-      <form className="mt-10" noValidate onSubmit={handleVerify}>
-        <label className="mb-1.5 block text-[13px] font-medium leading-4 text-text-muted" htmlFor="otp">
+      <form id="verify-email-form" className="mt-3 lg:mt-10" noValidate onSubmit={handleVerify}>
+        <label className="mb-1.5 hidden text-[13px] font-medium leading-4 text-text-muted lg:block" htmlFor="otp">
           Verification code
         </label>
         <input
@@ -114,7 +191,7 @@ export function EmailOtpForm({
           autoComplete="one-time-code"
           aria-invalid={Boolean(otpError)}
           aria-describedby={otpError ? "otp-error" : undefined}
-          className={`h-12 w-full rounded-[8px] border border-text-muted/15 bg-message-input px-4 text-center text-lg tracking-[0.5em] text-text placeholder:text-text-muted/40 focus:border-accent focus:outline-none ${
+          className={`hidden h-12 w-full rounded-[8px] border border-text-muted/15 bg-message-input px-4 text-center text-lg tracking-[0.5em] text-text placeholder:text-text-muted/40 focus:border-accent focus:outline-none lg:block ${
             otpError ? "border-error" : ""
           }`}
           placeholder="------"
@@ -125,39 +202,76 @@ export function EmailOtpForm({
             setOtpError(null);
           }}
         />
+        <div className="grid grid-cols-6 gap-2 lg:hidden">
+          {otpDigits.map((digit, index) => (
+            <input
+              key={index}
+              ref={(element) => {
+                otpInputRefs.current[index] = element;
+              }}
+              aria-label={`Verification digit ${index + 1}`}
+              inputMode="numeric"
+              autoComplete={index === 0 ? "one-time-code" : "off"}
+              className={`h-12 min-w-0 rounded-control border bg-message-input text-center text-lg font-semibold text-text placeholder:text-text-muted/50 focus:border-accent focus:outline-none ${
+                otpError ? "border-error" : "border-text-muted/20"
+              }`}
+              maxLength={6}
+              placeholder="-"
+              value={digit}
+              onChange={(event) => updateOtpDigit(index, event.target.value)}
+              onKeyDown={(event) => handleOtpKeyDown(index, event)}
+              onPaste={(event) => handleOtpPaste(index, event)}
+            />
+          ))}
+        </div>
         <FieldError id="otp-error" message={otpError ?? undefined} />
 
         <button
           type="submit"
           disabled={isVerifying}
-          className="mt-6 flex h-[50px] w-full items-center justify-center gap-2 rounded-[8px] bg-accent text-base font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-6 hidden h-[50px] w-full items-center justify-center gap-2 rounded-[8px] bg-accent text-base font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 lg:flex"
         >
           {isVerifying && <LoadingSpinner />}
           {isVerifying ? "Verifying..." : "Verify email"}
         </button>
       </form>
 
-      <div className="mt-6 flex items-center justify-between text-sm leading-5">
+      <div className="mt-3 text-center text-[13px] leading-5 lg:mt-6 lg:flex lg:items-center lg:justify-between lg:text-sm">
         <button
           type="button"
-          disabled={resendState === "sending"}
+          disabled={!resendAvailable || resendState === "sending"}
           onClick={handleResendCode}
-          className="font-semibold text-accent transition-colors hover:text-accent-hover disabled:opacity-60"
+          className="font-semibold text-accent transition-colors hover:text-accent-hover disabled:cursor-not-allowed"
         >
+          <span className="text-text-muted">Didn&apos;t receive the code? </span>
           {resendState === "sent"
             ? "Code resent"
             : resendState === "sending"
               ? "Sending..."
-              : "Resend code"}
+              : "Resend Code"}
+        </button>
+        <p className="text-text-muted/60 lg:hidden">
+          {resendAvailable ? "You can resend a code now." : `Resend available in ${resendCountdown}`}
+        </p>
+        <button
+          type="submit"
+          disabled={isVerifying}
+          form="verify-email-form"
+          className="mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-control bg-accent text-base font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 lg:hidden"
+        >
+          {isVerifying && <LoadingSpinner />}
+          {isVerifying ? "Verifying..." : "Verify Email"}
         </button>
         <button
           type="button"
           onClick={() => void handleLogOut()}
-          className="text-text-muted transition-colors hover:text-text"
+          className="mt-4 text-accent transition-colors hover:text-accent-hover lg:mt-0 lg:text-text-muted lg:hover:text-text"
         >
-          Log out
+          <span className="lg:hidden">Back to Sign Up</span>
+          <span className="hidden lg:inline">Log out</span>
         </button>
       </div>
-    </section>
+      </section>
+    </>
   );
 }

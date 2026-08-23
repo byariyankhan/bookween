@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BellIcon, EnvelopeIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
+import { VerifyAuthorSheet } from "@/components/profile/verify-author-sheet";
+import { EnvelopeIcon, PencilIcon, PersonIcon, SearchIcon, UsersIcon } from "@/components/ui/icons";
 
 function HomeGlyph() {
   return (
@@ -13,17 +14,24 @@ function HomeGlyph() {
   );
 }
 
-const tabs = [
+const defaultTabs = [
   { href: "/", label: "Home", icon: HomeGlyph, write: false },
   { href: "/search", label: "Search", icon: SearchIcon, write: false },
-  { href: "/write", label: "", icon: PencilIcon, write: true },
+  { href: "/write", label: "Write", icon: PencilIcon, write: true },
   { href: "/messages", label: "Messages", icon: EnvelopeIcon, write: false },
-  { href: "/notifications", label: "Notifications", icon: BellIcon, write: false },
+  { href: "/following", label: "Following", icon: UsersIcon, write: false },
 ] as const;
 
-export function MobileBottomNav() {
+export function MobileBottomNav({ profileHref }: { profileHref?: string } = {}) {
   const pathname = usePathname();
   const [isHidden, setIsHidden] = useState(false);
+  const [isVerifyAuthorOpen, setIsVerifyAuthorOpen] = useState(false);
+  const tabs = profileHref
+    ? [
+        ...defaultTabs.slice(0, 4),
+        { href: profileHref, label: "Profile", icon: PersonIcon, write: false },
+      ]
+    : defaultTabs;
 
   useEffect(() => {
     let lastScrollY = window.scrollY;
@@ -65,31 +73,53 @@ export function MobileBottomNav() {
   }, []);
 
   return (
-    <nav aria-label="Mobile navigation" className={`fixed inset-x-0 bottom-0 z-[100] h-[84px] transform-gpu bg-chrome shadow-[0_-1px_6px_rgb(0_0_0/0.4)] transition-transform duration-400 ease-out will-change-transform md:hidden ${isHidden ? "translate-y-full" : "translate-y-0"}`}>
+    <nav aria-label="Mobile navigation" className={`fixed inset-x-0 bottom-0 z-[100] h-[84px] transform-gpu border-t border-border/70 bg-chrome shadow-[0_-1px_6px_rgb(0_0_0/0.35)] transition-transform duration-400 ease-out will-change-transform md:hidden ${isHidden ? "translate-y-full" : "translate-y-0"}`}>
       <div className="flex h-16 items-center justify-between px-3">
         {tabs.map(({ href, label, icon: Icon, write }) => {
           const isActive = href === "/" ? pathname === "/" : pathname.startsWith(href);
+          const itemClassName = `flex h-full flex-1 flex-col items-center justify-center gap-1 px-0 py-2 text-[10px] transition-opacity active:opacity-70 ${
+            write
+              ? "font-semibold text-accent"
+              : isActive
+                ? "font-semibold text-text"
+                : "text-text-muted"
+          }`;
+
+          if (write) {
+            return (
+              <button
+                type="button"
+                key={href}
+                aria-label="Apply to publish"
+                aria-haspopup="dialog"
+                aria-expanded={isVerifyAuthorOpen}
+                className={itemClassName}
+                onClick={() => setIsVerifyAuthorOpen(true)}
+              >
+                <span className="flex size-7 items-center justify-center rounded-[4px] border border-accent text-accent">
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <span>{label}</span>
+              </button>
+            );
+          }
+
           return (
             <Link
               key={href}
               href={href}
-              aria-label={write ? "Write" : label}
-              aria-current={isActive && !write ? "page" : undefined}
-              className={`flex h-full flex-1 flex-col items-center justify-center gap-1 px-0 py-2 text-[10px] transition-opacity active:opacity-70 ${write ? "py-1" : isActive ? "font-semibold text-text" : "text-text-muted"}`}
+              aria-label={label}
+              aria-current={isActive ? "page" : undefined}
+              className={itemClassName}
             >
-              {write ? (
-                <span className="flex size-11 items-center justify-center rounded-full bg-gradient-to-b from-accent to-[#0a8b6e] text-accent-contrast">
-                  <Icon className="size-5" aria-hidden="true" />
-                </span>
-              ) : (
-                <Icon className="size-[21px]" aria-hidden="true" />
-              )}
-              {!write && <span>{label}</span>}
+              <Icon className="size-[21px]" aria-hidden="true" />
+              <span>{label}</span>
             </Link>
           );
         })}
       </div>
       <div className="h-5" aria-hidden="true" />
+      {isVerifyAuthorOpen && <VerifyAuthorSheet onClose={() => setIsVerifyAuthorOpen(false)} />}
     </nav>
   );
 }

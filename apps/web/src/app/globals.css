@@ -131,6 +131,12 @@ body {
     padding-top: 64px;
     padding-bottom: 84px;
   }
+
+  /* Custom mobile pages render their own top bar. Opt out of the legacy
+     body offset that exists for the fixed site navbar. */
+  body:has(.mobile-page-no-nav-offset) {
+    padding-top: 0;
+  }
 }
 
 button,

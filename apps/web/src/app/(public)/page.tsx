@@ -24,7 +24,7 @@ export default async function HomePage() {
           <Sidebar />
         </div>
 
-        <main className="min-w-0 flex-1 px-4 py-10 sm:px-6 lg:px-5 lg:py-[52px]">
+        <main className="min-w-0 flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-5 lg:py-[52px]">
           {posts.length > 0 ? (
             <FeedGrid posts={posts} />
           ) : (

@@ -3,7 +3,7 @@ import { emailOTP } from "better-auth/plugins";
 import { uuidv7 } from "uuidv7";
 import { canonicalizeEmail } from "@/lib/email";
 import { db } from "./db/client";
-import { sendVerificationCodeEmail } from "./email";
+import { sendPasswordResetEmail, sendVerificationCodeEmail } from "./email";
 import { createProfileForUser } from "./profile-code";
 
 export const auth = betterAuth({
@@ -21,6 +21,10 @@ export const auth = betterAuth({
     // Login stays password-only — email verification is a post-signup step,
     // not a login gate.
     requireEmailVerification: false,
+    revokeSessionsOnPasswordReset: true,
+    async sendResetPassword({ user, url }) {
+      await sendPasswordResetEmail(user.email, url);
+    },
   },
   user: {
     additionalFields: {

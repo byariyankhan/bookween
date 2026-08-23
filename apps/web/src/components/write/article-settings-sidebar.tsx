@@ -5,12 +5,16 @@ import { KeywordsField } from "./keywords-field";
 
 export function ArticleSettingsSidebar({
   coverImageUrl,
+  coverImageCredit,
   onCoverImageChange,
+  onCoverImageCreditChange,
   keywords,
   onKeywordsChange,
 }: {
   coverImageUrl: string | null;
+  coverImageCredit: string | null;
   onCoverImageChange: (url: string | null) => void;
+  onCoverImageCreditChange: (credit: string | null) => void;
   keywords: string[];
   onKeywordsChange: (keywords: string[]) => void;
 }) {
@@ -20,11 +24,15 @@ export function ArticleSettingsSidebar({
       <div className="mb-4 mt-3 h-px bg-[#1E2837]" />
 
       <div className="mb-5">
-        <CoverImageField coverImageUrl={coverImageUrl} onCoverImageChange={onCoverImageChange} />
+        <CoverImageField
+          coverImageUrl={coverImageUrl}
+          coverImageCredit={coverImageCredit}
+          onCoverImageChange={onCoverImageChange}
+          onCoverImageCreditChange={onCoverImageCreditChange}
+        />
       </div>
 
       <KeywordsField keywords={keywords} onKeywordsChange={onKeywordsChange} />
     </aside>
   );
 }
-

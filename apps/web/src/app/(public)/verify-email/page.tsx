@@ -23,10 +23,12 @@ export default async function VerifyEmailPage() {
   }
 
   return (
-    <main className="min-h-screen bg-canvas text-text lg:grid lg:grid-cols-2">
+    <main className="min-h-screen bg-[#050912] text-text lg:grid lg:grid-cols-2">
       <AuthBrandPanel className="hidden lg:block" />
-      <div className="flex min-h-screen items-center justify-center bg-canvas px-5 py-16 sm:px-10 lg:border-l lg:border-border">
-        <EmailOtpForm email={session.user.email} />
+      <div className="relative flex min-h-screen items-center justify-center overflow-hidden rounded-[32px] bg-canvas px-6 py-14 lg:rounded-none lg:border-l lg:border-border">
+        <div className="relative z-10 w-full">
+          <EmailOtpForm email={session.user.email} />
+        </div>
       </div>
     </main>
   );

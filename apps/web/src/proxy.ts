@@ -10,7 +10,16 @@ import { auth } from "@/server/auth";
 // the session works either way unless something checks `emailVerified` on
 // every subsequent request. This is that check, site-wide, in the one
 // place a per-page check couldn't be forgotten on a new route.
-const EXEMPT_PATHS = new Set(["/login", "/signup", "/verify-email"]);
+const EXEMPT_PATHS = new Set([
+  "/login",
+  "/signup",
+  "/verify-email",
+  "/forgot-password",
+  "/onboarding/interests",
+  "/onboarding/language",
+  "/onboarding/location",
+  "/reset-password",
+]);
 
 export async function proxy(request: NextRequest) {
   if (EXEMPT_PATHS.has(request.nextUrl.pathname)) {

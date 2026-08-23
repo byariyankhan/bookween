@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Navbar } from "@/components/navigation/navbar";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
+import { MobileWriterProfile } from "@/components/profile/mobile-writer-profile";
 import { ProfileTabs } from "@/components/profile/profile-tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { isOnline } from "@/lib/presence";
@@ -123,8 +124,25 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
 
   return (
     <div className="min-h-screen bg-canvas">
-      <Navbar />
-      <main className="mx-auto max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 lg:px-10">
+      <div className="hidden md:block">
+        <Navbar />
+      </div>
+      <MobileWriterProfile
+        userId={profile.id}
+        name={profile.name}
+        image={profile.image}
+        code={profile.code}
+        bio={profile.bio}
+        location={profile.location}
+        activityText={activityStatus.text}
+        isOnline={activityStatus.online}
+        posts={posts}
+        followerCount={followerCount.count}
+        followingCount={followingCount.count}
+        isFollowing={isFollowing}
+        joinedLabel={joinedLabel}
+      />
+      <main className="mx-auto hidden max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 md:block lg:px-10">
         <header className="flex flex-col gap-6 py-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col items-start gap-6 sm:flex-row">
             <UserAvatar

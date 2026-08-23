@@ -159,6 +159,113 @@ export function ChevronRightIcon(props: IconProps) {
   );
 }
 
+export function ArrowLeftIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M19 12H5" />
+      <path d="m11 6-6 6 6 6" />
+    </svg>
+  );
+}
+
+export function MapPinIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M20 10.2c0 5.3-8 10.3-8 10.3s-8-5-8-10.3a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </svg>
+  );
+}
+
+export function ShareNodesIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="18" cy="5.5" r="2.1" />
+      <circle cx="6" cy="12" r="2.1" />
+      <circle cx="18" cy="18.5" r="2.1" />
+      <path d="m7.9 11 8.1-4.3" />
+      <path d="m7.9 13 8.1 4.3" />
+    </svg>
+  );
+}
+
+export function MonetizationIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M14.6 9.2c-.5-.6-1.3-1-2.5-1-1.4 0-2.4.7-2.4 1.8 0 2.7 5.1 1.2 5.1 4 0 1.2-1.1 2-2.7 2-1.2 0-2.2-.4-2.9-1.2M12.1 6.7v10.6" />
+    </svg>
+  );
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m5 12.5 4.2 4.2L19 7" />
+    </svg>
+  );
+}
+
+export function XIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m7 7 10 10" />
+      <path d="M17 7 7 17" />
+    </svg>
+  );
+}
+
+export function FlagIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>
+      <path d="M5 21V4h13l-3 4 3 4H5" />
+    </svg>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M5.5 7.5h13" />
+      <path d="M9 7.5V5.8c0-.7.6-1.3 1.3-1.3h3.4c.7 0 1.3.6 1.3 1.3v1.7" />
+      <path d="m7 7.5.8 12h8.4l.8-12" />
+      <path d="M10.2 11v5" />
+      <path d="M13.8 11v5" />
+    </svg>
+  );
+}
+
+export function ClockIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 7.5V12l3 1.8" />
+    </svg>
+  );
+}
+
+export function VerificationBadgeIcon(props: IconProps) {
+  return (
+    <svg {...base(props)} strokeWidth={0} fill="currentColor">
+      <path d="m12 2 1.8 3.1 3.5-.2.2 3.5 3.1 1.8-2 2.9 2 2.9-3.1 1.8-.2 3.5-3.5-.2L12 22l-1.8-3.1-3.5.2-.2-3.5-3.1-1.8 2-2.9-2-2.9 3.1-1.8.2-3.5 3.5.2L12 2Z" />
+      <path
+        d="m8.8 12.1 2.1 2.1 4.3-4.5"
+        fill="none"
+        stroke="var(--color-surface)"
+        strokeWidth={1.8}
+      />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
 export function ArrowUpIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -250,6 +357,17 @@ export function UserIcon(props: IconProps) {
   );
 }
 
+export function UsersIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19c0-3.1 2.5-5.4 5.5-5.4s5.5 2.3 5.5 5.4" />
+      <path d="M16.4 5.7a3 3 0 0 1 0 5.7" />
+      <path d="M18.4 13.9c1.5.8 2.4 2.5 2.4 4.4" />
+    </svg>
+  );
+}
+
 export function EyeIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -266,6 +384,23 @@ export function EyeOffIcon(props: IconProps) {
       <path d="M9.4 5.5A9.8 9.8 0 0 1 12 5c6.1 0 9.5 7 9.5 7a15.2 15.2 0 0 1-2.1 3" />
       <path d="M14.1 14.2A2.8 2.8 0 0 1 9.8 10" />
       <path d="M6.2 7.4A16 16 0 0 0 2.5 12s3.4 6 9.5 6a9.7 9.7 0 0 0 4.2-.9" />
+    </svg>
+  );
+}
+
+export function HeartIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M20.8 8.7c0 5.2-8.8 10.1-8.8 10.1S3.2 13.9 3.2 8.7A4.5 4.5 0 0 1 11 5.6L12 6.8l1-1.2a4.5 4.5 0 0 1 7.8 3.1Z" />
+    </svg>
+  );
+}
+
+export function ShieldCheckIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M12 3.5 19 6v5.5c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6l7-2.5Z" />
+      <path d="m9 12 2 2 4-4" />
     </svg>
   );
 }

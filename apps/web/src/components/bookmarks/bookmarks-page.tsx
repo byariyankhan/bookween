@@ -7,6 +7,7 @@ import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
 import { BookmarkFilledIcon } from "@/components/ui/icons";
 import type { BookmarkedPost, BookmarkFolder } from "@/lib/fixtures/bookmarks";
+import { MobileBookmarksPage } from "./mobile-bookmarks-page";
 
 function slugify(value: string) {
   return value
@@ -215,7 +216,10 @@ export function BookmarksPage({
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <>
+      <MobileBookmarksPage posts={posts} onRemoveBookmark={handleRemoveBookmark} />
+
+    <div className="hidden min-h-screen bg-canvas md:block">
       <Navbar
         activeItem="bookmarks"
         searchPlaceholder="Search bookmarks..."
@@ -297,5 +301,6 @@ export function BookmarksPage({
         onSubmit={handleCreateFolder}
       />
     </div>
+    </>
   );
 }

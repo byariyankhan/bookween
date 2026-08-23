@@ -5,7 +5,7 @@ import { FeedGrid } from "@/components/feed/feed-grid";
 import type { PostPreview } from "@/lib/types";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
-type TabId = "articles" | "about";
+type TabId = "articles" | "about" | "bookmarks";
 
 export function ProfileTabs({
   name,
@@ -27,21 +27,22 @@ export function ProfileTabs({
   const { data: session, isPending } = useMountedSession();
   const isOwnProfile = !isPending && session?.user.id === profileUserId;
 
-  const tabs: { id: TabId; label: string }[] = [
+  const tabs: { id: TabId; label: string; mobileOnly?: boolean }[] = [
     { id: "articles", label: "Articles" },
     { id: "about", label: "About" },
+    { id: "bookmarks", label: "Bookmarks", mobileOnly: true },
   ];
 
   return (
-    <div className="mt-8">
+    <div className="mt-5 md:mt-8">
       <div className="border-t border-text-muted/15" />
-      <div className="flex gap-12">
+      <div className="flex gap-8 md:gap-12">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActive(tab.id)}
-            className={`border-b-2 pb-3.5 pt-4 text-[15px] transition-colors ${
+            className={`${tab.mobileOnly ? "md:hidden" : ""} border-b-2 pb-3.5 pt-4 text-[14px] md:text-[15px] transition-colors ${
               active === tab.id
                 ? "border-accent font-semibold text-text"
                 : "border-transparent font-medium text-text-muted hover:text-text"
@@ -53,7 +54,7 @@ export function ProfileTabs({
       </div>
       <div className="border-b border-text-muted/15" />
 
-      <div className="mt-7">
+      <div className="mt-6 md:mt-7">
         {active === "articles" ? (
           posts.length > 0 ? (
             <FeedGrid
@@ -77,7 +78,7 @@ export function ProfileTabs({
               {name} hasn&apos;t published anything yet.
             </p>
           )
-        ) : (
+        ) : active === "about" ? (
           <dl className="max-w-[520px] space-y-5">
             <div>
               <dt className="text-xs text-text-muted">Bio</dt>
@@ -94,6 +95,10 @@ export function ProfileTabs({
               <dd className="mt-1 text-sm text-body">{joinedLabel}</dd>
             </div>
           </dl>
+        ) : (
+          <p className="py-16 text-center text-sm text-text-muted">
+            Bookmarks are private to this reader.
+          </p>
         )}
       </div>
     </div>

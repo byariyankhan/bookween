@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, type ChangeEvent, type MouseEvent } from "react";
+import { DeleteArticleSheet } from "@/components/feed/delete-article-sheet";
 import { DotsIcon, ImageIcon, PencilIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
@@ -23,6 +24,8 @@ export function PostManageMenu({
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast, showToast } = useToast();
 
@@ -70,17 +73,39 @@ export function PostManageMenu({
     }
   }
 
-  async function handleDelete() {
-    setIsOpen(false);
-    if (!window.confirm("Delete this article? This can't be undone.")) return;
-
+  async function deleteArticle() {
+    setDeleteError(null);
     setIsBusy(true);
-    const response = await fetch(`/api/articles/${postId}`, { method: "DELETE" });
-    setIsBusy(false);
-    if (response.ok) {
-      onDeleted();
-    } else {
-      showToast("Couldn't delete the article — try again.");
+    try {
+      const response = await fetch(`/api/articles/${postId}`, { method: "DELETE" });
+      if (response.ok) {
+        onDeleted();
+        setIsDeleteOpen(false);
+        return;
+      }
+
+      const message = "Couldn't delete the article. Try again.";
+      setDeleteError(message);
+      showToast(message);
+    } catch {
+      const message = "Couldn't delete the article. Try again.";
+      setDeleteError(message);
+      showToast(message);
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  function requestDelete() {
+    setIsOpen(false);
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      setDeleteError(null);
+      setIsDeleteOpen(true);
+      return;
+    }
+
+    if (window.confirm("Delete this article? This can't be undone.")) {
+      void deleteArticle();
     }
   }
 
@@ -144,7 +169,7 @@ export function PostManageMenu({
               role="menuitem"
               onClick={(event) => {
                 stop(event);
-                void handleDelete();
+                requestDelete();
               }}
               className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-error hover:bg-surface-hover"
             >
@@ -166,6 +191,14 @@ export function PostManageMenu({
         }}
       />
       <Toast message={toast} />
+      {isDeleteOpen && (
+        <DeleteArticleSheet
+          isDeleting={isBusy}
+          error={deleteError}
+          onCancel={() => setIsDeleteOpen(false)}
+          onDelete={deleteArticle}
+        />
+      )}
     </div>
   );
 }
