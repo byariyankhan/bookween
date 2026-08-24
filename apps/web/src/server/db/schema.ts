@@ -141,6 +141,22 @@ export interface VerificationAuditLogTable {
   createdAt: GeneratedTimestamp;
 }
 
+// Article/comment reports — see 0033_reports.ts. A partial unique index
+// (not representable here) guarantees at most one `open` report per
+// (reporterId, targetType, targetId).
+export interface ReportTable {
+  id: string;
+  reporterId: string;
+  targetType: "article" | "comment";
+  targetId: string;
+  reason: string;
+  details: string;
+  status: Generated<"open" | "resolved" | "dismissed">;
+  resolverId: string | null;
+  resolvedAt: Timestamp | null;
+  createdAt: GeneratedTimestamp;
+}
+
 export interface PostTable {
   id: Generated<string>;
   authorId: string;
@@ -260,6 +276,7 @@ export interface Database {
   verificationApplication: VerificationApplicationTable;
   verificationDocument: VerificationDocumentTable;
   verificationAuditLog: VerificationAuditLogTable;
+  report: ReportTable;
   post: PostTable;
   bookmark: BookmarkTable;
   bookmarkFolder: BookmarkFolderTable;

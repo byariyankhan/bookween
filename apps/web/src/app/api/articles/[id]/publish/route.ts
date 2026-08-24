@@ -45,6 +45,27 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     return NextResponse.json({ error: "Draft not found" }, { status: 404 });
   }
 
+  // The Reader→Writer role rule, enforced where it actually matters:
+  // publishing requires a staff-approved verification (`verifiedCategory`
+  // set by the admin decide endpoint). Re-read fresh from the DB on every
+  // publish — never from anything client-supplied — so there is no way to
+  // publish as an unverified account regardless of what the UI shows.
+  // Re-publishing an already-published article stays allowed even if the
+  // author's status ever changes later; this gates new publications.
+  if (!post.publishedAt) {
+    const profile = await db
+      .selectFrom("profile")
+      .select("verifiedCategory")
+      .where("userId", "=", session.user.id)
+      .executeTakeFirst();
+    if (!profile?.verifiedCategory) {
+      return NextResponse.json(
+        { error: "Only verified writers can publish. Apply for verification from your profile." },
+        { status: 403 },
+      );
+    }
+  }
+
   const titleLength = post.title.trim().length;
   if (!titleLength) {
     return NextResponse.json({ error: "Add a title before publishing" }, { status: 400 });

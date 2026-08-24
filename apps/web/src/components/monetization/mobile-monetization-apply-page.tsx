@@ -3,13 +3,29 @@
 import Link from "next/link";
 import { CheckIcon, MonetizationIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
+import { useMonetizationSummary } from "./use-monetization-summary";
 
-const criteria = [
-  { title: "1,000+ Followers", description: "Grow your reader base to start monetizing" },
-  { title: "400,000+ Article Views", description: "Reach milestones through high-quality writing" },
-];
-
+// Real eligibility checks against the caller's real numbers (thresholds in
+// src/lib/earnings.ts, founder-updatable). The partner-programme
+// application itself isn't open yet — flagged honestly below.
 export function MobileMonetizationApplyPage() {
+  const summary = useMonetizationSummary();
+
+  const criteria = [
+    {
+      title: `${(summary?.minFollowers ?? 1000).toLocaleString()}+ Followers`,
+      description: "Grow your reader base to start monetizing",
+      met: summary ? summary.followerCount >= summary.minFollowers : false,
+      current: summary ? summary.followerCount.toLocaleString() : "—",
+    },
+    {
+      title: `${(summary?.minQualifiedViews ?? 400000).toLocaleString()}+ Qualified Views`,
+      description: "Reach milestones through high-quality writing",
+      met: summary ? summary.qualifiedViewsTotal >= summary.minQualifiedViews : false,
+      current: summary ? summary.qualifiedViewsTotal.toLocaleString() : "—",
+    },
+  ];
+
   return (
     <MobileMonetizationShell backHref="/monetization" className="pb-24">
       <div className="px-4 pt-10 text-center">
@@ -27,12 +43,20 @@ export function MobileMonetizationApplyPage() {
         <div className="mt-3 space-y-3">
           {criteria.map((criterion) => (
             <div key={criterion.title} className="flex min-h-[59px] items-center gap-3 rounded-card border border-border px-4 py-3 text-left">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-hover text-text-muted" aria-hidden="true">
+              <span
+                className={`flex size-6 shrink-0 items-center justify-center rounded-full ${
+                  criterion.met ? "bg-accent text-accent-contrast" : "bg-surface-hover text-text-muted"
+                }`}
+                aria-hidden="true"
+              >
                 <CheckIcon className="size-3.5" strokeWidth={2.25} />
               </span>
-              <span>
+              <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-text">{criterion.title}</span>
                 <span className="mt-0.5 block text-xs leading-4 text-text-muted">{criterion.description}</span>
+              </span>
+              <span className="shrink-0 text-xs font-semibold text-text-muted">
+                {criterion.current}
               </span>
             </div>
           ))}
@@ -41,7 +65,8 @@ export function MobileMonetizationApplyPage() {
         <div className="mt-6 flex gap-3 rounded-card border border-border bg-surface px-3 py-3 text-left">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
           <p className="text-xs leading-4 text-text-muted">
-            This preview shows the monetization application journey. Eligibility checks will be available when the programme launches.
+            These numbers are your real, live stats. The partner-programme application itself
+            isn&apos;t open yet — the next screen tracks your progress toward the thresholds.
           </p>
         </div>
       </section>
@@ -51,7 +76,7 @@ export function MobileMonetizationApplyPage() {
           href="/monetization/progress"
           className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover"
         >
-          Apply for Monetization
+          Track My Progress
         </Link>
       </div>
     </MobileMonetizationShell>

@@ -5,6 +5,7 @@ import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { ArticleEngagementIcon } from "@/components/article/engagement-icons";
+import { ReportArticleSheet } from "@/components/article/report-article-sheet";
 import {
   articleComments,
   currentCommentUser,
@@ -339,6 +340,7 @@ function CommentRow({
   onDelete,
   onReply,
   onLike,
+  onReport,
 }: {
   comment: CommentItem;
   level?: 0 | 1;
@@ -352,6 +354,7 @@ function CommentRow({
   onDelete: (id: string) => void;
   onReply: (threadId: string) => void;
   onLike: (id: string) => void;
+  onReport: (commentId: string) => void;
 }) {
   const isReply = level === 1;
   const isEditing = editingCommentId === comment.id;
@@ -459,12 +462,13 @@ function CommentRow({
               >
                 Reply
               </button>
-              <span
-                title="Comment reports are not available yet"
-                className="text-[11px] font-medium leading-4 text-text-muted md:hidden"
+              <button
+                type="button"
+                className="text-[11px] font-medium leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+                onClick={() => onReport(comment.id)}
               >
                 Report
-              </span>
+              </button>
             </div>
           )}
 
@@ -494,6 +498,7 @@ export function CommentSection({
   const [activeReplyThreadId, setActiveReplyThreadId] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
+  const [reportCommentId, setReportCommentId] = useState<string | null>(null);
 
   const sortedComments = useMemo(() => {
     const nextComments = [...comments];
@@ -718,6 +723,7 @@ export function CommentSection({
                   )
                 }
                 onLike={handleLike}
+                onReport={setReportCommentId}
               />
 
               {comment.replies.length > 0 && (
@@ -744,6 +750,7 @@ export function CommentSection({
                         )
                       }
                       onLike={handleLike}
+                onReport={setReportCommentId}
                     />
                   ))}
                 </div>
@@ -793,6 +800,14 @@ export function CommentSection({
             Be the first to share your thoughts
           </p>
         </div>
+      )}
+
+      {reportCommentId && (
+        <ReportArticleSheet
+          targetType="comment"
+          targetId={reportCommentId}
+          onClose={() => setReportCommentId(null)}
+        />
       )}
     </section>
   );

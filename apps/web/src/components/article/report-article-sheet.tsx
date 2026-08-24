@@ -13,12 +13,22 @@ const reasons = [
   "Other",
 ] as const;
 
-export function ReportArticleSheet({ onClose }: { onClose: () => void }) {
+export function ReportArticleSheet({
+  targetType,
+  targetId,
+  onClose,
+}: {
+  targetType: "article" | "comment";
+  targetId: string;
+  onClose: () => void;
+}) {
   const detailsId = useId();
   const [reason, setReason] = useState<(typeof reasons)[number] | null>(null);
   const [details, setDetails] = useState("");
   const [status, setStatus] = useState<string | null>(null);
-  const canSubmit = reason !== null && details.trim().length > 0;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDone, setIsDone] = useState(false);
+  const canSubmit = reason !== null && details.trim().length > 0 && !isSubmitting && !isDone;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -29,10 +39,31 @@ export function ReportArticleSheet({ onClose }: { onClose: () => void }) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [onClose]);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  // Real submission — POST /api/reports validates the reason/target
+  // server-side, dedupes open reports per reporter, and rate-limits.
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit) return;
-    setStatus("Report submission is not available yet.");
+    setIsSubmitting(true);
+    const response = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetType, targetId, reason, details }),
+    });
+    setIsSubmitting(false);
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    if (response.status === 401) {
+      setStatus("Log in to report.");
+      return;
+    }
+    if (!response.ok && response.status !== 409) {
+      setStatus(body.error ?? "Couldn't submit the report — try again.");
+      return;
+    }
+    // 409 = this person already has an open report on this target — from
+    // their point of view that's the same outcome: it's with the team.
+    setIsDone(true);
+    setStatus("Report submitted — our team will review it.");
   }
 
   return (
@@ -51,7 +82,7 @@ export function ReportArticleSheet({ onClose }: { onClose: () => void }) {
         <form onSubmit={handleSubmit} className="pt-5">
           <h2 id="report-article-title" className="flex items-center gap-2 text-[17px] font-semibold text-text">
             <FlagIcon className="size-[18px]" aria-hidden="true" />
-            Report Article
+            {targetType === "article" ? "Report Article" : "Report Comment"}
           </h2>
           <p className="mt-1 text-xs leading-4 text-text-muted">
             Help us understand the issue. We review all reports within 24 hours.
@@ -115,14 +146,14 @@ export function ReportArticleSheet({ onClose }: { onClose: () => void }) {
               onClick={onClose}
               className="flex h-11 items-center justify-center rounded-pill border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover"
             >
-              Cancel
+              {isDone ? "Close" : "Cancel"}
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
               className="flex h-11 items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Submit Report
+              {isSubmitting ? "Submitting…" : isDone ? "Submitted" : "Submit Report"}
             </button>
           </div>
         </form>

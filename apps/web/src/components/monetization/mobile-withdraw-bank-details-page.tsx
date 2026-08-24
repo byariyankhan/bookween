@@ -1,39 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { ChevronDownIcon, ShieldCheckIcon } from "@/components/ui/icons";
+import { formatBdt } from "@/lib/earnings";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
+import { useMonetizationSummary } from "./use-monetization-summary";
 
-// Honest, not illustrative — unlike /monetization/apply and /progress
-// (which explicitly disclaim their example numbers as a UI preview), a
-// wrong balance here is the one place in this preview a real user could
-// mistake for actual money. No monetization/payout backend exists yet
-// (see AI_HANDOFF.md), so this is always $0 rather than a plausible-looking
-// fake figure someone might actually try to withdraw.
-const availableBalance = "0.00";
-
+// The balance shown is the writer's real accumulated earnings (qualified
+// views × the rate in src/lib/earnings.ts). Actually sending money is
+// still impossible — no payment provider is integrated — so Confirm
+// honestly says withdrawals aren't available yet instead of navigating to
+// a fake "processing" screen.
 export function MobileWithdrawBankDetailsPage() {
-  const router = useRouter();
-  const [amount, setAmount] = useState(availableBalance);
+  const summary = useMonetizationSummary();
+  const [amount, setAmount] = useState("");
   const [accountHolder, setAccountHolder] = useState("");
   const [bankName, setBankName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [routingCode, setRoutingCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
 
-  const readyToConfirm = Boolean(
-    Number(amount.replace(/,/g, "")) > 0 && accountHolder.trim() && bankName && accountNumber.trim() && routingCode.trim(),
-  );
+  const availableBalance = summary ? summary.earningsTotalBdt : 0;
 
   function submitWithdrawal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!readyToConfirm) {
-      setMessage("Complete every bank detail before confirming your withdrawal.");
-      return;
-    }
-
-    router.push("/monetization/withdraw/processing");
+    setMessage(
+      "Withdrawals aren't available yet — your earnings keep accumulating and will be withdrawable once payouts launch.",
+    );
   }
 
   return (
@@ -41,14 +34,16 @@ export function MobileWithdrawBankDetailsPage() {
       <form onSubmit={submitWithdrawal} className="px-4 pt-5">
         <section className="rounded-[14px] border border-border bg-surface px-4 py-4">
           <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">Available balance</p>
-          <p className="mt-1 text-[29px] font-bold leading-9 text-text">${availableBalance}</p>
+          <p className="mt-1 text-[29px] font-bold leading-9 text-text">
+            {summary ? formatBdt(availableBalance) : "—"}
+          </p>
         </section>
 
         <div className="mt-4 flex gap-3 rounded-card border border-border bg-surface px-3 py-3 text-left">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
           <p className="text-xs leading-4 text-text-muted">
-            This preview shows what withdrawing funds will look like. There&apos;s no real balance or payout system
-            yet, so this form can&apos;t send money — it exists to show the intended screen.
+            The balance above is your real accumulated earnings. Withdrawals aren&apos;t live yet —
+            no payment system is connected — so this form can&apos;t send money until payouts launch.
           </p>
         </div>
 
@@ -67,7 +62,7 @@ export function MobileWithdrawBankDetailsPage() {
           <button
             type="button"
             onClick={() => {
-              setAmount(availableBalance);
+              setAmount(availableBalance.toFixed(2));
               setMessage(null);
             }}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold uppercase text-accent focus-visible:ring-2 focus-visible:ring-accent"

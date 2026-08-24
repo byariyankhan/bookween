@@ -203,7 +203,9 @@ export function EngagementBar({
           </button>
         </div>
       </div>
-      {isReportOpen && <ReportArticleSheet onClose={() => setIsReportOpen(false)} />}
+      {isReportOpen && (
+        <ReportArticleSheet targetType="article" targetId={postId} onClose={() => setIsReportOpen(false)} />
+      )}
 
       <div className="mt-12 hidden flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-3 md:flex">
       <div className="flex flex-wrap items-center gap-3">

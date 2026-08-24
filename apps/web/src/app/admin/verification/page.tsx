@@ -34,7 +34,12 @@ export default async function AdminVerificationQueuePage({
 
   return (
     <main className="mx-auto min-h-screen max-w-[820px] bg-canvas px-6 py-10 text-text">
-      <h1 className="text-2xl font-bold">Verification queue</h1>
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 className="text-2xl font-bold">Verification queue</h1>
+        <Link href="/admin/reports" className="text-sm font-medium text-accent hover:text-accent-hover">
+          Reports queue →
+        </Link>
+      </div>
       <p className="mt-1 text-sm text-text-muted">Staff-only review of author-verification applications.</p>
 
       <div className="mt-6 flex gap-2 border-b border-border">
