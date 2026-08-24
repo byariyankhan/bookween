@@ -4,12 +4,7 @@ import {
   MEMBERSHIP_MAX_USD_CENTS,
   MEMBERSHIP_MIN_USD_CENTS,
 } from "@/lib/currency";
-import {
-  MONETIZATION_MIN_FOLLOWERS,
-  MONETIZATION_MIN_QUALIFIED_VIEWS,
-} from "@/lib/earnings";
 import { isLanguageId, LANGUAGES } from "@/lib/languages";
-import { isMonetizationEligible } from "@/server/earnings";
 import { isReadingInterest, MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -138,7 +133,7 @@ export async function PATCH(request: Request) {
     // account can't expose a membership card no UI would have offered it.
     const profile = await db
       .selectFrom("profile")
-      .select("verifiedCategory")
+      .select(["verifiedCategory", "monetizedAt"])
       .where("userId", "=", session.user.id)
       .executeTakeFirst();
     if (!profile?.verifiedCategory) {
@@ -147,14 +142,14 @@ export async function PATCH(request: Request) {
         { status: 403 },
       );
     }
-    // Turning membership ON additionally requires the monetization
-    // thresholds (founder's rule — same criteria as the earnings
-    // programme). Turning it OFF (null) is always allowed.
-    if (body.membershipPriceUsdCents !== null && !(await isMonetizationEligible(session.user.id))) {
+    // Turning membership ON additionally requires an APPROVED
+    // monetization application (profile.monetizedAt, set only by the
+    // staff decide endpoint — founder's rule: manual review is the gate,
+    // never the thresholds alone). Turning it OFF (null) is always
+    // allowed.
+    if (body.membershipPriceUsdCents !== null && !profile.monetizedAt) {
       return NextResponse.json(
-        {
-          error: `Membership unlocks at ${MONETIZATION_MIN_FOLLOWERS.toLocaleString("en-US")} followers and ${MONETIZATION_MIN_QUALIFIED_VIEWS.toLocaleString("en-US")} qualified views.`,
-        },
+        { error: "Membership unlocks once your monetization application is approved." },
         { status: 403 },
       );
     }

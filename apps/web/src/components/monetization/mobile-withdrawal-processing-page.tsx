@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { ClockIcon } from "@/components/ui/icons";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
-import { useMonetizationSummary, useRequireMonetizationEligible } from "./use-monetization-summary";
+import { useMonetizationStatus, useRequireMonetized } from "./use-monetization-summary";
 
 export function MobileWithdrawalProcessingPage() {
-  useRequireMonetizationEligible(useMonetizationSummary());
+  useRequireMonetized(useMonetizationStatus());
   return (
     <MobileMonetizationShell backHref="/monetization/withdraw" title="Withdrawal" className="flex min-h-[100dvh] flex-col">
       <div className="flex flex-1 flex-col px-6 pt-9">

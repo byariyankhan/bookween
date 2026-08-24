@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ChevronDownIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { formatUsd } from "@/lib/earnings";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
-import { useMonetizationSummary, useRequireMonetizationEligible } from "./use-monetization-summary";
+import { useMonetizationStatus, useMonetizationSummary, useRequireMonetized } from "./use-monetization-summary";
 
 // The balance shown is the writer's real accumulated earnings (qualified
 // views × the rate in src/lib/earnings.ts). Actually sending money is
@@ -13,7 +13,7 @@ import { useMonetizationSummary, useRequireMonetizationEligible } from "./use-mo
 // a fake "processing" screen.
 export function MobileWithdrawBankDetailsPage() {
   const summary = useMonetizationSummary();
-  useRequireMonetizationEligible(summary);
+  useRequireMonetized(useMonetizationStatus());
   const [amount, setAmount] = useState("");
   const [accountHolder, setAccountHolder] = useState("");
   const [bankName, setBankName] = useState("");

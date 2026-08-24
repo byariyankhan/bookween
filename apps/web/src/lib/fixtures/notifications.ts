@@ -5,7 +5,9 @@ export type NotificationType =
   | "friend_request"
   | "friend_accept"
   | "verification_approved"
-  | "verification_rejected";
+  | "verification_rejected"
+  | "monetization_approved"
+  | "monetization_rejected";
 export type NotificationSection = "today" | "this-week" | "earlier";
 
 export type NotificationItem = {

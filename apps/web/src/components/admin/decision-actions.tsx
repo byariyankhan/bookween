@@ -8,7 +8,18 @@ import { useState } from "react";
 // application still pending, reason required to reject) independently —
 // this component's own validation is just responsiveness, not the real
 // gate.
-export function DecisionActions({ applicationId }: { applicationId: string }) {
+export function DecisionActions({
+  applicationId,
+  endpoint = "/api/admin/verification/applications",
+  returnTo = "/admin/verification",
+}: {
+  applicationId: string;
+  // The decide endpoint's collection base and the page to return to —
+  // defaults keep the original verification behavior; the monetization
+  // queue passes its own.
+  endpoint?: string;
+  returnTo?: string;
+}) {
   const router = useRouter();
   const [isRejecting, setIsRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -23,7 +34,7 @@ export function DecisionActions({ applicationId }: { applicationId: string }) {
     setIsSubmitting(true);
     setError(null);
 
-    const response = await fetch(`/api/admin/verification/applications/${applicationId}/decide`, {
+    const response = await fetch(`${endpoint}/${applicationId}/decide`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decision, reason: decision === "reject" ? reason.trim() : undefined }),
@@ -37,7 +48,7 @@ export function DecisionActions({ applicationId }: { applicationId: string }) {
       return;
     }
 
-    router.push("/admin/verification");
+    router.push(returnTo);
     router.refresh();
   }
 

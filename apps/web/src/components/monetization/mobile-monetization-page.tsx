@@ -4,7 +4,12 @@ import Link from "next/link";
 import { EyeIcon, OpenBookIcon, PencilIcon } from "@/components/ui/icons";
 import { formatUsd } from "@/lib/earnings";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
-import { useMonetizationSummary, useRequireMonetizationEligible } from "./use-monetization-summary";
+import { NonWriterMonetizationPopup } from "./non-writer-monetization-popup";
+import {
+  useMonetizationStatus,
+  useMonetizationSummary,
+  useRequireMonetized,
+} from "./use-monetization-summary";
 
 // Real earnings in USD, computed from real qualified views at the
 // founder's internal rate (src/lib/earnings.ts, updatable there). Per the
@@ -13,7 +18,16 @@ import { useMonetizationSummary, useRequireMonetizationEligible } from "./use-mo
 // unavailable until a payment provider exists.
 export function MobileMonetizationPage() {
   const summary = useMonetizationSummary();
-  useRequireMonetizationEligible(summary);
+  const status = useMonetizationStatus();
+  // Un-monetized writers get routed to the apply/progress flow…
+  useRequireMonetized(status);
+
+  // …and Readers (no verifiedCategory) get the locked non-writer popup
+  // (the Figma "mobile monetization-popup-non-writer" frame) instead of
+  // the dashboard chrome.
+  if (status && !status.isWriter) {
+    return <NonWriterMonetizationPopup />;
+  }
 
   const metrics = [
     { label: "Qualified Views", value: summary ? summary.qualifiedViewsTotal.toLocaleString() : "—", icon: OpenBookIcon },

@@ -15,6 +15,8 @@ const notificationKinds: Record<NotificationType, NotificationIconKind> = {
   friend_accept: "friend",
   verification_approved: "verified",
   verification_rejected: "warning",
+  monetization_approved: "payout",
+  monetization_rejected: "warning",
 };
 
 /**

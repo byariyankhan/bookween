@@ -1,17 +1,32 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { BellIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
-import { isEligibleSummary, useMonetizationSummary } from "./use-monetization-summary";
+import {
+  isEligibleSummary,
+  useMonetizationStatus,
+  useMonetizationSummary,
+} from "./use-monetization-summary";
 
-// Real progress toward the real thresholds (src/lib/earnings.ts). The
-// founder's flow rule: this screen is the wall — Apply stays locked until
-// BOTH thresholds are met, and only then does the earnings dashboard
-// open (the dashboard itself routes back here for anyone ineligible).
+// Step 2 of the founder's monetization flow: real progress toward the
+// real thresholds (src/lib/earnings.ts) for a writer with a pending
+// application. Once both thresholds are met the application sits with
+// the staff review queue (/admin/monetization) — approval is manual, and
+// only approval opens the earnings dashboard. Approved writers are
+// routed straight to the dashboard; writers with no application go back
+// to the apply screen.
 export function MobileMonetizationProgressPage() {
   const router = useRouter();
   const summary = useMonetizationSummary();
+  const status = useMonetizationStatus();
+
+  useEffect(() => {
+    if (!status) return;
+    if (status.monetized || !status.isWriter) router.replace("/monetization");
+    else if (status.applicationStatus !== "pending") router.replace("/monetization/apply");
+  }, [router, status]);
 
   function bar(current: number, target: number) {
     const percent = target > 0 ? Math.min(100, (current / target) * 100) : 0;
@@ -43,14 +58,14 @@ export function MobileMonetizationProgressPage() {
         <section className="rounded-[16px] border border-border bg-surface px-5 py-5 text-center">
           <span className="inline-flex items-center gap-1.5 rounded-pill bg-gold/15 px-3 py-1 text-[11px] font-semibold text-gold">
             <span className="size-1.5 rounded-full bg-gold" aria-hidden="true" />
-            {isEligible ? "Thresholds Met" : "Building Eligibility"}
+            {isEligible ? "Under Review" : "Building Eligibility"}
           </span>
           <h2 className="mt-4 text-[19px] font-bold text-text">
             {isEligible ? "You've Reached the Thresholds" : "Your Path to Monetization"}
           </h2>
           <p className="mt-1 text-[13px] leading-[18px] text-text-muted">
             {isEligible
-              ? "You meet the eligibility thresholds — you can now apply and open your earnings dashboard."
+              ? "Your application is now with our review team — you'll get a notification once it's approved."
               : "Keep publishing and growing your audience — this tracks your real progress toward the partner thresholds."}
           </p>
         </section>
@@ -58,8 +73,8 @@ export function MobileMonetizationProgressPage() {
         <div className="mt-4 flex gap-3 rounded-card border border-border bg-surface px-3 py-3 text-left">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
           <p className="text-xs leading-4 text-text-muted">
-            These are your real, live numbers. Apply unlocks automatically the moment both
-            thresholds are met.
+            These are your real, live numbers. Once both thresholds are met, our team reviews
+            your application manually and approves it.
           </p>
         </div>
 
@@ -93,27 +108,15 @@ export function MobileMonetizationProgressPage() {
           </span>
           <div>
             <h3 className="text-sm font-semibold text-text">
-              {isEligible ? "You're Ready" : "Stay Tuned"}
+              {isEligible ? "Under Review" : "Stay Tuned"}
             </h3>
             <p className="mt-1 text-xs leading-4 text-text-muted">
               {isEligible
-                ? "Both thresholds met — hit Apply below to open your earnings dashboard."
-                : "Keep writing and sharing to grow your followers and qualified views — Apply unlocks once both bars fill up."}
+                ? "Both thresholds met — our team is reviewing your application. You'll be notified the moment it's approved."
+                : "Keep writing and sharing to grow your followers and qualified views — once both bars fill up, our team reviews your application."}
             </p>
           </div>
         </section>
-
-        <button
-          type="button"
-          disabled={!isEligible}
-          onClick={() => {
-            if (isEligible) router.push("/monetization");
-          }}
-          title={isEligible ? undefined : "Meet both thresholds to apply"}
-          className="mt-6 flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          Apply
-        </button>
       </div>
     </MobileMonetizationShell>
   );

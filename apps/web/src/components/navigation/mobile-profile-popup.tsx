@@ -72,7 +72,7 @@ export function MobileProfilePopup({
           <MenuLink href="/write" icon={<PencilIcon />} onClick={onClose}>
             My Drafts
           </MenuLink>
-          <MenuLink href="/monetization/apply" icon={<MonetizationIcon />} onClick={onClose}>
+          <MenuLink href="/monetization" icon={<MonetizationIcon />} onClick={onClose}>
             Monetization
           </MenuLink>
         </nav>

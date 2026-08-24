@@ -14,7 +14,9 @@ type CreateNotificationInput = {
     | "friend_request"
     | "friend_accept"
     | "verification_approved"
-    | "verification_rejected";
+    | "verification_rejected"
+    | "monetization_approved"
+    | "monetization_rejected";
   postId?: string;
   commentBody?: string;
 };

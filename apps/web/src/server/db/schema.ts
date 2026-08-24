@@ -97,6 +97,25 @@ export interface ProfileTable {
   // Writer-gated in the API; no payment backend yet, so Join stays an
   // honest "not available" until one exists.
   membershipPriceUsdCents: number | null;
+  // Set once by an approved monetization application (0040, the admin
+  // decide endpoint) — non-null = this writer's earnings dashboard and
+  // membership features are unlocked. Manual staff approval is the gate;
+  // the thresholds alone never set this.
+  monetizedAt: Timestamp | null;
+  createdAt: GeneratedTimestamp;
+}
+
+// The monetization partner-programme application — see
+// 0040_monetization_applications.ts. Same conventions as
+// verificationApplication: one `pending` row per user (partial unique
+// index), status enforced in app code, decided manually by staff.
+export interface MonetizationApplicationTable {
+  id: string;
+  userId: string;
+  status: Generated<"pending" | "approved" | "rejected">;
+  reviewerId: string | null;
+  reviewedAt: Timestamp | null;
+  decisionReason: string | null;
   createdAt: GeneratedTimestamp;
 }
 
@@ -285,7 +304,9 @@ export interface NotificationTable {
     | "friend_request"
     | "friend_accept"
     | "verification_approved"
-    | "verification_rejected";
+    | "verification_rejected"
+    | "monetization_approved"
+    | "monetization_rejected";
   postId: string | null;
   commentBody: string | null;
   isRead: Generated<boolean>;
@@ -329,6 +350,7 @@ export interface Database {
   follow: FollowTable;
   friendRequest: FriendRequestTable;
   verificationApplication: VerificationApplicationTable;
+  monetizationApplication: MonetizationApplicationTable;
   verificationDocument: VerificationDocumentTable;
   verificationAuditLog: VerificationAuditLogTable;
   report: ReportTable;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
 export type MonetizationSummaryData = {
   qualifiedViewsTotal: number;
@@ -44,18 +44,52 @@ export function isEligibleSummary(summary: MonetizationSummaryData): boolean {
   );
 }
 
-// The founder's flow rule: the earnings dashboard (and everything past
-// it, e.g. withdraw) is reachable only after both eligibility thresholds
-// are met — until then every path lands back on the progress screen with
-// its locked Apply button. This is UX routing over real API numbers; the
-// money-adjacent mutations (turning membership on, withdrawing) are
-// independently gated server-side.
-export function useRequireMonetizationEligible(summary: MonetizationSummaryData | null) {
-  const router = useRouter();
+export type MonetizationStatusData = {
+  isWriter: boolean;
+  monetized: boolean;
+  applicationStatus: "pending" | "approved" | "rejected" | null;
+};
+
+// The caller's real monetization state (GET /api/monetization/status) —
+// what routes the /monetization surfaces: non-writers get the locked
+// popup, un-monetized writers the apply/progress flow, and only
+// staff-approved (monetized) writers the earnings dashboard.
+export function useMonetizationStatus() {
+  const [data, setData] = useState<MonetizationStatusData | null>(null);
 
   useEffect(() => {
-    if (summary && !isEligibleSummary(summary)) {
-      router.replace("/monetization/progress");
-    }
-  }, [router, summary]);
+    let cancelled = false;
+    void fetch("/api/monetization/status")
+      .then((response) => (response.ok ? (response.json() as Promise<MonetizationStatusData>) : null))
+      .then((status) => {
+        if (!cancelled && status) setData(status);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return data;
+}
+
+// The founder's flow rule: the earnings dashboard (and everything past
+// it, e.g. withdraw) opens only after staff manually approve the
+// writer's monetization application — until then every path lands back
+// on the apply/progress flow. This is UX routing over real API state;
+// the money-adjacent mutations (membership on, future payouts) are
+// independently gated server-side on `profile.monetizedAt`.
+export function useRequireMonetized(status: MonetizationStatusData | null) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (!status || status.monetized) return;
+    const target = !status.isWriter
+      ? "/monetization" // /monetization itself renders the non-writer popup
+      : status.applicationStatus === "pending"
+        ? "/monetization/progress"
+        : "/monetization/apply";
+    if (target !== pathname) router.replace(target);
+  }, [pathname, router, status]);
 }

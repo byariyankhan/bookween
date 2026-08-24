@@ -34,6 +34,15 @@ export const orderedSections: NotificationSection[] = ["today", "this-week", "ea
 const EMPTY_NOTIFICATIONS: NotificationItem[] = [];
 
 export function notificationHref(notification: NotificationItem) {
+  if (
+    notification.type === "monetization_approved" ||
+    notification.type === "monetization_rejected"
+  ) {
+    // /monetization routes by real status: approved → the earnings
+    // dashboard; rejected → back through the apply/progress flow.
+    return "/monetization";
+  }
+
   if (notification.type === "verification_approved" || notification.type === "verification_rejected") {
     // Both real status routes already read live application state from
     // GET /api/verification/applications/me — see verify-author-pending.tsx
@@ -63,6 +72,14 @@ export function notificationHref(notification: NotificationItem) {
 }
 
 export function notificationText(notification: NotificationItem) {
+  if (notification.type === "monetization_approved") {
+    return "approved your monetization application";
+  }
+
+  if (notification.type === "monetization_rejected") {
+    return "reviewed your monetization application";
+  }
+
   if (notification.type === "verification_approved") {
     return "approved your verification application";
   }
