@@ -6,11 +6,12 @@ import { useEffect, useState } from "react";
 import { ArrowLeftIcon, BookIcon } from "@/components/ui/icons";
 import { LANGUAGES } from "@/lib/languages";
 
-const defaultLanguages = new Set(["bengali", "english"]);
-
 export function LanguageForm() {
   const router = useRouter();
-  const [selectedLanguages, setSelectedLanguages] = useState<Set<string>>(defaultLanguages);
+  // Start empty — the user picks their own languages, same reasoning as
+  // the interests form (no pre-selected Bengali/English landing on a
+  // profile the person never chose).
+  const [selectedLanguages, setSelectedLanguages] = useState<Set<string>>(new Set());
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {

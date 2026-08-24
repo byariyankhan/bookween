@@ -5,11 +5,13 @@ import { useEffect, useState } from "react";
 import { BookIcon } from "@/components/ui/icons";
 import { MAX_PROFILE_INTERESTS, READING_INTERESTS as topics } from "@/lib/reading-interests";
 
-const defaultTopics = new Set(["Fiction", "Poetry", "Philosophy", "Psychology"]);
-
 export function InterestsForm() {
   const router = useRouter();
-  const [selectedTopics, setSelectedTopics] = useState<Set<string>>(defaultTopics);
+  // Start empty — a new user picks their OWN interests. Pre-selecting a
+  // fixed set (previously Fiction/Poetry/Philosophy/Psychology) put topics
+  // the person never chose onto their real profile the moment they hit
+  // Continue.
+  const [selectedTopics, setSelectedTopics] = useState<Set<string>>(new Set());
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
