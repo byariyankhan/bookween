@@ -5,7 +5,15 @@ import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
+import { MAX_PROFILE_INTERESTS, READING_INTERESTS } from "@/lib/reading-interests";
 import { useMountedSession } from "@/lib/use-mounted-session";
+
+function sameInterests(a: string[], b: string[]) {
+  if (a.length !== b.length) return false;
+  const sortedA = [...a].sort();
+  const sortedB = [...b].sort();
+  return sortedA.every((value, index) => value === sortedB[index]);
+}
 
 function splitName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -23,6 +31,8 @@ export function ProfileSettingsForm() {
   const [initialBio, setInitialBio] = useState("");
   const [location, setLocation] = useState("");
   const [initialLocation, setInitialLocation] = useState("");
+  const [interests, setInterests] = useState<string[]>([]);
+  const [initialInterests, setInitialInterests] = useState<string[]>([]);
   const [initialName, setInitialName] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -44,7 +54,10 @@ export function ProfileSettingsForm() {
   useEffect(() => {
     if (session) {
       void fetch("/api/user/profile")
-        .then((response) => response.json() as Promise<{ bio?: string; location?: string }>)
+        .then(
+          (response) =>
+            response.json() as Promise<{ bio?: string; location?: string; interests?: string[] }>,
+        )
         .then((profile) => {
           const loadedBio = profile.bio ?? "";
           setBio(loadedBio);
@@ -52,6 +65,9 @@ export function ProfileSettingsForm() {
           const loadedLocation = profile.location ?? "";
           setLocation(loadedLocation);
           setInitialLocation(loadedLocation);
+          const loadedInterests = profile.interests ?? [];
+          setInterests(loadedInterests);
+          setInitialInterests(loadedInterests);
         });
     }
 
@@ -70,7 +86,16 @@ export function ProfileSettingsForm() {
     trimmedLast !== "" &&
     (currentName !== initialName.trim() ||
       bio.trim() !== initialBio ||
-      location.trim() !== initialLocation);
+      location.trim() !== initialLocation ||
+      !sameInterests(interests, initialInterests));
+
+  function toggleInterest(topic: string) {
+    setInterests((current) => {
+      if (current.includes(topic)) return current.filter((value) => value !== topic);
+      if (current.length >= MAX_PROFILE_INTERESTS) return current;
+      return [...current, topic];
+    });
+  }
 
   async function handleSave() {
     if (!isDirty) return;
@@ -79,7 +104,7 @@ export function ProfileSettingsForm() {
     const profileResponse = await fetch("/api/user/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bio, location }),
+      body: JSON.stringify({ bio, location, interests }),
     });
     setIsSaving(false);
 
@@ -93,6 +118,7 @@ export function ProfileSettingsForm() {
     setInitialBio(bio.trim());
     setLocation(location.trim());
     setInitialLocation(location.trim());
+    setInitialInterests(interests);
     showToast("Profile updated");
   }
 
@@ -221,6 +247,37 @@ export function ProfileSettingsForm() {
           className="resize-y rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
         />
         <span className="text-right text-[11px] text-text-muted">{bio.length}/500</span>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-baseline justify-between">
+          <span className="text-[13px] text-text-muted">Reading Interests</span>
+          <span className="text-[11px] text-text-muted">
+            {interests.length}/{MAX_PROFILE_INTERESTS}
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2" aria-label="Reading interests">
+          {READING_INTERESTS.map((topic) => {
+            const isSelected = interests.includes(topic);
+            const isDisabled = !isSelected && interests.length >= MAX_PROFILE_INTERESTS;
+            return (
+              <button
+                key={topic}
+                type="button"
+                aria-pressed={isSelected}
+                disabled={isDisabled}
+                onClick={() => toggleInterest(topic)}
+                className={`h-8 rounded-pill border px-3 text-[12px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 ${
+                  isSelected
+                    ? "border-accent bg-accent text-accent-contrast"
+                    : "border-[#1E2837] bg-message-input text-body hover:border-text-muted/60"
+                }`}
+              >
+                {topic}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex justify-end">

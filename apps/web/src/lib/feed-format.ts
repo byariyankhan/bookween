@@ -3,9 +3,18 @@ import { extractPlainText } from "@/lib/tiptap-content";
 
 const WORDS_PER_MINUTE = 200;
 
-export function estimateReadMinutes(content: unknown): number {
+// Unrounded — for averaging across several articles (e.g. the Reader
+// profile's reading-activity stats) before formatting to one decimal.
+// `estimateReadMinutes` (the "X min read" card badge) rounds this to a
+// whole minute for a single article; that rounding would compound error
+// if applied before an average instead of after.
+export function estimateReadMinutesRaw(content: unknown): number {
   const wordCount = extractPlainText(content).trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(wordCount / WORDS_PER_MINUTE));
+  return wordCount / WORDS_PER_MINUTE;
+}
+
+export function estimateReadMinutes(content: unknown): number {
+  return Math.max(1, Math.round(estimateReadMinutesRaw(content)));
 }
 
 // "en-GB" (not "en-US") specifically for the day-month-year *ordering* —

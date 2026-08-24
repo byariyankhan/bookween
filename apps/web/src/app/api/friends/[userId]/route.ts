@@ -1,0 +1,112 @@
+import { NextResponse } from "next/server";
+import { auth } from "@/server/auth";
+import { db } from "@/server/db/client";
+import { createNotification } from "@/server/notifications";
+
+// One endpoint handles both "send a new request" and "accept an incoming
+// one" — the client always POSTs regardless of which action the button is
+// currently showing; the server derives the real transition from whatever
+// row (if any) actually exists between these two users, never from a
+// client-sent status. That's what makes this non-bypassable: a request
+// can't be un-declined, re-sent as a duplicate, or accepted by someone who
+// isn't its real addressee, because every branch below re-reads the
+// authoritative row first instead of trusting what the caller claims.
+export async function POST(request: Request, { params }: RouteContext<"/api/friends/[userId]">) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  const { userId } = await params;
+  if (userId === session.user.id) {
+    return NextResponse.json({ error: "Can't friend yourself" }, { status: 400 });
+  }
+
+  const target = await db.selectFrom("user").select("id").where("id", "=", userId).executeTakeFirst();
+  if (!target) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
+
+  const existing = await db
+    .selectFrom("friendRequest")
+    .select(["requesterId", "addresseeId", "status"])
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("requesterId", "=", session.user.id), eb("addresseeId", "=", userId)]),
+        eb.and([eb("requesterId", "=", userId), eb("addresseeId", "=", session.user.id)]),
+      ]),
+    )
+    .executeTakeFirst();
+
+  // Already friends, or I already sent a pending request — idempotent,
+  // no-op response. A duplicate click (or a retried/replayed request)
+  // can't create a second row or move the relationship backward.
+  if (existing?.status === "accepted") {
+    return NextResponse.json({ status: "friends" });
+  }
+  if (existing && existing.requesterId === session.user.id) {
+    return NextResponse.json({ status: "pending-sent" });
+  }
+
+  // They already sent *me* a pending request — clicking "Add Friend" here
+  // is the real Accept action, not a second, competing request.
+  if (existing && existing.requesterId === userId) {
+    const accepted = await db
+      .updateTable("friendRequest")
+      .set({ status: "accepted", respondedAt: new Date() })
+      .where("requesterId", "=", userId)
+      .where("addresseeId", "=", session.user.id)
+      .where("status", "=", "pending")
+      .returning("requesterId")
+      .executeTakeFirst();
+
+    // Someone else's concurrent request already resolved this row (e.g. it
+    // was declined a moment ago) — re-check rather than assume success.
+    if (!accepted) {
+      return NextResponse.json({ status: "none" });
+    }
+
+    await createNotification({ recipientId: userId, actorId: session.user.id, type: "friend_accept" });
+    return NextResponse.json({ status: "friends" });
+  }
+
+  const inserted = await db
+    .insertInto("friendRequest")
+    .values({ requesterId: session.user.id, addresseeId: userId, status: "pending" })
+    .onConflict((oc) => oc.columns(["requesterId", "addresseeId"]).doNothing())
+    .returning("requesterId")
+    .executeTakeFirst();
+
+  if (inserted) {
+    await createNotification({ recipientId: userId, actorId: session.user.id, type: "friend_request" });
+  }
+
+  return NextResponse.json({ status: "pending-sent" });
+}
+
+// Covers cancel (a request I sent), decline (a request I received), and
+// unfriend (an accepted pair) — all three are the same operation from the
+// server's point of view: delete whatever row exists between these two
+// users. Only a party to that row can ever remove it — a third party
+// passing someone else's userId here just deletes nothing, it can never
+// reach into a relationship it isn't part of.
+export async function DELETE(request: Request, { params }: RouteContext<"/api/friends/[userId]">) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  const { userId } = await params;
+
+  await db
+    .deleteFrom("friendRequest")
+    .where((eb) =>
+      eb.or([
+        eb.and([eb("requesterId", "=", session.user.id), eb("addresseeId", "=", userId)]),
+        eb.and([eb("requesterId", "=", userId), eb("addresseeId", "=", session.user.id)]),
+      ]),
+    )
+    .execute();
+
+  return NextResponse.json({ status: "none" });
+}

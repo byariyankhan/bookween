@@ -1,44 +1,114 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, ArrowUpIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
+import { MAX_VERIFICATION_DOCUMENT_BYTES, MAX_VERIFICATION_DOCUMENT_LABEL } from "@/lib/uploads";
+import { VERIFICATION_CATEGORIES } from "@/lib/verification-categories";
 
-const MAX_DOCUMENT_BYTES = 4 * 1024 * 1024;
-const acceptedDocumentTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+type MyApplication = {
+  application: { status: "pending" | "approved" | "rejected" } | null;
+  verifiedCategory: string | null;
+};
 
 export function VerifyAuthorApplication() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast, showToast } = useToast();
-  const [category, setCategory] = useState("Writer");
-  const [document, setDocument] = useState<File | null>(null);
+  const [category, setCategory] = useState<string>(VERIFICATION_CATEGORIES[0]);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const [documentId, setDocumentId] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [notes, setNotes] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  // Already-verified or already-pending accounts shouldn't see this form at
+  // all — redirect to the real status screen instead of letting them submit
+  // into a guaranteed 409. `null` = still checking (avoids flashing the
+  // form before the redirect fires).
+  const [canApply, setCanApply] = useState<boolean | null>(null);
 
-  function handleDocumentChange(event: ChangeEvent<HTMLInputElement>) {
+  useEffect(() => {
+    fetch("/api/verification/applications/me")
+      .then((response) => (response.ok ? (response.json() as Promise<MyApplication>) : null))
+      .then((data) => {
+        if (!data) {
+          setCanApply(true);
+          return;
+        }
+        if (data.verifiedCategory) {
+          router.replace("/account-update");
+          return;
+        }
+        if (data.application?.status === "pending") {
+          router.replace("/verify-author/pending");
+          return;
+        }
+        // No application yet, or the most recent one was rejected —
+        // rejected applicants can reapply immediately, no cooldown.
+        setCanApply(true);
+      });
+  }, [router]);
+
+  async function handleDocumentChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
 
-    if (!acceptedDocumentTypes.has(file.type) || file.size > MAX_DOCUMENT_BYTES) {
-      showToast("Upload a PDF, JPG, or PNG file up to 4 MB.");
+    if (file.size > MAX_VERIFICATION_DOCUMENT_BYTES) {
+      showToast(`File is too large (max ${MAX_VERIFICATION_DOCUMENT_LABEL}).`);
       return;
     }
 
-    setDocument(file);
+    setIsUploading(true);
+    setFileName(file.name);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/verification/documents", { method: "POST", body: formData });
+      const body = (await response.json()) as { documentId?: string; error?: string };
+      if (!response.ok || !body.documentId) {
+        showToast(body.error ?? "Couldn't upload that file — try again.");
+        setFileName(null);
+        return;
+      }
+      setDocumentId(body.documentId);
+    } finally {
+      setIsUploading(false);
+    }
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSubmitting || isUploading) return;
 
     if (!notes.trim()) {
       showToast("Add a short note about your work before submitting.");
       return;
     }
 
-    showToast("Verification applications are not available yet.");
+    setIsSubmitting(true);
+    const response = await fetch("/api/verification/applications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        category,
+        notes,
+        documentIds: documentId ? [documentId] : [],
+      }),
+    });
+    setIsSubmitting(false);
+
+    const body = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) {
+      showToast(body.error ?? "Couldn't submit your application — try again.");
+      return;
+    }
+
+    router.push("/verify-author/submitted");
   }
+
+  if (canApply === null) return null;
 
   return (
     <main className="min-h-screen bg-canvas text-text md:flex md:justify-center md:bg-[#050912] md:py-8">
@@ -68,12 +138,9 @@ export function VerifyAuthorApplication() {
               onChange={(event) => setCategory(event.target.value)}
               className="h-12 w-full appearance-none rounded-control border border-[#33404D] bg-input px-4 pr-10 text-sm text-text outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
             >
-              <option>Writer</option>
-              <option>Journalist</option>
-              <option>Researcher</option>
-              <option>Educator</option>
-              <option>Artist</option>
-              <option>Industry Expert</option>
+              {VERIFICATION_CATEGORIES.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
             </select>
             <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
           </div>
@@ -84,17 +151,18 @@ export function VerifyAuthorApplication() {
           <div className="mt-7">
             <h2 className="text-[15px] font-semibold text-text">Document &amp; Notes</h2>
             <p className="mt-3 text-[13px] leading-[1.35] text-text-muted">
-              Upload relevant documents (portfolio, published work, credentials) and share your profile links so we can review your background.
+              Upload a relevant document (portfolio, published work, credentials) and share your profile links so we can review your background.
             </p>
 
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="mt-4 flex h-[66px] w-full flex-col items-center justify-center rounded-control border border-dashed border-[#465267] bg-input text-text-muted transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+              disabled={isUploading}
+              className="mt-4 flex h-[66px] w-full flex-col items-center justify-center rounded-control border border-dashed border-[#465267] bg-input text-text-muted transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
               <ArrowUpIcon className="size-5 text-accent" aria-hidden="true" />
               <span className="mt-1 text-[13px] leading-4 text-body">
-                {document ? document.name : "Tap to upload documents"}
+                {isUploading ? "Uploading…" : fileName ? fileName : "Tap to upload a document"}
               </span>
               <span className="mt-0.5 text-[11px] leading-3 text-text-muted">PDF, JPG, PNG - Max 4MB</span>
             </button>
@@ -103,7 +171,7 @@ export function VerifyAuthorApplication() {
               type="file"
               accept="application/pdf,image/jpeg,image/png"
               className="hidden"
-              onChange={handleDocumentChange}
+              onChange={(event) => void handleDocumentChange(event)}
             />
 
             <label htmlFor="verification-notes" className="sr-only">Verification notes and links</label>
@@ -119,9 +187,10 @@ export function VerifyAuthorApplication() {
 
           <button
             type="submit"
-            className="mt-7 flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+            disabled={isSubmitting || isUploading}
+            className="mt-7 flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Submit Application
+            {isSubmitting ? "Submitting…" : "Submit Application"}
           </button>
         </form>
       </section>

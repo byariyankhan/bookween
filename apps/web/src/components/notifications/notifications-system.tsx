@@ -34,11 +34,24 @@ export const orderedSections: NotificationSection[] = ["today", "this-week", "ea
 const EMPTY_NOTIFICATIONS: NotificationItem[] = [];
 
 export function notificationHref(notification: NotificationItem) {
-  if (notification.type === "follow") {
+  if (notification.type === "verification_approved" || notification.type === "verification_rejected") {
+    // Both real status routes already read live application state from
+    // GET /api/verification/applications/me — see verify-author-pending.tsx
+    // and account-rejected-popup.tsx.
+    return notification.type === "verification_approved" ? "/account-update" : "/account-update/rejected";
+  }
+
+  if (
+    notification.type === "follow" ||
+    notification.type === "friend_request" ||
+    notification.type === "friend_accept"
+  ) {
     // `fromUser.username` carries the real internal profile code for real
     // notifications (see src/server/notifications.ts) — there's no
     // @handle/username concept, this is just the actor's auto-generated
-    // profile code used in the `/id/{code}` real-profile route.
+    // profile code used in the `/id/{code}` real-profile route. A friend
+    // request/accept has no dedicated inbox — the sender's profile (where
+    // the real Accept/Decline action lives) is the correct destination.
     return `/id/${notification.fromUser.username}`;
   }
 
@@ -50,8 +63,24 @@ export function notificationHref(notification: NotificationItem) {
 }
 
 export function notificationText(notification: NotificationItem) {
+  if (notification.type === "verification_approved") {
+    return "approved your verification application";
+  }
+
+  if (notification.type === "verification_rejected") {
+    return "reviewed your verification application";
+  }
+
   if (notification.type === "follow") {
     return "started following you";
+  }
+
+  if (notification.type === "friend_request") {
+    return "sent you a friend request";
+  }
+
+  if (notification.type === "friend_accept") {
+    return "accepted your friend request";
   }
 
   if (notification.type === "comment") {

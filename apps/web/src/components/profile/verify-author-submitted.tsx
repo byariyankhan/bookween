@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
-import { CheckIcon, ClockIcon } from "@/components/ui/icons";
+import { CheckIcon } from "@/components/ui/icons";
 
 export function VerifyAuthorSubmitted() {
   const router = useRouter();
@@ -27,11 +27,6 @@ export function VerifyAuthorSubmitted() {
             Our team will review your application based on your work, profession, expertise, or established background. We take this process seriously because every verification helps protect the time and trust of Bookween readers.
           </p>
           <p>You&apos;ll be notified once a decision has been made.</p>
-        </div>
-
-        <div className="mt-6 flex h-11 items-center gap-3 rounded-control bg-canvas px-4 text-[13px] text-text-muted">
-          <ClockIcon className="size-4 shrink-0 text-accent" aria-hidden="true" />
-          <span>Estimated review time: 3-5 business days</span>
         </div>
 
         <button

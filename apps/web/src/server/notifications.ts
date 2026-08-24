@@ -7,7 +7,14 @@ import { db } from "@/server/db/client";
 type CreateNotificationInput = {
   recipientId: string;
   actorId: string;
-  type: "follow" | "comment" | "like";
+  type:
+    | "follow"
+    | "comment"
+    | "like"
+    | "friend_request"
+    | "friend_accept"
+    | "verification_approved"
+    | "verification_rejected";
   postId?: string;
   commentBody?: string;
 };

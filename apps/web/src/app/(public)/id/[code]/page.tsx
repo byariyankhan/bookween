@@ -4,12 +4,14 @@ import { notFound } from "next/navigation";
 import { Navbar } from "@/components/navigation/navbar";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
-import { MobileWriterProfile } from "@/components/profile/mobile-writer-profile";
+import { MobileReaderProfile } from "@/components/profile/mobile-reader-profile";
 import { ProfileTabs } from "@/components/profile/profile-tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { estimateReadMinutesRaw } from "@/lib/feed-format";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
 
 // `/id/{code}` is the real-profile URL — there's no @handle/username
@@ -34,6 +36,49 @@ function getProfileActivityStatus(lastSeenAt: Date | string | null) {
   };
 }
 
+// One `postRead` row per (post, user) forever — the write endpoint upserts
+// with `ON CONFLICT DO NOTHING`, so `createdAt` is fixed at the first time
+// this user read that article and a repeat read never adds a second row.
+// That means the fetched set below is already "one row per distinct
+// article ever read" with no further de-duplication needed.
+//
+// "avg reading time" has no real time-on-page tracking anywhere in this
+// app — there is no instrumentation for it. Rather than fabricate a
+// plausible-looking duration, this reuses the same word-count-based
+// estimate already shown as every article card's "X min read" badge
+// (estimateReadMinutesRaw), averaged over the articles this reader has
+// actually read. It's an honest, real number under the app's one existing
+// definition of "reading time" — not a measurement of time actually spent.
+async function getReadingActivityStats(userId: string) {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const reads = await db
+    .selectFrom("postRead")
+    .innerJoin("post", "post.id", "postRead.postId")
+    .select(["postRead.createdAt", "post.content"])
+    .where("postRead.userId", "=", userId)
+    .execute();
+
+  const thisMonthReads = reads.filter((row) => new Date(row.createdAt) >= monthStart);
+
+  function averageMinutes(rows: typeof reads) {
+    if (rows.length === 0) return 0;
+    const total = rows.reduce((sum, row) => sum + estimateReadMinutesRaw(row.content), 0);
+    return total / rows.length;
+  }
+
+  const readingDaysThisMonth = new Set(
+    thisMonthReads.map((row) => new Date(row.createdAt).toDateString()),
+  ).size;
+
+  return {
+    thisMonth: { articlesRead: thisMonthReads.length, avgMinutes: averageMinutes(thisMonthReads) },
+    lifetime: { articlesRead: reads.length, avgMinutes: averageMinutes(reads) },
+    readingDaysThisMonth,
+  };
+}
+
 async function getProfile(code: string) {
   const row = await db
     .selectFrom("profile")
@@ -47,6 +92,7 @@ async function getProfile(code: string) {
       "profile.bio",
       "profile.location",
       "profile.code",
+      "profile.interests",
     ])
     .where("profile.code", "=", code)
     .executeTakeFirst();
@@ -122,12 +168,19 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     year: "numeric",
   });
 
+  // Reading activity is personal data — only ever computed and shown for
+  // the profile's own owner, the same boundary ProfileTabs already draws
+  // around Bookmarks. Not run at all for a visitor viewing someone else.
+  const isOwnProfile = session?.user.id === profile.id;
+  const readingStats = isOwnProfile ? await getReadingActivityStats(profile.id) : null;
+  const friendStatus = await getFriendStatus(session?.user.id, profile.id);
+
   return (
     <div className="min-h-screen bg-canvas">
       <div className="hidden md:block">
         <Navbar />
       </div>
-      <MobileWriterProfile
+      <MobileReaderProfile
         userId={profile.id}
         name={profile.name}
         image={profile.image}
@@ -136,11 +189,10 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
         location={profile.location}
         activityText={activityStatus.text}
         isOnline={activityStatus.online}
-        posts={posts}
-        followerCount={followerCount.count}
-        followingCount={followingCount.count}
-        isFollowing={isFollowing}
-        joinedLabel={joinedLabel}
+        interests={profile.interests}
+        isOwnProfile={isOwnProfile}
+        friendStatus={friendStatus}
+        readingStats={readingStats}
       />
       <main className="mx-auto hidden max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 md:block lg:px-10">
         <header className="flex flex-col gap-6 py-6 sm:flex-row sm:items-start sm:justify-between">

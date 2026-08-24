@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { requireStaffSession } from "@/server/admin-auth";
 import { auth } from "@/server/auth";
 
 // Verification has no "skip" anymore (see AuthForm/EmailOtpForm) — this is
@@ -23,6 +24,21 @@ const EXEMPT_PATHS = new Set([
 
 export async function proxy(request: NextRequest) {
   if (EXEMPT_PATHS.has(request.nextUrl.pathname)) {
+    return NextResponse.next();
+  }
+
+  // Layer 1 of 3 for the staff-only verification dashboard (see
+  // admin-auth.ts's `requireStaffSession` for the other two — the page
+  // itself and every /api/admin/* route independently re-check the same
+  // thing, so this layer being bypassed or misconfigured is never the only
+  // thing standing between a non-staff visitor and real data). A plain 404
+  // status, not a redirect to /login — a non-staff visitor shouldn't be
+  // able to tell this route exists at all.
+  if (request.nextUrl.pathname.startsWith("/admin")) {
+    const staff = await requireStaffSession(request);
+    if (!staff.ok) {
+      return new NextResponse("Not found", { status: 404 });
+    }
     return NextResponse.next();
   }
 

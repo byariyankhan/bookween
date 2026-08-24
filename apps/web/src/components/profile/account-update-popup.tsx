@@ -1,24 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, VerificationBadgeIcon } from "@/components/ui/icons";
+import { formatRelativeTime } from "@/lib/feed-format";
 import { AccountUpdateSheet } from "./account-update-sheet";
+
+type MyApplication = {
+  application: { reviewedAt: string | null } | null;
+  verifiedCategory: string | null;
+};
 
 export function AccountUpdatePopup() {
   const router = useRouter();
   const [isOpeningProfile, setIsOpeningProfile] = useState(false);
+  const [data, setData] = useState<MyApplication | null>(null);
+
+  useEffect(() => {
+    fetch("/api/verification/applications/me")
+      .then((response) => (response.ok ? (response.json() as Promise<MyApplication>) : null))
+      .then((result) => {
+        // No real approved verification on this account — this screen has
+        // nothing real to show.
+        if (!result?.verifiedCategory) {
+          router.replace("/");
+          return;
+        }
+        setData(result);
+      });
+  }, [router]);
 
   async function openProfile() {
     setIsOpeningProfile(true);
     try {
       const response = await fetch("/api/user/profile-code");
-      const data = (await response.json().catch(() => null)) as { code?: string | null } | null;
-      router.push(data?.code ? `/id/${data.code}` : "/settings");
+      const profileData = (await response.json().catch(() => null)) as { code?: string | null } | null;
+      router.push(profileData?.code ? `/id/${profileData.code}` : "/settings");
     } finally {
       setIsOpeningProfile(false);
     }
   }
+
+  if (!data?.verifiedCategory) return null;
 
   return (
     <AccountUpdateSheet>
@@ -34,11 +57,15 @@ export function AccountUpdatePopup() {
           <p className="text-[12px] font-semibold text-text">Your Badge</p>
           <div className="mt-1 flex items-center gap-2 text-[12px] text-accent">
             <VerificationBadgeIcon className="size-4" aria-hidden="true" />
-            <span>Verified Writer</span>
+            <span>Verified {data.verifiedCategory}</span>
           </div>
       </div>
 
-      <p className="px-6 pt-3 text-[11px] text-text-muted">1 hour ago</p>
+      {data.application?.reviewedAt && (
+        <p className="px-6 pt-3 text-[11px] text-text-muted">
+          {formatRelativeTime(new Date(data.application.reviewedAt))}
+        </p>
+      )}
 
       <div className="px-6 pt-4">
           <button

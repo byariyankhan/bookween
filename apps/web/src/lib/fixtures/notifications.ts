@@ -1,4 +1,11 @@
-export type NotificationType = "follow" | "like" | "comment";
+export type NotificationType =
+  | "follow"
+  | "like"
+  | "comment"
+  | "friend_request"
+  | "friend_accept"
+  | "verification_approved"
+  | "verification_rejected";
 export type NotificationSection = "today" | "this-week" | "earlier";
 
 export type NotificationItem = {

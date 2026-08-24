@@ -3,39 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BookIcon } from "@/components/ui/icons";
-
-const topics = [
-  "Fiction",
-  "Non-Fiction",
-  "Poetry",
-  "Science Fiction",
-  "Fantasy",
-  "Mystery",
-  "Thriller",
-  "Romance",
-  "Horror",
-  "Biography",
-  "History",
-  "Philosophy",
-  "Psychology",
-  "Science",
-  "Technology",
-  "Travel",
-  "Food & Culture",
-  "Self-Help",
-  "Business",
-  "Politics",
-  "Art & Design",
-  "Music",
-  "Film & TV",
-  "Health & Wellness",
-  "Environment",
-  "Education",
-  "Spirituality",
-  "Sports",
-  "Humor",
-  "True Crime",
-] as const;
+import { READING_INTERESTS as topics } from "@/lib/reading-interests";
 
 const defaultTopics = new Set(["Fiction", "Poetry", "Philosophy", "Psychology"]);
 

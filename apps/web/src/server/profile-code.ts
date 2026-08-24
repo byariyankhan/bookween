@@ -24,7 +24,7 @@ export function baseHandleFromName(name: string): string {
 // counting the owner's account at all — the owner's row never consumes a
 // slot in `profile_number_seq`, so the very next real signup after them is
 // "01", not "02".
-const FOUNDER_EMAIL = "ariyanfiles@gmail.com";
+export const FOUNDER_EMAIL = "ariyanfiles@gmail.com";
 
 export async function createProfileForUser(
   userId: string,

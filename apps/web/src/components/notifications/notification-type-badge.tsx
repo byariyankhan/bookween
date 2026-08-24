@@ -11,6 +11,10 @@ const notificationKinds: Record<NotificationType, NotificationIconKind> = {
   follow: "follow",
   like: "like",
   comment: "comment",
+  friend_request: "friend",
+  friend_accept: "friend",
+  verification_approved: "verified",
+  verification_rejected: "warning",
 };
 
 /**

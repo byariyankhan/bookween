@@ -6,6 +6,7 @@ export type NotificationIconKind =
   | "like"
   | "comment"
   | "follow"
+  | "friend"
   | "payout"
   | "published"
   | "verified"
@@ -18,6 +19,7 @@ export const notificationIconBackground: Record<NotificationIconKind, string> = 
   like: "bg-[#147c69]",
   comment: "bg-[#2563eb]",
   follow: "bg-[#7135dc]",
+  friend: "bg-[#5b47c9]",
   payout: "bg-[#008d70]",
   published: "bg-[#eb5d09]",
   verified: "bg-[#0aa890]",
@@ -49,6 +51,8 @@ export function NotificationSymbol({ kind, ...props }: IconProps & { kind: Notif
       return <svg {...iconProps(props)}><path d="M20.5 11.1a8.3 8.3 0 0 1-9.2 8.2 8.9 8.9 0 0 1-3.3-.8L3.5 20l1.2-4a8.2 8.2 0 1 1 15.8-4.9Z" /></svg>;
     case "follow":
       return <svg {...iconProps(props)}><circle cx="9" cy="7" r="3" /><path d="M3.8 19a5.2 5.2 0 0 1 10.4 0M18 8v6M15 11h6" /></svg>;
+    case "friend":
+      return <svg {...iconProps(props)}><circle cx="8" cy="7" r="3" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0" /><circle cx="17" cy="8" r="2.4" /><path d="M14.2 19a4.2 4.2 0 0 1 7.2-3" /></svg>;
     case "payout":
       return <svg {...iconProps(props)}><path d="M12 3v18M16 7.3c-.8-.8-2-1.3-3.7-1.3-2.3 0-3.8 1.1-3.8 2.8 0 4.1 7.5 1.8 7.5 6.2 0 1.9-1.6 3.1-4 3.1-1.8 0-3.3-.6-4.2-1.7" /></svg>;
     case "published":

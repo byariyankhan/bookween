@@ -1,11 +1,34 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "@/components/ui/icons";
 import { AccountUpdateSheet } from "./account-update-sheet";
 
+type MyApplication = {
+  application: { status: "pending" | "approved" | "rejected"; decisionReason: string | null } | null;
+  verifiedCategory: string | null;
+};
+
 export function AccountRejectedPopup() {
   const router = useRouter();
+  const [application, setApplication] = useState<MyApplication["application"]>(null);
+
+  useEffect(() => {
+    fetch("/api/verification/applications/me")
+      .then((response) => (response.ok ? (response.json() as Promise<MyApplication>) : null))
+      .then((data) => {
+        // No real rejected application on this account — nothing real to
+        // show here.
+        if (!data?.application || data.application.status !== "rejected") {
+          router.replace("/");
+          return;
+        }
+        setApplication(data.application);
+      });
+  }, [router]);
+
+  if (!application) return null;
 
   return (
     <AccountUpdateSheet>
@@ -20,7 +43,7 @@ export function AccountRejectedPopup() {
       <div className="mt-4 border-y border-border bg-canvas px-6 py-4">
         <h2 className="text-[11px] font-bold uppercase tracking-[0.12em] text-error">Reason</h2>
         <p className="mt-2 text-[13px] leading-[1.55] text-text-muted">
-          The documents provided were insufficient to verify your identity. Profile information did not match the submitted credentials.
+          {application.decisionReason || "No reason was provided."}
         </p>
       </div>
 

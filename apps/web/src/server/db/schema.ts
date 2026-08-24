@@ -25,6 +25,12 @@ export interface UserTable {
   // Presence heartbeat (0010_presence.ts) — see src/lib/presence.ts for how
   // this becomes an online/offline/"last seen" label.
   lastSeenAt: Timestamp | null;
+  // Authorization role — see 0026_user_role.ts. "user" | "staff", plain
+  // text (no DB check constraint), enforced in application code via
+  // `requireStaffSession` (src/server/admin-auth.ts). No self-service way
+  // to become staff exists; the only staff account today is seeded by that
+  // migration.
+  role: Generated<"user" | "staff">;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -50,12 +56,80 @@ export interface ProfileTable {
   code: string;
   bio: string | null;
   location: string | null;
+  // Reader-profile interest/genre chips — see 0024_profile_interests.ts.
+  // Not-null (default '{}'), editable via Settings, capped client- and
+  // server-side at MAX_PROFILE_INTERESTS (src/lib/reading-interests.ts).
+  interests: Generated<string[]>;
+  // Set once by an approved verification decision (0030_profile_verified_category.ts,
+  // POST /api/admin/verification/applications/[id]/decide) — never null→set→null
+  // again, no revoke flow exists yet. Deliberately not read by publish-gating
+  // or a public badge in this pass; see AI_HANDOFF.md for that follow-up.
+  verifiedCategory: string | null;
   createdAt: GeneratedTimestamp;
 }
 
 export interface FollowTable {
   followerId: string;
   followingId: string;
+  createdAt: GeneratedTimestamp;
+}
+
+// Mutual connection between two Reader profiles — see 0025_friend_requests.ts.
+// One row per pair, keyed by whoever sent the request first; `status` moves
+// pending -> accepted in place, never a second row. `status` is plain text
+// (no DB check constraint, matching this table's general looseness), so
+// "pending" | "accepted" is enforced only in application code.
+export interface FriendRequestTable {
+  requesterId: string;
+  addresseeId: string;
+  status: "pending" | "accepted";
+  createdAt: GeneratedTimestamp;
+  respondedAt: Timestamp | null;
+}
+
+// Real backing for the author-verification application flow — see
+// 0027_verification_applications.ts. `status`/`category` are plain text,
+// enforced in application code. The partial unique index behind this table
+// (not representable in this TS interface) guarantees at most one `pending`
+// row per `userId` at the database level.
+export interface VerificationApplicationTable {
+  id: string;
+  userId: string;
+  category: string;
+  notes: string;
+  status: "pending" | "approved" | "rejected";
+  reviewerId: string | null;
+  reviewedAt: Timestamp | null;
+  decisionReason: string | null;
+  createdAt: GeneratedTimestamp;
+}
+
+// One row per uploaded document — see 0028_verification_documents.ts.
+// `applicationId` starts null (uploaded before the application it'll be
+// attached to exists) and is set once POST /api/verification/applications
+// verifies `uploaderId` matches the caller and attaches it. `contentType`
+// is server-verified (magic-byte sniffed), not the client-claimed MIME type.
+export interface VerificationDocumentTable {
+  id: string;
+  applicationId: string | null;
+  uploaderId: string;
+  storageKey: string;
+  fileName: string;
+  contentType: string;
+  byteSize: number;
+  createdAt: GeneratedTimestamp;
+}
+
+// Append-only audit trail for the verification flow — see
+// 0029_verification_audit_log.ts. Never updated/deleted by application
+// code. `action`: "submitted" | "document_uploaded" | "document_viewed" |
+// "approved" | "rejected" | "access_denied".
+export interface VerificationAuditLogTable {
+  id: string;
+  applicationId: string | null;
+  actorId: string;
+  action: string;
+  detail: string | null;
   createdAt: GeneratedTimestamp;
 }
 
@@ -132,7 +206,14 @@ export interface NotificationTable {
   id: string;
   recipientId: string;
   actorId: string;
-  type: "follow" | "comment" | "like";
+  type:
+    | "follow"
+    | "comment"
+    | "like"
+    | "friend_request"
+    | "friend_accept"
+    | "verification_approved"
+    | "verification_rejected";
   postId: string | null;
   commentBody: string | null;
   isRead: Generated<boolean>;
@@ -167,6 +248,10 @@ export interface Database {
   session: SessionTable;
   profile: ProfileTable;
   follow: FollowTable;
+  friendRequest: FriendRequestTable;
+  verificationApplication: VerificationApplicationTable;
+  verificationDocument: VerificationDocumentTable;
+  verificationAuditLog: VerificationAuditLogTable;
   post: PostTable;
   bookmark: BookmarkTable;
   bookmarkFolder: BookmarkFolderTable;
