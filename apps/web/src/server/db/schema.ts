@@ -204,6 +204,10 @@ export interface PostTable {
   language: string | null;
   coverImageUrl: string | null;
   coverImageCredit: string | null;
+  // Members-only publishing (0038): "members" posts' content is withheld
+  // server-side from everyone but the author (no membership-purchase
+  // system exists yet to unlock it for paying readers).
+  visibility: Generated<"public" | "members">;
   viewCount: Generated<number>;
   likeCount: Generated<number>;
   publishedAt: Timestamp | null;

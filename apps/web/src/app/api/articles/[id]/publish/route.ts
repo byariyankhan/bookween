@@ -45,6 +45,15 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     return NextResponse.json({ error: "Draft not found" }, { status: 404 });
   }
 
+  // Optional body: { visibility: "public" | "members" }. The old
+  // body-less POST (and Ctrl+Enter) stays valid — it publishes public.
+  const body = (await request.json().catch(() => ({}))) as { visibility?: unknown };
+  const visibility =
+    body.visibility === "members" ? ("members" as const) : ("public" as const);
+  if (body.visibility !== undefined && body.visibility !== "public" && body.visibility !== "members") {
+    return NextResponse.json({ error: "Invalid visibility." }, { status: 400 });
+  }
+
   // The Reader→Writer role rule, enforced where it actually matters:
   // publishing requires a staff-approved verification (`verifiedCategory`
   // set by the admin decide endpoint). Re-read fresh from the DB on every
@@ -52,18 +61,25 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
   // publish as an unverified account regardless of what the UI shows.
   // Re-publishing an already-published article stays allowed even if the
   // author's status ever changes later; this gates new publications.
-  if (!post.publishedAt) {
-    const profile = await db
-      .selectFrom("profile")
-      .select("verifiedCategory")
-      .where("userId", "=", session.user.id)
-      .executeTakeFirst();
-    if (!profile?.verifiedCategory) {
-      return NextResponse.json(
-        { error: "Only verified writers can publish. Apply for verification from your profile." },
-        { status: 403 },
-      );
-    }
+  // Members-only additionally requires the author's membership to be ON
+  // (checked every publish, including republishes flipping visibility) —
+  // otherwise no reader could ever join to unlock it.
+  const profile = await db
+    .selectFrom("profile")
+    .select(["verifiedCategory", "membershipPriceBdt"])
+    .where("userId", "=", session.user.id)
+    .executeTakeFirst();
+  if (!post.publishedAt && !profile?.verifiedCategory) {
+    return NextResponse.json(
+      { error: "Only verified writers can publish. Apply for verification from your profile." },
+      { status: 403 },
+    );
+  }
+  if (visibility === "members" && profile?.membershipPriceBdt == null) {
+    return NextResponse.json(
+      { error: "Turn on membership (set a monthly price on your profile) before publishing members-only." },
+      { status: 400 },
+    );
   }
 
   const titleLength = post.title.trim().length;
@@ -95,6 +111,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     .set({
       slug,
       excerpt: excerptFrom(post.content),
+      visibility,
       publishedAt: post.publishedAt ?? new Date(),
       updatedAt: new Date(),
     })

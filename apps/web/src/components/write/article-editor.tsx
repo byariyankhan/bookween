@@ -33,6 +33,7 @@ export type InitialArticleState = {
   language: string | null;
   coverImageUrl: string | null;
   coverImageCredit: string | null;
+  visibility: "public" | "members";
 };
 
 type SaveStatus = "saved" | "saving" | "unsaved";
@@ -40,9 +41,14 @@ type SaveStatus = "saved" | "saving" | "unsaved";
 export function ArticleEditor({
   postId,
   initial,
+  // Whether this writer's membership is on (profile.membershipPriceBdt
+  // set) — only then does Publish offer the Members Only option. The
+  // publish API independently re-checks this server-side either way.
+  canPublishMembersOnly = false,
 }: {
   postId: string;
   initial: InitialArticleState;
+  canPublishMembersOnly?: boolean;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
@@ -67,6 +73,9 @@ export function ArticleEditor({
       extractImageUrls(initial.content).length === 0,
   );
   const [isPublishing, setIsPublishing] = useState(false);
+  // The Publish-button chooser (Publish / Members Only) — only ever shown
+  // when the writer's membership is on.
+  const [isPublishMenuOpen, setIsPublishMenuOpen] = useState(false);
   const { toast, showToast } = useToast();
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -175,13 +184,18 @@ export function ArticleEditor({
     void save();
   }
 
-  async function handlePublish() {
+  async function handlePublish(visibility: "public" | "members" = initial.visibility) {
     if (!editor || isPublishing) return;
     setIsPublishing(true);
+    setIsPublishMenuOpen(false);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await save();
 
-    const response = await fetch(`/api/articles/${postId}/publish`, { method: "POST" });
+    const response = await fetch(`/api/articles/${postId}/publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visibility }),
+    });
     const body = (await response.json().catch(() => ({}))) as {
       slug?: string;
       error?: string;
@@ -194,6 +208,17 @@ export function ArticleEditor({
     }
 
     window.alert(body.error ?? "Couldn't publish — try again.");
+  }
+
+  // With membership on, the Publish button offers the two options; without
+  // it, Publish is a straight public publish (no option the writer can't
+  // actually use).
+  function onPublishClick() {
+    if (canPublishMembersOnly) {
+      setIsPublishMenuOpen((current) => !current);
+      return;
+    }
+    void handlePublish("public");
   }
 
   useEffect(() => {
@@ -275,7 +300,7 @@ export function ArticleEditor({
         </div>
         <button
           type="button"
-          onClick={handlePublish}
+          onClick={onPublishClick}
           disabled={isPublishing}
           className="btn-primary rounded-[18px] px-5 py-2 text-sm font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -299,7 +324,7 @@ export function ArticleEditor({
         </div>
         <button
           type="button"
-          onClick={handlePublish}
+          onClick={onPublishClick}
           disabled={isPublishing}
           className="btn-primary h-7 rounded-pill px-4 text-xs font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
         >
@@ -419,6 +444,49 @@ export function ArticleEditor({
       <div className="md:hidden">
         <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
       </div>
+      {isPublishMenuOpen && (
+        <div className="fixed inset-0 z-[230] flex items-center justify-center px-6">
+          <button
+            type="button"
+            aria-label="Cancel publish"
+            onClick={() => setIsPublishMenuOpen(false)}
+            className="absolute inset-0 bg-black/50"
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Choose who can read this article"
+            className="relative flex w-full max-w-[340px] flex-col gap-3 rounded-[16px] border border-border bg-surface p-6 shadow-[0_8px_12px_rgb(0_0_0/0.5)]"
+          >
+            <h2 className="text-lg font-bold text-text">Publish article</h2>
+            <p className="text-[13px] leading-5 text-text-muted">Who can read this article?</p>
+            <button
+              type="button"
+              disabled={isPublishing}
+              onClick={() => void handlePublish("public")}
+              className="btn-primary h-11 w-full rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Publish — everyone
+            </button>
+            <button
+              type="button"
+              disabled={isPublishing}
+              onClick={() => void handlePublish("members")}
+              className="h-11 w-full rounded-pill border border-accent text-sm font-semibold text-accent transition-colors hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              Members only
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPublishMenuOpen(false)}
+              className="mt-1 text-center text-xs font-medium text-text-muted transition-colors hover:text-text"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
       <Toast message={toast} />
     </div>
   );

@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EngagementBar } from "@/components/article/engagement-bar";
+import { MembersOnlyArticle } from "@/components/article/members-only-article";
 import { MobileArticleReading } from "@/components/article/mobile-article-reading";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
@@ -36,10 +37,12 @@ async function getPublishedPost(rawSlug: string) {
       "post.likeCount",
       "post.viewCount",
       "post.publishedAt",
+      "post.visibility",
       "user.id as authorId",
       "user.name as authorName",
       "user.image as authorImage",
       "profile.code as authorCode",
+      "profile.membershipPriceBdt as authorMembershipPriceBdt",
     ])
     .where("post.slug", "in", slugLookupCandidates(rawSlug))
     .where("post.publishedAt", "is not", null)
@@ -101,6 +104,26 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
   }
 
   const session = await auth.api.getSession({ headers: await headers() });
+
+  // Members-only enforcement, server-side: for a locked viewer the content
+  // is never rendered and never serialized to the client — nothing to
+  // "unhide" with dev tools. Only the author bypasses the lock (no
+  // membership-purchase system exists yet to unlock paying readers).
+  const isAuthor = session?.user.id === post.authorId;
+  if (post.visibility === "members" && !isAuthor) {
+    return (
+      <MembersOnlyArticle
+        title={post.title}
+        coverImageUrl={post.coverImageUrl}
+        authorName={post.authorName}
+        authorImage={post.authorImage}
+        authorId={post.authorId}
+        authorCode={post.authorCode}
+        priceBdt={post.authorMembershipPriceBdt}
+      />
+    );
+  }
+
   const isBookmarked = session
     ? Boolean(
         await db
