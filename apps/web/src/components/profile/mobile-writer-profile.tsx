@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
@@ -58,6 +59,7 @@ export function MobileWriterProfile({
   isOwnProfile,
   isFollowing,
   followerCount,
+  membershipPriceBdt,
   posts,
 }: {
   userId: string;
@@ -74,12 +76,15 @@ export function MobileWriterProfile({
   isOwnProfile: boolean;
   isFollowing: boolean;
   followerCount: number;
+  // The writer's own membership price (null = membership off).
+  membershipPriceBdt: number | null;
   posts: PostPreview[];
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<WriterProfileTab>("Articles");
   // Tap-to-edit: which owner field is being edited (photo/bio/location).
   const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
+  const [showMembershipSettings, setShowMembershipSettings] = useState(false);
 
   function goBack() {
     if (window.history.length > 1) {
@@ -231,28 +236,60 @@ export function MobileWriterProfile({
             />
           </div>
 
-          {/* Membership CTA per the frame. No membership/payment backend
-              exists yet — Join says so honestly rather than opening a fake
-              payment flow (the app-wide pattern for backend-less actions). */}
-          <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-[#161B22] px-4 py-3.5">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
-                <p className="truncate text-sm font-bold text-white">Become a Member</p>
-              </div>
-              <p className="mt-1.5 text-xs leading-4 text-text-muted">
-                Unlock exclusive articles by this writer
-              </p>
-            </div>
+          {/* Membership card, driven by the writer's own real setting
+              (profile.membershipPriceBdt, edited via the
+              membership-settings-popup frame's sheet below). Readers only
+              see it when the writer has membership on — "No Membership"
+              hides it entirely. The owner always sees it as the tap target
+              for their settings. Payment itself still doesn't exist, so a
+              reader's Join stays an honest "not available yet". */}
+          {isOwnProfile ? (
             <button
               type="button"
-              onClick={() => window.alert("Memberships aren't available yet.")}
-              title="Memberships aren't available yet"
-              className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+              aria-label="Membership settings"
+              onClick={() => setShowMembershipSettings(true)}
+              className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-[#161B22] px-4 py-3.5 text-left transition-colors hover:border-text-muted/40 focus-visible:ring-2 focus-visible:ring-accent"
             >
-              Join ৳99/mo
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
+                  <p className="truncate text-sm font-bold text-white">
+                    {membershipPriceBdt !== null ? "Membership Active" : "Membership Off"}
+                  </p>
+                </div>
+                <p className="mt-1.5 text-xs leading-4 text-text-muted">
+                  {membershipPriceBdt !== null
+                    ? "Tap to change your price or turn membership off"
+                    : "Tap to set a monthly price for your readers"}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-white">
+                {membershipPriceBdt !== null ? `৳${membershipPriceBdt}/mo` : "Set up"}
+              </span>
             </button>
-          </div>
+          ) : (
+            membershipPriceBdt !== null && (
+              <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-[#161B22] px-4 py-3.5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
+                    <p className="truncate text-sm font-bold text-white">Become a Member</p>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-4 text-text-muted">
+                    Unlock exclusive articles by this writer
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.alert("Memberships aren't available yet.")}
+                  title="Memberships aren't available yet"
+                  className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  Join ৳{membershipPriceBdt}/mo
+                </button>
+              </div>
+            )
+          )}
         </div>
 
         <div className="mt-6 flex" role="tablist" aria-label="Profile sections">
@@ -347,6 +384,13 @@ export function MobileWriterProfile({
           )}
         </div>
       </main>
+
+      {showMembershipSettings && (
+        <MembershipSettingsSheet
+          initialPriceBdt={membershipPriceBdt}
+          onClose={() => setShowMembershipSettings(false)}
+        />
+      )}
 
       {editingField && (
         <ProfileFieldSheet

@@ -1,0 +1,145 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { XIcon } from "@/components/ui/icons";
+
+// The writer's own membership control, built from the
+// "membership-settings-popup mobile" Figma frame (453:4): a centered
+// modal card with a taka monthly-price input, a "No Membership" toggle
+// (on = the membership card doesn't render for readers at all), and
+// Cancel/Save. Save persists through the partial-update
+// PATCH /api/user/profile (`membershipPriceBdt`, writer-gated
+// server-side; null = no membership).
+export function MembershipSettingsSheet({
+  initialPriceBdt,
+  onClose,
+}: {
+  initialPriceBdt: number | null;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const [price, setPrice] = useState(initialPriceBdt !== null ? String(initialPriceBdt) : "");
+  const [noMembership, setNoMembership] = useState(initialPriceBdt === null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSave() {
+    if (isSaving) return;
+    const parsed = Number.parseInt(price, 10);
+    if (!noMembership && (!Number.isInteger(parsed) || parsed < 1)) {
+      setError("Set a monthly price, or turn on No Membership.");
+      return;
+    }
+
+    setIsSaving(true);
+    setError(null);
+    const response = await fetch("/api/user/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ membershipPriceBdt: noMembership ? null : parsed }),
+    });
+    setIsSaving(false);
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      setError(body.error ?? "Couldn't save — try again.");
+      return;
+    }
+    router.refresh();
+    onClose();
+  }
+
+  return (
+    <div className="fixed inset-0 z-[230] flex items-center justify-center px-6">
+      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/50" />
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-label="Membership settings"
+        className="relative flex w-full max-w-[340px] flex-col gap-5 rounded-[16px] border border-border bg-[#161B22] p-6 shadow-[0_8px_12px_rgb(0_0_0/0.5)]"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-text">Membership Settings</h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="flex size-6 items-center justify-center rounded-[12px] text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <XIcon className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className={`flex flex-col gap-2 ${noMembership ? "opacity-50" : ""}`}>
+          <p className="text-[13px] font-semibold uppercase text-text-muted">Monthly Price</p>
+          <label className="flex h-12 items-center gap-1 rounded-[8px] border border-border bg-chrome px-4">
+            <span className="text-base font-semibold text-accent" aria-hidden="true">৳</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={price}
+              disabled={noMembership}
+              onChange={(event) => {
+                setPrice(event.target.value.replace(/[^0-9]/g, "").slice(0, 6));
+                setError(null);
+              }}
+              placeholder="99"
+              aria-label="Monthly membership price in taka"
+              className="min-w-0 flex-1 bg-transparent text-base font-medium text-text outline-none placeholder:text-text-muted disabled:cursor-not-allowed"
+            />
+            <span className="text-base text-text-muted" aria-hidden="true">/mo</span>
+          </label>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-[8px] border border-border bg-chrome p-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-text">No Membership</p>
+            <p className="mt-1 text-xs leading-[1.4] text-text-muted">
+              Readers won&apos;t see membership option on your profile
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={noMembership}
+            aria-label="No membership"
+            onClick={() => {
+              setNoMembership((current) => !current);
+              setError(null);
+            }}
+            className={`relative h-6 w-10 shrink-0 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+              noMembership ? "bg-accent" : "bg-[#3A4050]"
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 size-5 rounded-full bg-white transition-[left] ${
+                noMembership ? "left-[18px]" : "left-0.5"
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+
+        {error && <p className="text-xs text-error">{error}</p>}
+
+        <div className="flex gap-3 pt-2">
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-11 flex-1 rounded-pill border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => void handleSave()}
+            className="btn-primary h-11 flex-1 rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isSaving ? "Saving…" : "Save"}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}

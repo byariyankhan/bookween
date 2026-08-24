@@ -2,6 +2,17 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Membership settings from the Figma "membership-settings-popup mobile" frame (453:4), backed by a real per-writer price (committed locally, NOT yet deployed)
+
+User pointed at a new Figma frame — a centered modal card: "Membership Settings" header + close, a taka Monthly Price input, a "No Membership" toggle ("Readers won't see membership option on your profile"), Cancel/Save. Implemented with a real backend rather than as another visual:
+
+- **`profile.membershipPriceBdt`** (0037, nullable integer) — the writer's own monthly price in taka; **null = No Membership**, and the membership card doesn't render on their profile for readers at all.
+- **`PATCH /api/user/profile`** accepts it as another independently-optional partial-update field — integer ৳1–৳100,000 or null, and **writer-gated server-side** (same fresh-from-DB `verifiedCategory` check as the publish gate: an unverified account gets `403`, so no membership card can exist that the role system wouldn't allow).
+- **`src/components/profile/membership-settings-sheet.tsx` (new)** — the frame, faithfully: centered `#161B22` modal, ৳-prefixed numeric input with `/mo` suffix (dimmed while No Membership is on), a real 40×24 toggle, Cancel/Save → the PATCH → `router.refresh()`.
+- **The writer profile's membership card is now driven by the real setting** (the previous pass's hardcoded frame copy "Join ৳99/mo" is gone): a visitor sees "Become a Member … Join ৳{price}/mo" **only when the writer has membership on** (Join still honestly alerts that payments don't exist yet); the **owner always sees the card as the tap target for this sheet** — "Membership Active · ৳{price}/mo" or "Membership Off · Set up" — consistent with the tap-to-edit pattern from the entry below.
+
+Validation: `0037` migrated; `tsc`/`eslint`/`build` clean. E2E: unverified account setting a price → `403`; `-5` and `99.5` → `400`; default-off → no card for visitors, owner sees the Set-up entry; price 149 set → visitor page really renders `Join ৳149/mo` (verified in raw HTML — mind the React SSR `<!-- -->` text-split when substring-matching) and owner sees "Membership Active"; toggled off → card gone for visitors again. Test accounts cleaned up.
+
 ## 2026-08-24 - Claude - Earnings corrections (USD, rate hidden) + profile tap-to-edit replaces the Edit Profile button (committed locally, NOT yet deployed)
 
 Three corrections from the user after reviewing the batch below:

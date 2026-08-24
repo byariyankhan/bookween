@@ -16,7 +16,7 @@ export async function GET(request: Request) {
 
   const profile = await db
     .selectFrom("profile")
-    .select(["bio", "about", "location", "interests", "languages"])
+    .select(["bio", "about", "location", "interests", "languages", "membershipPriceBdt"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
@@ -26,6 +26,7 @@ export async function GET(request: Request) {
     location: profile?.location ?? "",
     interests: profile?.interests ?? [],
     languages: profile?.languages ?? [],
+    membershipPriceBdt: profile?.membershipPriceBdt ?? null,
   });
 }
 
@@ -49,6 +50,7 @@ export async function PATCH(request: Request) {
     location?: unknown;
     interests?: unknown;
     languages?: unknown;
+    membershipPriceBdt?: unknown;
   };
 
   const updates: {
@@ -57,6 +59,7 @@ export async function PATCH(request: Request) {
     location?: string | null;
     interests?: string[];
     languages?: string[];
+    membershipPriceBdt?: number | null;
   } = {};
 
   if (body.bio !== undefined) {
@@ -103,6 +106,36 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Languages must be known language ids." }, { status: 400 });
     }
     updates.languages = [...new Set(body.languages)];
+  }
+
+  if (body.membershipPriceBdt !== undefined) {
+    if (
+      body.membershipPriceBdt !== null &&
+      (typeof body.membershipPriceBdt !== "number" ||
+        !Number.isInteger(body.membershipPriceBdt) ||
+        body.membershipPriceBdt < 1 ||
+        body.membershipPriceBdt > 100000)
+    ) {
+      return NextResponse.json(
+        { error: "Membership price must be a whole amount between ৳1 and ৳100,000." },
+        { status: 400 },
+      );
+    }
+    // Membership is a Writer feature — the same server-side role check the
+    // publish gate uses, re-read fresh from the DB, so an unverified
+    // account can't expose a membership card no UI would have offered it.
+    const profile = await db
+      .selectFrom("profile")
+      .select("verifiedCategory")
+      .where("userId", "=", session.user.id)
+      .executeTakeFirst();
+    if (!profile?.verifiedCategory) {
+      return NextResponse.json(
+        { error: "Only verified writers can offer memberships." },
+        { status: 403 },
+      );
+    }
+    updates.membershipPriceBdt = body.membershipPriceBdt;
   }
 
   if (Object.keys(updates).length === 0) {
