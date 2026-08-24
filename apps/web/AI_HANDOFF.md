@@ -2,6 +2,15 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Live-testing fixes: membership-blocked popup for un-monetized writers + the mobile Write button finally reaches the editor
+
+Two founder reports from the manual test round:
+
+- **"Approved writer still can't post" — real bug, root-caused**: the publish API was fine (verified again in this pass's E2E — an approved writer's draft+publish is 200), but the mobile bottom-nav's Write tab called `setIsVerifyAuthorOpen(true)` unconditionally — an approved writer could NEVER reach the editor from mobile; every tap re-opened the apply-for-verification sheet. Fixed in `mobile-bottom-nav.tsx`: the tap now checks `/api/monetization/status` (checked on tap, not mount — the nav renders on every page) and routes `isWriter` straight to `/write`; everyone else still gets the gate sheet, and a failed status fetch falls through to the sheet rather than a dead button.
+- **Membership tap for a non-monetized writer** now opens the Figma "membership-blocked-popup mobile" frame (488:4) — `membership-blocked-sheet.tsx`: lock ring, "Membership Requires Monetization", an eligibility box showing the caller's REAL live ✓/✗ against the real thresholds (labelled "Qualified Views", not the frame's "Article Views" — the true criterion; deviation flagged), "Check Monetization Status" → /monetization, Dismiss. Wired via a new `isMonetized` prop (`profile.monetizedAt`, selected in `id/[code]`) — monetized owners still get the real settings sheet; the card's idle copy for un-monetized owners now reads "Unlocks once you're an approved monetized publisher". The PATCH's server-side `monetizedAt` gate is unchanged — this popup is clarity, not the enforcement.
+
+Validation: `tsc`/`eslint`/`pnpm build` clean. E2E (8 checks, all passing): locked copy renders (and set-price copy doesn't) for a non-monetized writer's own profile, flipping cleanly once `monetizedAt` is set; the approved-writer draft→publish path returns 200; the status API feeds the Write tap correctly; membership PATCH still 403s pre-approval. (DB tunnel died mid-run again — the standing `pnpm db:tunnel` restart.) Deployed immediately since the team is testing live.
+
 ## 2026-08-24 - Claude - Account suspension (real ban/suspend) + staff Users management page
 
 Founder asked for this while reviewing the admin-dashboard design draft: the Users screen's "Status" column should mean something, so suspension had to become real rather than decorative.
