@@ -295,7 +295,8 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           </div>
 
           <div className="flex gap-3">
-            <FollowButton userId={profile.id} initiallyFollowing={isFollowing} />
+            {/* Strict role rule: only writers can be followed. */}
+            {isWriter && <FollowButton userId={profile.id} initiallyFollowing={isFollowing} />}
             <MessageButton
               userId={profile.id}
               name={profile.name}

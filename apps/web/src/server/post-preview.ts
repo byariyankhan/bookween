@@ -161,6 +161,28 @@ export async function getSuggestedPosts(
   return rows.map(toPostPreview);
 }
 
+// The Following feed: recent published posts by the writers this user
+// follows, newest first — the real content behind /following, not just
+// the avatar strip.
+export async function getFollowedWritersPosts(
+  viewerId: string,
+  limit = 30,
+): Promise<PostPreview[]> {
+  const rows = await db
+    .selectFrom("follow")
+    .innerJoin("post", "post.authorId", "follow.followingId")
+    .innerJoin("user", "user.id", "post.authorId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
+    .where("follow.followerId", "=", viewerId)
+    .where("post.publishedAt", "is not", null)
+    .orderBy("post.publishedAt", "desc")
+    .limit(limit)
+    .execute();
+
+  return rows.map(toPostPreview);
+}
+
 export async function getPublishedPostsByAuthor(authorId: string): Promise<PostPreview[]> {
   const rows = await db
     .selectFrom("post")

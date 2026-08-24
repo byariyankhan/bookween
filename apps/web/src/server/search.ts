@@ -200,6 +200,9 @@ export async function getSuggestedWriters(
     .selectFrom("user")
     .leftJoin("profile", "profile.userId", "user.id")
     .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code"])
+    // Strict role rule: only writers can be followed, so only writers
+    // belong in a Writers to Follow rail.
+    .where("profile.verifiedCategory", "is not", null)
     .$if(currentUserId !== null, (qb) => qb.where("user.id", "!=", currentUserId!))
     .orderBy("user.createdAt", "desc")
     .limit(limit + 10)

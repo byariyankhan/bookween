@@ -28,6 +28,20 @@ export async function POST(request: Request, { params }: RouteContext<"/api/frie
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
+  // The strict role rule (founder, 2026-08-25, refined same day): nobody
+  // can SEND a friend request TO a writer — writers are followed, not
+  // friended. But a writer may keep existing friendships, may accept an
+  // already-pending request, and may themselves send requests to
+  // readers. So the only blocked direction is a NEW request whose target
+  // is a writer — checked fresh from the DB right before the new-request
+  // branch below (the accept/idempotent branches above it stay open).
+  const targetProfile = await db
+    .selectFrom("profile")
+    .select("verifiedCategory")
+    .where("userId", "=", userId)
+    .executeTakeFirst();
+  const targetIsWriter = Boolean(targetProfile?.verifiedCategory);
+
   const existing = await db
     .selectFrom("friendRequest")
     .select(["requesterId", "addresseeId", "status"])
@@ -69,6 +83,14 @@ export async function POST(request: Request, { params }: RouteContext<"/api/frie
 
     await createNotification({ recipientId: userId, actorId: session.user.id, type: "friend_accept" });
     return NextResponse.json({ status: "friends" });
+  }
+
+  // A brand-new request — the one branch the writer rule blocks.
+  if (targetIsWriter) {
+    return NextResponse.json(
+      { error: "Writers can't receive friend requests — follow them instead." },
+      { status: 400 },
+    );
   }
 
   const inserted = await db

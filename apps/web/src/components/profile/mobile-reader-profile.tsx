@@ -152,6 +152,9 @@ export function MobileReaderProfile({
         )}
 
         <div className="mt-4 grid grid-cols-2 gap-2">
+          {/* Anyone (reader or writer) may send a reader a friend request
+              — the blocked direction is requests TO writers, and writer
+              profiles simply never render this button. */}
           <FriendButton userId={userId} name={name} image={image} initialStatus={friendStatus} className="w-full" />
           <MessageButton
             userId={userId}

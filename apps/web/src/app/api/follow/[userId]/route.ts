@@ -19,6 +19,22 @@ export async function POST(request: Request, { params }: RouteContext<"/api/foll
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
+  // The strict role rule (founder, 2026-08-25): Follow is a WRITER
+  // relationship only — a Reader can never be followed (Readers connect
+  // as friends instead). Checked fresh from the DB, so no UI state can
+  // route around it.
+  const targetProfile = await db
+    .selectFrom("profile")
+    .select("verifiedCategory")
+    .where("userId", "=", userId)
+    .executeTakeFirst();
+  if (!targetProfile?.verifiedCategory) {
+    return NextResponse.json(
+      { error: "Only writers can be followed — connect with readers as friends instead." },
+      { status: 400 },
+    );
+  }
+
   const inserted = await db
     .insertInto("follow")
     .values({ followerId: session.user.id, followingId: userId })

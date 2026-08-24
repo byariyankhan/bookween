@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { FeedGrid } from "@/components/feed/feed-grid";
 import { Navbar } from "@/components/navigation/navbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import type { PostPreview } from "@/lib/types";
 import { useFollowedWriters } from "@/lib/use-followed-writers";
 
 function WriterAvatar({
@@ -33,6 +36,25 @@ function WriterAvatar({
 
 export function MobileFollowingFeed() {
   const writers = useFollowedWriters();
+  // The feed itself: recent articles by the writers this user follows
+  // (real posts via /api/following/feed — the avatar strip alone was the
+  // whole page before, a founder-reported gap).
+  const [posts, setPosts] = useState<PostPreview[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/following/feed")
+      .then((response) =>
+        response.ok ? (response.json() as Promise<{ posts: PostPreview[] }>) : null,
+      )
+      .then((data) => {
+        if (!cancelled && data) setPosts(data.posts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="min-h-screen bg-canvas text-text">
@@ -80,6 +102,28 @@ export function MobileFollowingFeed() {
               Writers you follow will appear here.
             </p>
           )}
+        </section>
+
+        <section aria-labelledby="following-feed-title" className="mt-6 px-4">
+          <h2
+            id="following-feed-title"
+            className="text-[11px] font-bold uppercase leading-4 tracking-[1px] text-text-muted"
+          >
+            Latest from your writers
+          </h2>
+          <div className="mt-4">
+            {posts === null ? (
+              <p className="text-sm text-text-muted">Loading articles…</p>
+            ) : posts.length > 0 ? (
+              <FeedGrid posts={posts} />
+            ) : (
+              <p className="text-sm text-text-muted">
+                {writers.length > 0
+                  ? "The writers you follow haven't published anything yet."
+                  : "Follow writers to see their latest articles here."}
+              </p>
+            )}
+          </div>
         </section>
       </main>
 

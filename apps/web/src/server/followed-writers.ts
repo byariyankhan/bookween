@@ -57,6 +57,8 @@ export async function getFollowedWritersWithStatus(
       unreadCountExpr(eb, viewerId),
     ])
     .where("follow.followerId", "=", viewerId)
+    // Strict role rule: the Following list is writers only.
+    .where("profile.verifiedCategory", "is not", null)
     .orderBy("follow.createdAt", "desc")
     .execute();
 

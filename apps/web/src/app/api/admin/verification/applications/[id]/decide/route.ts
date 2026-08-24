@@ -66,6 +66,10 @@ export async function POST(
         .set({ verifiedCategory: decided.category })
         .where("userId", "=", decided.userId)
         .execute();
+
+      // Deliberately NOT dissolved on approval (founder's refinement):
+      // existing friendships survive becoming a writer — the rule only
+      // blocks NEW requests sent TO a writer.
     }
 
     if (decided.userId !== staff.userId) {
