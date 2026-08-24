@@ -20,6 +20,7 @@ export type NotificationItem = {
     initials: string;
     avatarColor: string;
     image?: string | null;
+    badgeSlug?: string | null;
   };
   targetArticle: {
     id: string;

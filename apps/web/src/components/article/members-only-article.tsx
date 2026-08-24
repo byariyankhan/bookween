@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/navigation/navbar";
 import { MembersOnlyBadge } from "./members-only-badge";
 import { ArrowLeftIcon, DotsHorizontalIcon, LockIcon } from "@/components/ui/icons";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { formatUsdCents } from "@/lib/currency";
 import { colorForId } from "@/lib/feed-format";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -25,6 +26,7 @@ export function MembersOnlyArticle({
   authorImage,
   authorId,
   authorCode,
+  authorBadgeSlug,
   priceUsdCents,
   category,
   publishedDate,
@@ -36,6 +38,7 @@ export function MembersOnlyArticle({
   authorImage: string | null;
   authorId: string;
   authorCode: string | null;
+  authorBadgeSlug?: string | null;
   priceUsdCents: number | null;
   category: string | null;
   publishedDate: string | null;
@@ -52,7 +55,10 @@ export function MembersOnlyArticle({
         className="size-8 text-xs"
       />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-text">{authorName}</p>
+        <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-text">
+          <span className="truncate">{authorName}</span>
+          <WriterBadge slug={authorBadgeSlug} />
+        </p>
         <p className="truncate text-[11px] text-text-muted">
           {category ? `Published in ${category}` : "Published"}
           {publishedDate ? ` · ${publishedDate}` : ""}

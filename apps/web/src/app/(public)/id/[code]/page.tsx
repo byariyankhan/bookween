@@ -8,6 +8,7 @@ import { MobileReaderProfile } from "@/components/profile/mobile-reader-profile"
 import { MobileWriterProfile } from "@/components/profile/mobile-writer-profile";
 import { ProfileTabs } from "@/components/profile/profile-tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { estimateReadMinutesRaw } from "@/lib/feed-format";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
@@ -256,7 +257,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
               className="size-[100px] text-2xl"
             />
             <div className="max-w-[520px]">
-              <h1 className="text-[26px] font-bold leading-tight text-text">{profile.name}</h1>
+              <h1 className="flex items-center gap-2 text-[26px] font-bold leading-tight text-text">{profile.name}{isWriter && <WriterBadge slug={profile.verifiedCategory} className="size-[18px]" />}</h1>
               <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs">
                 {profile.location && (
                   <span className="inline-flex items-center gap-1.5 text-text-muted">

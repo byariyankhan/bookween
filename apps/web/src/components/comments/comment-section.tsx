@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
 import { useMemo, useState } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { ArticleEngagementIcon } from "@/components/article/engagement-icons";
 import { ReportArticleSheet } from "@/components/article/report-article-sheet";
 import {
@@ -388,13 +389,15 @@ function CommentRow({
                 {comment.user.profileHref ? (
                   <Link
                     href={comment.user.profileHref}
-                    className="text-[14px] font-semibold leading-5 text-text hover:underline md:text-[13px]"
+                    className="inline-flex items-center gap-1 text-[14px] font-semibold leading-5 text-text hover:underline md:text-[13px]"
                   >
                     {comment.user.name}
+                    <WriterBadge slug={comment.user.badgeSlug} className="size-3.5" />
                   </Link>
                 ) : (
-                  <p className="text-[14px] font-semibold leading-5 text-text md:text-[13px]">
+                  <p className="inline-flex items-center gap-1 text-[14px] font-semibold leading-5 text-text md:text-[13px]">
                     {comment.user.name}
+                    <WriterBadge slug={comment.user.badgeSlug} className="size-3.5" />
                   </p>
                 )}
                 <time className="text-[11px] leading-5 text-text-muted">

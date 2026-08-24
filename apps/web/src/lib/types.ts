@@ -10,6 +10,9 @@ export type WriterPreview = {
   // initials+color avatar (fixture writers never set this).
   image?: string | null;
   hasNew: boolean;
+  // The writer's verification-category slug — keys the WriterBadge icon
+  // shown beside their name on every surface. null/absent = reader.
+  badgeSlug?: string | null;
   // Public profile URL when the author has a real internal profile code.
   // Pass null when no public profile route is available yet.
   profileHref?: string | null;

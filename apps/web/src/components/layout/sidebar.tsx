@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { useFollowedWriters } from "@/lib/use-followed-writers";
 
@@ -44,7 +45,7 @@ export function Sidebar() {
                     </span>
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{writer.name}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1.5"><span className="truncate">{writer.name}</span><WriterBadge slug={writer.badgeSlug} className="size-3.5" /></span>
               </div>
             );
 

@@ -4,6 +4,7 @@ import { ArrowLeftIcon, EyeIcon } from "@/components/ui/icons";
 import { FollowButton } from "@/components/profile/follow-button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId } from "@/lib/feed-format";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { MembersOnlyBadge } from "./members-only-badge";
 import { MobileArticleToolbar } from "./mobile-article-toolbar";
 
@@ -27,6 +28,7 @@ export function MobileArticleReading({
     authorName: string;
     authorImage: string | null;
     authorCode: string | null;
+    authorBadgeSlug?: string | null;
     viewCount: number;
   };
   html: string;
@@ -54,12 +56,16 @@ export function MobileArticleReading({
             <Link
               href={`/id/${post.authorCode}`}
               aria-label={`${post.authorName}'s profile`}
-              className="truncate rounded-control text-sm font-semibold text-text focus-visible:ring-2 focus-visible:ring-accent"
+              className="flex min-w-0 items-center gap-1.5 rounded-control text-sm font-semibold text-text focus-visible:ring-2 focus-visible:ring-accent"
             >
-              {post.authorName}
+              <span className="truncate">{post.authorName}</span>
+              <WriterBadge slug={post.authorBadgeSlug} />
             </Link>
           ) : (
-            <p className="truncate text-sm font-semibold text-text">{post.authorName}</p>
+            <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-text">
+              <span className="truncate">{post.authorName}</span>
+              <WriterBadge slug={post.authorBadgeSlug} />
+            </p>
           )}
           <FollowButton
             userId={post.authorId}

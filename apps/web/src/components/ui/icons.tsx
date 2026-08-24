@@ -272,19 +272,6 @@ export function ClockIcon(props: IconProps) {
   );
 }
 
-export function VerificationBadgeIcon(props: IconProps) {
-  return (
-    <svg {...base(props)} strokeWidth={0} fill="currentColor">
-      <path d="m12 2 1.8 3.1 3.5-.2.2 3.5 3.1 1.8-2 2.9 2 2.9-3.1 1.8-.2 3.5-3.5-.2L12 22l-1.8-3.1-3.5.2-.2-3.5-3.1-1.8 2-2.9-2-2.9 3.1-1.8.2-3.5 3.5.2L12 2Z" />
-      <path
-        d="m8.8 12.1 2.1 2.1 4.3-4.5"
-        fill="none"
-        stroke="var(--color-surface)"
-        strokeWidth={1.8}
-      />
-    </svg>
-  );
-}
 
 export function ChevronDownIcon(props: IconProps) {
   return (

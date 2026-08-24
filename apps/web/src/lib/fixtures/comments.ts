@@ -11,6 +11,9 @@ export type CommentUser = {
   // commenter somehow missing a profile row) renders the name/avatar as
   // plain, non-clickable text instead.
   profileHref?: string | null;
+  // Writer verification-category slug for the inline WriterBadge; absent
+  // for readers and fixture data.
+  badgeSlug?: string | null;
 };
 
 export type CommentItem = {

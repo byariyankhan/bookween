@@ -72,6 +72,7 @@ export async function getNotificationsForUser(
       "user.name as actorName",
       "user.image as actorImage",
       "profile.code as actorCode",
+      "profile.verifiedCategory as actorBadgeSlug",
       "post.slug as postSlug",
       "post.title as postTitle",
     ])
@@ -118,6 +119,7 @@ export async function getNotificationsForUser(
         initials: getInitials(row.actorName),
         avatarColor: avatarHexForId(row.actorId),
         image: row.actorImage,
+        badgeSlug: row.actorBadgeSlug,
       },
       targetArticle:
         row.postSlug && row.postTitle ? { id: row.postSlug, title: row.postTitle } : null,

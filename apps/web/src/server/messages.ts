@@ -21,6 +21,7 @@ export type ConversationSummary = {
   // `/id/{code}` profile link for the other participant — null if their
   // profile row is somehow missing (see the leftJoin below).
   profileHref: string | null;
+  badgeSlug: string | null;
   online: boolean;
   lastSeenAt: string | null;
   time: string;
@@ -47,6 +48,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
       "user.image as otherImage",
       "user.lastSeenAt as otherLastSeenAt",
       "profile.code as otherCode",
+      "profile.verifiedCategory as otherBadgeSlug",
     ])
     .where("cp.userId", "=", userId)
     .where("other.userId", "!=", userId)
@@ -81,6 +83,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         color: avatarHexForId(row.otherUserId),
         image: row.otherImage,
         profileHref: row.otherCode ? `/id/${row.otherCode}` : null,
+        badgeSlug: row.otherBadgeSlug,
         online: isOnline(row.otherLastSeenAt),
         lastSeenAt: row.otherLastSeenAt ? new Date(row.otherLastSeenAt).toISOString() : null,
         time: lastMessageAt ? formatShortRelativeTime(lastMessageAt) : "",

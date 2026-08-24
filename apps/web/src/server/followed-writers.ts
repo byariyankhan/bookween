@@ -13,6 +13,7 @@ export type FollowedWriterStatus = {
   color: AvatarColor;
   image: string | null;
   profileHref: string | null;
+  badgeSlug: string | null;
   isOnline: boolean;
   unreadPosts: number;
 };
@@ -54,6 +55,7 @@ export async function getFollowedWritersWithStatus(
       "user.image as image",
       "user.lastSeenAt as lastSeenAt",
       "profile.code as code",
+      "profile.verifiedCategory as badgeSlug",
       unreadCountExpr(eb, viewerId),
     ])
     .where("follow.followerId", "=", viewerId)
@@ -69,6 +71,7 @@ export async function getFollowedWritersWithStatus(
     color: colorForId(row.id),
     image: row.image,
     profileHref: row.code ? `/id/${row.code}` : null,
+    badgeSlug: row.badgeSlug,
     isOnline: isOnline(row.lastSeenAt),
     unreadPosts: Number(row.unreadCount ?? 0),
   }));

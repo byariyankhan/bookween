@@ -34,6 +34,7 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
       "user.name as authorName",
       "user.image as authorImage",
       "profile.code as authorCode",
+      "profile.verifiedCategory as authorBadgeSlug",
     ])
     .where("post.publishedAt", "is not", null)
     .$if(trimmed !== "", (qb) =>
@@ -72,6 +73,7 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
     publishedAt: formatShortDate(row.publishedAt!),
     thumbnailTone: DEFAULT_THUMBNAIL_TONE,
     author: {
+      badgeSlug: row.authorBadgeSlug,
       id: row.authorId,
       // `/id/{code}` real profile route (see the profile-code and
       // homepage-feed entries in AI_HANDOFF.md) — reusing the `username`
@@ -98,7 +100,7 @@ export async function searchWriters(
   const rows = await db
     .selectFrom("user")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code"])
+    .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code", "profile.verifiedCategory as badgeSlug"])
     .$if(trimmed !== "", (qb) => qb.where("user.name", "ilike", `%${trimmed}%`))
     .orderBy("user.createdAt", "desc")
     .limit(RESULT_LIMIT)
@@ -143,6 +145,7 @@ export async function searchWriters(
     username: row.code ?? "",
     name: row.name,
     bio: row.bio ?? "",
+    badgeSlug: row.badgeSlug,
     initials: getInitials(row.name),
     color: colorForId(row.id),
     image: row.image,
@@ -199,7 +202,7 @@ export async function getSuggestedWriters(
   let rows = await db
     .selectFrom("user")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code"])
+    .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code", "profile.verifiedCategory as badgeSlug"])
     // Strict role rule: only writers can be followed, so only writers
     // belong in a Writers to Follow rail.
     .where("profile.verifiedCategory", "is not", null)
@@ -247,6 +250,7 @@ export async function getSuggestedWriters(
     username: row.code ?? "",
     name: row.name,
     bio: row.bio ?? "",
+    badgeSlug: row.badgeSlug,
     initials: getInitials(row.name),
     color: colorForId(row.id),
     image: row.image,

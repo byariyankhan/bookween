@@ -10,6 +10,7 @@ export type FriendListItem = {
   initials: string;
   image: string | null;
   profileHref: string | null;
+  badgeSlug: string | null;
   isOnline: boolean;
 };
 
@@ -63,7 +64,7 @@ export async function getFriends(userId: string): Promise<FriendListItem[]> {
       .selectFrom("friendRequest")
       .innerJoin("user", "user.id", "friendRequest.addresseeId")
       .leftJoin("profile", "profile.userId", "user.id")
-      .select(["user.id", "user.name", "user.image", "user.lastSeenAt", "profile.code", "friendRequest.respondedAt"])
+      .select(["user.id", "user.name", "user.image", "user.lastSeenAt", "profile.code", "profile.verifiedCategory as badgeSlug", "friendRequest.respondedAt"])
       .where("friendRequest.requesterId", "=", userId)
       .where("friendRequest.status", "=", "accepted")
       .execute(),
@@ -71,7 +72,7 @@ export async function getFriends(userId: string): Promise<FriendListItem[]> {
       .selectFrom("friendRequest")
       .innerJoin("user", "user.id", "friendRequest.requesterId")
       .leftJoin("profile", "profile.userId", "user.id")
-      .select(["user.id", "user.name", "user.image", "user.lastSeenAt", "profile.code", "friendRequest.respondedAt"])
+      .select(["user.id", "user.name", "user.image", "user.lastSeenAt", "profile.code", "profile.verifiedCategory as badgeSlug", "friendRequest.respondedAt"])
       .where("friendRequest.addresseeId", "=", userId)
       .where("friendRequest.status", "=", "accepted")
       .execute(),
@@ -85,6 +86,7 @@ export async function getFriends(userId: string): Promise<FriendListItem[]> {
       initials: getInitials(row.name),
       image: row.image,
       profileHref: row.code ? `/id/${row.code}` : null,
+      badgeSlug: row.badgeSlug,
       isOnline: isOnline(row.lastSeenAt),
     }));
 }

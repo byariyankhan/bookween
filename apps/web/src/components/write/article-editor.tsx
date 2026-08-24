@@ -52,7 +52,9 @@ export function ArticleEditor({
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initial.title);
-  const [subtitle, setSubtitle] = useState(initial.subtitle);
+  // Subtitle is no longer writer-editable (the input was removed by design)
+  // but existing posts' subtitles still round-trip through autosave.
+  const [subtitle] = useState(initial.subtitle);
   const [categoryTags, setCategoryTags] = useState(initial.categoryTags);
   const [keywords, setKeywords] = useState(initial.keywords);
   const [language, setLanguage] = useState(initial.language);

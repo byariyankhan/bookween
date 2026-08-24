@@ -30,6 +30,7 @@ const postPreviewSelect = [
   "user.name as authorName",
   "user.image as authorImage",
   "profile.code as authorCode",
+  "profile.verifiedCategory as authorBadgeSlug",
 ] as const;
 
 type PostPreviewRow = {
@@ -53,6 +54,7 @@ type PostPreviewRow = {
   authorName: string;
   authorImage: string | null;
   authorCode: string | null;
+  authorBadgeSlug: string | null;
 };
 
 // A correlated scalar subquery rather than a join + GROUP BY — every query
@@ -90,6 +92,7 @@ function toPostPreview(row: PostPreviewRow): PostPreview {
       initials: getInitials(row.authorName),
       color: colorForId(row.authorId),
       image: row.authorImage,
+      badgeSlug: row.authorBadgeSlug,
       hasNew: false,
       // `/id/{code}` is the real-profile URL — there's no @handle/username
       // concept, `code` is just the auto-generated profile identifier.

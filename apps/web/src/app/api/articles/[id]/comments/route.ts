@@ -55,7 +55,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
 
   const authorProfile = await db
     .selectFrom("profile")
-    .select("code")
+    .select(["code", "verifiedCategory"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
@@ -102,6 +102,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
       color: colorForId(session.user.id),
       image: session.user.image,
       profileHref: authorProfile ? `/id/${authorProfile.code}` : null,
+      badgeSlug: authorProfile?.verifiedCategory ?? null,
     },
     replies: [],
   });

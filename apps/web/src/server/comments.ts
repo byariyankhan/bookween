@@ -31,6 +31,7 @@ export async function getCommentsForPost(
       "user.name as authorName",
       "user.image as authorImage",
       "profile.code as authorCode",
+      "profile.verifiedCategory as authorBadgeSlug",
     ])
     .where("comment.postId", "=", postId)
     .orderBy("comment.createdAt", "asc")
@@ -80,6 +81,7 @@ export async function getCommentsForPost(
         color: colorForId(row.authorId),
         image: row.authorImage,
         profileHref: row.authorCode ? `/id/${row.authorCode}` : null,
+        badgeSlug: row.authorBadgeSlug,
       },
       replies: [],
     };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Navbar } from "@/components/navigation/navbar";
 import { SearchIcon } from "@/components/ui/icons";
@@ -156,7 +157,7 @@ function ResultMeta({ article }: { article: SearchArticleResult }) {
           color={article.author.color}
           className="size-[22px] text-[8px]"
         />
-        <span className="text-xs font-medium">{article.author.name}</span>
+        <span className="inline-flex items-center gap-1 text-xs font-medium">{article.author.name}<WriterBadge slug={article.author.badgeSlug} className="size-3" /></span>
       </Link>
       <span>&middot;</span>
       <span className="inline-flex items-center gap-1 font-medium">
@@ -255,7 +256,7 @@ function WriterResultRow({
           className="size-9 text-sm"
         />
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-text">{writer.name}</h2>
+          <h2 className="flex min-w-0 items-center gap-1.5 text-base font-semibold text-text"><span className="truncate">{writer.name}</span><WriterBadge slug={writer.badgeSlug} /></h2>
           <p className="mt-1 truncate text-[13px] text-body">{writer.bio}</p>
           <p className="mt-1 text-[11px] text-text-muted">
             {formatCount(writer.followers)} followers &middot; {writer.articles} articles
@@ -332,8 +333,9 @@ function WritersToFollowCard({
           className="size-9 text-sm"
         />
               <div className="min-w-0">
-                <p className="truncate text-[13px] font-semibold text-text">
-                  {writer.name}
+                <p className="flex min-w-0 items-center gap-1 text-[13px] font-semibold text-text">
+                  <span className="truncate">{writer.name}</span>
+                  <WriterBadge slug={writer.badgeSlug} className="size-3" />
                 </p>
                 <p className="truncate text-[11px] text-text-muted">{writer.bio}</p>
               </div>

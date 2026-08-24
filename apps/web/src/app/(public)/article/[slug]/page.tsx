@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembersOnlyArticle } from "@/components/article/members-only-article";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { MobileArticleReading } from "@/components/article/mobile-article-reading";
 import { ReadingPaywallPopup } from "@/components/article/reading-paywall-popup";
 import { ViewTracker } from "@/components/article/view-tracker";
@@ -46,6 +47,7 @@ async function getPublishedPost(rawSlug: string) {
       "user.image as authorImage",
       "profile.code as authorCode",
       "profile.membershipPriceUsdCents as authorMembershipPriceUsdCents",
+      "profile.verifiedCategory as authorBadgeSlug",
     ])
     .where("post.slug", "in", slugLookupCandidates(rawSlug))
     .where("post.publishedAt", "is not", null)
@@ -210,6 +212,7 @@ export default async function ArticleRoute({
             authorImage={post.authorImage}
             authorId={post.authorId}
             authorCode={post.authorCode}
+            authorBadgeSlug={post.authorBadgeSlug}
             priceUsdCents={post.authorMembershipPriceUsdCents}
             category={post.categoryTags[0] ?? null}
             publishedDate={publishedDate}
@@ -291,6 +294,7 @@ export default async function ArticleRoute({
     authorName: post.authorName,
     authorImage: post.authorImage,
     authorCode: post.authorCode,
+    authorBadgeSlug: post.authorBadgeSlug,
     viewCount: post.viewCount,
   };
 
@@ -387,7 +391,7 @@ export default async function ArticleRoute({
                     className="size-10 text-sm"
                   />
                   <div className="text-sm">
-                    <p className="font-medium text-text">{post.authorName}</p>
+                    <p className="flex items-center gap-1.5 font-medium text-text">{post.authorName} <WriterBadge slug={post.authorBadgeSlug} /></p>
                     {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
                   </div>
                 </Link>
@@ -400,7 +404,7 @@ export default async function ArticleRoute({
                     className="size-10 text-sm"
                   />
                   <div className="text-sm">
-                    <p className="font-medium text-text">{post.authorName}</p>
+                    <p className="flex items-center gap-1.5 font-medium text-text">{post.authorName} <WriterBadge slug={post.authorBadgeSlug} /></p>
                     {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
                   </div>
                 </div>

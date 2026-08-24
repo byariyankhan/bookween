@@ -8,6 +8,7 @@ import {
   SearchIcon,
 } from "@/components/ui/icons";
 import type { ChatMessage } from "@/lib/fixtures/messages";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { authClient } from "@/lib/auth-client";
 import { avatarHexForId } from "@/lib/feed-format";
 import { formatLastSeen } from "@/lib/presence";
@@ -32,6 +33,7 @@ type ConversationSummary = {
   color: string;
   image: string | null;
   profileHref: string | null;
+  badgeSlug?: string | null;
   online: boolean;
   lastSeenAt: string | null;
   time: string;
@@ -133,6 +135,7 @@ function ConversationRow({
           >
             {conversation.name}
           </span>
+          <WriterBadge slug={conversation.badgeSlug} className="size-3.5 shrink-0" />
           <span
             className={`shrink-0 text-[11px] ${
               conversation.unread ? "text-accent" : "text-text-muted"
@@ -822,11 +825,12 @@ export function MessagesSystem() {
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-semibold leading-5 text-text">
                 {activeConversation.profileHref ? (
-                  <Link href={activeConversation.profileHref} className="hover:underline">
+                  <Link href={activeConversation.profileHref} className="inline-flex items-center gap-1.5 hover:underline">
                     {activeConversation.name}
+                    <WriterBadge slug={activeConversation.badgeSlug} className="size-3.5" />
                   </Link>
                 ) : (
-                  activeConversation.name
+                  <span className="inline-flex items-center gap-1.5">{activeConversation.name}<WriterBadge slug={activeConversation.badgeSlug} className="size-3.5" /></span>
                 )}
               </h2>
               <p className="text-[11px] leading-4 text-text/70">

@@ -16,6 +16,7 @@ export type SearchArticleResult = {
     initials: string;
     color: AvatarColor;
     image?: string | null;
+    badgeSlug?: string | null;
   };
   stats: {
     views: number;
@@ -32,6 +33,7 @@ export type SearchWriterResult = {
   initials: string;
   color: AvatarColor;
   image?: string | null;
+  badgeSlug?: string | null;
   followers: number;
   articles: number;
   isFollowing: boolean;

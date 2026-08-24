@@ -9,6 +9,7 @@ import {
   type NotificationSection,
   notificationSectionLabels,
 } from "@/lib/fixtures/notifications";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { authClient } from "@/lib/auth-client";
 import {
   announceNavPopoverOpen,
@@ -149,8 +150,9 @@ export function NotificationRow({
   const textBlock = (
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className="truncate text-[13px] font-semibold leading-5 text-text">
-          {notification.fromUser.name}
+        <span className="inline-flex min-w-0 items-center gap-1 truncate text-[13px] font-semibold leading-5 text-text">
+          <span className="truncate">{notification.fromUser.name}</span>
+          <WriterBadge slug={notification.fromUser.badgeSlug} className="size-3.5" />
         </span>
         <span
           className={`shrink-0 text-[11px] leading-4 ${

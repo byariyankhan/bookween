@@ -12,6 +12,7 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from "@/components/ui/icons";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import type { FriendListItem, PendingFriendRequest } from "@/server/friends";
 
@@ -73,6 +74,7 @@ export function FriendsPage({
           id: request.requesterId,
           name: request.name,
           initials: request.initials,
+          badgeSlug: null,
           image: request.image,
           profileHref: request.profileHref,
           isOnline: false,
@@ -251,8 +253,9 @@ export function FriendsPage({
                       isOnline={friend.isOnline}
                       className="size-12 text-sm"
                     />
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-bold text-text">
-                      {friend.name}
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px] font-bold text-text">
+                      <span className="truncate">{friend.name}</span>
+                      <WriterBadge slug={friend.badgeSlug} />
                     </span>
                   </Link>
                   <button

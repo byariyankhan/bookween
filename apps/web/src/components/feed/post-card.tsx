@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { BookmarkFilledIcon } from "@/components/ui/icons";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { PostManageMenu } from "./post-manage-menu";
 import type { PostPreview } from "@/lib/types";
 
@@ -246,15 +247,17 @@ export function ArticleCard({
           </h2>
           {showAuthor &&
             (authorHref === null ? (
-              <span className="mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body">
-                {post.author.name}
+              <span className="mt-[5px] inline-flex max-w-full items-center gap-1 text-[13px] font-medium leading-4 text-body">
+                <span className="truncate">{post.author.name}</span>
+                <WriterBadge slug={post.author.badgeSlug} className="size-3.5" />
               </span>
             ) : (
               <Link
                 href={authorHref}
-                className="pointer-events-auto mt-[5px] inline-block max-w-full truncate text-[13px] font-medium leading-4 text-body transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                className="pointer-events-auto mt-[5px] inline-flex max-w-full items-center gap-1 text-[13px] font-medium leading-4 text-body transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
               >
-                {post.author.name}
+                <span className="truncate">{post.author.name}</span>
+                <WriterBadge slug={post.author.badgeSlug} className="size-3.5" />
               </Link>
             ))}
           <div className="mt-[5px] flex min-w-0 items-center gap-3 overflow-hidden">

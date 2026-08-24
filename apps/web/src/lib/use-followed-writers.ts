@@ -7,6 +7,7 @@ import type { AvatarColor } from "@/lib/types";
 export type FollowedWriter = {
   id: string;
   name: string;
+  badgeSlug?: string | null;
   initials: string;
   color: AvatarColor;
   image: string | null;
