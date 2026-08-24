@@ -115,7 +115,7 @@ export function MobileReaderProfile({
         <p className="mt-4 text-[14px] leading-5 text-body">{bio || "No bio yet."}</p>
 
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <FriendButton userId={userId} initialStatus={friendStatus} className="w-full" />
+          <FriendButton userId={userId} name={name} image={image} initialStatus={friendStatus} className="w-full" />
           <MessageButton
             userId={userId}
             name={name}

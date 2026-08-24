@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { UnfriendSheet } from "@/components/friends/unfriend-sheet";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
 export type FriendStatus = "none" | "pending-sent" | "pending-received" | "friends";
@@ -15,10 +16,16 @@ export type FriendStatus = "none" | "pending-sent" | "pending-received" | "frien
 // this only reflects whatever the server just confirmed.
 export function FriendButton({
   userId,
+  name,
+  image = null,
   initialStatus,
   className = "",
 }: {
   userId: string;
+  // For the unfriend confirmation sheet (the designed mobile-unfriend
+  // popup) — without a name it falls back to a plain window.confirm.
+  name?: string;
+  image?: string | null;
   initialStatus: FriendStatus;
   className?: string;
 }) {
@@ -26,38 +33,54 @@ export function FriendButton({
   const { data: session, isPending } = useMountedSession();
   const [status, setStatus] = useState<FriendStatus>(initialStatus);
   const [isSaving, setIsSaving] = useState(false);
+  const [showUnfriendSheet, setShowUnfriendSheet] = useState(false);
 
   if (isPending) return null;
   if (session && session.user.id === userId) return null;
 
-  async function act(method: "POST" | "DELETE") {
-    if (isSaving) return;
+  async function act(method: "POST" | "DELETE"): Promise<boolean> {
+    if (isSaving) return false;
     if (!session) {
       router.push("/login");
-      return;
+      return false;
     }
     setIsSaving(true);
     const response = await fetch(`/api/friends/${userId}`, { method });
     setIsSaving(false);
-    if (!response.ok) return;
+    if (!response.ok) return false;
     const body = (await response.json()) as { status: FriendStatus };
     setStatus(body.status);
+    return true;
   }
 
   if (status === "friends") {
     return (
-      <button
-        type="button"
-        onClick={() => {
-          if (window.confirm("Remove this friend? You can send a new request later.")) {
-            void act("DELETE");
-          }
-        }}
-        disabled={isSaving}
-        className={`h-10 rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
-      >
-        Friends
-      </button>
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            if (name) {
+              setShowUnfriendSheet(true);
+              return;
+            }
+            if (window.confirm("Remove this friend? You can send a new request later.")) {
+              void act("DELETE");
+            }
+          }}
+          disabled={isSaving}
+          className={`h-10 rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        >
+          Friends
+        </button>
+        {showUnfriendSheet && name && (
+          <UnfriendSheet
+            name={name}
+            image={image}
+            onCancel={() => setShowUnfriendSheet(false)}
+            onConfirm={() => act("DELETE")}
+          />
+        )}
+      </>
     );
   }
 

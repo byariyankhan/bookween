@@ -2,6 +2,23 @@
 
 Shared notes for Codex and Claude while both agents work on Bookween.
 
+## 2026-08-24 - Claude - Friends page rebuilt from the Figma "mobile-friends-list" frame + the "mobile-unfriend popup" sheet (committed locally, NOT yet deployed)
+
+Per the user's explicit instruction this batch is **committed but not pushed/deployed** — they want to deploy several things together later. Whoever deploys next: this ships with whatever else is on `main` at that point, nothing special needed.
+
+Built from the same Figma file as the writer profile (frames `409:4` and `425:110`):
+
+- **`src/components/friends/friends-page.tsx` (new)** replaces the plain first-cut `/friends` list from earlier today: search bar (client-side name filter), a **Friend Requests** section — cards with the requester's real avatar/name, a real **computed mutual-friends strip** (accepted-friendship set intersection, batched in `getPendingFriendRequests`; count + up to two mini avatars, shown only when > 0 — never a fabricated number), and real Confirm/Delete (Confirm = the same `POST /api/friends/{id}` accept; Delete = the `?pendingOnly=1` atomic decline from the stale-notification fix, so it can never touch an accepted friendship) — then an **All Friends** list (48px avatar with real online dot, name, "⋯" opening the unfriend sheet). Resolved request cards swap to a small confirmation line rather than vanishing, matching the notification cards' behavior. Desktop shares the same content in a centered column under the standard `Navbar`.
+- **`src/components/friends/unfriend-sheet.tsx` (new)** — the designed unfriend confirmation: `MobileBottomSheet` (shared drag-handle dismissal), 72px avatar, uppercase name, "Unfriend {FirstName}?", the design's exact copy, Cancel + red (error-token) Unfriend. Closes only after the real `DELETE` succeeds — no optimistic dismissal. On `md:` it centers as a modal card instead of docking to the bottom edge.
+- **`FriendButton` upgraded**: its "Friends"-state click now opens this same sheet (new optional `name`/`image` props, passed from `MobileReaderProfile`) instead of the bare `window.confirm` added earlier today; the `window.confirm` path remains only as the fallback when no `name` is provided.
+- **`src/server/friends.ts`**: new `getPendingFriendRequests(userId)` + `PendingFriendRequest` type — pending incoming requests joined to requester `user`/`profile`, plus the real mutual computation (one batched accepted-rows query for all parties, set intersection in app code, one batched user fetch for the preview avatars).
+- **`icons.tsx`**: added `DotsHorizontalIcon` and `UserPlusIcon` in the file's existing conventions (no matching glyphs existed; `DotsIcon` is vertical).
+- Deleted `src/components/profile/friends-mobile-header.tsx` (superseded — the new page owns its own header, whose add-friend icon links to `/search`, the real place to find people).
+
+Deliberate deviations from the frame, per standing product rules: **no `@handle` line** under names (no handle concept exists on Bookween — the frame's `@wonder_d` etc. are the design tool re-inventing handles again); **no "See All"** on requests (every request renders inline; there's no separate requests page for it to lead to); the frame's stock-photo avatars are real user photos/initials via `UserAvatar`.
+
+Validation: `tsc --noEmit`, `eslint .`, full `pnpm build` all clean. Real E2E on local dev with a three-account mutual-friend triangle (viewer↔C and requester↔C accepted, requester→viewer pending): the page renders the Requests section with the requester, a **real "1 mutual friend"** (verified in the SSR HTML — note React splits adjacent text expressions with `<!-- -->` comment markers, so exact-substring checks like `"1 mutual friend"` false-negative; match on the parts), Confirm/Delete buttons, the friend list with the real friend, and the search bar; the card's Delete really removed the pending row (and only pending — `pendingOnly`); the sheet's plain DELETE really removed the accepted friendship; a refetch showed both sections correctly updated. One dev-server restart was needed mid-test: deleting `friends-mobile-header.tsx` left a stale entry in the dev server's webpack cache (500 with "Failed to read source code" for the deleted file) — `rm -rf .next` + restart fixed it, the standing pattern for this machine. All test accounts/rows cleaned up.
+
 ## 2026-08-24 - Claude - Writer mobile profile (from the Figma "writer profile mobile" frame) + the real Reader/Writer profile branching
 
 User asked for the Writers' mobile profile, built from the Figma design directly (file `e62qeDd4SXpy30yKws0E5a`, frame `368:121` "writer profile mobile") — fetched via the Figma MCP design-context tool, not a screenshot re-creation.

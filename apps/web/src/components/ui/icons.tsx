@@ -151,6 +151,26 @@ export function DotsIcon(props: IconProps) {
   );
 }
 
+export function DotsHorizontalIcon(props: IconProps) {
+  return (
+    <svg {...base(props)} strokeWidth={0} fill="currentColor">
+      <circle cx="5.5" cy="12" r="1.6" />
+      <circle cx="12" cy="12" r="1.6" />
+      <circle cx="18.5" cy="12" r="1.6" />
+    </svg>
+  );
+}
+
+export function UserPlusIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="9.5" cy="8" r="3.5" />
+      <path d="M3.5 20c0-3.3 2.7-6 6-6s6 2.7 6 6" />
+      <path d="M18.5 8v6M15.5 11h6" />
+    </svg>
+  );
+}
+
 export function ChevronRightIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
