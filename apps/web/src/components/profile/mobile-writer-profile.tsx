@@ -55,7 +55,6 @@ export function MobileWriterProfile({
   isOnline,
   isFollowing,
   followerCount,
-  followingCount,
   joinedLabel,
   posts,
 }: {
@@ -69,7 +68,6 @@ export function MobileWriterProfile({
   isOnline: boolean;
   isFollowing: boolean;
   followerCount: number;
-  followingCount: number;
   joinedLabel: string;
   posts: PostPreview[];
 }) {
@@ -127,6 +125,10 @@ export function MobileWriterProfile({
               indicatorSize="profile"
               className="size-20 shrink-0 text-[28px]"
             />
+            {/* The frame's visible stats are Articles and Followers only —
+                its layer data does carry a third "Following" item, but that
+                node overflows the 375px frame and is clipped out of the
+                visible design, so it doesn't render here either. */}
             <dl className="flex min-w-0 flex-1 items-center gap-3">
               <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(posts.length)}</dd>
@@ -136,11 +138,6 @@ export function MobileWriterProfile({
               <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
                 <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(followerCount)}</dd>
                 <dt className="text-xs text-text-muted">Followers</dt>
-              </div>
-              <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-              <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-                <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(followingCount)}</dd>
-                <dt className="text-xs text-text-muted">Following</dt>
               </div>
             </dl>
           </div>

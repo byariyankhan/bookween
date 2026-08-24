@@ -206,7 +206,6 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           isOnline={activityStatus.online}
           isFollowing={isFollowing}
           followerCount={Number(followerCount.count)}
-          followingCount={Number(followingCount.count)}
           joinedLabel={joinedLabel}
           posts={posts}
         />
