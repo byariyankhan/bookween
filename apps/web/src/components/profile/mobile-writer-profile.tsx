@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
+import { CategoryBadge } from "@/components/verification/category-badge";
 import { MembershipBlockedSheet } from "@/components/profile/membership-blocked-sheet";
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
@@ -64,6 +65,7 @@ export function MobileWriterProfile({
   followerCount,
   membershipPriceUsdCents,
   isMonetized,
+  badge,
   posts,
 }: {
   userId: string;
@@ -87,6 +89,10 @@ export function MobileWriterProfile({
   // settings sheet only when true; otherwise the membership-blocked
   // popup explains what's missing.
   isMonetized: boolean;
+  // The writer's category-specific verification badge — slug keys the
+  // icon (verification-badges.tsx); label/meaning come from the
+  // DB-managed category row.
+  badge: { slug: string; label: string; meaning: string };
   posts: PostPreview[];
 }) {
   const router = useRouter();
@@ -179,18 +185,11 @@ export function MobileWriterProfile({
 
           <div className="flex items-center gap-1.5">
             <h1 className="min-w-0 truncate text-[22px] font-bold leading-7 text-text">{name}</h1>
-            {/* Real — this layout only renders at all because verifiedCategory
-                is set. The badge itself matches the frame exactly: an 18px
-                #33B266 circle with a white check. */}
-            <span
-              className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#33B266]"
-              aria-hidden="true"
-            >
-              <svg viewBox="0 0 10 8" className="h-[6px] w-2" fill="none">
-                <path d="M1 4.2 3.6 6.8 9 1.2" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-            <span className="sr-only">Verified writer</span>
+            {/* The category-specific badge (founder's model: the icon
+                SHAPE says why this person is verified — no generic
+                check). Real — this layout only renders at all because
+                verifiedCategory is set; tap explains the meaning. */}
+            <CategoryBadge slug={badge.slug} label={badge.label} meaning={badge.meaning} />
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-text-muted">

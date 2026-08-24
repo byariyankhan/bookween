@@ -54,7 +54,7 @@ export default async function AdminVerificationDetailPage({
       <dl className="mt-6 grid grid-cols-2 gap-4 rounded-card border border-border bg-surface p-4 text-sm">
         <div>
           <dt className="text-text-muted">Category</dt>
-          <dd className="mt-0.5 font-semibold">{application.category}</dd>
+          <dd className="mt-0.5 font-semibold">{application.categoryName ?? application.category}</dd>
         </div>
         <div>
           <dt className="text-text-muted">Submitted</dt>

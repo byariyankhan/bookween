@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { uuidv7 } from "uuidv7";
-import { isVerificationCategory } from "@/lib/verification-categories";
 import { MAX_VERIFICATION_DOCUMENTS_PER_APPLICATION } from "@/lib/uploads";
+import { getVerificationCategory } from "@/server/verification-categories";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { logVerificationAudit } from "@/server/verification-audit";
@@ -32,8 +32,16 @@ export async function POST(request: Request) {
     documentIds?: unknown;
   };
 
-  if (typeof body.category !== "string" || !isVerificationCategory(body.category)) {
-    return NextResponse.json({ error: "Choose a valid category." }, { status: 400 });
+  // Category identity is a DB row now (0042), read fresh per submission
+  // — staff closing or deactivating a category from the admin panel
+  // stops new applications immediately, no deploy needed.
+  const category =
+    typeof body.category === "string" ? await getVerificationCategory(body.category) : null;
+  if (!category || !category.isActive || !category.applicationsOpen) {
+    return NextResponse.json(
+      { error: "Choose a category that's currently accepting applications." },
+      { status: 400 },
+    );
   }
   if (typeof body.notes !== "string" || body.notes.trim().length === 0) {
     return NextResponse.json({ error: "Add a short note about your work." }, { status: 400 });
@@ -103,7 +111,7 @@ export async function POST(request: Request) {
         .values({
           id,
           userId: session.user.id,
-          category: body.category as string,
+          category: category.slug,
           notes: (body.notes as string).trim(),
           status: "pending",
         })

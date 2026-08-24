@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CheckIcon, VerificationBadgeIcon } from "@/components/ui/icons";
+import { CheckIcon } from "@/components/ui/icons";
+import { CategoryBadgeIcon } from "@/components/verification/verification-badges";
 import { formatRelativeTime } from "@/lib/feed-format";
 import { AccountUpdateSheet } from "./account-update-sheet";
 
 type MyApplication = {
   application: { reviewedAt: string | null } | null;
   verifiedCategory: string | null;
+  verifiedCategoryLabel: string | null;
 };
 
 export function AccountUpdatePopup() {
@@ -56,8 +58,8 @@ export function AccountUpdatePopup() {
       <div className="mt-4 border-y border-border bg-canvas px-6 py-3">
           <p className="text-[12px] font-semibold text-text">Your Badge</p>
           <div className="mt-1 flex items-center gap-2 text-[12px] text-accent">
-            <VerificationBadgeIcon className="size-4" aria-hidden="true" />
-            <span>Verified {data.verifiedCategory}</span>
+            <CategoryBadgeIcon slug={data.verifiedCategory} className="size-4" aria-hidden="true" />
+            <span>{data.verifiedCategoryLabel ?? "Verified Publisher"}</span>
           </div>
       </div>
 

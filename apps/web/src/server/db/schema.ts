@@ -147,6 +147,24 @@ export interface FriendRequestTable {
   respondedAt: Timestamp | null;
 }
 
+// The DB-managed verification-category system — see
+// 0042_verification_categories.ts. Categories are rows staff edit from
+// /admin/verification/categories, not a hard-coded list; `slug` is the
+// stable identity `profile.verifiedCategory` and
+// `verificationApplication.category` store. Badge icons are the one part
+// that lives in code (verification-badges.tsx), keyed by slug.
+export interface VerificationCategoryTable {
+  slug: string;
+  name: string;
+  publicLabel: string;
+  meaning: string;
+  criteria: string;
+  isActive: Generated<boolean>;
+  applicationsOpen: Generated<boolean>;
+  sortOrder: Generated<number>;
+  createdAt: GeneratedTimestamp;
+}
+
 // Real backing for the author-verification application flow — see
 // 0027_verification_applications.ts. `status`/`category` are plain text,
 // enforced in application code. The partial unique index behind this table
@@ -358,6 +376,7 @@ export interface Database {
   profile: ProfileTable;
   follow: FollowTable;
   friendRequest: FriendRequestTable;
+  verificationCategory: VerificationCategoryTable;
   verificationApplication: VerificationApplicationTable;
   monetizationApplication: MonetizationApplicationTable;
   verificationDocument: VerificationDocumentTable;

@@ -12,9 +12,15 @@ export async function listApplications(status: VerificationStatus) {
     .selectFrom("verificationApplication")
     .innerJoin("user", "user.id", "verificationApplication.userId")
     .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin(
+      "verificationCategory",
+      "verificationCategory.slug",
+      "verificationApplication.category",
+    )
     .select([
       "verificationApplication.id",
       "verificationApplication.category",
+      "verificationCategory.name as categoryName",
       "verificationApplication.status",
       "verificationApplication.createdAt",
       "verificationApplication.reviewedAt",
@@ -33,9 +39,15 @@ export async function getApplicationDetail(id: string) {
     .selectFrom("verificationApplication")
     .innerJoin("user", "user.id", "verificationApplication.userId")
     .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin(
+      "verificationCategory",
+      "verificationCategory.slug",
+      "verificationApplication.category",
+    )
     .select([
       "verificationApplication.id",
       "verificationApplication.category",
+      "verificationCategory.name as categoryName",
       "verificationApplication.notes",
       "verificationApplication.status",
       "verificationApplication.createdAt",

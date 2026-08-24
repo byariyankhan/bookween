@@ -49,6 +49,7 @@ export type AdminMonetizationApplication = {
   applicantName: string;
   applicantCode: string | null;
   verifiedCategory: string | null;
+  verifiedCategoryName: string | null;
   followerCount: number;
   qualifiedViews: number;
   meetsThresholds: boolean;
@@ -65,6 +66,7 @@ export async function listMonetizationApplications(
     .selectFrom("monetizationApplication")
     .innerJoin("user", "user.id", "monetizationApplication.userId")
     .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin("verificationCategory", "verificationCategory.slug", "profile.verifiedCategory")
     .select([
       "monetizationApplication.id",
       "monetizationApplication.userId",
@@ -75,6 +77,7 @@ export async function listMonetizationApplications(
       "user.name as applicantName",
       "profile.code as applicantCode",
       "profile.verifiedCategory",
+      "verificationCategory.name as verifiedCategoryName",
     ])
     .where("monetizationApplication.status", "=", status)
     .orderBy("monetizationApplication.createdAt", "asc")
@@ -96,6 +99,7 @@ export async function listMonetizationApplications(
         applicantName: row.applicantName,
         applicantCode: row.applicantCode,
         verifiedCategory: row.verifiedCategory,
+        verifiedCategoryName: row.verifiedCategoryName,
         followerCount: summary.followerCount,
         qualifiedViews: summary.qualifiedViewsTotal,
         meetsThresholds: meets,

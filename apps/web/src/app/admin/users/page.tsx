@@ -142,7 +142,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                     )}
                     {user.verifiedCategory && (
                       <span className="rounded-pill bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase text-accent">
-                        {user.verifiedCategory}
+                        {user.verifiedCategoryName ?? user.verifiedCategory}
                       </span>
                     )}
                     {user.monetized && (

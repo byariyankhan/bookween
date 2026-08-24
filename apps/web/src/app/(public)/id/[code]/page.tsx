@@ -14,6 +14,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
+import { getVerificationCategory } from "@/server/verification-categories";
 
 // `/id/{code}` is the real-profile URL — there's no @handle/username
 // concept and never will be one the user picks themselves; `code` is
@@ -192,6 +193,18 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   // action shown depends on the *target's* role.
   const isWriter = profile.verifiedCategory !== null;
 
+  // The writer's category-specific badge data (label + meaning) from the
+  // DB-managed category row — falls back to a neutral label if the slug
+  // somehow has no row (shouldn't happen; 0042 seeds every slug in use).
+  const categoryRow = isWriter ? await getVerificationCategory(profile.verifiedCategory!) : null;
+  const badge = {
+    slug: profile.verifiedCategory ?? "",
+    label: categoryRow?.publicLabel ?? "Verified Publisher",
+    meaning:
+      categoryRow?.meaning ??
+      "Bookween has reviewed this publisher's professional background. Verification is not an endorsement of any individual article or opinion.",
+  };
+
   return (
     <div className="min-h-screen bg-canvas">
       <div className="hidden md:block">
@@ -213,6 +226,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           followerCount={Number(followerCount.count)}
           membershipPriceUsdCents={profile.membershipPriceUsdCents}
           isMonetized={profile.monetizedAt != null}
+          badge={badge}
           posts={posts}
         />
       ) : (

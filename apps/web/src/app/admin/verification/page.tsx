@@ -37,6 +37,12 @@ export default async function AdminVerificationQueuePage({
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <h1 className="text-2xl font-bold">Verification queue</h1>
         <div className="flex gap-4">
+          <Link
+            href="/admin/verification/categories"
+            className="text-sm font-medium text-accent hover:text-accent-hover"
+          >
+            Categories →
+          </Link>
           <Link href="/admin/users" className="text-sm font-medium text-accent hover:text-accent-hover">
             Users →
           </Link>
@@ -78,7 +84,7 @@ export default async function AdminVerificationQueuePage({
           >
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-text">{application.applicantName}</p>
-              <p className="text-xs text-text-muted">{application.category}</p>
+              <p className="text-xs text-text-muted">{application.categoryName ?? application.category}</p>
             </div>
             <span className="shrink-0 text-xs text-text-muted">
               {formatShortDate(new Date(application.createdAt))}

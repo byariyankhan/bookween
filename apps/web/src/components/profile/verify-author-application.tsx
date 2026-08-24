@@ -5,18 +5,22 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, ArrowUpIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
 import { MAX_VERIFICATION_DOCUMENT_BYTES, MAX_VERIFICATION_DOCUMENT_LABEL } from "@/lib/uploads";
-import { VERIFICATION_CATEGORIES } from "@/lib/verification-categories";
 
 type MyApplication = {
   application: { status: "pending" | "approved" | "rejected" } | null;
   verifiedCategory: string | null;
 };
 
+type CategoryOption = { slug: string; name: string; criteria: string };
+
 export function VerifyAuthorApplication() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast, showToast } = useToast();
-  const [category, setCategory] = useState<string>(VERIFICATION_CATEGORIES[0]);
+  // The 14 launch categories are DB rows now (staff-editable, closable);
+  // this fetches whichever are currently open for applications.
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [category, setCategory] = useState<string>("");
   const [fileName, setFileName] = useState<string | null>(null);
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -48,6 +52,17 @@ export function VerifyAuthorApplication() {
         // rejected applicants can reapply immediately, no cooldown.
         setCanApply(true);
       });
+
+    fetch("/api/verification/categories")
+      .then((response) =>
+        response.ok ? (response.json() as Promise<{ categories: CategoryOption[] }>) : null,
+      )
+      .then((data) => {
+        if (!data) return;
+        setCategories(data.categories);
+        setCategory((current) => current || (data.categories[0]?.slug ?? ""));
+      })
+      .catch(() => {});
   }, [router]);
 
   async function handleDocumentChange(event: ChangeEvent<HTMLInputElement>) {
@@ -138,8 +153,11 @@ export function VerifyAuthorApplication() {
               onChange={(event) => setCategory(event.target.value)}
               className="h-12 w-full appearance-none rounded-control border border-[#33404D] bg-input px-4 pr-10 text-sm text-text outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
             >
-              {VERIFICATION_CATEGORIES.map((option) => (
-                <option key={option}>{option}</option>
+              {categories.length === 0 && <option value="">Loading categories…</option>}
+              {categories.map((option) => (
+                <option key={option.slug} value={option.slug}>
+                  {option.name}
+                </option>
               ))}
             </select>
             <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden="true" />
@@ -147,6 +165,14 @@ export function VerifyAuthorApplication() {
           <p className="mt-4 text-[12px] leading-4 text-text-muted">
             Select one category that best represents your expertise. Your badge will appear next to your name.
           </p>
+          {(() => {
+            const selected = categories.find((option) => option.slug === category);
+            return selected ? (
+              <p className="mt-3 rounded-control border border-border bg-surface px-3 py-2.5 text-[12px] leading-4 text-text-muted">
+                <span className="font-semibold text-text">What we look for:</span> {selected.criteria}
+              </p>
+            ) : null;
+          })()}
 
           <div className="mt-7">
             <h2 className="text-[15px] font-semibold text-text">Document &amp; Notes</h2>

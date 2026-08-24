@@ -25,8 +25,26 @@ export async function GET(request: Request) {
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
+  // Category values are slugs now (0042) — resolve the display names so
+  // the status screens never have to show a raw slug.
+  const slugs = [application?.category, profile?.verifiedCategory].filter(
+    (value): value is string => Boolean(value),
+  );
+  const categoryRows = slugs.length
+    ? await db
+        .selectFrom("verificationCategory")
+        .select(["slug", "name", "publicLabel"])
+        .where("slug", "in", slugs)
+        .execute()
+    : [];
+  const labelFor = (slug: string | null | undefined) =>
+    categoryRows.find((row) => row.slug === slug) ?? null;
+
   return NextResponse.json({
-    application: application ?? null,
+    application: application
+      ? { ...application, categoryName: labelFor(application.category)?.name ?? application.category }
+      : null,
     verifiedCategory: profile?.verifiedCategory ?? null,
+    verifiedCategoryLabel: labelFor(profile?.verifiedCategory)?.publicLabel ?? null,
   });
 }

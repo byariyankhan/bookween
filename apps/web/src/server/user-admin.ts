@@ -11,6 +11,7 @@ export type AdminUserRow = {
   statusReason: string | null;
   code: string | null;
   verifiedCategory: string | null;
+  verifiedCategoryName: string | null;
   monetized: boolean;
   articleCount: number;
   followerCount: number;
@@ -57,7 +58,10 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
     return eb.and(conditions);
   };
 
-  const baseQuery = db.selectFrom("user").leftJoin("profile", "profile.userId", "user.id");
+  const baseQuery = db
+    .selectFrom("user")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin("verificationCategory", "verificationCategory.slug", "profile.verifiedCategory");
 
   const [rows, totalRow] = await Promise.all([
     baseQuery
@@ -71,6 +75,7 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
         "user.createdAt",
         "profile.code",
         "profile.verifiedCategory",
+        "verificationCategory.name as verifiedCategoryName",
         "profile.monetizedAt",
         eb
           .selectFrom("post")
@@ -107,6 +112,7 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
       statusReason: row.statusReason,
       code: row.code,
       verifiedCategory: row.verifiedCategory,
+      verifiedCategoryName: row.verifiedCategoryName,
       monetized: row.monetizedAt != null,
       articleCount: Number(row.articleCount ?? 0),
       followerCount: Number(row.followerCount ?? 0),

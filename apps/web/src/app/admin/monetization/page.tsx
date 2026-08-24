@@ -111,7 +111,7 @@ export default async function AdminMonetizationQueuePage({
                     )}
                   </p>
                   <p className="mt-0.5 text-xs text-text-muted">
-                    {application.verifiedCategory ?? "Unverified"} · applied{" "}
+                    {application.verifiedCategoryName ?? application.verifiedCategory ?? "Unverified"} · applied{" "}
                     {formatShortDate(application.createdAt)}
                     {application.reviewedAt
                       ? ` · reviewed ${formatShortDate(application.reviewedAt)}`
