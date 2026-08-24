@@ -91,6 +91,7 @@ async function getProfile(code: string) {
       "user.lastSeenAt",
       "user.createdAt",
       "profile.bio",
+      "profile.about",
       "profile.location",
       "profile.code",
       "profile.interests",
@@ -201,12 +202,12 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           image={profile.image}
           code={profile.code}
           bio={profile.bio}
+          about={profile.about}
           location={profile.location}
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
           isFollowing={isFollowing}
           followerCount={Number(followerCount.count)}
-          joinedLabel={joinedLabel}
           posts={posts}
         />
       ) : (

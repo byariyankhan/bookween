@@ -2,6 +2,18 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Writer profile: Joined removed from About tab; new long-form `profile.about` field (committed locally, NOT yet deployed)
+
+Two user requests: drop the "Joined {Month Year}" line from the writer profile, and give writers a place to write a *detailed* about (the 500-char header `bio` is deliberately short).
+
+- **`0032_profile_about.ts`**: adds nullable `profile.about` (long-form text, distinct from `bio`). Applied to `bookween_dev`.
+- **`PATCH/GET /api/user/profile`**: `about` added as another independently-optional partial-update field (≤3000 chars, trimmed, empty→null — same shape as `bio`).
+- **Settings (`profile-settings-form.tsx`)**: new "About" textarea under Bio — 8 rows, 3000-char counter, helper copy ("A detailed introduction shown on your profile's About tab"), wired into the existing load/dirty-check/save flow.
+- **Writer profile About tab (`mobile-writer-profile.tsx`)**: Joined section removed (the now-unused `joinedLabel` prop dropped from the component and the `/id/[code]` call — the page still computes it for the desktop `ProfileTabs`, unchanged). The tab now leads with the long-form About, rendered `whitespace-pre-line` so the writer's own paragraph breaks survive; falls back to the short bio, then an honest "This writer hasn't written an about yet." Location section kept.
+- Also in this batch (previous user message): removed the **Following** stat from the writer profile's stats row — the Figma frame's *visible* design shows only Articles | Followers; its layer data carries a third "Stat Item Following" node but that node overflows the 375px frame and is clipped out of the visible design. Lesson recorded: the visible screenshot is the reference, not the raw layer tree.
+
+Validation: `0032` migrated; `tsc`, `eslint`, `pnpm build` clean. Real E2E on local dev with a disposable account: `PATCH {about}` alone saved (partial update — bio untouched), `GET` returns it, 3001 chars rejected `400`. Test account cleaned up. (One dev-server restart mid-test — the recurring native crash after a production build over the same `.next`, standard `rm -rf .next` + restart.) A Bengali sample `about` was seeded onto the user's own **dev** profile (`ariyankhan`, dev DB only) so the About tab preview shows real content immediately — it's labeled as a sample; the user writes their real one via Settings → About.
+
 ## 2026-08-24 - Claude - Writer mobile profile brought to exact frame parity (committed locally, NOT yet deployed)
 
 User flagged that the writer profile wasn't an exact match to the Figma frame (368:121) — the earlier pass had made two deliberate omissions and a couple of small drifts. Fixed to exact parity:

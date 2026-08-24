@@ -55,6 +55,9 @@ export interface ProfileTable {
   // `/id/{code}`.
   code: string;
   bio: string | null;
+  // Long-form about text (0032_profile_about.ts) — shown on the writer
+  // profile's About tab; distinct from the short header `bio`.
+  about: string | null;
   location: string | null;
   // Reader-profile interest/genre chips — see 0024_profile_interests.ts.
   // Not-null (default '{}'), editable via Settings, capped client- and

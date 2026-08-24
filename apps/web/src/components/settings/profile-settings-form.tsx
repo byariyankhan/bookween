@@ -29,6 +29,8 @@ export function ProfileSettingsForm() {
   const [lastName, setLastName] = useState("");
   const [bio, setBio] = useState("");
   const [initialBio, setInitialBio] = useState("");
+  const [about, setAbout] = useState("");
+  const [initialAbout, setInitialAbout] = useState("");
   const [location, setLocation] = useState("");
   const [initialLocation, setInitialLocation] = useState("");
   const [interests, setInterests] = useState<string[]>([]);
@@ -56,12 +58,20 @@ export function ProfileSettingsForm() {
       void fetch("/api/user/profile")
         .then(
           (response) =>
-            response.json() as Promise<{ bio?: string; location?: string; interests?: string[] }>,
+            response.json() as Promise<{
+              bio?: string;
+              about?: string;
+              location?: string;
+              interests?: string[];
+            }>,
         )
         .then((profile) => {
           const loadedBio = profile.bio ?? "";
           setBio(loadedBio);
           setInitialBio(loadedBio);
+          const loadedAbout = profile.about ?? "";
+          setAbout(loadedAbout);
+          setInitialAbout(loadedAbout);
           const loadedLocation = profile.location ?? "";
           setLocation(loadedLocation);
           setInitialLocation(loadedLocation);
@@ -86,6 +96,7 @@ export function ProfileSettingsForm() {
     trimmedLast !== "" &&
     (currentName !== initialName.trim() ||
       bio.trim() !== initialBio ||
+      about.trim() !== initialAbout ||
       location.trim() !== initialLocation ||
       !sameInterests(interests, initialInterests));
 
@@ -104,7 +115,7 @@ export function ProfileSettingsForm() {
     const profileResponse = await fetch("/api/user/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bio, location, interests }),
+      body: JSON.stringify({ bio, about, location, interests }),
     });
     setIsSaving(false);
 
@@ -116,6 +127,8 @@ export function ProfileSettingsForm() {
     setInitialName(currentName);
     setBio(bio.trim());
     setInitialBio(bio.trim());
+    setAbout(about.trim());
+    setInitialAbout(about.trim());
     setLocation(location.trim());
     setInitialLocation(location.trim());
     setInitialInterests(interests);
@@ -247,6 +260,26 @@ export function ProfileSettingsForm() {
           className="resize-y rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
         />
         <span className="text-right text-[11px] text-text-muted">{bio.length}/500</span>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="about" className="text-[13px] text-text-muted">
+          About
+        </label>
+        <p className="text-[11px] leading-4 text-text-muted/70">
+          A detailed introduction shown on your profile&apos;s About tab — your story, your work,
+          what you write about.
+        </p>
+        <textarea
+          id="about"
+          value={about}
+          maxLength={3000}
+          onChange={(event) => setAbout(event.target.value)}
+          placeholder="Write a detailed introduction about yourself"
+          rows={8}
+          className="resize-y rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
+        />
+        <span className="text-right text-[11px] text-text-muted">{about.length}/3000</span>
       </div>
 
       <div className="flex flex-col gap-1.5">

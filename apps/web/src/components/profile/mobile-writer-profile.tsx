@@ -50,12 +50,12 @@ export function MobileWriterProfile({
   image,
   code,
   bio,
+  about,
   location,
   activityText,
   isOnline,
   isFollowing,
   followerCount,
-  joinedLabel,
   posts,
 }: {
   userId: string;
@@ -63,12 +63,14 @@ export function MobileWriterProfile({
   image: string | null;
   code: string;
   bio: string | null;
+  // Long-form About-tab text (profile.about) — distinct from the short
+  // header `bio`.
+  about: string | null;
   location: string | null;
   activityText: string;
   isOnline: boolean;
   isFollowing: boolean;
   followerCount: number;
-  joinedLabel: string;
   posts: PostPreview[];
 }) {
   const router = useRouter();
@@ -284,16 +286,21 @@ export function MobileWriterProfile({
           {activeTab === "About" && (
             <div className="flex flex-col gap-4 text-sm leading-[21px]">
               <div>
-                <h2 className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">Bio</h2>
-                <p className="mt-1 text-body">{bio || "No bio yet."}</p>
+                <h2 className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">About</h2>
+                {/* whitespace-pre-line keeps the writer's own paragraph
+                    breaks — `about` is long-form text (up to 3000 chars,
+                    written in Settings), unlike the one-line header bio. */}
+                {about ? (
+                  <p className="mt-1 whitespace-pre-line text-body">{about}</p>
+                ) : (
+                  <p className="mt-1 text-text-muted">
+                    {bio || "This writer hasn't written an about yet."}
+                  </p>
+                )}
               </div>
               <div>
                 <h2 className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">Location</h2>
                 <p className="mt-1 text-body">{location || "No location set."}</p>
-              </div>
-              <div>
-                <h2 className="text-[13px] font-semibold uppercase tracking-wide text-text-muted">Joined</h2>
-                <p className="mt-1 text-body">{joinedLabel}</p>
               </div>
             </div>
           )}

@@ -16,12 +16,13 @@ export async function GET(request: Request) {
 
   const profile = await db
     .selectFrom("profile")
-    .select(["bio", "location", "interests", "languages"])
+    .select(["bio", "about", "location", "interests", "languages"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
   return NextResponse.json({
     bio: profile?.bio ?? "",
+    about: profile?.about ?? "",
     location: profile?.location ?? "",
     interests: profile?.interests ?? [],
     languages: profile?.languages ?? [],
@@ -44,6 +45,7 @@ export async function PATCH(request: Request) {
 
   const body = (await request.json()) as {
     bio?: unknown;
+    about?: unknown;
     location?: unknown;
     interests?: unknown;
     languages?: unknown;
@@ -51,6 +53,7 @@ export async function PATCH(request: Request) {
 
   const updates: {
     bio?: string | null;
+    about?: string | null;
     location?: string | null;
     interests?: string[];
     languages?: string[];
@@ -61,6 +64,13 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Bio must be 500 characters or fewer." }, { status: 400 });
     }
     updates.bio = body.bio.trim() || null;
+  }
+
+  if (body.about !== undefined) {
+    if (typeof body.about !== "string" || body.about.length > 3000) {
+      return NextResponse.json({ error: "About must be 3000 characters or fewer." }, { status: 400 });
+    }
+    updates.about = body.about.trim() || null;
   }
 
   if (body.location !== undefined) {
