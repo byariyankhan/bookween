@@ -2,6 +2,21 @@
 
 Shared notes for Codex and Claude while both agents work on Bookween.
 
+## 2026-08-24 - Claude - R2 verification-document credentials wired in; Reader profile/Friend system/verification backend deployed to production for the first time
+
+The user created the second, private R2 bucket (`bookween-verification-docs`) this whole verification-document feature had been waiting on (see the "Real author-verification backend + staff-only review dashboard" entry below) and handed over a scoped API token. Wiring it in surfaced a much bigger, unrelated fact: **the Reader profile, real Friend system, and the entire verification backend + admin dashboard had never been committed or deployed** — `git status` showed all of it (49 files) still sitting as local, uncommitted changes, and the VPS was still running the prior commit (`1288d6e`). This is now fixed — that work is committed, pushed, and live.
+
+**R2 credentials:**
+- Verified the token is correctly scoped *before* trusting it: a direct S3 API check confirmed it can read/write the new `bookween-verification-docs` bucket but gets a real `AccessDenied` against the existing public `bookween-media` bucket — the intended isolation actually holds, not just assumed from the dashboard.
+- Added `R2_VERIFICATION_BUCKET` / `R2_VERIFICATION_ACCESS_KEY_ID` / `R2_VERIFICATION_SECRET_ACCESS_KEY` to `apps/web/.env.local` (local dev) and, over SSH, to both `/opt/bookween/.env` **and** `docker-compose.yml`'s `web` service `environment:` block on the VPS (backed up both files first) — the same two-places gotcha documented for every prior R2/Resend credential handoff. These are runtime-only vars (not `NEXT_PUBLIC_*`), so no image rebuild was needed for this part, only a `docker compose up -d web --force-recreate`.
+- Confirmed `docker compose config --quiet` still validated after the edit before restarting anything.
+
+**Deploy:** ran the full local verification pass first (`tsc --noEmit`, `eslint`, `pnpm build` — all clean except the one pre-existing, already-documented `setSubtitle` warning) on the entire uncommitted feature set, then committed it as one commit (`20cf7f5`, 49 files) and pushed to `main`. The GitHub Actions pipeline picked it up, ran `git reset --hard origin/main` on the VPS, rebuilt, ran all 7 pending migrations (`0024`–`0030`) against the real production database, and recreated the `web` container — confirmed via a genuinely new container ID/image hash appearing on the VPS, not just a green CI checkmark.
+
+**Real production verification, full loop, two disposable accounts, cleaned up after:** signed up and OTP-verified a real applicant against `https://bookween.com`; uploaded a real PDF through `/api/verification/documents` — the actual first real write to the new bucket in production; submitted a real application; signed up a second account and promoted it to `staff` directly in the production DB; confirmed the staff account could list the application, and that streaming the document back through the staff-only route returned **byte-for-byte identical** content to what was uploaded; confirmed the *applicant's own* account got a real `403` trying the same admin route; confirmed a logged-out request to the admin page got a real `404`; approved the application through the real decide endpoint and confirmed a second approve attempt on the same application correctly `409`'d instead of double-processing; confirmed `profile.verifiedCategory` was really set to `Writer` in the production database. All test rows (both users, sessions, accounts, the application, the document row, the audit log entries) and the one real R2 test object were deleted afterward — production data untouched otherwise.
+
+This closes out the verification-system build from the entry below — it's no longer "built and tested against dev, pending credentials," it's live in production.
+
 ## 2026-08-24 - Claude - Review pass on Codex's mobile UI batch, repo cleanup, git repair
 
 Scope confirmed with the user: the entire mobile UI layer was a deliberate, planned rebuild handed to Codex for design only. Claude owns the real backend/APIs underneath it — the "Claude backend follow-up" sections throughout this file are the standing task list, to be prioritized with the user next, not started unilaterally.
