@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDownIcon, ShieldCheckIcon } from "@/components/ui/icons";
-import { formatBdt } from "@/lib/earnings";
+import { formatUsd } from "@/lib/earnings";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 import { useMonetizationSummary } from "./use-monetization-summary";
 
@@ -20,7 +20,7 @@ export function MobileWithdrawBankDetailsPage() {
   const [routingCode, setRoutingCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
 
-  const availableBalance = summary ? summary.earningsTotalBdt : 0;
+  const availableBalance = summary ? summary.earningsTotalUsd : 0;
 
   function submitWithdrawal(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,7 +35,7 @@ export function MobileWithdrawBankDetailsPage() {
         <section className="rounded-[14px] border border-border bg-surface px-4 py-4">
           <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">Available balance</p>
           <p className="mt-1 text-[29px] font-bold leading-9 text-text">
-            {summary ? formatBdt(availableBalance) : "—"}
+            {summary ? formatUsd(availableBalance) : "—"}
           </p>
         </section>
 

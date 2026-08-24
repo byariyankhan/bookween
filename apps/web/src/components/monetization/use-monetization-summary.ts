@@ -8,9 +8,8 @@ export type MonetizationSummaryData = {
   rawViewsTotal: number;
   publishedArticles: number;
   followerCount: number;
-  earningsTotalBdt: number;
-  earningsThisMonthBdt: number;
-  ratePer1000Bdt: number;
+  earningsTotalUsd: number;
+  earningsThisMonthUsd: number;
   minFollowers: number;
   minQualifiedViews: number;
 };

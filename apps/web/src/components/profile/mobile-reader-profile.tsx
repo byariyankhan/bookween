@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
+import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { FriendButton, type FriendStatus } from "@/components/profile/friend-button";
 import { MessageButton } from "@/components/profile/message-button";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
@@ -50,7 +50,10 @@ export function MobileReaderProfile({
   };
 }) {
   const router = useRouter();
-  const [isEditing, setIsEditing] = useState(false);
+  // Tap-to-edit: which of the owner's own fields is being edited (photo /
+  // bio / location) — opened by tapping that element on your own profile,
+  // per the founder's direction (no separate "Edit Profile" button).
+  const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
 
   function goBack() {
     if (window.history.length > 1) {
@@ -92,56 +95,72 @@ export function MobileReaderProfile({
       </header>
 
       <main className="px-5 pt-6">
-        <UserAvatar
-          name={name}
-          image={image}
-          isOnline={isOnline}
-          indicatorSize="profile"
-          className="size-20 text-xl"
-        />
+        {/* Owner tap-to-edit: on your own profile, tapping the photo, bio,
+            or location opens that field's own Update/Remove sheet. Visitors
+            get the plain elements. */}
+        {isOwnProfile ? (
+          <button
+            type="button"
+            aria-label="Update or remove profile photo"
+            onClick={() => setEditingField("photo")}
+            className="rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <UserAvatar name={name} image={image} isOnline={isOnline} indicatorSize="profile" className="size-20 text-xl" />
+          </button>
+        ) : (
+          <UserAvatar name={name} image={image} isOnline={isOnline} indicatorSize="profile" className="size-20 text-xl" />
+        )}
 
         <h1 className="mt-7 text-[23px] font-bold leading-7 text-text">{name}</h1>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-text-muted">
-          {location && (
-            <span className="inline-flex items-center gap-1.5">
+          {isOwnProfile ? (
+            <button
+              type="button"
+              aria-label="Edit or remove location"
+              onClick={() => setEditingField("location")}
+              className="inline-flex items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent"
+            >
               <MapPinIcon className="size-3.5" aria-hidden="true" />
-              {location}
-            </span>
+              {location || <span className="italic">Add location</span>}
+            </button>
+          ) : (
+            location && (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPinIcon className="size-3.5" aria-hidden="true" />
+                {location}
+              </span>
+            )
           )}
-          {location && <span className="h-3.5 w-px bg-border" aria-hidden="true" />}
+          {(location || isOwnProfile) && <span className="h-3.5 w-px bg-border" aria-hidden="true" />}
           <span className={`inline-flex items-center gap-1.5 ${isOnline ? "text-online" : "text-text-muted"}`}>
             <span className={`size-1.5 rounded-full ${isOnline ? "bg-online" : "bg-text-muted"}`} />
             {activityText}
           </span>
         </div>
 
-        <p className="mt-4 text-[14px] leading-5 text-body">{bio || "No bio yet."}</p>
-
         {isOwnProfile ? (
-          // On your own profile the visitor actions (Add Friend / Message)
-          // self-hide — this row is where in-place editing lives instead:
-          // photo, bio, and location, via the shared EditProfileSheet.
-          <div className="mt-4">
-            <button
-              type="button"
-              onClick={() => setIsEditing(true)}
-              className="h-10 w-full rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Edit Profile
-            </button>
-          </div>
+          <button
+            type="button"
+            aria-label="Edit or remove bio"
+            onClick={() => setEditingField("bio")}
+            className="mt-4 block w-full text-left text-[14px] leading-5 text-body focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {bio || <span className="italic text-text-muted">Add a bio</span>}
+          </button>
         ) : (
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <FriendButton userId={userId} name={name} image={image} initialStatus={friendStatus} className="w-full" />
-            <MessageButton
-              userId={userId}
-              name={name}
-              image={image}
-              profileHref={`/id/${code}`}
-              className="h-10 w-full text-sm"
-            />
-          </div>
+          <p className="mt-4 text-[14px] leading-5 text-body">{bio || "No bio yet."}</p>
         )}
+
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <FriendButton userId={userId} name={name} image={image} initialStatus={friendStatus} className="w-full" />
+          <MessageButton
+            userId={userId}
+            name={name}
+            image={image}
+            profileHref={`/id/${code}`}
+            className="h-10 w-full text-sm"
+          />
+        </div>
 
         <div className="mt-5">
           <h2 className="text-[15px] font-bold text-text">Interests</h2>
@@ -194,13 +213,14 @@ export function MobileReaderProfile({
         </div>
       </main>
 
-      {isEditing && (
-        <EditProfileSheet
+      {editingField && (
+        <ProfileFieldSheet
+          field={editingField}
           name={name}
           image={image}
           initialBio={bio}
           initialLocation={location}
-          onClose={() => setIsEditing(false)}
+          onClose={() => setEditingField(null)}
         />
       )}
 

@@ -1,4 +1,4 @@
-import { earningsBdtForViews } from "@/lib/earnings";
+import { earningsUsdForViews } from "@/lib/earnings";
 import { db } from "@/server/db/client";
 
 export type MonetizationSummary = {
@@ -7,8 +7,8 @@ export type MonetizationSummary = {
   rawViewsTotal: number;
   publishedArticles: number;
   followerCount: number;
-  earningsTotalBdt: number;
-  earningsThisMonthBdt: number;
+  earningsTotalUsd: number;
+  earningsThisMonthUsd: number;
 };
 
 // The writer's own monetization numbers — only ever computed for the
@@ -65,7 +65,7 @@ export async function getMonetizationSummary(userId: string): Promise<Monetizati
     rawViewsTotal: Number(postStats.views),
     publishedArticles: Number(postStats.articles),
     followerCount: Number(followers.count),
-    earningsTotalBdt: earningsBdtForViews(qualifiedViewsTotal),
-    earningsThisMonthBdt: earningsBdtForViews(qualifiedViewsThisMonth),
+    earningsTotalUsd: earningsUsdForViews(qualifiedViewsTotal),
+    earningsThisMonthUsd: earningsUsdForViews(qualifiedViewsThisMonth),
   };
 }

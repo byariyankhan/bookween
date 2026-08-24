@@ -2,6 +2,16 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Earnings corrections (USD, rate hidden) + profile tap-to-edit replaces the Edit Profile button (committed locally, NOT yet deployed)
+
+Three corrections from the user after reviewing the batch below:
+
+- **Earnings are counted in US dollars, not taka**: the rate is now **$0.10 (10 cents) per 1,000 qualified views** — `EARNINGS_USD_PER_1000_QUALIFIED_VIEWS = 0.1` in `src/lib/earnings.ts` (still the single founder-updatable constant); all summary fields/formatters renamed Bdt→Usd, all monetization screens display `$`.
+- **The rate/how-it's-counted explanation is never shown to users** — it's internal accounting. The overview page's "Rate: … qualified view is …" paragraph is gone, and the rate is no longer even returned by `/api/monetization/summary`; users see the resulting dollar amounts only.
+- **No separate "Edit Profile" button.** Replaced with **tap-to-edit** on both Reader and Writer mobile profiles: on your own profile, tapping your photo opens an Update Photo / Remove Photo sheet, tapping your bio opens Edit Bio / Remove Bio, tapping your location opens Edit Location / Remove Location (`src/components/profile/profile-field-sheet.tsx`, replacing the deleted `edit-profile-sheet.tsx`; Remove sends `""` through the partial-update PATCH, which nulls server-side; Remove Photo goes through `authClient.updateUser({ image: null })`). Empty own fields show tappable "Add a bio"/"Add location" placeholders; visitors get plain, non-interactive elements. The visitor action row (Add Friend/Follow + Message) is back to always rendering (those buttons already self-hide for the owner).
+
+Validation: `tsc`/`eslint`/`build` clean; SSR-verified with a disposable account that the Edit Profile button is gone, all three tap targets render only for the owner (none for visitors/anonymous), "Add a bio" placeholder shows, no `৳`/rate text anywhere in monetization components, and the summary API returns Usd fields with no rate field. (The writer profile's "Join ৳99/mo" membership CTA is untouched — that string is the Figma frame's own design copy, not the earnings system.)
+
 ## 2026-08-24 - Claude - The fake-UI backlog closed in one batch: earnings, publish gating, reports, tickets, account settings, bookmark folders, message requests (committed locally, NOT yet deployed)
 
 User's instruction, after the fake-UI audit: fix all of it, and add income at **৳10 per 1,000 qualified views** — with the rate written down for future updating, and this definition: the author's own views never count, the same person counts once per article, and qualified views are private to the writer. Everything below is committed locally across three commits, same deploy-together batch as the entries below.

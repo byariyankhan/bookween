@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { EyeIcon, OpenBookIcon, PencilIcon } from "@/components/ui/icons";
-import { formatBdt } from "@/lib/earnings";
+import { formatUsd } from "@/lib/earnings";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 import { useMonetizationSummary } from "./use-monetization-summary";
 
-// Real earnings, computed from real qualified views at the founder's rate
-// (৳10 per 1,000 qualified views — src/lib/earnings.ts, updatable there).
-// Payouts/withdrawals remain honestly unavailable until a payment provider
-// exists; the numbers themselves are real.
+// Real earnings in USD, computed from real qualified views at the
+// founder's internal rate (src/lib/earnings.ts, updatable there). Per the
+// founder: the rate/how-it's-counted is never displayed — users see the
+// resulting dollar amounts only. Payouts/withdrawals remain honestly
+// unavailable until a payment provider exists.
 export function MobileMonetizationPage() {
   const summary = useMonetizationSummary();
 
@@ -25,22 +26,15 @@ export function MobileMonetizationPage() {
         <section className="rounded-[16px] border border-border bg-surface px-5 py-5">
           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">Estimated revenue</p>
           <p className="mt-1 text-[36px] font-bold leading-tight tracking-normal text-text">
-            {summary ? formatBdt(summary.earningsTotalBdt) : "—"}
+            {summary ? formatUsd(summary.earningsTotalUsd) : "—"}
           </p>
           <div className="mt-5">
             <p className="text-xs text-text-muted">This month</p>
             <p className="mt-0.5 text-[15px] font-semibold text-text">
-              {summary ? formatBdt(summary.earningsThisMonthBdt) : "—"}
+              {summary ? formatUsd(summary.earningsThisMonthUsd) : "—"}
             </p>
           </div>
         </section>
-
-        <p className="mt-4 text-xs leading-4 text-text-muted">
-          {summary ? `Rate: ৳${summary.ratePer1000Bdt} per 1,000 qualified views. ` : ""}
-          A qualified view is one signed-in reader per article — your own views of your own
-          articles never count, and the same reader counts once no matter how many times they
-          revisit. Only you can see these numbers.
-        </p>
 
         <section className="mt-6">
           <h2 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">Performance metrics</h2>

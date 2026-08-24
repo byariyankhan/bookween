@@ -1,9 +1,5 @@
 import { NextResponse } from "next/server";
-import {
-  EARNINGS_BDT_PER_1000_QUALIFIED_VIEWS,
-  MONETIZATION_MIN_FOLLOWERS,
-  MONETIZATION_MIN_QUALIFIED_VIEWS,
-} from "@/lib/earnings";
+import { MONETIZATION_MIN_FOLLOWERS, MONETIZATION_MIN_QUALIFIED_VIEWS } from "@/lib/earnings";
 import { auth } from "@/server/auth";
 import { getMonetizationSummary } from "@/server/earnings";
 
@@ -20,10 +16,11 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     ...summary,
-    // Config shipped alongside the data so every screen renders the same
-    // single source of truth (src/lib/earnings.ts) — the founder updates
-    // the rate there, and everything follows.
-    ratePer1000Bdt: EARNINGS_BDT_PER_1000_QUALIFIED_VIEWS,
+    // Eligibility thresholds shipped alongside the data so every screen
+    // renders the same source of truth (src/lib/earnings.ts). The earnings
+    // *rate* is deliberately NOT exposed — per the founder, how the money
+    // is counted is internal accounting; users see the resulting dollar
+    // amounts only.
     minFollowers: MONETIZATION_MIN_FOLLOWERS,
     minQualifiedViews: MONETIZATION_MIN_QUALIFIED_VIEWS,
   });

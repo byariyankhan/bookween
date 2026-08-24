@@ -1,12 +1,16 @@
 // ---------------------------------------------------------------------------
 // Earnings configuration — single source of truth.
 //
-// The rate was set by the founder on 2026-08-24: ৳10 per 1,000 qualified
-// views. He said explicitly he will update this number in the future —
-// change it HERE and nowhere else; every display and calculation reads it
-// from this constant.
+// The rate was set by the founder on 2026-08-24: **$0.10 (10 cents) per
+// 1,000 qualified views**, counted in US dollars. He said explicitly he
+// will update this number in the future — change it HERE and nowhere
+// else; every calculation reads it from this constant.
+//
+// This rate is INTERNAL accounting, per the founder: the how-we-count
+// explanation is never shown to users — screens display the resulting
+// dollar amounts only.
 // ---------------------------------------------------------------------------
-export const EARNINGS_BDT_PER_1000_QUALIFIED_VIEWS = 10;
+export const EARNINGS_USD_PER_1000_QUALIFIED_VIEWS = 0.1;
 
 // Monetization-programme eligibility thresholds (from the eligibility
 // screen's criteria). Also founder-updatable, here only.
@@ -22,10 +26,10 @@ export const MONETIZATION_MIN_QUALIFIED_VIEWS = 400_000;
 // viewCount once used is trivially resettable, which is unacceptable for
 // money. (The public per-article `viewCount` stays the deliberately-raw
 // every-load counter; qualified views are private to the writer.)
-export function earningsBdtForViews(qualifiedViews: number): number {
-  return (qualifiedViews / 1000) * EARNINGS_BDT_PER_1000_QUALIFIED_VIEWS;
+export function earningsUsdForViews(qualifiedViews: number): number {
+  return (qualifiedViews / 1000) * EARNINGS_USD_PER_1000_QUALIFIED_VIEWS;
 }
 
-export function formatBdt(amount: number): string {
-  return `৳${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function formatUsd(amount: number): string {
+  return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
+import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
@@ -78,7 +78,8 @@ export function MobileWriterProfile({
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<WriterProfileTab>("Articles");
-  const [isEditing, setIsEditing] = useState(false);
+  // Tap-to-edit: which owner field is being edited (photo/bio/location).
+  const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
 
   function goBack() {
     if (window.history.length > 1) {
@@ -124,13 +125,26 @@ export function MobileWriterProfile({
       <main className="px-5 pt-6">
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-4">
-            <UserAvatar
-              name={name}
-              image={image}
-              isOnline={isOnline}
-              indicatorSize="profile"
-              className="size-20 shrink-0 text-[28px]"
-            />
+            {/* Owner tap-to-edit: tapping your own photo opens the
+                Update/Remove Photo sheet; visitors get the plain avatar. */}
+            {isOwnProfile ? (
+              <button
+                type="button"
+                aria-label="Update or remove profile photo"
+                onClick={() => setEditingField("photo")}
+                className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <UserAvatar name={name} image={image} isOnline={isOnline} indicatorSize="profile" className="size-20 text-[28px]" />
+              </button>
+            ) : (
+              <UserAvatar
+                name={name}
+                image={image}
+                isOnline={isOnline}
+                indicatorSize="profile"
+                className="size-20 shrink-0 text-[28px]"
+              />
+            )}
             {/* The frame's visible stats are Articles and Followers only —
                 its layer data does carry a third "Following" item, but that
                 node overflows the 375px frame and is clipped out of the
@@ -165,47 +179,57 @@ export function MobileWriterProfile({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-text-muted">
-            {location && (
-              <span className="inline-flex items-center gap-1">
+            {isOwnProfile ? (
+              <button
+                type="button"
+                aria-label="Edit or remove location"
+                onClick={() => setEditingField("location")}
+                className="inline-flex items-center gap-1 focus-visible:ring-2 focus-visible:ring-accent"
+              >
                 <MapPinIcon className="size-3" aria-hidden="true" />
-                {location}
-              </span>
+                {location || <span className="italic">Add location</span>}
+              </button>
+            ) : (
+              location && (
+                <span className="inline-flex items-center gap-1">
+                  <MapPinIcon className="size-3" aria-hidden="true" />
+                  {location}
+                </span>
+              )
             )}
-            {location && <span className="h-3 w-px bg-border" aria-hidden="true" />}
+            {(location || isOwnProfile) && <span className="h-3 w-px bg-border" aria-hidden="true" />}
             <span className={`inline-flex items-center gap-[5px] font-medium ${isOnline ? "text-online" : "text-text-muted"}`}>
               <span className={`size-1.5 rounded-full ${isOnline ? "bg-online" : "bg-text-muted"}`} />
               {activityText}
             </span>
           </div>
 
-          <p className="text-sm leading-[1.5] text-body">{bio || "No bio yet."}</p>
-
           {isOwnProfile ? (
-            // On your own profile the visitor actions (Follow / Message)
-            // self-hide — in-place editing lives here instead: photo, bio,
-            // and location via the shared EditProfileSheet.
             <button
               type="button"
-              onClick={() => setIsEditing(true)}
-              className="h-10 w-full rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+              aria-label="Edit or remove bio"
+              onClick={() => setEditingField("bio")}
+              className="block w-full text-left text-sm leading-[1.5] text-body focus-visible:ring-2 focus-visible:ring-accent"
             >
-              Edit Profile
+              {bio || <span className="italic text-text-muted">Add a bio</span>}
             </button>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
-              {/* !w-full: FollowButton's default is a fixed w-[110px]; the
-                  important modifier is the reliable way to widen it to the
-                  grid cell without touching its other call sites. */}
-              <FollowButton userId={userId} initiallyFollowing={isFollowing} className="!w-full" />
-              <MessageButton
-                userId={userId}
-                name={name}
-                image={image}
-                profileHref={`/id/${code}`}
-                className="h-10 w-full text-sm"
-              />
-            </div>
+            <p className="text-sm leading-[1.5] text-body">{bio || "No bio yet."}</p>
           )}
+
+          <div className="grid grid-cols-2 gap-3">
+            {/* !w-full: FollowButton's default is a fixed w-[110px]; the
+                important modifier is the reliable way to widen it to the
+                grid cell without touching its other call sites. */}
+            <FollowButton userId={userId} initiallyFollowing={isFollowing} className="!w-full" />
+            <MessageButton
+              userId={userId}
+              name={name}
+              image={image}
+              profileHref={`/id/${code}`}
+              className="h-10 w-full text-sm"
+            />
+          </div>
 
           {/* Membership CTA per the frame. No membership/payment backend
               exists yet — Join says so honestly rather than opening a fake
@@ -324,13 +348,14 @@ export function MobileWriterProfile({
         </div>
       </main>
 
-      {isEditing && (
-        <EditProfileSheet
+      {editingField && (
+        <ProfileFieldSheet
+          field={editingField}
           name={name}
           image={image}
           initialBio={bio}
           initialLocation={location}
-          onClose={() => setIsEditing(false)}
+          onClose={() => setEditingField(null)}
         />
       )}
 
