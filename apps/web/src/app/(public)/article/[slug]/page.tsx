@@ -272,6 +272,17 @@ export default async function ArticleRoute({
           .executeTakeFirst()
       )?.languages
     : undefined;
+  // 'Show again' control state: has this reader read the post (it's
+  // resting from their feed), and did they already restore it?
+  let feedRestState: "resting" | "restored" | null = null;
+  if (session && session.user.id !== post.authorId) {
+    const [readRow, prefRow] = await Promise.all([
+      db.selectFrom("postRead").select("userId").where("postId", "=", post.id).where("userId", "=", session.user.id).executeTakeFirst(),
+      db.selectFrom("feedPreference").select("state").where("postId", "=", post.id).where("userId", "=", session.user.id).executeTakeFirst(),
+    ]);
+    if (prefRow?.state === "restore") feedRestState = "restored";
+    else if (readRow) feedRestState = "resting";
+  }
   const suggestedPosts = await getSuggestedPosts(
     post.id,
     4,
@@ -351,6 +362,7 @@ export default async function ArticleRoute({
                 commentCount={commentCount}
                 shareUrl={shareUrl}
                 shareTitle={post.title}
+                feedRestState={feedRestState}
               />
             </div>
             <div id="comments">
@@ -455,6 +467,7 @@ export default async function ArticleRoute({
               commentCount={commentCount}
               shareUrl={shareUrl}
               shareTitle={post.title}
+              feedRestState={feedRestState}
             />
 
             <div id="comments">

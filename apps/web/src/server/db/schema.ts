@@ -279,6 +279,24 @@ export interface PostScoreTable {
   computedAt: GeneratedTimestamp;
 }
 
+// Feed impressions (0048) — how many times the home feed actually showed
+// this reader this card. Per-reader suppression only; no global weight.
+export interface PostImpressionTable {
+  userId: string;
+  postId: string;
+  count: Generated<number>;
+  lastShownAt: GeneratedTimestamp;
+}
+
+// Reader feed controls (0048): hidden (Not interested — never show) or
+// restore (Show again — overrides the read-rest window).
+export interface FeedPreferenceTable {
+  userId: string;
+  postId: string;
+  state: "hidden" | "restore";
+  createdAt: GeneratedTimestamp;
+}
+
 export interface BookmarkTable {
   userId: string;
   postId: string;
@@ -407,6 +425,8 @@ export interface Database {
   post: PostTable;
   bookmark: BookmarkTable;
   postScore: PostScoreTable;
+  postImpression: PostImpressionTable;
+  feedPreference: FeedPreferenceTable;
   bookmarkFolder: BookmarkFolderTable;
   bookmarkFolderItem: BookmarkFolderItemTable;
   comment: CommentTable;

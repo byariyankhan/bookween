@@ -14,7 +14,7 @@ import type { Database } from "@/server/db/schema";
 // signup hook (src/server/auth.ts) so it should always exist, but a left
 // join means one missing row degrades to a dead-end profile link instead of
 // silently dropping the post from the results.
-const postPreviewSelect = [
+export const postPreviewSelect = [
   "post.id",
   "post.slug",
   "post.title",
@@ -34,7 +34,7 @@ const postPreviewSelect = [
   "profile.verifiedCategory as authorBadgeSlug",
 ] as const;
 
-type PostPreviewRow = {
+export type PostPreviewRow = {
   id: string;
   slug: string;
   title: string;
@@ -67,7 +67,7 @@ type PostPreviewRow = {
 // with what you see after clicking into it. Postgres returns `count(*)` as
 // a bigint, hence the `string` type here — cast with `Number(...)` in
 // `toPostPreview`, same as the follower/following counts on `/id/[code]`.
-function commentCountExpr(eb: ExpressionBuilder<Database, "post">) {
+export function commentCountExpr(eb: ExpressionBuilder<Database, "post">) {
   return eb
     .selectFrom("comment")
     .select((inner) => inner.fn.countAll<string>().as("count"))
@@ -75,7 +75,7 @@ function commentCountExpr(eb: ExpressionBuilder<Database, "post">) {
     .as("commentCount");
 }
 
-function toPostPreview(row: PostPreviewRow): PostPreview {
+export function toPostPreview(row: PostPreviewRow): PostPreview {
   return {
     // The real post id, not the slug — `ArticleCard` links to `/p/{id}`,
     // which resolves either one (see the [id] route), and bookmark removal

@@ -22,6 +22,7 @@ export function EngagementBar({
   commentCount,
   shareUrl,
   shareTitle,
+  feedRestState = null,
 }: {
   postId: string;
   initialLikeCount: number;
@@ -30,6 +31,10 @@ export function EngagementBar({
   commentCount: number;
   shareUrl: string;
   shareTitle: string;
+  // Reach Engine 'Show again' control: 'resting' = this reader has read
+  // the article so it's resting from their home feed; 'restored' = they
+  // asked for it back. null/undefined = no row to show (guests, unread).
+  feedRestState?: "resting" | "restored" | null;
 }) {
   const router = useRouter();
   const { data: session } = useMountedSession();
@@ -38,6 +43,18 @@ export function EngagementBar({
   const [isBookmarked, setIsBookmarked] = useState(initiallyBookmarked);
   const [isReacting, setIsReacting] = useState(false);
   const [isBookmarkSaving, setIsBookmarkSaving] = useState(false);
+  const [restState, setRestState] = useState(feedRestState);
+
+  async function toggleShowAgain() {
+    if (!restState) return;
+    const next = restState === "resting" ? "restored" : "resting";
+    setRestState(next);
+    const response =
+      next === "restored"
+        ? await fetch("/api/feed/preference", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ postId, state: "restore" }) })
+        : await fetch("/api/feed/preference", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ postId }) });
+    if (!response.ok) setRestState(restState);
+  }
   const [shareStatus, setShareStatus] = useState<"idle" | "copied">("idle");
   const [isReportOpen, setIsReportOpen] = useState(false);
 
@@ -275,6 +292,20 @@ export function EngagementBar({
         <span>Save</span>
       </button>
       </div>
+      {restState && (
+        <p className="mt-2 px-1 text-xs text-text-muted">
+          {restState === "resting"
+            ? "You've read this — it's resting from your home feed."
+            : "This will show in your home feed again."}{" "}
+          <button
+            type="button"
+            onClick={() => void toggleShowAgain()}
+            className="font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {restState === "resting" ? "Show again" : "Undo"}
+          </button>
+        </p>
+      )}
     </>
   );
 }

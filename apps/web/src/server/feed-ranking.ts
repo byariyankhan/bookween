@@ -17,13 +17,17 @@ export const W_BOOKMARK = 10;
 export const W_COMMENT = 14; // a reader's comment
 export const W_AUTHOR_REPLY = 8; // the author replying on their own post
 
-// Freshness: reach = ln(1+E) / (1 + age_hours/DECAY_HOURS)^DECAY_POWER.
+// Freshness: reach = (1 + ln(1+E)) / (1 + age_hours/DECAY_HOURS)^DECAY_POWER.
+// The leading 1 is the freshness baseline INSIDE the score — a brand-new
+// zero-engagement post starts at 1.0 (not 0), so personalization
+// multipliers have something to act on and a fresh post decays exactly
+// like the COALESCE baseline used for posts with no score row yet.
 // ~3-day half-life — articles are long-form, not tweets.
 export const DECAY_HOURS = 72;
 export const DECAY_POWER = 1.3;
 
 // Bump when the formula changes so mixed-version rows are detectable.
-export const SCORE_VERSION = 1;
+export const SCORE_VERSION = 2;
 
 // How stale postScore may get before a feed request triggers a refresh.
 // This app has no job scheduler; refresh-on-demand behind an advisory
@@ -36,13 +40,88 @@ export const SCORE_MAX_AGE_MS = 15 * 60 * 1000;
 // immediately instead of invisible until the next refresh (§06).
 export const FRESH_BASELINE = 1.0;
 
+// ─── Personalization (plan §04) — per-reader multipliers, clamped ──────
+export const INTEREST_BOOST = 1.25; // per matching tag with profile.interests
+export const INTEREST_CAP = 1.75;
+export const HISTORY_BOOST = 1.15; // per matching tag with their real reading history
+export const HISTORY_CAP = 1.45;
+export const FOLLOW_BOOST = 1.2; // author they follow (Following tab serves the full need)
+export const IMPRESSION_FADE = 0.6; // per unclicked on-screen show
+export const CLAMP_MIN = 0.35; // combined multiplier bounds — one perfect match
+export const CLAMP_MAX = 2.5; //   can never bury everything else (or vice versa)
+
+// ─── Repetition control (plan §05) ─────────────────────────────────────
+export const IMPRESSION_REST_COUNT = 4; // shows with no click → rest
+export const IMPRESSION_REST_DAYS = 14;
+export const MEANINGFUL_REST_DAYS = 90; // really read → rests 90 days
+export const OPEN_REST_DAYS = 14; // merely opened → rests 14 days
+export const IMPRESSION_RETENTION_DAYS = 90; // rows expire after this
+
+// ─── Page composition (plan §05) ───────────────────────────────────────
+export const AUTHOR_CAP_PER_PAGE = 2;
+export const CATEGORY_CAP_PER_PAGE = 4;
+export const CANDIDATE_POOL_SIZE = 120;
+export const HISTORY_TOP_TAGS = 5;
+
+export type RankableCandidate = {
+  id: string;
+  authorId: string;
+  categoryTags: string[];
+  baseScore: number;
+};
+
+export type PersonalizationContext = {
+  interests: Set<string>;
+  historyTags: Set<string>;
+  followedAuthorIds: Set<string>;
+  impressionCounts: Map<string, number>;
+};
+
+// Pure ranking: multiply the base reach score by the reader's clamped
+// personalization, sort, then compose the page under the author/category
+// caps. Kept side-effect free so it can be unit-tested and later swapped
+// for a model scorer without touching the query layer (plan §08).
+export function personalizeAndRank<T extends RankableCandidate>(
+  candidates: T[],
+  ctx: PersonalizationContext,
+  limit: number,
+): T[] {
+  const scored = candidates.map((candidate) => {
+    const interestMatches = candidate.categoryTags.filter((tag) => ctx.interests.has(tag)).length;
+    const historyMatches = candidate.categoryTags.filter((tag) => ctx.historyTags.has(tag)).length;
+    const interest = Math.min(Math.pow(INTEREST_BOOST, interestMatches), INTEREST_CAP);
+    const history = Math.min(Math.pow(HISTORY_BOOST, historyMatches), HISTORY_CAP);
+    const follow = ctx.followedAuthorIds.has(candidate.authorId) ? FOLLOW_BOOST : 1;
+    const fade = Math.pow(IMPRESSION_FADE, ctx.impressionCounts.get(candidate.id) ?? 0);
+    const multiplier = Math.min(Math.max(interest * history * follow * fade, CLAMP_MIN), CLAMP_MAX);
+    return { candidate, finalScore: candidate.baseScore * multiplier };
+  });
+  scored.sort((a, b) => b.finalScore - a.finalScore);
+
+  const page: T[] = [];
+  const perAuthor = new Map<string, number>();
+  const perCategory = new Map<string, number>();
+  for (const { candidate } of scored) {
+    if (page.length >= limit) break;
+    const authorCount = perAuthor.get(candidate.authorId) ?? 0;
+    if (authorCount >= AUTHOR_CAP_PER_PAGE) continue;
+    const category = candidate.categoryTags[0] ?? "";
+    const categoryCount = perCategory.get(category) ?? 0;
+    if (category && categoryCount >= CATEGORY_CAP_PER_PAGE) continue;
+    page.push(candidate);
+    perAuthor.set(candidate.authorId, authorCount + 1);
+    if (category) perCategory.set(category, categoryCount + 1);
+  }
+  return page;
+}
+
 // Recompute every published post's reach score in one statement.
-// Self-engagement is excluded in every term: the author's own reads never
-// create postRead rows (the view route drops them)… but their reactions/
-// bookmarks/comments could — so each subquery filters the author out,
+// Self-engagement is excluded in every term: the author's own postRead
+// rows (the view route records them for unread-badge purposes), their
+// reactions and their bookmarks are all filtered out by each subquery,
 // and the author's comments on their own post count as author replies
-// instead. Serialized behind a transaction-scoped advisory lock so two
-// concurrent refreshes can't interleave.
+// instead of reader comments. Serialized behind a transaction-scoped
+// advisory lock so two concurrent refreshes can't interleave.
 export async function refreshScores(): Promise<void> {
   await db.transaction().execute(async (trx) => {
     await sql`select pg_advisory_xact_lock(874512)`.execute(trx);
@@ -61,7 +140,7 @@ export async function refreshScores(): Promise<void> {
       insert into "postScore" ("postId", "score", "scoreVersion", "computedAt")
       select
         p."id",
-        ln(1 + (
+        (1 + ln(1 + (
           ${sql.lit(W_QUALIFIED_VIEW)}::float * coalesce(r."opens", 0)
           + ${sql.lit(W_MEANINGFUL_READ)}::float * coalesce(r."meaningfuls", 0)
           + ${sql.lit(W_COMPLETED_READ)}::float * coalesce(r."completeds", 0)
@@ -69,7 +148,7 @@ export async function refreshScores(): Promise<void> {
           + ${sql.lit(W_BOOKMARK)}::float * coalesce(b."bookmarks", 0)
           + ${sql.lit(W_COMMENT)}::float * coalesce(c."readerComments", 0)
           + ${sql.lit(W_AUTHOR_REPLY)}::float * coalesce(c."authorReplies", 0)
-        ))
+        )))
         / power(1 + (extract(epoch from (now() - p."publishedAt")) / 3600.0) / ${sql.lit(DECAY_HOURS)}::float, ${sql.lit(DECAY_POWER)}::float)
         as "score",
         ${sql.lit(SCORE_VERSION)} as "scoreVersion",
@@ -105,6 +184,13 @@ export async function refreshScores(): Promise<void> {
         "score" = excluded."score",
         "scoreVersion" = excluded."scoreVersion",
         "computedAt" = excluded."computedAt"
+    `.execute(trx);
+
+    // Impression rows only matter while the fade window is open — expire
+    // them so the table never grows unbounded (plan §05).
+    await sql`
+      delete from "postImpression"
+      where "lastShownAt" < now() - make_interval(days => ${sql.lit(IMPRESSION_RETENTION_DAYS)})
     `.execute(trx);
 
     // Posts that got unpublished/deleted keep no score row.

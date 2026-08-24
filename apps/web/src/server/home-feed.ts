@@ -1,0 +1,178 @@
+import { sql } from "kysely";
+import type { PostPreview } from "@/lib/types";
+import { db } from "@/server/db/client";
+import {
+  CANDIDATE_POOL_SIZE,
+  ensureFreshScores,
+  FRESH_BASELINE,
+  HISTORY_TOP_TAGS,
+  IMPRESSION_REST_COUNT,
+  IMPRESSION_REST_DAYS,
+  MEANINGFUL_REST_DAYS,
+  OPEN_REST_DAYS,
+  personalizeAndRank,
+} from "@/server/feed-ranking";
+import {
+  commentCountExpr,
+  postPreviewSelect,
+  toPostPreview,
+} from "@/server/post-preview";
+
+// The personalized home feed (Reach Engine Phase C). Stages, per plan §02:
+//   S2 hard filters in SQL — language, "Not interested" (hidden for good),
+//      read-rest (90d after a meaningful read / 14d after a bare open,
+//      unless the reader hit "Show again"), impression-rest (4+ unclicked
+//      on-screen shows in the last 14 days), never their own posts;
+//   S3 base reach score (postScore, COALESCEd to the freshness baseline
+//      for brand-new posts);
+//   S4 personalization multipliers and S5 author/category caps in
+//      personalizeAndRank — pure app code over a 120-candidate pool,
+//      swappable for a ranking service later without touching this query
+//      (plan §08).
+export async function getHomeFeed(
+  viewerId: string,
+  languages: string[] | undefined,
+  limit = 24,
+): Promise<PostPreview[]> {
+  await ensureFreshScores();
+
+  let query = db
+    .selectFrom("post")
+    .innerJoin("user", "user.id", "post.authorId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin("postScore", "postScore.postId", "post.id")
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
+    .select(sql<number | null>`"postScore"."score"`.as("reachScore"))
+    .where("post.publishedAt", "is not", null)
+    .where("post.authorId", "!=", viewerId)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("feedPreference as fp")
+            .select("fp.userId")
+            .whereRef("fp.postId", "=", "post.id")
+            .where("fp.userId", "=", viewerId)
+            .where("fp.state", "=", "hidden"),
+        ),
+      ),
+    )
+    .where((eb) =>
+      eb.or([
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom("postRead as pr")
+              .select("pr.userId")
+              .whereRef("pr.postId", "=", "post.id")
+              .where("pr.userId", "=", viewerId)
+              .where((web) =>
+                web.or([
+                  web.and([
+                    web("pr.meaningfulAt", "is not", null),
+                    web(
+                      "pr.meaningfulAt",
+                      ">",
+                      sql<Date>`now() - make_interval(days => ${sql.lit(MEANINGFUL_REST_DAYS)})`,
+                    ),
+                  ]),
+                  web.and([
+                    web("pr.meaningfulAt", "is", null),
+                    web(
+                      "pr.createdAt",
+                      ">",
+                      sql<Date>`now() - make_interval(days => ${sql.lit(OPEN_REST_DAYS)})`,
+                    ),
+                  ]),
+                ]),
+              ),
+          ),
+        ),
+        eb.exists(
+          eb
+            .selectFrom("feedPreference as fr")
+            .select("fr.userId")
+            .whereRef("fr.postId", "=", "post.id")
+            .where("fr.userId", "=", viewerId)
+            .where("fr.state", "=", "restore"),
+        ),
+      ]),
+    )
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("postImpression as pi")
+            .select("pi.userId")
+            .whereRef("pi.postId", "=", "post.id")
+            .where("pi.userId", "=", viewerId)
+            .where("pi.count", ">=", IMPRESSION_REST_COUNT)
+            .where(
+              "pi.lastShownAt",
+              ">",
+              sql<Date>`now() - make_interval(days => ${sql.lit(IMPRESSION_REST_DAYS)})`,
+            ),
+        ),
+      ),
+    );
+  if (languages && languages.length > 0) {
+    query = query.where("post.language", "in", languages);
+  }
+
+  const candidates = await query
+    .orderBy(sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)})`, "desc")
+    .orderBy("post.publishedAt", "desc")
+    .limit(CANDIDATE_POOL_SIZE)
+    .execute();
+
+  if (candidates.length === 0) return [];
+  const candidateIds = candidates.map((row) => row.id);
+
+  // Personalization context — four cheap point lookups in parallel.
+  const [profileRow, followRows, impressionRows, historyRows] = await Promise.all([
+    db.selectFrom("profile").select("interests").where("userId", "=", viewerId).executeTakeFirst(),
+    db.selectFrom("follow").select("followingId").where("followerId", "=", viewerId).execute(),
+    db
+      .selectFrom("postImpression")
+      .select(["postId", "count"])
+      .where("userId", "=", viewerId)
+      .where("postId", "in", candidateIds)
+      .execute(),
+    // Tags of what they MEANINGFULLY read, recent first — works even when
+    // onboarding interests were skipped, and keeps adapting as taste
+    // changes (plan §04).
+    db
+      .selectFrom("postRead")
+      .innerJoin("post", "post.id", "postRead.postId")
+      .select("post.categoryTags")
+      .where("postRead.userId", "=", viewerId)
+      .where("postRead.meaningfulAt", "is not", null)
+      .orderBy("postRead.meaningfulAt", "desc")
+      .limit(50)
+      .execute(),
+  ]);
+
+  const tagCounts = new Map<string, number>();
+  for (const row of historyRows) {
+    for (const tag of row.categoryTags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
+  const historyTags = new Set(
+    [...tagCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, HISTORY_TOP_TAGS)
+      .map(([tag]) => tag),
+  );
+
+  const ranked = personalizeAndRank(
+    candidates.map((row) => ({ ...row, baseScore: row.reachScore ?? FRESH_BASELINE })),
+    {
+      interests: new Set(profileRow?.interests ?? []),
+      historyTags,
+      followedAuthorIds: new Set(followRows.map((row) => row.followingId)),
+      impressionCounts: new Map(impressionRows.map((row) => [row.postId, row.count])),
+    },
+    limit,
+  );
+
+  return ranked.map(toPostPreview);
+}

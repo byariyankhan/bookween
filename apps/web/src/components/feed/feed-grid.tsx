@@ -8,6 +8,7 @@ export function FeedGrid({
   showManageActions = false,
   onDelete,
   onCoverImageChange,
+  onNotInterested,
   fromProfile = false,
 }: {
   posts: PostPreview[];
@@ -18,6 +19,7 @@ export function FeedGrid({
   showManageActions?: boolean;
   onDelete?: (postId: string) => void;
   onCoverImageChange?: (postId: string, url: string) => void;
+  onNotInterested?: (postId: string) => void;
   // See ArticleCard — profile grids route members-only posts to the
   // designed locked page rather than the feed's read-then-paywall flow.
   fromProfile?: boolean;
@@ -30,13 +32,14 @@ export function FeedGrid({
   return (
     <div className={`grid w-full gap-5 ${gridColsClass}`}>
       {posts.map((post, index) => (
-        <div key={post.id} className="page-enter" style={{ animationDelay: `${50 + index * 50}ms` }}>
+        <div key={post.id} data-post-id={post.id} className="page-enter" style={{ animationDelay: `${50 + index * 50}ms` }}>
           <PostCard
             post={post}
             showAuthor={showAuthor}
             showManageActions={showManageActions}
             onDelete={onDelete}
             onCoverImageChange={onCoverImageChange}
+            onNotInterested={onNotInterested}
             fromProfile={fromProfile}
           />
         </div>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { FeedGrid } from "@/components/feed/feed-grid";
+import { HomeFeedGrid } from "@/components/feed/home-feed-grid";
 import { LanguagePromptBanner } from "@/components/feed/language-prompt-banner";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
@@ -9,6 +10,7 @@ import { PencilIcon } from "@/components/ui/icons";
 import { HomeFeedSkeleton } from "@/components/ui/mobile-page-skeleton";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { getHomeFeed } from "@/server/home-feed";
 import { getRecentPublishedPosts } from "@/server/post-preview";
 
 // Without this, `next build` tries to statically prerender `/` at build
@@ -39,13 +41,21 @@ async function HomeFeed() {
     }
   }
 
-  const posts = await getRecentPublishedPosts(24, languages);
+  // Signed-in readers get the personalized, no-repeat feed; guests get
+  // trending (base reach ranking, all languages).
+  const posts = session
+    ? await getHomeFeed(session.user.id, languages)
+    : await getRecentPublishedPosts(24, undefined);
 
   return (
     <>
       {needsLanguagePrompt && <LanguagePromptBanner />}
       {posts.length > 0 ? (
-        <FeedGrid posts={posts} />
+        session ? (
+          <HomeFeedGrid posts={posts} />
+        ) : (
+          <FeedGrid posts={posts} />
+        )
       ) : languages ? (
         <div className="flex flex-col items-center gap-4 py-24 text-center">
           <p className="text-lg font-semibold text-text">Nothing in your languages yet</p>
