@@ -29,6 +29,13 @@ export function MobileMonetizationPage() {
     return <NonWriterMonetizationPopup />;
   }
 
+  // Nothing renders until the status is known and this account is
+  // actually monetized — the founder saw the earnings dashboard flash
+  // for a frame or two while the redirect to progress was in flight.
+  if (!status || !status.monetized) {
+    return <main className="mobile-page-no-nav-offset min-h-screen bg-canvas md:hidden" />;
+  }
+
   const metrics = [
     { label: "Qualified Views", value: summary ? summary.qualifiedViewsTotal.toLocaleString() : "—", icon: OpenBookIcon },
     { label: "Total Views", value: summary ? summary.rawViewsTotal.toLocaleString() : "—", icon: EyeIcon },

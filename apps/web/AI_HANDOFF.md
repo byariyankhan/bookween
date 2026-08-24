@@ -2,6 +2,17 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-25 - Claude - Live-testing round 2: applying below the thresholds is now impossible; a pending applicant can't revisit the apply screen; no more wrong-screen flash
+
+Three founder reports with screenshots:
+
+- **"Below thresholds কিন্তু apply করে ফেলল" — the flow rule corrected server-side**: `POST /api/monetization/apply` now requires `isMonetizationEligible` → `403` "You can apply once you reach 1,000 followers and 400,000 qualified views." (numbers from the constants). This supersedes the original apply-first-then-track order — **Apply exists only at the thresholds**, everywhere: the apply screen's bottom button is "Apply for Monetization" only when eligible (otherwise "Track My Progress"), and the progress screen gained a `ready` state with the Apply button (the only moment it can succeed). E2E: below both → 403 with no row created; one met → still 403; both met (real rows) → 200; numbers dropping after applying doesn't disturb the pending application.
+- **"Apply-করা writer আবার apply page-এ ফিরে আসছিল"** (via membership popup → Check Monetization Status → progress → back): the apply page now redirects `pending` → `/monetization/progress`, and the progress screen's back-arrow goes **home**, never back to apply. The earlier loop concern that motivated the old backHref is gone because progress no longer redirects application-less writers away (it now hosts the building/ready states itself).
+- **The 1–2-frame earnings-dashboard flash mid-redirect**: all three monetization screens now render an empty shell until `/api/monetization/status` resolves — the dashboard additionally requires `monetized` before painting any content. Progress-page states: `building` (bars) / `ready` (Apply) / `review` ("Application Under Review", set optimistically via local state right after a successful apply).
+- **Production note**: one real below-thresholds pending application (Chowdhury Imtiaz, from the team's own testing) predates this rule — the admin queue shows it "Below thresholds"; staff should just Reject it with a reason. Not deleted programmatically: it's real production data, staff's call.
+
+Validation: `tsc`/`eslint`/`pnpm build` clean; E2E 7/7 (above). Deployed immediately — the team is testing live. (DB tunnel died again mid-run; standard restart.)
+
 ## 2026-08-24 - Claude - Live-testing fixes: membership-blocked popup for un-monetized writers + the mobile Write button finally reaches the editor
 
 Two founder reports from the manual test round:
