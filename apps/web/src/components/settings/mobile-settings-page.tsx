@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { LANGUAGES } from "@/lib/languages";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
 export function MobileSettingsPage({
@@ -16,10 +17,43 @@ export function MobileSettingsPage({
   image?: string | null;
 }) {
   const router = useRouter();
+  const [profile, setProfile] = useState<{ interests: string[]; languages: string[] } | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
+
+  // Real saved values for the Language/Interests rows (they used to be
+  // hardcoded placeholder strings).
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/user/profile")
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { interests?: string[]; languages?: string[] } | null) => {
+        if (!cancelled && data) {
+          setProfile({ interests: data.interests ?? [], languages: data.languages ?? [] });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const languageLabel = profile
+    ? profile.languages.length > 0
+      ? profile.languages
+          // Row-friendly short names: drop the "(English)"-style suffix
+          // from the shared LANGUAGES labels.
+          .map((id) => LANGUAGES.find((language) => language.id === id)?.label.replace(/\s*\(.*\)$/, "") ?? id)
+          .join(", ")
+      : "Not set"
+    : "…";
+  const interestsLabel = profile
+    ? profile.interests.length > 0
+      ? `${profile.interests.length} selected`
+      : "Not set"
+    : "…";
 
   function goBack() {
     if (window.history.length > 1) {
@@ -50,8 +84,8 @@ export function MobileSettingsPage({
         <SettingsLink href="/settings/account" label="Password" value="********" />
       </SettingsGroup>
       <SettingsGroup title="Preferences">
-        <SettingsLink href="/onboarding/language" label="Language" value="Bangla, English" />
-        <SettingsLink href="/onboarding/interests" label="Interests" value="Not set" />
+        <SettingsLink href="/onboarding/language" label="Language" value={languageLabel} />
+        <SettingsLink href="/onboarding/interests" label="Interests" value={interestsLabel} />
       </SettingsGroup>
       <SettingsGroup title="Privacy &amp; Security">
         <SettingsLink href="/terms" label="Terms of Service" />

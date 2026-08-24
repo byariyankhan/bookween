@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AccountSettingsPlaceholder } from "@/components/settings/account-settings-placeholder";
+import { AccountSettingsForm } from "@/components/settings/account-settings-form";
 
 export const metadata: Metadata = {
   title: "Account Settings | bookween",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AccountSettingsRoute() {
-  return <AccountSettingsPlaceholder />;
+  return <AccountSettingsForm />;
 }

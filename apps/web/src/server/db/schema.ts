@@ -46,6 +46,23 @@ export interface SessionTable {
   updatedAt: Timestamp;
 }
 
+// Better-Auth's own tables (0000_auth_schema.ts), declared minimally —
+// only the columns our own code touches (the account-deletion cleanup in
+// src/server/account-deletion.ts). Better-Auth manages them itself.
+export interface AccountTable {
+  id: string;
+  userId: string;
+  accountId: string;
+  providerId: string;
+}
+
+export interface VerificationTable {
+  id: string;
+  identifier: string;
+  value: string;
+  expiresAt: Timestamp;
+}
+
 // App-owned tables (migrated via src/server/db/migrations).
 export interface ProfileTable {
   userId: string;
@@ -138,6 +155,18 @@ export interface VerificationAuditLogTable {
   actorId: string;
   action: string;
   detail: string | null;
+  createdAt: GeneratedTimestamp;
+}
+
+// Feature requests + problem reports from /help — see 0034_support_tickets.ts.
+export interface SupportTicketTable {
+  id: string;
+  userId: string;
+  type: "feature" | "problem";
+  message: string;
+  status: Generated<"open" | "closed">;
+  resolverId: string | null;
+  resolvedAt: Timestamp | null;
   createdAt: GeneratedTimestamp;
 }
 
@@ -270,6 +299,8 @@ export interface MessageTable {
 export interface Database {
   user: UserTable;
   session: SessionTable;
+  account: AccountTable;
+  verification: VerificationTable;
   profile: ProfileTable;
   follow: FollowTable;
   friendRequest: FriendRequestTable;
@@ -277,6 +308,7 @@ export interface Database {
   verificationDocument: VerificationDocumentTable;
   verificationAuditLog: VerificationAuditLogTable;
   report: ReportTable;
+  supportTicket: SupportTicketTable;
   post: PostTable;
   bookmark: BookmarkTable;
   bookmarkFolder: BookmarkFolderTable;

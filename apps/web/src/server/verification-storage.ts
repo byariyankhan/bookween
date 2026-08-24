@@ -50,6 +50,21 @@ export async function uploadVerificationDocument(
   );
 }
 
+// Account-deletion cleanup — removes a user's verification documents from
+// the private bucket. Best-effort by design: a storage hiccup must not
+// block the deletion of the user's data rows (same "app-first, storage
+// after" reasoning as the post-delete flow in /api/articles/[id]).
+export async function deleteVerificationObjects(keys: string[]): Promise<void> {
+  if (!s3 || !bucket || keys.length === 0) return;
+  const { DeleteObjectsCommand } = await import("@aws-sdk/client-s3");
+  await s3.send(
+    new DeleteObjectsCommand({
+      Bucket: bucket,
+      Delete: { Objects: keys.map((key) => ({ Key: key })) },
+    }),
+  );
+}
+
 // Documents are capped at MAX_VERIFICATION_DOCUMENT_BYTES (4MB), so
 // buffering the whole object in memory for the staff download route is
 // simpler than a true stream-through and not a real resource concern at

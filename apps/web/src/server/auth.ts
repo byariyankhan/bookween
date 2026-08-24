@@ -40,6 +40,19 @@ export const auth = betterAuth({
         required: true,
       },
     },
+    // Real account deletion (Settings → Account). Better-Auth verifies the
+    // caller's password and deletes its own user/session rows; the
+    // beforeDelete hook is where every app-owned row (posts, comments,
+    // friendships, messages, profile, …) and stored image/document gets
+    // removed — none of this app's tables have FK cascades, so it has to
+    // be explicit. See src/server/account-deletion.ts.
+    deleteUser: {
+      enabled: true,
+      async beforeDelete(user) {
+        const { deleteAllUserData } = await import("@/server/account-deletion");
+        await deleteAllUserData(user.id);
+      },
+    },
     // One real inbox, one account. Better-Auth's own unique-email check
     // already catches an exact (case-insensitive) repeat, but not the
     // Gmail dots/plus-addressing trick (`t.e.st+2@gmail.com` is a different

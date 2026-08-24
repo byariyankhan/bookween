@@ -26,9 +26,14 @@ export function MobileFeedbackForm({ kind }: { kind: FeedbackKind }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isDone, setIsDone] = useState(false);
   const content = copy[kind];
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Real submission to POST /api/support-tickets — replaces the old fake
+  // success navigation (feature) and mailto: link (problem). The success
+  // screen only ever shows after the server actually accepted the ticket.
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedMessage = message.trim();
 
@@ -36,15 +41,42 @@ export function MobileFeedbackForm({ kind }: { kind: FeedbackKind }) {
       setError("Please add a few details before submitting.");
       return;
     }
+    if (isSubmitting || isDone) return;
+
+    setIsSubmitting(true);
+    const response = await fetch("/api/support-tickets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: kind, message: trimmedMessage }),
+    });
+    setIsSubmitting(false);
+
+    if (response.status === 401) {
+      router.push("/login");
+      return;
+    }
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      setError(body.error ?? "Couldn't submit — try again.");
+      return;
+    }
 
     if (kind === "feature") {
       router.push("/help/request-feature/success");
       return;
     }
+    setIsDone(true);
+  }
 
-    const subject = encodeURIComponent("Bookween problem report");
-    const body = encodeURIComponent(trimmedMessage);
-    window.location.assign(`mailto:support@bookween.com?subject=${subject}&body=${body}`);
+  if (isDone) {
+    return (
+      <div className="px-5 pt-10 text-center">
+        <p className="text-base font-semibold text-text">Report submitted</p>
+        <p className="mt-2 text-[13px] leading-5 text-text-muted">
+          Thanks — our team will look into it.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -65,8 +97,12 @@ export function MobileFeedbackForm({ kind }: { kind: FeedbackKind }) {
       />
       <p className="mt-5 text-[12px] leading-[18px] text-text-muted">{content.note}</p>
       {error && <p role="alert" className="mt-3 text-xs text-danger">{error}</p>}
-      <button type="submit" className="btn-primary mt-5 flex h-12 w-full items-center justify-center rounded-pill text-sm font-semibold text-accent-contrast">
-        {content.submit}
+      <button
+        type="submit"
+        disabled={isSubmitting}
+        className="btn-primary mt-5 flex h-12 w-full items-center justify-center rounded-pill text-sm font-semibold text-accent-contrast disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isSubmitting ? "Submitting…" : content.submit}
       </button>
     </form>
   );
