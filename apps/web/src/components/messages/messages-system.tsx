@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
+  DotsIcon,
   EnvelopeIcon,
   PencilIcon,
   SearchIcon,
@@ -34,6 +35,7 @@ type ConversationSummary = {
   image: string | null;
   profileHref: string | null;
   badgeSlug?: string | null;
+  otherUserId?: string;
   online: boolean;
   lastSeenAt: string | null;
   time: string;
@@ -220,6 +222,7 @@ export function MessagesSystem() {
     null,
   );
   const [isMinimized, setIsMinimized] = useState(false);
+  const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [fetchedConversations, setFetchedConversations] = useState<ConversationSummary[]>([]);
   const [messagesByConversation, setMessagesByConversation] = useState<
@@ -253,6 +256,29 @@ export function MessagesSystem() {
   const activeConversation = activeConversationId
     ? conversations.find((conversation) => conversation.id === activeConversationId)
     : undefined;
+
+  // Drop a conversation from the popup after delete/block and close the
+  // open chat. Locally-started (not-yet-fetched) conversations just close.
+  function removeActiveConversation() {
+    const id = activeConversationId;
+    setActiveConversationId(null);
+    setIsChatMenuOpen(false);
+    if (id) setFetchedConversations((current) => current.filter((c) => c.id !== id));
+  }
+
+  async function deleteActiveConversation() {
+    if (!activeConversation) return;
+    if (!window.confirm("Delete this conversation? This removes it for both people.")) return;
+    await fetch(`/api/messages/${activeConversation.id}`, { method: "DELETE" });
+    removeActiveConversation();
+  }
+
+  async function blockActiveUser() {
+    if (!activeConversation) return;
+    if (!window.confirm(`Block ${activeConversation.name}? This deletes the conversation and stops all contact.`)) return;
+    await fetch(`/api/users/${activeConversation.otherUserId}/block`, { method: "POST" });
+    removeActiveConversation();
+  }
 
   const visibleConversations = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -359,6 +385,7 @@ export function MessagesSystem() {
         return [
           {
             id: detail.conversationId,
+            otherUserId: detail.otherUserId,
             name: detail.name,
             initials: detail.initials,
             color: detail.color,
@@ -514,6 +541,7 @@ export function MessagesSystem() {
       return [
         {
           id: data.conversationId,
+          otherUserId: writer.id,
           name: writer.name,
           initials: writer.initials,
           color: writer.color,
@@ -836,6 +864,26 @@ export function MessagesSystem() {
               <p className="text-[11px] leading-4 text-text/70">
                 {formatLastSeen(activeConversation.lastSeenAt)}
               </p>
+            </div>
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="Conversation options"
+                aria-expanded={isChatMenuOpen}
+                className="flex size-7 items-center justify-center rounded-full text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text"
+                onClick={() => setIsChatMenuOpen((v) => !v)}
+              >
+                <DotsIcon className="size-4" />
+              </button>
+              {isChatMenuOpen && (
+                <>
+                  <button type="button" aria-label="Close menu" onClick={() => setIsChatMenuOpen(false)} className="fixed inset-0 z-[90] cursor-default" />
+                  <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-[95] w-48 overflow-hidden rounded-card border border-border bg-surface py-1 shadow-[0_8px_24px_rgb(0_0_0/0.4)]">
+                    <button type="button" onClick={() => { setIsChatMenuOpen(false); void deleteActiveConversation(); }} className="flex w-full items-center px-4 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface-hover">Delete conversation</button>
+                    <button type="button" onClick={() => { setIsChatMenuOpen(false); void blockActiveUser(); }} className="flex w-full items-center px-4 py-2.5 text-left text-sm text-error transition-colors hover:bg-error/10">Block {activeConversation.name.split(" ")[0]}</button>
+                  </div>
+                </>
+              )}
             </div>
             <button
               type="button"

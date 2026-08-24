@@ -21,6 +21,7 @@ export const OPEN_CONVERSATION_EVENT = "bookween:open-conversation";
 
 export type OpenConversationDetail = {
   conversationId: string;
+  otherUserId: string;
   name: string;
   initials: string;
   color: string;

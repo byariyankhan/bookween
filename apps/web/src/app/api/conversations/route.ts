@@ -18,5 +18,8 @@ export async function POST(request: Request) {
   }
 
   const conversationId = await findOrCreateConversation(session.user.id, userId);
+  if (conversationId === null) {
+    return NextResponse.json({ error: "You can't message this user." }, { status: 400 });
+  }
   return NextResponse.json({ conversationId });
 }

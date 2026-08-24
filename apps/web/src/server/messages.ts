@@ -4,6 +4,7 @@ import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { isOnline } from "@/lib/presence";
 import { db } from "@/server/db/client";
+import { isBlockedEitherWay } from "@/server/blocks";
 
 // Deliberately not `MessageConversation` from the fixtures file — that type
 // bundles a full `messages` array in with the summary, but the list view
@@ -22,6 +23,7 @@ export type ConversationSummary = {
   // profile row is somehow missing (see the leftJoin below).
   profileHref: string | null;
   badgeSlug: string | null;
+  otherUserId: string;
   online: boolean;
   lastSeenAt: string | null;
   time: string;
@@ -84,6 +86,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         image: row.otherImage,
         profileHref: row.otherCode ? `/id/${row.otherCode}` : null,
         badgeSlug: row.otherBadgeSlug,
+        otherUserId: row.otherUserId,
         online: isOnline(row.otherLastSeenAt),
         lastSeenAt: row.otherLastSeenAt ? new Date(row.otherLastSeenAt).toISOString() : null,
         time: lastMessageAt ? formatShortRelativeTime(lastMessageAt) : "",
@@ -137,6 +140,17 @@ export async function sendMessageToConversation(
 ): Promise<ChatMessage | null> {
   if (!(await isParticipant(conversationId, senderId))) return null;
 
+  // A block severs messaging both ways — even in a conversation that
+  // predates the block (block deletes the thread, but this is the
+  // belt-and-suspenders guard for any race/leftover).
+  const other = await db
+    .selectFrom("conversationParticipant")
+    .select("userId")
+    .where("conversationId", "=", conversationId)
+    .where("userId", "!=", senderId)
+    .executeTakeFirst();
+  if (other && (await isBlockedEitherWay(senderId, other.userId))) return null;
+
   const id = uuidv7();
   await db.insertInto("message").values({ id, conversationId, senderId, body }).execute();
 
@@ -171,7 +185,11 @@ export async function markConversationRead(conversationId: string, userId: strin
 export async function findOrCreateConversation(
   userId: string,
   otherUserId: string,
-): Promise<string> {
+): Promise<string | null> {
+  // Can't start (or reopen) a conversation with someone a block exists
+  // between — the caller surfaces this as a clear error.
+  if (await isBlockedEitherWay(userId, otherUserId)) return null;
+
   const existing = await db
     .selectFrom("conversationParticipant as cp")
     .innerJoin("conversationParticipant as other", "other.conversationId", "cp.conversationId")

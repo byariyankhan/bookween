@@ -134,6 +134,14 @@ export interface FollowTable {
   createdAt: GeneratedTimestamp;
 }
 
+// User blocks — see 0044_user_blocks.ts. Directional (blockerId blocked
+// blockedId); messaging/follow/friend all check both directions.
+export interface UserBlockTable {
+  blockerId: string;
+  blockedId: string;
+  createdAt: GeneratedTimestamp;
+}
+
 // Mutual connection between two Reader profiles — see 0025_friend_requests.ts.
 // One row per pair, keyed by whoever sent the request first; `status` moves
 // pending -> accepted in place, never a second row. `status` is plain text
@@ -375,6 +383,7 @@ export interface Database {
   verification: VerificationTable;
   profile: ProfileTable;
   follow: FollowTable;
+  userBlock: UserBlockTable;
   friendRequest: FriendRequestTable;
   verificationCategory: VerificationCategoryTable;
   verificationApplication: VerificationApplicationTable;

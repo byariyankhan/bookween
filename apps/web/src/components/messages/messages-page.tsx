@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
@@ -10,6 +11,8 @@ type Conversation = {
   id: string;
   name: string;
   badgeSlug?: string | null;
+  otherUserId?: string;
+  profileHref?: string | null;
   initials: string;
   color: string;
   image: string | null;
@@ -120,7 +123,25 @@ export function MessagesChatPage({ conversationId }: { conversationId: string })
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  async function deleteConversation() {
+    if (busy) return;
+    if (!window.confirm("Delete this conversation? This removes it for both people.")) return;
+    setBusy(true);
+    await fetch(`/api/messages/${conversationId}`, { method: "DELETE" });
+    router.push("/messages");
+  }
+
+  async function blockUser() {
+    if (busy || !conversation?.otherUserId) return;
+    if (!window.confirm(`Block ${conversation.name}? This deletes the conversation and stops all contact.`)) return;
+    setBusy(true);
+    await fetch(`/api/users/${conversation.otherUserId}/block`, { method: "POST" });
+    router.push("/messages");
+  }
 
   useEffect(() => { if (!session) return; fetch("/api/messages").then((response) => response.ok ? response.json() : null).then((data: { conversations: Conversation[] } | null) => setConversation(data?.conversations.find((item) => item.id === conversationId) ?? null)); fetch(`/api/messages/${conversationId}`).then((response) => response.ok ? response.json() : null).then((data: { messages: Message[] } | null) => { if (data) setMessages(data.messages); }); void fetch(`/api/messages/${conversationId}/read`, { method: "POST" }); }, [conversationId, session]);
 
@@ -139,12 +160,35 @@ export function MessagesChatPage({ conversationId }: { conversationId: string })
         <button type="button" aria-label="Back to chats" onClick={() => router.push("/messages")} className="flex size-8 items-center justify-center text-text">
           <BackIcon />
         </button>
-        <Avatar conversation={conversation} size="sm" />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <strong className="flex min-w-0 items-center gap-1.5 truncate text-base font-semibold text-text"><span className="truncate">{conversation.name}</span><WriterBadge slug={conversation.badgeSlug} className="size-3.5" /></strong>
-          <span className="text-[11px] text-online">{conversation.online ? "Active now" : "Offline"}</span>
-        </span>
-        <button type="button" aria-label="More options" className="text-text-muted"><DotsIcon className="size-5" /></button>
+        {conversation.profileHref ? (
+          <Link href={conversation.profileHref} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-control focus-visible:ring-2 focus-visible:ring-accent">
+            <Avatar conversation={conversation} size="sm" />
+            <span className="flex min-w-0 flex-col text-left">
+              <strong className="flex min-w-0 items-center gap-1.5 truncate text-base font-semibold text-text"><span className="truncate">{conversation.name}</span><WriterBadge slug={conversation.badgeSlug} className="size-3.5" /></strong>
+              <span className="text-[11px] text-online">{conversation.online ? "Active now" : "Offline"}</span>
+            </span>
+          </Link>
+        ) : (
+          <span className="flex min-w-0 flex-1 items-center gap-2.5">
+            <Avatar conversation={conversation} size="sm" />
+            <span className="flex min-w-0 flex-col">
+              <strong className="flex min-w-0 items-center gap-1.5 truncate text-base font-semibold text-text"><span className="truncate">{conversation.name}</span><WriterBadge slug={conversation.badgeSlug} className="size-3.5" /></strong>
+              <span className="text-[11px] text-online">{conversation.online ? "Active now" : "Offline"}</span>
+            </span>
+          </span>
+        )}
+        <div className="relative">
+          <button type="button" aria-label="More options" aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="flex size-8 items-center justify-center text-text-muted focus-visible:ring-2 focus-visible:ring-accent"><DotsIcon className="size-5" /></button>
+          {menuOpen && (
+            <>
+              <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-[135] cursor-default" />
+              <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-[140] w-48 overflow-hidden rounded-card border border-border bg-surface py-1 shadow-[0_8px_24px_rgb(0_0_0/0.4)]">
+                <button type="button" disabled={busy} onClick={() => { setMenuOpen(false); void deleteConversation(); }} className="flex w-full items-center px-4 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface-hover disabled:opacity-60">Delete conversation</button>
+                <button type="button" disabled={busy} onClick={() => { setMenuOpen(false); void blockUser(); }} className="flex w-full items-center px-4 py-2.5 text-left text-sm text-error transition-colors hover:bg-error/10 disabled:opacity-60">Block {conversation.name.split(" ")[0]}</button>
+              </div>
+            </>
+          )}
+        </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">

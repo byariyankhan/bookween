@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { createNotification } from "@/server/notifications";
+import { isBlockedEitherWay } from "@/server/blocks";
 
 export async function POST(request: Request, { params }: RouteContext<"/api/follow/[userId]">) {
   const session = await auth.api.getSession({ headers: request.headers });
@@ -23,6 +24,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/foll
   // relationship only — a Reader can never be followed (Readers connect
   // as friends instead). Checked fresh from the DB, so no UI state can
   // route around it.
+  if (await isBlockedEitherWay(session.user.id, userId)) {
+    return NextResponse.json({ error: "You can't follow this user." }, { status: 400 });
+  }
+
   const targetProfile = await db
     .selectFrom("profile")
     .select("verifiedCategory")

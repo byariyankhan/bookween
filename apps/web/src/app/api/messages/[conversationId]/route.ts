@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { db } from "@/server/db/client";
 import { getMessagesForConversation, sendMessageToConversation } from "@/server/messages";
 
 export async function GET(
@@ -10,13 +11,11 @@ export async function GET(
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
-
   const { conversationId } = await params;
   const messages = await getMessagesForConversation(conversationId, session.user.id);
   if (messages === null) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
-
   return NextResponse.json({ messages });
 }
 
@@ -28,18 +27,51 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
-
   const { conversationId } = await params;
-  const body = await request.json().catch(() => null);
+  const body = (await request.json().catch(() => ({}))) as { text?: unknown };
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text) {
     return NextResponse.json({ error: "Message text is required" }, { status: 400 });
   }
-
   const message = await sendMessageToConversation(conversationId, session.user.id, text);
   if (message === null) {
+    return NextResponse.json({ error: "Couldn't send message" }, { status: 400 });
+  }
+  return NextResponse.json({ message });
+}
+
+// Delete a conversation — participant-scoped. A 1:1 conversation belongs
+// equally to both, so this removes it (and its messages) for everyone. A
+// non-participant deletes nothing (the participant check makes the whole
+// thing a no-op that can't touch a conversation the caller isn't in).
+export async function DELETE(
+  request: Request,
+  { params }: RouteContext<"/api/messages/[conversationId]">,
+) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (!session) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  const { conversationId } = await params;
+
+  const participant = await db
+    .selectFrom("conversationParticipant")
+    .select("userId")
+    .where("conversationId", "=", conversationId)
+    .where("userId", "=", session.user.id)
+    .executeTakeFirst();
+  if (!participant) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
 
-  return NextResponse.json({ message });
+  await db.transaction().execute(async (trx) => {
+    await trx.deleteFrom("message").where("conversationId", "=", conversationId).execute();
+    await trx
+      .deleteFrom("conversationParticipant")
+      .where("conversationId", "=", conversationId)
+      .execute();
+    await trx.deleteFrom("conversation").where("id", "=", conversationId).execute();
+  });
+
+  return NextResponse.json({ deleted: true });
 }

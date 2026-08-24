@@ -47,7 +47,13 @@ export function MessageButton({
     });
 
     setIsStarting(false);
-    if (!response.ok) return;
+    if (!response.ok) {
+      // e.g. a block exists between the two users — surface the reason
+      // rather than a silent dead button.
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      if (body.error) window.alert(body.error);
+      return;
+    }
 
     const data: { conversationId: string } = await response.json();
 
@@ -65,6 +71,7 @@ export function MessageButton({
     // on desktop.
     requestOpenConversation({
       conversationId: data.conversationId,
+      otherUserId: userId,
       name,
       initials: getInitials(name),
       color: avatarHexForId(userId),

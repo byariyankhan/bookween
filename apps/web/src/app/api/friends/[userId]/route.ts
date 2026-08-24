@@ -3,6 +3,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { getFriendStatus } from "@/server/friends";
 import { createNotification } from "@/server/notifications";
+import { isBlockedEitherWay } from "@/server/blocks";
 
 // One endpoint handles both "send a new request" and "accept an incoming
 // one" — the client always POSTs regardless of which action the button is
@@ -35,6 +36,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/frie
   // readers. So the only blocked direction is a NEW request whose target
   // is a writer — checked fresh from the DB right before the new-request
   // branch below (the accept/idempotent branches above it stay open).
+  if (await isBlockedEitherWay(session.user.id, userId)) {
+    return NextResponse.json({ error: "You can't send this user a friend request." }, { status: 400 });
+  }
+
   const targetProfile = await db
     .selectFrom("profile")
     .select("verifiedCategory")
