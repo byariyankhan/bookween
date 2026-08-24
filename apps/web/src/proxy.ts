@@ -24,8 +24,30 @@ const EXEMPT_PATHS = new Set([
   "/reset-password",
 ]);
 
+// Logged-OUT-only pages: an already-signed-in (and verified) user landing
+// here should go straight home, not be shown a login/signup form for an
+// account they're already in. Kept distinct from EXEMPT_PATHS because the
+// other exempt paths (verify-email, onboarding, suspended) are ones a
+// signed-in user legitimately needs to reach.
+// reset-password is deliberately NOT here — a reset link can be opened
+// while signed in on another tab, so it must stay reachable (it's covered
+// by EXEMPT_PATHS, which never redirects).
+const GUEST_ONLY_PATHS = new Set(["/login", "/signup", "/forgot-password"]);
+
 export async function proxy(request: NextRequest) {
-  if (EXEMPT_PATHS.has(request.nextUrl.pathname)) {
+  const { pathname } = request.nextUrl;
+
+  if (GUEST_ONLY_PATHS.has(pathname)) {
+    const session = await auth.api.getSession({ headers: request.headers });
+    // Only a verified session is "already in" — an unverified one still
+    // needs the verify step, so it's left on the auth page.
+    if (session?.user.emailVerified) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+    return NextResponse.next();
+  }
+
+  if (EXEMPT_PATHS.has(pathname)) {
     return NextResponse.next();
   }
 
