@@ -3,16 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { XIcon } from "@/components/ui/icons";
-import { bdtEquivalentFromUsdCents, formatUsdCents, parseUsdToCents } from "@/lib/currency";
+import { formatUsdCents, parseUsdToCents } from "@/lib/currency";
 
 // The writer's own membership control, built from the
 // "membership-settings-popup mobile" Figma frame (453:4): a centered
 // modal card with a monthly-price input, a "No Membership" toggle
 // (on = the membership card doesn't render for readers at all), and
 // Cancel/Save. Prices are in US dollars — the platform's canonical
-// currency (src/lib/currency.ts); the ৳ line under the input is the
-// checkout-time bKash equivalent at the current rate, shown so a writer
-// pricing for Bangladeshi readers knows what they'll actually be charged.
+// currency (src/lib/currency.ts). Deliberately no taka equivalent shown
+// anywhere (founder's call: the site reads international from day one;
+// the BDT conversion belongs only to the future bKash checkout step).
 // Save persists through the partial-update PATCH /api/user/profile
 // (`membershipPriceUsdCents`, writer-gated server-side; null = no
 // membership).
@@ -97,11 +97,6 @@ export function MembershipSettingsSheet({
             />
             <span className="text-base text-text-muted" aria-hidden="true">/mo</span>
           </label>
-          {!noMembership && parsedCents !== null && parsedCents >= 100 && (
-            <p className="text-xs text-text-muted">
-              ≈ ৳{bdtEquivalentFromUsdCents(parsedCents)}/mo for bKash payments in Bangladesh
-            </p>
-          )}
         </div>
 
         <div className="flex items-center gap-3 rounded-[8px] border border-border bg-chrome p-3">
