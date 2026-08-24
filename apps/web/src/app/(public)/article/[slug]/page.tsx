@@ -44,7 +44,7 @@ async function getPublishedPost(rawSlug: string) {
       "user.name as authorName",
       "user.image as authorImage",
       "profile.code as authorCode",
-      "profile.membershipPriceBdt as authorMembershipPriceBdt",
+      "profile.membershipPriceUsdCents as authorMembershipPriceUsdCents",
     ])
     .where("post.slug", "in", slugLookupCandidates(rawSlug))
     .where("post.publishedAt", "is not", null)
@@ -141,7 +141,7 @@ export default async function ArticleRoute({
           authorImage={post.authorImage}
           authorId={post.authorId}
           authorCode={post.authorCode}
-          priceBdt={post.authorMembershipPriceBdt}
+          priceUsdCents={post.authorMembershipPriceUsdCents}
           category={post.categoryTags[0] ?? null}
           publishedDate={publishedDate}
           teaserHtml={teaserHtml}
@@ -232,7 +232,7 @@ export default async function ArticleRoute({
       {isLockedViewer && (
         <ReadingPaywallPopup
           authorName={post.authorName}
-          priceBdt={post.authorMembershipPriceBdt}
+          priceUsdCents={post.authorMembershipPriceUsdCents}
         />
       )}
       <div className="hidden md:block">

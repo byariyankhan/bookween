@@ -90,11 +90,13 @@ export interface ProfileTable {
   // again, no revoke flow exists yet. Deliberately not read by publish-gating
   // or a public badge in this pass; see AI_HANDOFF.md for that follow-up.
   verifiedCategory: string | null;
-  // The writer's membership price in taka/month (0037) — null = "No
+  // The writer's membership price in US cents/month (0037, converted
+  // BDT→USD by 0039 — USD is the platform's canonical currency, taka is
+  // only a checkout-time conversion via src/lib/currency.ts). null = "No
   // Membership": the membership card doesn't render for readers at all.
   // Writer-gated in the API; no payment backend yet, so Join stays an
   // honest "not available" until one exists.
-  membershipPriceBdt: number | null;
+  membershipPriceUsdCents: number | null;
   createdAt: GeneratedTimestamp;
 }
 

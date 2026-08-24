@@ -26,14 +26,14 @@ export default async function WriteEditorRoute({
   }
 
   // Whether Publish offers the Members Only option — the writer's own
-  // membership toggle (profile.membershipPriceBdt set). The publish API
+  // membership toggle (profile.membershipPriceUsdCents set). The publish API
   // re-checks this server-side regardless of what the UI offered.
   const profile = await db
     .selectFrom("profile")
-    .select("membershipPriceBdt")
+    .select("membershipPriceUsdCents")
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
-  const canPublishMembersOnly = profile?.membershipPriceBdt != null;
+  const canPublishMembersOnly = profile?.membershipPriceUsdCents != null;
 
   const initial: InitialArticleState = post
     ? {

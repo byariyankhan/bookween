@@ -96,7 +96,7 @@ async function getProfile(code: string) {
       "profile.code",
       "profile.interests",
       "profile.verifiedCategory",
-      "profile.membershipPriceBdt",
+      "profile.membershipPriceUsdCents",
     ])
     .where("profile.code", "=", code)
     .executeTakeFirst();
@@ -210,7 +210,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           isOwnProfile={isOwnProfile}
           isFollowing={isFollowing}
           followerCount={Number(followerCount.count)}
-          membershipPriceBdt={profile.membershipPriceBdt}
+          membershipPriceUsdCents={profile.membershipPriceUsdCents}
           posts={posts}
         />
       ) : (

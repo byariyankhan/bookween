@@ -17,6 +17,7 @@ import {
   ShareNodesIcon,
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { formatUsdCents } from "@/lib/currency";
 import type { PostPreview } from "@/lib/types";
 
 // The Writer/Author mobile profile — rendered by /id/[code] only when the
@@ -60,7 +61,7 @@ export function MobileWriterProfile({
   isOwnProfile,
   isFollowing,
   followerCount,
-  membershipPriceBdt,
+  membershipPriceUsdCents,
   posts,
 }: {
   userId: string;
@@ -78,7 +79,7 @@ export function MobileWriterProfile({
   isFollowing: boolean;
   followerCount: number;
   // The writer's own membership price (null = membership off).
-  membershipPriceBdt: number | null;
+  membershipPriceUsdCents: number | null;
   posts: PostPreview[];
 }) {
   const router = useRouter();
@@ -238,7 +239,7 @@ export function MobileWriterProfile({
           </div>
 
           {/* Membership card, driven by the writer's own real setting
-              (profile.membershipPriceBdt, edited via the
+              (profile.membershipPriceUsdCents, edited via the
               membership-settings-popup frame's sheet below). Readers only
               see it when the writer has membership on — "No Membership"
               hides it entirely. The owner always sees it as the tap target
@@ -255,21 +256,23 @@ export function MobileWriterProfile({
                 <div className="flex items-center gap-2">
                   <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
                   <p className="truncate text-sm font-bold text-white">
-                    {membershipPriceBdt !== null ? "Membership Active" : "Membership Off"}
+                    {membershipPriceUsdCents !== null ? "Membership Active" : "Membership Off"}
                   </p>
                 </div>
                 <p className="mt-1.5 text-xs leading-4 text-text-muted">
-                  {membershipPriceBdt !== null
+                  {membershipPriceUsdCents !== null
                     ? "Tap to change your price or turn membership off"
                     : "Tap to set a monthly price for your readers"}
                 </p>
               </div>
               <span className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-white">
-                {membershipPriceBdt !== null ? `৳${membershipPriceBdt}/mo` : "Set up"}
+                {membershipPriceUsdCents !== null
+                  ? `${formatUsdCents(membershipPriceUsdCents)}/mo`
+                  : "Set up"}
               </span>
             </button>
           ) : (
-            membershipPriceBdt !== null && (
+            membershipPriceUsdCents !== null && (
               <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-[#161B22] px-4 py-3.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -286,7 +289,7 @@ export function MobileWriterProfile({
                   title="Memberships aren't available yet"
                   className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  Join ৳{membershipPriceBdt}/mo
+                  Join {formatUsdCents(membershipPriceUsdCents)}/mo
                 </button>
               </div>
             )
@@ -395,7 +398,7 @@ export function MobileWriterProfile({
 
       {showMembershipSettings && (
         <MembershipSettingsSheet
-          initialPriceBdt={membershipPriceBdt}
+          initialPriceUsdCents={membershipPriceUsdCents}
           onClose={() => setShowMembershipSettings(false)}
         />
       )}

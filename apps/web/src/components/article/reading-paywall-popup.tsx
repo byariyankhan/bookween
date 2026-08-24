@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LockIcon } from "@/components/ui/icons";
+import { formatUsdCents } from "@/lib/currency";
 
 // The reading paywall from the Figma "reading-paywall-popup mobile" frame
 // (455:109): a non-member opening a members-only post from the feed reads
@@ -14,10 +15,10 @@ const PAYWALL_DELAY_MS = 5000;
 
 export function ReadingPaywallPopup({
   authorName,
-  priceBdt,
+  priceUsdCents,
 }: {
   authorName: string;
-  priceBdt: number | null;
+  priceUsdCents: number | null;
 }) {
   const [isVisible, setIsVisible] = useState(false);
 
@@ -57,7 +58,7 @@ export function ReadingPaywallPopup({
             Bookween Premium
           </p>
           <p className="text-[32px] font-bold leading-tight text-text">
-            {priceBdt !== null ? `৳${priceBdt}` : "৳—"}
+            {priceUsdCents !== null ? formatUsdCents(priceUsdCents) : "$—"}
             <span className="text-[16px] font-normal text-text-muted"> / mo</span>
           </p>
         </div>

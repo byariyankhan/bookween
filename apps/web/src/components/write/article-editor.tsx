@@ -41,7 +41,7 @@ type SaveStatus = "saved" | "saving" | "unsaved";
 export function ArticleEditor({
   postId,
   initial,
-  // Whether this writer's membership is on (profile.membershipPriceBdt
+  // Whether this writer's membership is on (profile.membershipPriceUsdCents
   // set) — only then does Publish offer the Members Only option. The
   // publish API independently re-checks this server-side either way.
   canPublishMembersOnly = false,

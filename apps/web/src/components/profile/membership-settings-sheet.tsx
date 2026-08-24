@@ -3,32 +3,40 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { XIcon } from "@/components/ui/icons";
+import { bdtEquivalentFromUsdCents, formatUsdCents, parseUsdToCents } from "@/lib/currency";
 
 // The writer's own membership control, built from the
 // "membership-settings-popup mobile" Figma frame (453:4): a centered
-// modal card with a taka monthly-price input, a "No Membership" toggle
+// modal card with a monthly-price input, a "No Membership" toggle
 // (on = the membership card doesn't render for readers at all), and
-// Cancel/Save. Save persists through the partial-update
-// PATCH /api/user/profile (`membershipPriceBdt`, writer-gated
-// server-side; null = no membership).
+// Cancel/Save. Prices are in US dollars — the platform's canonical
+// currency (src/lib/currency.ts); the ৳ line under the input is the
+// checkout-time bKash equivalent at the current rate, shown so a writer
+// pricing for Bangladeshi readers knows what they'll actually be charged.
+// Save persists through the partial-update PATCH /api/user/profile
+// (`membershipPriceUsdCents`, writer-gated server-side; null = no
+// membership).
 export function MembershipSettingsSheet({
-  initialPriceBdt,
+  initialPriceUsdCents,
   onClose,
 }: {
-  initialPriceBdt: number | null;
+  initialPriceUsdCents: number | null;
   onClose: () => void;
 }) {
   const router = useRouter();
-  const [price, setPrice] = useState(initialPriceBdt !== null ? String(initialPriceBdt) : "");
-  const [noMembership, setNoMembership] = useState(initialPriceBdt === null);
+  const [price, setPrice] = useState(
+    initialPriceUsdCents !== null ? formatUsdCents(initialPriceUsdCents).slice(1) : "",
+  );
+  const [noMembership, setNoMembership] = useState(initialPriceUsdCents === null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const parsedCents = parseUsdToCents(price);
+
   async function handleSave() {
     if (isSaving) return;
-    const parsed = Number.parseInt(price, 10);
-    if (!noMembership && (!Number.isInteger(parsed) || parsed < 1)) {
-      setError("Set a monthly price, or turn on No Membership.");
+    if (!noMembership && (parsedCents === null || parsedCents < 100)) {
+      setError("Set a monthly price of at least $1, or turn on No Membership.");
       return;
     }
 
@@ -37,7 +45,7 @@ export function MembershipSettingsSheet({
     const response = await fetch("/api/user/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ membershipPriceBdt: noMembership ? null : parsed }),
+      body: JSON.stringify({ membershipPriceUsdCents: noMembership ? null : parsedCents }),
     });
     setIsSaving(false);
     if (!response.ok) {
@@ -73,22 +81,27 @@ export function MembershipSettingsSheet({
         <div className={`flex flex-col gap-2 ${noMembership ? "opacity-50" : ""}`}>
           <p className="text-[13px] font-semibold uppercase text-text-muted">Monthly Price</p>
           <label className="flex h-12 items-center gap-1 rounded-[8px] border border-border bg-chrome px-4">
-            <span className="text-base font-semibold text-accent" aria-hidden="true">৳</span>
+            <span className="text-base font-semibold text-accent" aria-hidden="true">$</span>
             <input
               type="text"
-              inputMode="numeric"
+              inputMode="decimal"
               value={price}
               disabled={noMembership}
               onChange={(event) => {
-                setPrice(event.target.value.replace(/[^0-9]/g, "").slice(0, 6));
+                setPrice(event.target.value.replace(/[^0-9.]/g, "").slice(0, 7));
                 setError(null);
               }}
-              placeholder="99"
-              aria-label="Monthly membership price in taka"
+              placeholder="0.99"
+              aria-label="Monthly membership price in US dollars"
               className="min-w-0 flex-1 bg-transparent text-base font-medium text-text outline-none placeholder:text-text-muted disabled:cursor-not-allowed"
             />
             <span className="text-base text-text-muted" aria-hidden="true">/mo</span>
           </label>
+          {!noMembership && parsedCents !== null && parsedCents >= 100 && (
+            <p className="text-xs text-text-muted">
+              ≈ ৳{bdtEquivalentFromUsdCents(parsedCents)}/mo for bKash payments in Bangladesh
+            </p>
+          )}
         </div>
 
         <div className="flex items-center gap-3 rounded-[8px] border border-border bg-chrome p-3">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/navigation/navbar";
 import { MembersOnlyBadge } from "./members-only-badge";
 import { ArrowLeftIcon, DotsHorizontalIcon, LockIcon } from "@/components/ui/icons";
+import { formatUsdCents } from "@/lib/currency";
 import { colorForId } from "@/lib/feed-format";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
@@ -24,7 +25,7 @@ export function MembersOnlyArticle({
   authorImage,
   authorId,
   authorCode,
-  priceBdt,
+  priceUsdCents,
   category,
   publishedDate,
   teaserHtml,
@@ -35,7 +36,7 @@ export function MembersOnlyArticle({
   authorImage: string | null;
   authorId: string;
   authorCode: string | null;
-  priceBdt: number | null;
+  priceUsdCents: number | null;
   category: string | null;
   publishedDate: string | null;
   teaserHtml: string;
@@ -128,7 +129,9 @@ export function MembersOnlyArticle({
           <div className="min-w-0 flex-1">
             <p className="text-[12px] font-bold uppercase text-accent">Premium Exclusive</p>
             <p className="text-[13px] text-text">
-              {priceBdt !== null ? `Unlock Bookween for ৳${priceBdt}/mo` : "Membership isn't set up yet"}
+              {priceUsdCents !== null
+                ? `Unlock Bookween for ${formatUsdCents(priceUsdCents)}/mo`
+                : "Membership isn't set up yet"}
             </p>
           </div>
           <button

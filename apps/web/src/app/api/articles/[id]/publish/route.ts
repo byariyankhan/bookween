@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
   // otherwise no reader could ever join to unlock it.
   const profile = await db
     .selectFrom("profile")
-    .select(["verifiedCategory", "membershipPriceBdt"])
+    .select(["verifiedCategory", "membershipPriceUsdCents"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
   if (!post.publishedAt && !profile?.verifiedCategory) {
@@ -75,7 +75,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
       { status: 403 },
     );
   }
-  if (visibility === "members" && profile?.membershipPriceBdt == null) {
+  if (visibility === "members" && profile?.membershipPriceUsdCents == null) {
     return NextResponse.json(
       { error: "Turn on membership (set a monthly price on your profile) before publishing members-only." },
       { status: 400 },

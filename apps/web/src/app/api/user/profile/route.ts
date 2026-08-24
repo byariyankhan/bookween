@@ -1,4 +1,9 @@
 import { NextResponse } from "next/server";
+import {
+  formatUsdCents,
+  MEMBERSHIP_MAX_USD_CENTS,
+  MEMBERSHIP_MIN_USD_CENTS,
+} from "@/lib/currency";
 import { isLanguageId, LANGUAGES } from "@/lib/languages";
 import { isReadingInterest, MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
 import { auth } from "@/server/auth";
@@ -16,7 +21,7 @@ export async function GET(request: Request) {
 
   const profile = await db
     .selectFrom("profile")
-    .select(["bio", "about", "location", "interests", "languages", "membershipPriceBdt"])
+    .select(["bio", "about", "location", "interests", "languages", "membershipPriceUsdCents"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
@@ -26,7 +31,7 @@ export async function GET(request: Request) {
     location: profile?.location ?? "",
     interests: profile?.interests ?? [],
     languages: profile?.languages ?? [],
-    membershipPriceBdt: profile?.membershipPriceBdt ?? null,
+    membershipPriceUsdCents: profile?.membershipPriceUsdCents ?? null,
   });
 }
 
@@ -50,7 +55,7 @@ export async function PATCH(request: Request) {
     location?: unknown;
     interests?: unknown;
     languages?: unknown;
-    membershipPriceBdt?: unknown;
+    membershipPriceUsdCents?: unknown;
   };
 
   const updates: {
@@ -59,7 +64,7 @@ export async function PATCH(request: Request) {
     location?: string | null;
     interests?: string[];
     languages?: string[];
-    membershipPriceBdt?: number | null;
+    membershipPriceUsdCents?: number | null;
   } = {};
 
   if (body.bio !== undefined) {
@@ -108,16 +113,18 @@ export async function PATCH(request: Request) {
     updates.languages = [...new Set(body.languages)];
   }
 
-  if (body.membershipPriceBdt !== undefined) {
+  if (body.membershipPriceUsdCents !== undefined) {
     if (
-      body.membershipPriceBdt !== null &&
-      (typeof body.membershipPriceBdt !== "number" ||
-        !Number.isInteger(body.membershipPriceBdt) ||
-        body.membershipPriceBdt < 1 ||
-        body.membershipPriceBdt > 100000)
+      body.membershipPriceUsdCents !== null &&
+      (typeof body.membershipPriceUsdCents !== "number" ||
+        !Number.isInteger(body.membershipPriceUsdCents) ||
+        body.membershipPriceUsdCents < MEMBERSHIP_MIN_USD_CENTS ||
+        body.membershipPriceUsdCents > MEMBERSHIP_MAX_USD_CENTS)
     ) {
       return NextResponse.json(
-        { error: "Membership price must be a whole amount between ৳1 and ৳100,000." },
+        {
+          error: `Membership price must be between ${formatUsdCents(MEMBERSHIP_MIN_USD_CENTS)} and ${formatUsdCents(MEMBERSHIP_MAX_USD_CENTS)} per month.`,
+        },
         { status: 400 },
       );
     }
@@ -135,7 +142,7 @@ export async function PATCH(request: Request) {
         { status: 403 },
       );
     }
-    updates.membershipPriceBdt = body.membershipPriceBdt;
+    updates.membershipPriceUsdCents = body.membershipPriceUsdCents;
   }
 
   if (Object.keys(updates).length === 0) {
