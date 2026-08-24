@@ -8,10 +8,10 @@ import { MessageButton } from "@/components/profile/message-button";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import {
   ArrowLeftIcon,
+  CrownIcon,
   MapPinIcon,
   OpenBookIcon,
   ShareNodesIcon,
-  VerificationBadgeIcon,
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import type { PostPreview } from "@/lib/types";
@@ -21,19 +21,20 @@ import type { PostPreview } from "@/lib/types";
 // see the decide endpoint), the Reader profile otherwise. This is the
 // Reader→Writer branching the role rule describes: every account starts as
 // a Reader, and approval is what switches their public profile to this
-// layout. Built from the "writer profile mobile" Figma frame (368:121).
+// layout. Built to match the "writer profile mobile" Figma frame (368:121)
+// exactly, per the user's explicit request.
 //
 // Per the confirmed interaction matrix, a Writer profile's actions are
 // Follow + Message (a Reader's are Add Friend + Message) — the matrix only
 // depends on the target's role.
 //
-// Deliberately omitted from the reference, both flagged as follow-ups
-// rather than shown fake (the project's standing honest-data rule):
-// - The "Become a Member ৳99/mo" CTA card — no membership/payment backend
-//   exists; a real-looking payment button on a real public profile would
-//   mislead actual visitors.
-// - Series/Services tab *content* — no series or services concept exists
-//   anywhere in the schema. The tabs render with an honest empty state.
+// Honest-data notes (kept truthful without deviating from the frame):
+// - The Membership CTA card renders per the design, but no
+//   membership/payment backend exists — tapping Join says so honestly
+//   (same pattern as every other backend-less action in this app) instead
+//   of pretending a payment flow exists.
+// - Series/Services tab *content*: no series or services concept exists
+//   anywhere in the schema; the tabs render with an honest empty state.
 const tabs = ["Articles", "Series", "Services", "About"] as const;
 type WriterProfileTab = (typeof tabs)[number];
 
@@ -101,7 +102,7 @@ export function MobileWriterProfile({
           onClick={goBack}
           className="-ml-1 flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <ArrowLeftIcon className="size-5" aria-hidden="true" />
+          <ArrowLeftIcon className="size-6" aria-hidden="true" />
         </button>
         <p className="ml-3 min-w-0 flex-1 truncate text-base font-bold text-text">{name}</p>
         <button
@@ -110,72 +111,108 @@ export function MobileWriterProfile({
           onClick={() => void shareProfile()}
           className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <ShareNodesIcon className="size-5" aria-hidden="true" />
+          <ShareNodesIcon className="size-[22px]" aria-hidden="true" />
         </button>
       </header>
 
+      {/* The frame's Profile Header block is a 16px-gapped column; major
+          sections (header block / tabs / content grid) sit 24px apart. */}
       <main className="px-5 pt-6">
-        <div className="flex items-center gap-4">
-          <UserAvatar
-            name={name}
-            image={image}
-            isOnline={isOnline}
-            indicatorSize="profile"
-            className="size-20 shrink-0 text-[28px]"
-          />
-          <dl className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-              <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(posts.length)}</dd>
-              <dt className="text-xs text-text-muted">Articles</dt>
-            </div>
-            <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-              <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(followerCount)}</dd>
-              <dt className="text-xs text-text-muted">Followers</dt>
-            </div>
-            <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-            <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-              <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(followingCount)}</dd>
-              <dt className="text-xs text-text-muted">Following</dt>
-            </div>
-          </dl>
-        </div>
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-4">
+            <UserAvatar
+              name={name}
+              image={image}
+              isOnline={isOnline}
+              indicatorSize="profile"
+              className="size-20 shrink-0 text-[28px]"
+            />
+            <dl className="flex min-w-0 flex-1 items-center gap-3">
+              <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(posts.length)}</dd>
+                <dt className="text-xs text-text-muted">Articles</dt>
+              </div>
+              <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+              <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(followerCount)}</dd>
+                <dt className="text-xs text-text-muted">Followers</dt>
+              </div>
+              <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+              <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+                <dd className="text-lg font-bold leading-none text-text">{formatCompactCount(followingCount)}</dd>
+                <dt className="text-xs text-text-muted">Following</dt>
+              </div>
+            </dl>
+          </div>
 
-        <div className="mt-4 flex items-center gap-1.5">
-          <h1 className="min-w-0 truncate text-[22px] font-bold leading-7 text-text">{name}</h1>
-          {/* Real: only rendered on this layout at all because verifiedCategory is set. */}
-          <VerificationBadgeIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
-          <span className="sr-only">Verified writer</span>
-        </div>
-
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-text-muted">
-          {location && (
-            <span className="inline-flex items-center gap-1">
-              <MapPinIcon className="size-3" aria-hidden="true" />
-              {location}
+          <div className="flex items-center gap-1.5">
+            <h1 className="min-w-0 truncate text-[22px] font-bold leading-7 text-text">{name}</h1>
+            {/* Real — this layout only renders at all because verifiedCategory
+                is set. The badge itself matches the frame exactly: an 18px
+                #33B266 circle with a white check. */}
+            <span
+              className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-[#33B266]"
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 10 8" className="h-[6px] w-2" fill="none">
+                <path d="M1 4.2 3.6 6.8 9 1.2" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </span>
-          )}
-          {location && <span className="h-3 w-px bg-border" aria-hidden="true" />}
-          <span className={`inline-flex items-center gap-1.5 font-medium ${isOnline ? "text-online" : "text-text-muted"}`}>
-            <span className={`size-1.5 rounded-full ${isOnline ? "bg-online" : "bg-text-muted"}`} />
-            {activityText}
-          </span>
-        </div>
+            <span className="sr-only">Verified writer</span>
+          </div>
 
-        <p className="mt-4 text-sm leading-[21px] text-body">{bio || "No bio yet."}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-text-muted">
+            {location && (
+              <span className="inline-flex items-center gap-1">
+                <MapPinIcon className="size-3" aria-hidden="true" />
+                {location}
+              </span>
+            )}
+            {location && <span className="h-3 w-px bg-border" aria-hidden="true" />}
+            <span className={`inline-flex items-center gap-[5px] font-medium ${isOnline ? "text-online" : "text-text-muted"}`}>
+              <span className={`size-1.5 rounded-full ${isOnline ? "bg-online" : "bg-text-muted"}`} />
+              {activityText}
+            </span>
+          </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          {/* !w-full: FollowButton's default is a fixed w-[110px]; the
-              important modifier is the reliable way to widen it to the
-              grid cell without touching its other call sites. */}
-          <FollowButton userId={userId} initiallyFollowing={isFollowing} className="!w-full" />
-          <MessageButton
-            userId={userId}
-            name={name}
-            image={image}
-            profileHref={`/id/${code}`}
-            className="h-10 w-full text-sm"
-          />
+          <p className="text-sm leading-[1.5] text-body">{bio || "No bio yet."}</p>
+
+          <div className="grid grid-cols-2 gap-3">
+            {/* !w-full: FollowButton's default is a fixed w-[110px]; the
+                important modifier is the reliable way to widen it to the
+                grid cell without touching its other call sites. */}
+            <FollowButton userId={userId} initiallyFollowing={isFollowing} className="!w-full" />
+            <MessageButton
+              userId={userId}
+              name={name}
+              image={image}
+              profileHref={`/id/${code}`}
+              className="h-10 w-full text-sm"
+            />
+          </div>
+
+          {/* Membership CTA per the frame. No membership/payment backend
+              exists yet — Join says so honestly rather than opening a fake
+              payment flow (the app-wide pattern for backend-less actions). */}
+          <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-[#161B22] px-4 py-3.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
+                <p className="truncate text-sm font-bold text-white">Become a Member</p>
+              </div>
+              <p className="mt-1.5 text-xs leading-4 text-text-muted">
+                Unlock exclusive articles by this writer
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => window.alert("Memberships aren't available yet.")}
+              title="Memberships aren't available yet"
+              className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Join ৳99/mo
+            </button>
+          </div>
         </div>
 
         <div className="mt-6 flex" role="tablist" aria-label="Profile sections">
@@ -202,7 +239,7 @@ export function MobileWriterProfile({
           })}
         </div>
 
-        <div className="mt-5">
+        <div className="mt-6">
           {activeTab === "Articles" &&
             (posts.length > 0 ? (
               <div className="flex flex-col gap-4">

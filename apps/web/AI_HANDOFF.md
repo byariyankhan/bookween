@@ -2,6 +2,17 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Writer mobile profile brought to exact frame parity (committed locally, NOT yet deployed)
+
+User flagged that the writer profile wasn't an exact match to the Figma frame (368:121) — the earlier pass had made two deliberate omissions and a couple of small drifts. Fixed to exact parity:
+
+- **Membership CTA card now renders per the frame** (crown + "Become a Member" + "Unlock exclusive articles by this writer" + accent "Join ৳99/mo" pill, `#161B22` card on the frame's exact spec). The honest-data concern is handled *behaviorally* instead of by omission: no membership/payment backend exists, so tapping Join says "Memberships aren't available yet." — the app's established pattern for backend-less actions (verify-author's old Apply Now, the report flag) — rather than pretending a payment flow exists. When a real memberships backend lands, this button is its entry point.
+- **Verified badge now matches the frame exactly**: an 18px `#33B266` circle with a white check (inline SVG), replacing the earlier substitution of the project's accent-colored `VerificationBadgeIcon` starburst. Still real — the badge (and this whole layout) only renders because `verifiedCategory` is set.
+- **Spacing normalized to the frame's grid**: the Profile Header block is now a single 16px-gapped column (avatar/stats → name+badge → meta → bio → actions → membership card), with 24px between major sections (header block / tabs / content) — the earlier version had a mix of 8/16/20px gaps.
+- Header icons to frame size (back 24px, share 22px); bio line-height to the frame's 1.5; new shared `CrownIcon` in `icons.tsx`.
+
+Validation: `tsc`, `eslint`, `pnpm build` clean; runtime-verified on local dev with a disposable verified account — the rendered profile HTML contains the membership card, Join pill, unlock copy, the `#33B266` badge (and not the old starburst path), the `#161B22` card, and the crown icon. Test account cleaned up. Same deploy-together batch as the entries below.
+
 ## 2026-08-24 - Claude - Skeleton screens rebuilt from the Figma frames, replacing Codex's versions (committed locally, NOT yet deployed)
 
 Per the user: rebuild `mobile-skeleton-home-feed` (341:12), `mobile-skeleton-article` (341:69), and `mobile-skeleton-profile` (341:105) from the Figma file — Codex's versions weren't good — and remove his. Also per the user, in the same message: **Codex is off the project entirely; Claude works alone from now on** (header above updated accordingly).

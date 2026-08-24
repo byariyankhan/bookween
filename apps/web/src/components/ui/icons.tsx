@@ -171,6 +171,14 @@ export function UserPlusIcon(props: IconProps) {
   );
 }
 
+export function CrownIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="m3 8 4 4 5-6 5 6 4-4-1.5 10h-15L3 8Z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function ChevronRightIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
