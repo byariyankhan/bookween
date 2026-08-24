@@ -2,6 +2,15 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Edit Profile in place: photo/bio/location editable from the profile page itself, both Reader and Writer layouts (committed locally, NOT yet deployed)
+
+User: profile page থেকেই photo change, location change, bio update — for both Readers and Writers.
+
+- **`src/components/profile/edit-profile-sheet.tsx` (new, shared)**: a `MobileBottomSheet` (drag-handle dismissal; centers as a modal card on `md:`) with the three requested fields — Change Photo (real upload through the existing `POST /api/user/avatar` + `authClient.updateUser`, same size-cap/toast handling as Settings), Bio (500-char textarea + counter), Location (100-char input) — Save goes through the partial-update `PATCH /api/user/profile` with just `{bio, location}`. Photo saves apply immediately (and `router.refresh()` so the server-rendered avatar updates everywhere on the page, not just the sheet's preview); bio/location save on the Save button, then refresh + close. Settings remains the full editor (name, interests, languages, long-form about) — this sheet is deliberately just the three in-place fields asked for.
+- **Both profile layouts**: on your own profile, the visitor action row (Add Friend/Message on Reader, Follow/Message on Writer — all of which already self-hide for the owner, previously leaving that row empty) now renders a full-width **Edit Profile** button that opens the sheet. `MobileWriterProfile` gained the `isOwnProfile` prop (`MobileReaderProfile` already had it); `/id/[code]` passes it.
+
+Validation: `tsc`, `eslint`, `pnpm build` clean. Real SSR checks with disposable accounts: owner's own Reader profile HTML contains "Edit Profile" (and no visitor actions); a visitor's/anonymous view of the same profile contains no "Edit Profile"; same both ways after flipping the account to Writer. (Note for future test-writers: the Follow/Add-Friend buttons never appear in SSR HTML at all — `useMountedSession` renders them null until client hydration, by design — so asserting their *presence* in fetched HTML false-negatives; assert on "Edit Profile" absence instead.) The sheet's endpoints are the already-tested avatar/profile APIs. Test accounts cleaned up.
+
 ## 2026-08-24 - Claude - Writer profile: Joined removed from About tab; new long-form `profile.about` field (committed locally, NOT yet deployed)
 
 Two user requests: drop the "Joined {Month Year}" line from the writer profile, and give writers a place to write a *detailed* about (the 500-char header `bio` is deliberately short).

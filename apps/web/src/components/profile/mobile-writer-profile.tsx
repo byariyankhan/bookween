@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
@@ -54,6 +55,7 @@ export function MobileWriterProfile({
   location,
   activityText,
   isOnline,
+  isOwnProfile,
   isFollowing,
   followerCount,
   posts,
@@ -69,12 +71,14 @@ export function MobileWriterProfile({
   location: string | null;
   activityText: string;
   isOnline: boolean;
+  isOwnProfile: boolean;
   isFollowing: boolean;
   followerCount: number;
   posts: PostPreview[];
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<WriterProfileTab>("Articles");
+  const [isEditing, setIsEditing] = useState(false);
 
   function goBack() {
     if (window.history.length > 1) {
@@ -176,19 +180,32 @@ export function MobileWriterProfile({
 
           <p className="text-sm leading-[1.5] text-body">{bio || "No bio yet."}</p>
 
-          <div className="grid grid-cols-2 gap-3">
-            {/* !w-full: FollowButton's default is a fixed w-[110px]; the
-                important modifier is the reliable way to widen it to the
-                grid cell without touching its other call sites. */}
-            <FollowButton userId={userId} initiallyFollowing={isFollowing} className="!w-full" />
-            <MessageButton
-              userId={userId}
-              name={name}
-              image={image}
-              profileHref={`/id/${code}`}
-              className="h-10 w-full text-sm"
-            />
-          </div>
+          {isOwnProfile ? (
+            // On your own profile the visitor actions (Follow / Message)
+            // self-hide — in-place editing lives here instead: photo, bio,
+            // and location via the shared EditProfileSheet.
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="h-10 w-full rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Edit Profile
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-3">
+              {/* !w-full: FollowButton's default is a fixed w-[110px]; the
+                  important modifier is the reliable way to widen it to the
+                  grid cell without touching its other call sites. */}
+              <FollowButton userId={userId} initiallyFollowing={isFollowing} className="!w-full" />
+              <MessageButton
+                userId={userId}
+                name={name}
+                image={image}
+                profileHref={`/id/${code}`}
+                className="h-10 w-full text-sm"
+              />
+            </div>
+          )}
 
           {/* Membership CTA per the frame. No membership/payment backend
               exists yet — Join says so honestly rather than opening a fake
@@ -306,6 +323,17 @@ export function MobileWriterProfile({
           )}
         </div>
       </main>
+
+      {isEditing && (
+        <EditProfileSheet
+          name={name}
+          image={image}
+          initialBio={bio}
+          initialLocation={location}
+          onClose={() => setIsEditing(false)}
+        />
+      )}
+
       <MobileBottomNav profileHref={`/id/${code}`} />
     </div>
   );

@@ -1,6 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { EditProfileSheet } from "@/components/profile/edit-profile-sheet";
 import { FriendButton, type FriendStatus } from "@/components/profile/friend-button";
 import { MessageButton } from "@/components/profile/message-button";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
@@ -48,6 +50,7 @@ export function MobileReaderProfile({
   };
 }) {
   const router = useRouter();
+  const [isEditing, setIsEditing] = useState(false);
 
   function goBack() {
     if (window.history.length > 1) {
@@ -114,16 +117,31 @@ export function MobileReaderProfile({
 
         <p className="mt-4 text-[14px] leading-5 text-body">{bio || "No bio yet."}</p>
 
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <FriendButton userId={userId} name={name} image={image} initialStatus={friendStatus} className="w-full" />
-          <MessageButton
-            userId={userId}
-            name={name}
-            image={image}
-            profileHref={`/id/${code}`}
-            className="h-10 w-full text-sm"
-          />
-        </div>
+        {isOwnProfile ? (
+          // On your own profile the visitor actions (Add Friend / Message)
+          // self-hide — this row is where in-place editing lives instead:
+          // photo, bio, and location, via the shared EditProfileSheet.
+          <div className="mt-4">
+            <button
+              type="button"
+              onClick={() => setIsEditing(true)}
+              className="h-10 w-full rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              Edit Profile
+            </button>
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <FriendButton userId={userId} name={name} image={image} initialStatus={friendStatus} className="w-full" />
+            <MessageButton
+              userId={userId}
+              name={name}
+              image={image}
+              profileHref={`/id/${code}`}
+              className="h-10 w-full text-sm"
+            />
+          </div>
+        )}
 
         <div className="mt-5">
           <h2 className="text-[15px] font-bold text-text">Interests</h2>
@@ -175,6 +193,17 @@ export function MobileReaderProfile({
           </p>
         </div>
       </main>
+
+      {isEditing && (
+        <EditProfileSheet
+          name={name}
+          image={image}
+          initialBio={bio}
+          initialLocation={location}
+          onClose={() => setIsEditing(false)}
+        />
+      )}
+
       <MobileBottomNav profileHref={`/id/${code}`} />
     </div>
   );
