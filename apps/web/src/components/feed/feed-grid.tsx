@@ -8,6 +8,7 @@ export function FeedGrid({
   showManageActions = false,
   onDelete,
   onCoverImageChange,
+  fromProfile = false,
 }: {
   posts: PostPreview[];
   showAuthor?: boolean;
@@ -17,6 +18,9 @@ export function FeedGrid({
   showManageActions?: boolean;
   onDelete?: (postId: string) => void;
   onCoverImageChange?: (postId: string, url: string) => void;
+  // See ArticleCard — profile grids route members-only posts to the
+  // designed locked page rather than the feed's read-then-paywall flow.
+  fromProfile?: boolean;
 }) {
   const gridColsClass =
     maxColumns === 3
@@ -33,6 +37,7 @@ export function FeedGrid({
             showManageActions={showManageActions}
             onDelete={onDelete}
             onCoverImageChange={onCoverImageChange}
+            fromProfile={fromProfile}
           />
         </div>
       ))}

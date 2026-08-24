@@ -5,7 +5,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembersOnlyArticle } from "@/components/article/members-only-article";
+import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { MobileArticleReading } from "@/components/article/mobile-article-reading";
+import { ReadingPaywallPopup } from "@/components/article/reading-paywall-popup";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
 import { ArticleCard } from "@/components/feed/post-card";
@@ -14,7 +16,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId, estimateReadMinutes } from "@/lib/feed-format";
 import { slugLookupCandidates } from "@/lib/slugify";
 import { getInitials } from "@/lib/user-display";
-import { tiptapExtensions } from "@/lib/tiptap-content";
+import { teaserFromContent, tiptapExtensions } from "@/lib/tiptap-content";
 import { auth } from "@/server/auth";
 import { getCommentsForPost } from "@/server/comments";
 import { db } from "@/server/db/client";
@@ -95,7 +97,10 @@ export async function generateMetadata({
   };
 }
 
-export default async function ArticleRoute({ params }: PageProps<"/article/[slug]">) {
+export default async function ArticleRoute({
+  params,
+  searchParams,
+}: PageProps<"/article/[slug]">) {
   const { slug } = await params;
   const post = await getPublishedPost(slug);
 
@@ -105,23 +110,44 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
 
   const session = await auth.api.getSession({ headers: await headers() });
 
-  // Members-only enforcement, server-side: for a locked viewer the content
-  // is never rendered and never serialized to the client — nothing to
+  const publishedDate = post.publishedAt
+    ? new Date(post.publishedAt).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
+
+  // Members-only enforcement, server-side: a locked viewer only ever
+  // receives the teaser blocks of the document (teaserFromContent) — the
+  // rest is never generateHTML'd or serialized, so there's nothing to
   // "unhide" with dev tools. Only the author bypasses the lock (no
-  // membership-purchase system exists yet to unlock paying readers).
+  // membership-purchase system exists yet to unlock paying readers). Two
+  // locked presentations, per the founder's flow: opened from the writer's
+  // profile (?src=profile) → the designed locked page; opened from the
+  // feed/anywhere else → the normal reading page seeded with just the
+  // teaser, where the paywall popup takes over after 5 seconds.
   const isAuthor = session?.user.id === post.authorId;
-  if (post.visibility === "members" && !isAuthor) {
-    return (
-      <MembersOnlyArticle
-        title={post.title}
-        coverImageUrl={post.coverImageUrl}
-        authorName={post.authorName}
-        authorImage={post.authorImage}
-        authorId={post.authorId}
-        authorCode={post.authorCode}
-        priceBdt={post.authorMembershipPriceBdt}
-      />
-    );
+  const isLockedViewer = post.visibility === "members" && !isAuthor;
+  if (isLockedViewer) {
+    const { src } = await searchParams;
+    if (src === "profile") {
+      const teaserHtml = generateHTML(teaserFromContent(post.content), tiptapExtensions);
+      return (
+        <MembersOnlyArticle
+          title={post.title}
+          coverImageUrl={post.coverImageUrl}
+          authorName={post.authorName}
+          authorImage={post.authorImage}
+          authorId={post.authorId}
+          authorCode={post.authorCode}
+          priceBdt={post.authorMembershipPriceBdt}
+          category={post.categoryTags[0] ?? null}
+          publishedDate={publishedDate}
+          teaserHtml={teaserHtml}
+        />
+      );
+    }
   }
 
   const isBookmarked = session
@@ -165,14 +191,12 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
   // `||`, not `??` — see the matching note in layout.tsx.
   const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/article/${post.slug}`;
 
-  const html = generateHTML(post.content as object, tiptapExtensions);
-  const publishedDate = post.publishedAt
-    ? new Date(post.publishedAt).toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
+  // Locked (feed-path) viewers get only the teaser blocks rendered — the
+  // full document never reaches this render for them.
+  const html = generateHTML(
+    isLockedViewer ? teaserFromContent(post.content) : (post.content as object),
+    tiptapExtensions,
+  );
   const readMinutes = estimateReadMinutes(post.content);
   const currentUser = session
     ? {
@@ -184,15 +208,40 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
       }
     : null;
 
+  // Only the declared fields — the raw `post` row also carries `content`,
+  // and a client-component prop is serialized wholesale into the page
+  // payload, which for a locked viewer would hand over the very document
+  // the teaser is protecting.
+  const clientPost = {
+    id: post.id,
+    title: post.title,
+    coverImageUrl: post.coverImageUrl,
+    coverImageCredit: post.coverImageCredit,
+    authorId: post.authorId,
+    authorName: post.authorName,
+    authorImage: post.authorImage,
+    authorCode: post.authorCode,
+    viewCount: post.viewCount,
+  };
+
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
-      <ViewTracker postId={post.id} />
+      {/* A teaser view isn't a read — no view ping, so a paywalled glance
+          never counts toward the author's qualified views/earnings. */}
+      {!isLockedViewer && <ViewTracker postId={post.id} />}
+      {isLockedViewer && (
+        <ReadingPaywallPopup
+          authorName={post.authorName}
+          priceBdt={post.authorMembershipPriceBdt}
+        />
+      )}
       <div className="hidden md:block">
         <Navbar />
       </div>
       <MobileArticleReading
-        post={post}
+        post={clientPost}
         html={html}
+        membersOnly={post.visibility === "members"}
         publishedDate={publishedDate}
         readMinutes={readMinutes}
         initiallyFollowing={isFollowing}
@@ -226,12 +275,19 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
           <div className="mx-auto w-full min-w-0 max-w-[var(--size-article-content)] min-[1180px]:mx-0">
             {post.coverImageUrl && (
               <figure className="mb-8">
-                {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
-                <img
-                  src={post.coverImageUrl}
-                  alt=""
-                  className="aspect-[16/9] w-full rounded-card object-cover"
-                />
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
+                  <img
+                    src={post.coverImageUrl}
+                    alt=""
+                    className="aspect-[16/9] w-full rounded-card object-cover"
+                  />
+                  {post.visibility === "members" && (
+                    <span className="absolute bottom-3 right-3">
+                      <MembersOnlyBadge variant="cover" />
+                    </span>
+                  )}
+                </div>
                 {post.coverImageCredit && (
                   <figcaption className="mt-2 text-xs text-text-muted">
                     Image: {post.coverImageCredit}

@@ -66,7 +66,7 @@ export async function generateMetadata({
   };
 }
 
-export default async function ArticleRoute({ params }: PageProps<"/p/[id]">) {
+export default async function ArticleRoute({ params, searchParams }: PageProps<"/p/[id]">) {
   const { id } = await params;
 
   if (id !== articleReadingData.id) {
@@ -78,7 +78,12 @@ export default async function ArticleRoute({ params }: PageProps<"/p/[id]">) {
       // encodes it when navigating, but a server-set header needs it done
       // by hand. Confirmed this in production: it 500'd the moment a real
       // slug stopped being plain ASCII.
-      redirect(`/article/${encodeURIComponent(slug)}`);
+      // `src=profile` is forwarded — it's what tells the article route to
+      // show the designed locked page for a members-only post opened from
+      // the writer's profile instead of the feed's read-then-paywall flow.
+      const { src } = await searchParams;
+      const suffix = src === "profile" ? "?src=profile" : "";
+      redirect(`/article/${encodeURIComponent(slug)}${suffix}`);
     }
     notFound();
   }

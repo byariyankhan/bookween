@@ -19,6 +19,9 @@ export type PostPreview = {
   id: string;
   thumbnailUrl?: string | null;
   thumbnailTone?: string;
+  // Members-only posts carry the Members Only tag on every thumbnail
+  // (bottom-right) — optional so fixture data is untouched.
+  visibility?: "public" | "members";
   topic: string;
   title: string;
   excerpt: string;

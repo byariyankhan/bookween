@@ -13,6 +13,7 @@ import {
   ThumbsUpIcon,
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import type { BookmarkedPost } from "@/lib/fixtures/bookmarks";
 
 const filters = ["All", "Articles", "Poetry", "Essays"] as const;
@@ -147,9 +148,16 @@ export function MobileBookmarksPage({
                 }}
               >
                 {!post.thumbnailUrl && <div className="absolute inset-0 bg-black/10" />}
-                <span className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-1 text-[11px] font-medium text-text">
+                <span
+                  className={`absolute bottom-2 rounded bg-black/75 px-2 py-1 text-[11px] font-medium text-text ${post.visibility === "members" ? "left-2" : "right-2"}`}
+                >
                   {post.readMinutes} min
                 </span>
+                {post.visibility === "members" && (
+                  <span className="absolute bottom-2 right-2">
+                    <MembersOnlyBadge />
+                  </span>
+                )}
               </div>
             </Link>
 

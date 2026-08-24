@@ -24,6 +24,7 @@ const postPreviewSelect = [
   "post.coverImageUrl",
   "post.viewCount",
   "post.likeCount",
+  "post.visibility",
   "post.publishedAt",
   "user.id as authorId",
   "user.name as authorName",
@@ -42,6 +43,7 @@ type PostPreviewRow = {
   coverImageUrl: string | null;
   viewCount: number;
   likeCount: number;
+  visibility: "public" | "members";
   // Kysely types a scalar subquery as nullable since it can't statically
   // know `count(*)` without `GROUP BY` always returns exactly one row —
   // it does, so this is never actually null at runtime.
@@ -77,6 +79,7 @@ function toPostPreview(row: PostPreviewRow): PostPreview {
     // needs the real id to call DELETE /api/bookmarks/{postId}.
     id: row.id,
     thumbnailUrl: row.coverImageUrl,
+    visibility: row.visibility,
     topic: row.categoryTags[0] ?? "Article",
     title: row.title,
     excerpt: row.excerpt ?? row.subtitle ?? "",

@@ -3,15 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/navigation/navbar";
-import { ArrowLeftIcon, CrownIcon } from "@/components/ui/icons";
+import { MembersOnlyBadge } from "./members-only-badge";
+import { ArrowLeftIcon, DotsHorizontalIcon, LockIcon } from "@/components/ui/icons";
 import { colorForId } from "@/lib/feed-format";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
-// The locked view of a members-only article. The page only ever renders
-// this for non-authors — the article's content is withheld server-side
-// (never serialized to the client), so this screen is presentation over a
-// real gate, not a curtain over data that's secretly present. Joining
-// isn't possible yet (no payment system), and the button says so honestly.
+// The locked view of a members-only article, from the Figma
+// "membership-post-locked mobile" frame (454:5): author header, cover with
+// the Members Only badge and a lock scrim, title, a real teaser of the
+// opening (server-truncated — the rest of the document is never serialized
+// to the client, so this is presentation over a real gate), and the
+// Premium Exclusive join banner. Shown when a members-only post is opened
+// from the writer's profile; the feed path instead gets the reading page
+// with the 5-second paywall popup. Joining isn't possible yet (no payment
+// system) and the button says so honestly.
 export function MembersOnlyArticle({
   title,
   coverImageUrl,
@@ -20,6 +25,9 @@ export function MembersOnlyArticle({
   authorId,
   authorCode,
   priceBdt,
+  category,
+  publishedDate,
+  teaserHtml,
 }: {
   title: string;
   coverImageUrl: string | null;
@@ -28,8 +36,30 @@ export function MembersOnlyArticle({
   authorId: string;
   authorCode: string | null;
   priceBdt: number | null;
+  category: string | null;
+  publishedDate: string | null;
+  teaserHtml: string;
 }) {
   const router = useRouter();
+
+  const authorBlock = (
+    <div className="flex items-center gap-2.5">
+      <UserAvatar
+        name={authorName}
+        image={authorImage}
+        color={colorForId(authorId)}
+        className="size-8 text-xs"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-text">{authorName}</p>
+        <p className="truncate text-[11px] text-text-muted">
+          {category ? `Published in ${category}` : "Published"}
+          {publishedDate ? ` · ${publishedDate}` : ""}
+        </p>
+      </div>
+      <DotsHorizontalIcon className="size-5 shrink-0 text-text-muted" aria-hidden="true" />
+    </div>
+  );
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
@@ -49,53 +79,66 @@ export function MembersOnlyArticle({
         <p className="ml-3 min-w-0 flex-1 truncate text-sm font-semibold text-text">{authorName}</p>
       </header>
 
-      <main className="mx-auto max-w-[680px] px-5 pb-20 pt-8 md:pt-28">
-        {coverImageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-          <img src={coverImageUrl} alt="" className="aspect-video w-full rounded-card object-cover" />
+      <main className="mx-auto flex max-w-[680px] flex-col gap-4 px-4 pb-20 pt-4 md:pt-28">
+        {authorCode ? (
+          <Link
+            href={`/id/${authorCode}`}
+            aria-label={`${authorName}'s profile`}
+            className="rounded-control transition-opacity hover:opacity-80"
+          >
+            {authorBlock}
+          </Link>
+        ) : (
+          authorBlock
         )}
 
-        <h1 className="mt-6 text-[26px] font-bold leading-tight text-text sm:text-[32px]">{title}</h1>
-
-        <div className="mt-5 flex items-center gap-3">
-          {authorCode ? (
-            <Link
-              href={`/id/${authorCode}`}
-              className="flex items-center gap-3 rounded-control transition-opacity hover:opacity-80"
-            >
-              <UserAvatar name={authorName} image={authorImage} color={colorForId(authorId)} className="size-10 text-sm" />
-              <p className="text-sm font-medium text-text">{authorName}</p>
-            </Link>
+        <div className="relative h-[200px] w-full overflow-hidden rounded-[14px] md:h-[280px]">
+          {coverImageUrl ? (
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
+              <img src={coverImageUrl} alt="" className="absolute inset-0 size-full object-cover" />
+              <div className="absolute inset-0 bg-canvas/40" />
+            </>
           ) : (
-            <div className="flex items-center gap-3">
-              <UserAvatar name={authorName} image={authorImage} color={colorForId(authorId)} className="size-10 text-sm" />
-              <p className="text-sm font-medium text-text">{authorName}</p>
-            </div>
+            <div className="absolute inset-0 bg-surface" />
           )}
+          <span className="absolute left-3 top-3">
+            <MembersOnlyBadge variant="cover" />
+          </span>
+          <span className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-accent bg-[#131c33]/80 text-accent backdrop-blur-[4px]">
+            <LockIcon className="size-6" aria-hidden="true" />
+          </span>
         </div>
 
-        <div className="mt-8 flex flex-col items-center gap-4 rounded-card border border-border bg-[#161B22] px-6 py-10 text-center">
-          <span className="flex size-14 items-center justify-center rounded-full bg-accent/10 text-accent">
-            <CrownIcon className="size-7" aria-hidden="true" />
-          </span>
-          <h2 className="text-lg font-bold text-text">This story is for members</h2>
-          <p className="max-w-[380px] text-sm leading-5 text-text-muted">
-            {authorName} shares this story with members only
-            {priceBdt !== null ? ` — membership is ৳${priceBdt}/mo` : ""}.
-          </p>
+        <div className="flex flex-col gap-2">
+          <h1 className="text-[22px] font-bold leading-[1.25] text-text md:text-[28px]">{title}</h1>
+          <div className="relative">
+            <div
+              className="prose-editor text-sm leading-[1.5] text-text-muted"
+              dangerouslySetInnerHTML={{ __html: teaserHtml }}
+            />
+            {/* Fade over the end of the teaser — the design's fade-mask.
+                Purely visual: nothing past the teaser exists in this page's
+                HTML to begin with. */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-canvas" />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-[16px] border border-border bg-[#131c33] p-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-bold uppercase text-accent">Premium Exclusive</p>
+            <p className="text-[13px] text-text">
+              {priceBdt !== null ? `Unlock Bookween for ৳${priceBdt}/mo` : "Membership isn't set up yet"}
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => window.alert("Memberships aren't available yet.")}
             title="Memberships aren't available yet"
-            className="btn-primary mt-1 h-11 rounded-pill px-6 text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+            className="btn-primary rounded-[8px] px-4 py-2 text-[13px] font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
           >
-            {priceBdt !== null ? `Join ৳${priceBdt}/mo` : "Become a Member"}
+            Join
           </button>
-          {authorCode && (
-            <Link href={`/id/${authorCode}`} className="text-xs font-medium text-accent hover:text-accent-hover">
-              View {authorName}&apos;s profile
-            </Link>
-          )}
         </div>
       </main>
     </div>

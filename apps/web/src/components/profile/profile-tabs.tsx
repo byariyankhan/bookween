@@ -61,6 +61,7 @@ export function ProfileTabs({
               posts={posts}
               showAuthor={false}
               maxColumns={3}
+              fromProfile
               showManageActions={isOwnProfile}
               onDelete={(postId) =>
                 setPosts((current) => current.filter((post) => post.id !== postId))

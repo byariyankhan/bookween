@@ -527,3 +527,29 @@ export function ThumbsDownIcon(props: IconProps) {
     </svg>
   );
 }
+
+// Filled, unlike this file's stroke-based default — it renders at ~10px in
+// the Members Only badge, where a stroked star turns to mush.
+export function StarFilledIcon(props: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      stroke="none"
+      {...props}
+    >
+      <path d="M12 2.5l2.83 6.06 6.64.8-4.9 4.55 1.28 6.56L12 17.22l-5.85 3.25 1.28-6.56-4.9-4.55 6.64-.8L12 2.5Z" />
+    </svg>
+  );
+}
+
+export function LockIcon(props: IconProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d="M8 10.5V7a4 4 0 0 1 8 0v3.5" />
+      <path d="M12 14.5v2.5" />
+    </svg>
+  );
+}

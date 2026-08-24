@@ -49,6 +49,29 @@ export function extractImageUrls(node: unknown): string[] {
   return [...own, ...nested];
 }
 
+// The server-side teaser for a members-only article: the first few
+// top-level blocks only, so a locked reader's page can show a genuine
+// opening while everything past it is never serialized to the client at
+// all — the paywall isn't a curtain over hidden-but-present text, the rest
+// of the document simply isn't in the response. Whole blocks only (no
+// mid-paragraph cut); stops once ~450 chars of text have accumulated.
+export function teaserFromContent(content: unknown, maxChars = 450, maxBlocks = 4): object {
+  const typed = content as { type?: string; content?: unknown[] } | null;
+  if (!typed || typed.type !== "doc" || !Array.isArray(typed.content)) {
+    return EMPTY_DOC;
+  }
+
+  const kept: unknown[] = [];
+  let chars = 0;
+  for (const block of typed.content) {
+    if (kept.length >= maxBlocks || chars >= maxChars) break;
+    kept.push(block);
+    chars += extractPlainText(block).length;
+  }
+
+  return { type: "doc", content: kept };
+}
+
 export function excerptFrom(content: unknown, maxLength = 200): string {
   const text = extractPlainText(content).replace(/\s+/g, " ").trim();
   if (text.length <= maxLength) return text;

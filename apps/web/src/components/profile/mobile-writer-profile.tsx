@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { FollowButton } from "@/components/profile/follow-button";
@@ -323,21 +324,28 @@ export function MobileWriterProfile({
                 {posts.map((post) => (
                   <Link
                     key={post.id}
-                    href={`/p/${post.id}`}
+                    href={`/p/${post.id}${post.visibility === "members" ? "?src=profile" : ""}`}
                     className="flex flex-col gap-3 overflow-hidden rounded-card border border-border bg-chrome p-4 focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    {post.thumbnailUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-                      <img
-                        src={post.thumbnailUrl}
-                        alt=""
-                        className="h-[180px] w-full rounded-[12px] object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-[180px] w-full items-center justify-center rounded-[12px] bg-surface">
-                        <OpenBookIcon className="size-10 text-text-muted/40" aria-hidden="true" />
-                      </div>
-                    )}
+                    <div className="relative">
+                      {post.thumbnailUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
+                        <img
+                          src={post.thumbnailUrl}
+                          alt=""
+                          className="h-[180px] w-full rounded-[12px] object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-[180px] w-full items-center justify-center rounded-[12px] bg-surface">
+                          <OpenBookIcon className="size-10 text-text-muted/40" aria-hidden="true" />
+                        </div>
+                      )}
+                      {post.visibility === "members" && (
+                        <span className="absolute bottom-2 right-2">
+                          <MembersOnlyBadge />
+                        </span>
+                      )}
+                    </div>
                     <h2 className="text-lg font-bold leading-[1.25] text-text">{post.title}</h2>
                     {post.excerpt && (
                       <p className="line-clamp-2 text-sm leading-[21px] text-text-muted">{post.excerpt}</p>

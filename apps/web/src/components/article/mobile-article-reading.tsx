@@ -4,6 +4,7 @@ import { ArrowLeftIcon, EyeIcon } from "@/components/ui/icons";
 import { FollowButton } from "@/components/profile/follow-button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId } from "@/lib/feed-format";
+import { MembersOnlyBadge } from "./members-only-badge";
 import { MobileArticleToolbar } from "./mobile-article-toolbar";
 
 export function MobileArticleReading({
@@ -15,6 +16,7 @@ export function MobileArticleReading({
   initiallyBookmarked,
   shareUrl,
   footer,
+  membersOnly = false,
 }: {
   post: {
     id: string;
@@ -28,6 +30,9 @@ export function MobileArticleReading({
     viewCount: number;
   };
   html: string;
+  // Overlays the Members Only tag on the cover (bottom-right, the
+  // founder's standing placement) for members-only posts.
+  membersOnly?: boolean;
   publishedDate: string | null;
   readMinutes: number;
   initiallyFollowing: boolean;
@@ -102,12 +107,19 @@ export function MobileArticleReading({
 
         {post.coverImageUrl && (
           <figure className="mt-4">
-            {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
-            <img
-              src={post.coverImageUrl}
-              alt=""
-              className="aspect-[1.78] w-full rounded-card object-cover"
-            />
+            <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
+              <img
+                src={post.coverImageUrl}
+                alt=""
+                className="aspect-[1.78] w-full rounded-card object-cover"
+              />
+              {membersOnly && (
+                <span className="absolute bottom-2 right-2">
+                  <MembersOnlyBadge variant="cover" />
+                </span>
+              )}
+            </div>
             {post.coverImageCredit && (
               <figcaption className="mt-1.5 text-[11px] text-text-muted">
                 Image: {post.coverImageCredit}

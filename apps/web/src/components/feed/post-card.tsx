@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { BookmarkFilledIcon } from "@/components/ui/icons";
+import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { PostManageMenu } from "./post-manage-menu";
 import type { PostPreview } from "@/lib/types";
 
@@ -127,6 +128,11 @@ type ArticleCardProps = {
   showManageActions?: boolean;
   onDelete?: (postId: string) => void;
   onCoverImageChange?: (postId: string, url: string) => void;
+  // On for profile-page grids: a members-only post's link carries
+  // ?src=profile so the article route shows the designed locked page
+  // (membership-post-locked frame) instead of the read-then-paywall flow
+  // the home feed gets. Public posts' links are unchanged either way.
+  fromProfile?: boolean;
 };
 
 export function ArticleCard({
@@ -138,8 +144,10 @@ export function ArticleCard({
   showManageActions = false,
   onDelete,
   onCoverImageChange,
+  fromProfile = false,
 }: ArticleCardProps) {
   const s = sizes[size];
+  const isMembersOnly = post.visibility === "members";
   const authorHref =
     post.author.profileHref ?? null;
   const thumbnailStyle: CSSProperties = {
@@ -154,7 +162,7 @@ export function ArticleCard({
       className={`article-card group relative overflow-hidden rounded-card bg-surface hover:bg-surface-hover ${s.card}`}
     >
       <Link
-        href={`/p/${post.id}`}
+        href={`/p/${post.id}${isMembersOnly && fromProfile ? "?src=profile" : ""}`}
         aria-label={post.title}
         className="absolute inset-0 z-10 rounded-card focus-visible:ring-2 focus-visible:ring-accent"
       />
@@ -187,9 +195,19 @@ export function ArticleCard({
             />
           </div>
         )}
-        <span className="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium leading-4 text-text">
+        {/* The Members Only tag owns the thumbnail's bottom-right corner
+            (the founder's placement rule) — the read-time chip yields to
+            bottom-left on those posts. */}
+        <span
+          className={`absolute bottom-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium leading-4 text-text ${isMembersOnly ? "left-2" : "right-2"}`}
+        >
           {post.readMinutes} min
         </span>
+        {isMembersOnly && (
+          <span className="absolute bottom-2 right-2">
+            <MembersOnlyBadge />
+          </span>
+        )}
       </div>
 
       <div
