@@ -18,6 +18,7 @@ import { slugLookupCandidates } from "@/lib/slugify";
 import { getInitials } from "@/lib/user-display";
 import { teaserFromContent, tiptapExtensions } from "@/lib/tiptap-content";
 import { auth } from "@/server/auth";
+import { isVerifiedContentCrawler } from "@/server/crawler-verify";
 import { getCommentsForPost } from "@/server/comments";
 import { db } from "@/server/db/client";
 import { getSuggestedPosts } from "@/server/post-preview";
@@ -86,6 +87,12 @@ export async function generateMetadata({
     // introduced by the truncation above; fixed while in this code).
     title: displayTitle,
     description: post.subtitle ?? undefined,
+    // The canonical URL, so ?src=profile (the profile-entry locked view)
+    // never indexes as a duplicate of the article itself.
+    alternates: { canonical: `/article/${post.slug}` },
+    // Google's own paywalled-content guidance: `noarchive` keeps the full
+    // text served to verified crawlers out of public caches.
+    robots: post.visibility === "members" ? { noarchive: true } : undefined,
     openGraph: {
       title: displayTitle,
       description: post.subtitle ?? undefined,
@@ -95,6 +102,50 @@ export async function generateMetadata({
       images: post.coverImageUrl ? [{ url: post.coverImageUrl }] : undefined,
     },
   };
+}
+
+// schema.org Article JSON-LD. `isAccessibleForFree: false` + the
+// `hasPart` selector is Google's sanctioned way to serve full paywalled
+// content to its verified crawler without it counting as cloaking — and
+// it's good structured data for public posts anyway.
+function articleJsonLd(post: {
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  coverImageUrl: string | null;
+  publishedAt: Date | null;
+  authorName: string;
+  authorCode: string | null;
+  visibility: "public" | "members";
+}) {
+  // `||`, not `??` — see the matching note in layout.tsx.
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const isMembers = post.visibility === "members";
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    headline: post.title,
+    description: post.subtitle ?? undefined,
+    image: post.coverImageUrl ? [post.coverImageUrl] : undefined,
+    datePublished: post.publishedAt ? new Date(post.publishedAt).toISOString() : undefined,
+    mainEntityOfPage: `${siteUrl}/article/${encodeURIComponent(post.slug)}`,
+    author: {
+      "@type": "Person",
+      name: post.authorName,
+      url: post.authorCode ? `${siteUrl}/id/${post.authorCode}` : undefined,
+    },
+    isAccessibleForFree: !isMembers,
+    hasPart: isMembers
+      ? {
+          "@type": "WebPageElement",
+          isAccessibleForFree: false,
+          cssSelector: ".paywalled-content",
+        }
+      : undefined,
+  };
+  // `<` escaped so user-authored titles can never break out of the
+  // <script> tag (the standard JSON-LD injection guard).
+  return JSON.stringify(data).replaceAll("<", "\\u003c");
 }
 
 export default async function ArticleRoute({
@@ -108,7 +159,8 @@ export default async function ArticleRoute({
     notFound();
   }
 
-  const session = await auth.api.getSession({ headers: await headers() });
+  const requestHeaders = await headers();
+  const session = await auth.api.getSession({ headers: requestHeaders });
 
   const publishedDate = post.publishedAt
     ? new Date(post.publishedAt).toLocaleDateString("en-US", {
@@ -117,6 +169,13 @@ export default async function ArticleRoute({
         year: "numeric",
       })
     : null;
+
+  const jsonLd = (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: articleJsonLd(post) }}
+    />
+  );
 
   // Members-only enforcement, server-side: a locked viewer only ever
   // receives the teaser blocks of the document (teaserFromContent) — the
@@ -127,25 +186,36 @@ export default async function ArticleRoute({
   // profile (?src=profile) → the designed locked page; opened from the
   // feed/anywhere else → the normal reading page seeded with just the
   // teaser, where the paywall popup takes over after 5 seconds.
+  // Verified search/answer crawlers (IP-verified, never UA-alone — see
+  // crawler-verify.ts) read the full text so members-only posts rank and
+  // get cited on their whole content; the JSON-LD above declares the
+  // paywall, which is what makes that sanctioned rather than cloaking.
+  // Only checked when it would matter, so ordinary readers never pay the
+  // verification round trip.
   const isAuthor = session?.user.id === post.authorId;
-  const isLockedViewer = post.visibility === "members" && !isAuthor;
+  const crawlerUnlocked =
+    post.visibility === "members" && !isAuthor && (await isVerifiedContentCrawler(requestHeaders));
+  const isLockedViewer = post.visibility === "members" && !isAuthor && !crawlerUnlocked;
   if (isLockedViewer) {
     const { src } = await searchParams;
     if (src === "profile") {
       const teaserHtml = generateHTML(teaserFromContent(post.content), tiptapExtensions);
       return (
-        <MembersOnlyArticle
-          title={post.title}
-          coverImageUrl={post.coverImageUrl}
-          authorName={post.authorName}
-          authorImage={post.authorImage}
-          authorId={post.authorId}
-          authorCode={post.authorCode}
-          priceUsdCents={post.authorMembershipPriceUsdCents}
-          category={post.categoryTags[0] ?? null}
-          publishedDate={publishedDate}
-          teaserHtml={teaserHtml}
-        />
+        <>
+          {jsonLd}
+          <MembersOnlyArticle
+            title={post.title}
+            coverImageUrl={post.coverImageUrl}
+            authorName={post.authorName}
+            authorImage={post.authorImage}
+            authorId={post.authorId}
+            authorCode={post.authorCode}
+            priceUsdCents={post.authorMembershipPriceUsdCents}
+            category={post.categoryTags[0] ?? null}
+            publishedDate={publishedDate}
+            teaserHtml={teaserHtml}
+          />
+        </>
       );
     }
   }
@@ -226,9 +296,11 @@ export default async function ArticleRoute({
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
+      {jsonLd}
       {/* A teaser view isn't a read — no view ping, so a paywalled glance
-          never counts toward the author's qualified views/earnings. */}
-      {!isLockedViewer && <ViewTracker postId={post.id} />}
+          never counts toward the author's qualified views/earnings (and a
+          crawler's unlocked fetch isn't a read either). */}
+      {!isLockedViewer && !crawlerUnlocked && <ViewTracker postId={post.id} />}
       {isLockedViewer && (
         <ReadingPaywallPopup
           authorName={post.authorName}
@@ -349,7 +421,7 @@ export default async function ArticleRoute({
             )}
 
             <div
-              className="prose-editor mt-8 text-base leading-[1.8] text-body"
+              className={`prose-editor mt-8 text-base leading-[1.8] text-body${post.visibility === "members" ? " paywalled-content" : ""}`}
               dangerouslySetInnerHTML={{ __html: html }}
             />
 
