@@ -1,6 +1,23 @@
 # AI Handoff Notes
 
-Shared notes for Codex and Claude while both agents work on Bookween.
+Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
+
+## 2026-08-24 - Claude - Skeleton screens rebuilt from the Figma frames, replacing Codex's versions (committed locally, NOT yet deployed)
+
+Per the user: rebuild `mobile-skeleton-home-feed` (341:12), `mobile-skeleton-article` (341:69), and `mobile-skeleton-profile` (341:105) from the Figma file — Codex's versions weren't good — and remove his. Also per the user, in the same message: **Codex is off the project entirely; Claude works alone from now on** (header above updated accordingly).
+
+**A real bug found in Codex's implementation, worth knowing since it explains the "not good":** his `Shape` wrapper set the bone shade via an inline `style={{ background: "#1E293B" }}` on top of the `.skeleton` class — but an inline `background` *replaces* the class's animated `linear-gradient`, so every bone rendered as a static flat rectangle. **His skeletons never actually shimmered.** The new implementation builds each bone's animated gradient from its own shade inline (dim `#1E293B` / bright `#334155`, the frames' exact two shades, with computed mid-sweep highlights), reusing the existing `shimmer` keyframes in `globals.css`.
+
+**Rewritten wholesale** (`src/components/ui/mobile-page-skeleton.tsx`, same three export names so the call sites didn't change — `HomeFeedSkeleton` in the homepage's `Suspense` fallback, `MobileArticleSkeleton`/`MobileProfileSkeleton` in the two `loading.tsx` files):
+- **Home feed**: card per the frame — 129px thumbnail block, 12px-padded meta row with 36px avatar, bright full-width title line, dim 200px line, and the pill-and-dot stats row. Only the feed column (the home page keeps its real Navbar/bottom-nav visible while the feed streams, so the frame's chrome sections aren't reproduced there — they're already real).
+- **Article**: 56px header (back square + two action circles), three bright 20px title lines (full/full/180px), the frame's accent-colored 40px author avatar + name lines, divider, 180px bordered hero placeholder, two paragraph blocks (4+partial / 2+partial dim lines), and the fixed bottom reader bar (two 80×32 surface pills + a circle).
+- **Profile**: header with name line, 64px avatar with the frame's accent ring, two bio lines, three bordered stat cards (bright value + dim label), tab switcher (first tab bright + divider), one compact article card (50px thumb), and the 5-tab bottom bar skeleton with the Profile tab's circle+label in the bright shade (the home frame marks the first tab active — same shared component, `activeIndex` prop).
+- Desktop fallbacks kept (a `loading.tsx` renders at every viewport; desktop must not flash blank) — refreshed to the same Bone system.
+- **Deleted Codex's `src/components/ui/skeleton-block.tsx`** (its only consumer was the old skeleton file; confirmed zero remaining references).
+
+Validation: `tsc --noEmit`, `eslint .`, full `pnpm build` clean. Runtime-verified on local dev (fresh tunnel + dev server after a PC restart): the streamed home HTML contains the new feed-card skeleton *with* the working per-bone shimmer animation inline — confirming both the new markup and the fixed animation actually reach the browser, not just compile.
+
+Not deployed — same deploy-together batch as the friends-page entry below.
 
 ## 2026-08-24 - Claude - Friends page rebuilt from the Figma "mobile-friends-list" frame + the "mobile-unfriend popup" sheet (committed locally, NOT yet deployed)
 

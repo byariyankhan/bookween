@@ -1,50 +1,59 @@
 import type { CSSProperties } from "react";
-import { SkeletonBlock } from "@/components/ui/skeleton-block";
 
-const dim: CSSProperties = { background: "#1E293B" };
-const bright: CSSProperties = { background: "#334155" };
+// Loading skeletons for the three streamed/route-loading surfaces, built
+// from the Figma frames mobile-skeleton-home-feed (341:12),
+// mobile-skeleton-article (341:69), and mobile-skeleton-profile (341:105).
+//
+// The frames use exactly two bone shades — #1E293B (dim) and #334155
+// (bright) — over the app's normal chrome/surface/border tokens. Each bone
+// carries its own animated gradient built from its shade (reusing the
+// `shimmer` keyframes in globals.css); a plain inline `background` on top
+// of the `.skeleton` class would silently replace the animated gradient
+// with a static fill, which is the bug the previous implementation had —
+// its bones never actually shimmered.
 
-function Shape({ className, emphasis = false, style }: { className: string; emphasis?: boolean; style?: CSSProperties }) {
-  return <SkeletonBlock className={className} style={{ ...(emphasis ? bright : dim), ...style }} />;
+const DIM = "#1E293B";
+const BRIGHT = "#334155";
+const DIM_HI = "#28364B";
+const BRIGHT_HI = "#3F4E66";
+
+function boneStyle(emphasis: boolean): CSSProperties {
+  const base = emphasis ? BRIGHT : DIM;
+  const highlight = emphasis ? BRIGHT_HI : DIM_HI;
+  return {
+    background: `linear-gradient(90deg, ${base} 25%, ${highlight} 50%, ${base} 75%)`,
+    backgroundSize: "200% 100%",
+    animation: "shimmer 1500ms ease-in-out infinite",
+  };
 }
 
-function MobileSkeletonHeader({ profile = false }: { profile?: boolean }) {
-  return (
-    <header className="flex h-14 items-center border-b border-border bg-chrome px-4">
-      {profile ? (
-        <>
-          <Shape className="size-3.5 rounded-sm" />
-          <Shape className="ml-2 h-3.5 w-25" emphasis />
-          <Shape className="ml-auto size-6 rounded-full" />
-        </>
-      ) : (
-        <>
-          <Shape className="size-3.5 rounded-sm" />
-          <div className="ml-auto flex items-center gap-3">
-            <Shape className="size-6 rounded-full" />
-            <Shape className="size-6 rounded-full" />
-          </div>
-        </>
-      )}
-    </header>
-  );
+function Bone({ className, emphasis = false }: { className: string; emphasis?: boolean }) {
+  return <div aria-hidden="true" className={className} style={boneStyle(emphasis)} />;
 }
 
+/* ------------------------------- home feed ------------------------------ */
+
+// Card per the frame: 129px thumbnail block, then a 12px-padded meta row —
+// 36px avatar, bright full-width title line, dim 200px line, and a
+// pill-and-dot stats row.
 function FeedCardSkeleton() {
   return (
-    <article aria-label="Loading article" className="h-[205px] overflow-hidden rounded-xl border border-border bg-surface">
-      <Shape className="h-[129px] w-full rounded-none" />
-      <div className="relative h-[76px]">
-        <Shape className="absolute left-3 top-5 size-9 rounded-full" emphasis />
-        <div className="absolute left-[60px] right-3 top-3">
-          <Shape className="h-3.5 w-full" emphasis />
-          <Shape className="mt-2 h-3 w-[74%]" />
-          <div className="mt-2 flex items-center gap-2">
-            <Shape className="h-2.5 w-[60px]" />
-            <span className="size-1 rounded-full bg-[#1E293B]" />
-            <Shape className="h-2.5 w-10" />
-            <span className="size-1 rounded-full bg-[#1E293B]" />
-            <Shape className="h-2.5 w-7.5" />
+    <article
+      aria-label="Loading article"
+      className="overflow-hidden rounded-[12px] border border-border bg-surface"
+    >
+      <Bone className="h-[129px] w-full" />
+      <div className="flex items-center gap-3 p-3">
+        <Bone className="size-9 shrink-0 rounded-full" emphasis />
+        <div className="min-w-0 flex-1">
+          <Bone className="h-3.5 w-full rounded-[6px]" emphasis />
+          <Bone className="mt-2 h-3 w-full max-w-[200px] rounded-[6px]" />
+          <div className="mt-2 flex items-center gap-1.5">
+            <Bone className="h-2.5 w-[52px] rounded-[6px]" />
+            <span className="size-[3px] rounded-full" style={{ background: DIM }} />
+            <Bone className="h-2.5 w-9 rounded-[6px]" />
+            <span className="size-[3px] rounded-full" style={{ background: DIM }} />
+            <Bone className="h-2.5 w-7 rounded-[6px]" />
           </div>
         </div>
       </div>
@@ -52,16 +61,114 @@ function FeedCardSkeleton() {
   );
 }
 
-function MobileBottomNavSkeleton({ active = "home" }: { active?: "home" | "profile" }) {
+// The home page keeps its real Navbar (and mobile bottom nav) visible
+// while the feed streams in — this fallback only ever fills the feed
+// column, so no skeleton chrome here (matching how the page is wired, not
+// the full standalone frame).
+export function HomeFeedSkeleton() {
   return (
-    <div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-20 h-[84px] border-t border-border bg-chrome md:hidden">
-      <div className="flex h-full items-start justify-around pt-4">
+    <>
+      <div className="space-y-3 md:hidden">
+        {Array.from({ length: 3 }, (_, index) => (
+          <FeedCardSkeleton key={index} />
+        ))}
+      </div>
+      <div className="hidden grid-cols-2 gap-5 md:grid xl:grid-cols-3 2xl:grid-cols-4">
+        {Array.from({ length: 8 }, (_, index) => (
+          <div key={index} className="overflow-hidden rounded-card border border-border bg-surface">
+            <Bone className="aspect-video w-full" />
+            <div className="flex items-start gap-3 p-4">
+              <Bone className="size-9 shrink-0 rounded-full" emphasis />
+              <div className="min-w-0 flex-1">
+                <Bone className="h-3.5 w-[85%] rounded-[6px]" emphasis />
+                <Bone className="mt-2 h-3 w-[55%] rounded-[6px]" />
+                <Bone className="mt-3 h-2.5 w-[70%] rounded-[6px]" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/* -------------------------------- article ------------------------------- */
+
+export function MobileArticleSkeleton() {
+  return (
+    <>
+      <div className="mobile-page-no-nav-offset flex min-h-screen flex-col bg-canvas md:hidden">
+        <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-chrome px-4">
+          <Bone className="size-3.5 rounded-[2px]" />
+          <div className="flex items-center gap-3">
+            <Bone className="size-6 rounded-full" />
+            <Bone className="size-6 rounded-full" />
+          </div>
+        </header>
+
+        <main className="flex-1 space-y-4 p-4 pb-20">
+          <div className="space-y-2">
+            <Bone className="h-5 w-full rounded" emphasis />
+            <Bone className="h-5 w-full rounded" emphasis />
+            <Bone className="h-5 w-[180px] rounded" emphasis />
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div aria-hidden="true" className="size-10 shrink-0 rounded-full bg-accent/70" />
+            <div>
+              <Bone className="h-3 w-[120px] rounded-[6px]" emphasis />
+              <Bone className="mt-1.5 h-2.5 w-20 rounded-[6px]" />
+            </div>
+          </div>
+
+          <div className="h-px bg-border" aria-hidden="true" />
+
+          <div className="h-[180px] rounded-[8px] border border-border bg-surface" aria-hidden="true" />
+
+          <div className="space-y-2">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Bone key={index} className="h-3 w-full rounded-[6px]" />
+            ))}
+            <Bone className="h-3 w-[260px] max-w-full rounded-[6px]" />
+          </div>
+          <div className="space-y-2">
+            <Bone className="h-3 w-full rounded-[6px]" />
+            <Bone className="h-3 w-full rounded-[6px]" />
+            <Bone className="h-3 w-[180px] rounded-[6px]" />
+          </div>
+        </main>
+
+        <div className="fixed inset-x-0 bottom-0 flex items-center justify-between border-t border-border bg-chrome px-4 py-3">
+          <div className="flex gap-2">
+            <div className="h-8 w-20 rounded-pill border border-border bg-surface" aria-hidden="true" />
+            <div className="h-8 w-20 rounded-pill border border-border bg-surface" aria-hidden="true" />
+          </div>
+          <Bone className="size-8 rounded-full" />
+        </div>
+      </div>
+      <DesktopRouteSkeleton />
+    </>
+  );
+}
+
+/* -------------------------------- profile ------------------------------- */
+
+// Bottom-tab-bar skeleton per the frames: a circle and a label bar per
+// tab, with the active tab's pair in the bright shade (home-feed's frame
+// marks the first tab active, profile's the last).
+function BottomTabBarSkeleton({ activeIndex }: { activeIndex: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="fixed inset-x-0 bottom-0 h-[84px] border-t border-border bg-chrome pb-5"
+    >
+      <div className="flex h-16 items-center justify-between px-3">
         {Array.from({ length: 5 }, (_, index) => {
-          const selected = active === "home" ? index === 0 : index === 4;
+          const isActive = index === activeIndex;
           return (
-            <div key={index} className="flex w-14 flex-col items-center gap-1.5">
-              <Shape className="size-5 rounded-full" emphasis={selected} />
-              <Shape className="h-2 w-7" emphasis={selected} />
+            <div key={index} className="flex h-14 flex-1 flex-col items-center justify-center gap-1.5">
+              <Bone className="size-5 rounded-full" emphasis={isActive} />
+              <Bone className="h-2 w-7 rounded-[4px]" emphasis={isActive} />
             </div>
           );
         })}
@@ -70,102 +177,108 @@ function MobileBottomNavSkeleton({ active = "home" }: { active?: "home" | "profi
   );
 }
 
-function DesktopFeedSkeleton() {
-  return (
-    <div className="hidden grid-cols-2 gap-5 md:grid xl:grid-cols-3 2xl:grid-cols-4">
-      {Array.from({ length: 8 }, (_, index) => (
-        <div key={index} className="overflow-hidden rounded-card bg-surface">
-          <SkeletonBlock className="aspect-[16/10] w-full rounded-none" />
-          <div className="flex gap-3 p-4">
-            <SkeletonBlock className="size-9 shrink-0 rounded-full" />
-            <div className="flex-1">
-              <SkeletonBlock className="h-4 w-[85%]" />
-              <SkeletonBlock className="mt-2 h-3 w-[54%]" />
-              <SkeletonBlock className="mt-3 h-3 w-[70%]" />
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function DesktopRouteSkeleton() {
-  return (
-    <div className="hidden min-h-screen bg-canvas md:block">
-      <div className="h-[72px] border-b border-border bg-chrome" />
-      <div className="mx-auto grid max-w-[1120px] grid-cols-[minmax(0,1fr)_260px] gap-10 px-8 py-12">
-        <div className="space-y-5">
-          <SkeletonBlock className="h-9 w-[76%]" />
-          <SkeletonBlock className="h-5 w-[58%]" />
-          <div className="flex items-center gap-3 pt-2"><SkeletonBlock className="size-11 rounded-full" /><div><SkeletonBlock className="h-4 w-36" /><SkeletonBlock className="mt-2 h-3 w-24" /></div></div>
-          <SkeletonBlock className="mt-8 aspect-[16/9] w-full rounded-card" />
-        </div>
-        <div className="space-y-4"><SkeletonBlock className="h-5 w-32" /><SkeletonBlock className="h-32 w-full rounded-card" /><SkeletonBlock className="h-32 w-full rounded-card" /></div>
-      </div>
-    </div>
-  );
-}
-
-export function HomeFeedSkeleton() {
-  return (
-    <>
-      <div className="space-y-3 pb-[84px] md:hidden">
-        {Array.from({ length: 3 }, (_, index) => <FeedCardSkeleton key={index} />)}
-      </div>
-      <DesktopFeedSkeleton />
-    </>
-  );
-}
-
-export function MobileArticleSkeleton() {
-  return (
-    <>
-      <div className="mobile-page-no-nav-offset min-h-[812px] bg-canvas pb-14 md:hidden">
-        <MobileSkeletonHeader />
-        <main className="px-4 pt-4">
-          <Shape className="h-5 w-full rounded" emphasis />
-          <Shape className="mt-2 h-5 w-full rounded" emphasis />
-          <Shape className="mt-2 h-5 w-[53%] rounded" emphasis />
-          <div className="mt-4 flex items-center gap-3"><Shape className="size-10 rounded-full" emphasis /><div><Shape className="h-3 w-[120px]" emphasis /><Shape className="mt-1.5 h-2.5 w-20" /></div></div>
-          <div className="mt-5 h-px bg-border" />
-          <Shape className="mt-4 h-[180px] w-full rounded-lg" />
-          <ParagraphSkeleton className="mt-4" widths={[100, 100, 100, 100, 76]} />
-          <ParagraphSkeleton className="mt-4" widths={[100, 100, 53]} />
-        </main>
-        <div className="fixed inset-x-0 bottom-0 z-20 flex h-14 items-center justify-between border-t border-border bg-chrome px-4">
-          <Shape className="h-8 w-20 rounded-pill" />
-          <Shape className="h-8 w-20 rounded-pill" />
-          <Shape className="size-8 rounded-full" />
-        </div>
-      </div>
-      <DesktopRouteSkeleton />
-    </>
-  );
-}
-
 export function MobileProfileSkeleton() {
   return (
     <>
-      <div className="mobile-page-no-nav-offset min-h-[812px] bg-canvas pb-[84px] md:hidden">
-        <MobileSkeletonHeader profile />
-        <main className="px-4 pt-4">
-          <div className="flex items-center gap-4"><Shape className="size-[62px] rounded-full" /><div><Shape className="h-4 w-[150px]" emphasis /><Shape className="mt-1.5 h-3 w-[100px]" /></div></div>
-          <Shape className="mt-4 h-2.5 w-full" />
-          <Shape className="mt-1.5 h-2.5 w-[70%]" />
-          <div className="mt-4 grid grid-cols-3 gap-3">
-            {Array.from({ length: 3 }, (_, index) => <div key={index} className="h-[55px] rounded-lg border border-border bg-surface px-4 pt-3"><Shape className="h-4 w-[30px]" emphasis /><Shape className="mt-1.5 h-2.5 w-[50px]" /></div>)}
+      <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-[100px] md:hidden">
+        <header className="flex h-14 items-center justify-between border-b border-border bg-chrome px-4">
+          <div className="flex items-center gap-2">
+            <Bone className="size-3.5 rounded-[2px]" />
+            <Bone className="h-3.5 w-[100px] rounded-[6px]" emphasis />
           </div>
-          <div className="mt-4 grid grid-cols-3 border-b border-border pb-2"><Shape className="mx-auto h-3.5 w-[60px]" emphasis /><Shape className="mx-auto h-3.5 w-[60px]" /><Shape className="mx-auto h-3.5 w-[60px]" /></div>
-          <div className="mt-4 rounded-lg border border-border bg-surface p-2.5"><div className="flex gap-3"><Shape className="size-[50px] rounded-md" /><div className="flex-1 pt-2.5"><Shape className="h-3 w-full" emphasis /><Shape className="mt-1.5 h-2.5 w-[46%]" /></div></div></div>
+          <Bone className="size-6 rounded-full" />
+        </header>
+
+        <main className="space-y-4 p-4">
+          <div className="flex items-center gap-4">
+            <div
+              aria-hidden="true"
+              className="size-16 shrink-0 rounded-full border-2 border-accent/60"
+              style={boneStyle(false)}
+            />
+            <div className="min-w-0 flex-1">
+              <Bone className="h-4 w-[150px] rounded-[6px]" emphasis />
+              <Bone className="mt-1.5 h-3 w-[100px] rounded-[6px]" />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Bone className="h-2.5 w-full rounded-[6px]" />
+            <Bone className="h-2.5 w-[240px] max-w-full rounded-[6px]" />
+          </div>
+
+          <div className="flex gap-3">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div
+                key={index}
+                className="flex flex-1 flex-col items-center gap-1.5 rounded-[8px] border border-border bg-surface p-3"
+              >
+                <Bone className="h-4 w-[30px] rounded-[6px]" emphasis />
+                <Bone className="h-2.5 w-[50px] rounded-[6px]" />
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <div className="flex items-start justify-between px-2">
+              <Bone className="h-3.5 w-[60px] rounded-[6px]" emphasis />
+              <Bone className="h-3.5 w-[60px] rounded-[6px]" />
+              <Bone className="h-3.5 w-[60px] rounded-[6px]" />
+            </div>
+            <div className="mt-2 h-px bg-border" aria-hidden="true" />
+          </div>
+
+          <div className="flex items-center gap-3 rounded-[8px] border border-border bg-surface p-2.5">
+            <Bone className="size-[50px] shrink-0 rounded-[6px]" />
+            <div className="min-w-0 flex-1">
+              <Bone className="h-3 w-full rounded-[6px]" emphasis />
+              <Bone className="mt-1.5 h-2.5 w-[120px] rounded-[6px]" />
+            </div>
+          </div>
         </main>
-        <MobileBottomNavSkeleton active="profile" />
+
+        <BottomTabBarSkeleton activeIndex={4} />
       </div>
       <DesktopRouteSkeleton />
     </>
   );
 }
 
-function ParagraphSkeleton({ className, widths }: { className: string; widths: number[] }) {
-  return <div className={`${className} space-y-2`}>{widths.map((width, index) => <Shape key={index} className="h-3 rounded" style={{ width: `${width}%` }} />)}</div>;
+/* -------------------------- shared desktop fill -------------------------- */
+
+// loading.tsx renders at every viewport — desktop must not flash a blank
+// page while the mobile frame's skeleton sits display:none.
+function DesktopRouteSkeleton() {
+  return (
+    <div className="hidden min-h-screen bg-canvas md:block">
+      <div className="h-[72px] border-b border-border bg-chrome" aria-hidden="true" />
+      <div className="mx-auto grid max-w-[1120px] grid-cols-[minmax(0,1fr)_280px] gap-10 px-8 py-12">
+        <div>
+          <Bone className="h-9 w-[76%] rounded-[6px]" emphasis />
+          <Bone className="mt-4 h-5 w-[58%] rounded-[6px]" />
+          <div className="mt-6 flex items-center gap-3">
+            <Bone className="size-11 rounded-full" emphasis />
+            <div>
+              <Bone className="h-4 w-36 rounded-[6px]" emphasis />
+              <Bone className="mt-2 h-3 w-24 rounded-[6px]" />
+            </div>
+          </div>
+          <div className="mt-8 aspect-video w-full rounded-card border border-border bg-surface" aria-hidden="true" />
+          <div className="mt-6 space-y-2.5">
+            {Array.from({ length: 5 }, (_, index) => (
+              <Bone key={index} className="h-3 w-full rounded-[6px]" />
+            ))}
+            <Bone className="h-3 w-[60%] rounded-[6px]" />
+          </div>
+        </div>
+        <div>
+          <Bone className="h-5 w-32 rounded-[6px]" emphasis />
+          <div className="mt-4 space-y-4">
+            <div className="h-32 w-full rounded-card border border-border bg-surface" aria-hidden="true" />
+            <div className="h-32 w-full rounded-card border border-border bg-surface" aria-hidden="true" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }
