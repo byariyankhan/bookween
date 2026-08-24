@@ -36,7 +36,23 @@ export async function proxy(request: NextRequest) {
   // thing standing between a non-staff visitor and real data). A plain 404
   // status, not a redirect to /login — a non-staff visitor shouldn't be
   // able to tell this route exists at all.
+  // The professional admin entry point is the dedicated subdomain
+  // (dashboard.bookween.com). On that host, the root goes straight to
+  // the admin area; nothing else on that host is meant to be browsed.
+  const host = request.headers.get("host") ?? "";
+  const isDashboardHost = host.split(":")[0].startsWith("dashboard.");
+  if (isDashboardHost && !request.nextUrl.pathname.startsWith("/admin")) {
+    return NextResponse.redirect(new URL("/admin/verification", request.url));
+  }
+
   if (request.nextUrl.pathname.startsWith("/admin")) {
+    // Once ADMIN_HOST_ONLY is set (after the dashboard subdomain's
+    // DNS + TLS are live), the main domain stops serving /admin entirely
+    // — same anonymous-looking 404, even for staff. Until then both
+    // hosts work, so flipping the env var is the whole cutover.
+    if (!isDashboardHost && process.env.ADMIN_HOST_ONLY === "1") {
+      return new NextResponse("Not found", { status: 404 });
+    }
     const staff = await requireStaffSession(request);
     if (!staff.ok) {
       return new NextResponse("Not found", { status: 404 });
