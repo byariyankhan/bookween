@@ -1,15 +1,31 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookIcon } from "@/components/ui/icons";
-import { READING_INTERESTS as topics } from "@/lib/reading-interests";
+import { MAX_PROFILE_INTERESTS, READING_INTERESTS as topics } from "@/lib/reading-interests";
 
 const defaultTopics = new Set(["Fiction", "Poetry", "Philosophy", "Psychology"]);
 
 export function InterestsForm() {
   const router = useRouter();
   const [selectedTopics, setSelectedTopics] = useState<Set<string>>(defaultTopics);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/user/profile")
+      .then((response) => (response.ok ? (response.json() as Promise<{ interests?: string[] }>) : null))
+      .then((profile) => {
+        if (!cancelled && profile && profile.interests && profile.interests.length > 0) {
+          setSelectedTopics(new Set(profile.interests));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function toggleTopic(topic: string) {
     setSelectedTopics((current) => {
@@ -17,17 +33,26 @@ export function InterestsForm() {
       if (next.has(topic)) {
         next.delete(topic);
       } else {
+        if (next.size >= MAX_PROFILE_INTERESTS) return current;
         next.add(topic);
       }
       return next;
     });
   }
 
-  function proceed() {
-    window.localStorage.setItem(
-      "bookween-onboarding-interests",
-      JSON.stringify([...selectedTopics]),
-    );
+  async function proceed() {
+    setIsSaving(true);
+    const response = await fetch("/api/user/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ interests: [...selectedTopics] }),
+    });
+    setIsSaving(false);
+
+    if (response.status === 401) {
+      router.push("/login");
+      return;
+    }
     router.push("/");
   }
 
@@ -45,16 +70,21 @@ export function InterestsForm() {
           <p className="mt-3 text-sm leading-5 text-text-muted">
             Choose topics you enjoy reading and writing about. You can change these later.
           </p>
+          <p className="mt-2 text-xs leading-4 text-text-muted">
+            {selectedTopics.size}/{MAX_PROFILE_INTERESTS} selected
+          </p>
 
           <div className="mt-7 flex flex-wrap gap-2" aria-label="Topics of interest">
             {topics.map((topic) => {
               const isSelected = selectedTopics.has(topic);
+              const isDisabled = !isSelected && selectedTopics.size >= MAX_PROFILE_INTERESTS;
               return (
                 <button
                   key={topic}
                   type="button"
                   aria-pressed={isSelected}
-                  className={`h-[38px] rounded-pill border px-[15px] text-[13px] font-medium leading-4 transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                  disabled={isDisabled}
+                  className={`h-[38px] rounded-pill border px-[15px] text-[13px] font-medium leading-4 transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 ${
                     isSelected
                       ? "border-accent bg-accent text-accent-contrast"
                       : "border-border bg-surface text-body hover:border-text-muted/60 hover:bg-surface-hover"
@@ -69,10 +99,11 @@ export function InterestsForm() {
 
           <button
             type="button"
-            className="btn-primary mt-7 flex h-12 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent"
+            disabled={isSaving}
+            className="btn-primary mt-7 flex h-12 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             onClick={proceed}
           >
-            Pick &amp; Proceed
+            {isSaving ? "Saving…" : "Pick & Proceed"}
           </button>
         </div>
       </section>

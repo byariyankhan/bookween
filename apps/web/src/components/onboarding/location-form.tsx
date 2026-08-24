@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeftIcon, ChevronDownIcon } from "@/components/ui/icons";
 
 const locations = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Sylhet"] as const;
@@ -12,12 +12,41 @@ export function LocationForm() {
   const router = useRouter();
   const [location, setLocation] = useState<(typeof locations)[number]>("Dhaka");
   const [country, setCountry] = useState<(typeof countries)[number]>("Bangladesh");
+  const [isSaving, setIsSaving] = useState(false);
 
-  function finish() {
-    window.localStorage.setItem(
-      "bookween-onboarding-location",
-      JSON.stringify({ location, country }),
-    );
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/user/profile")
+      .then((response) => (response.ok ? (response.json() as Promise<{ location?: string }>) : null))
+      .then((profile) => {
+        if (cancelled || !profile?.location) return;
+        const [savedCity, savedCountry] = profile.location.split(",").map((part) => part.trim());
+        if ((locations as readonly string[]).includes(savedCity)) {
+          setLocation(savedCity as (typeof locations)[number]);
+        }
+        if ((countries as readonly string[]).includes(savedCountry)) {
+          setCountry(savedCountry as (typeof countries)[number]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function finish() {
+    setIsSaving(true);
+    const response = await fetch("/api/user/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ location: `${location}, ${country}` }),
+    });
+    setIsSaving(false);
+
+    if (response.status === 401) {
+      router.push("/login");
+      return;
+    }
     router.push("/");
   }
 
@@ -71,10 +100,11 @@ export function LocationForm() {
 
           <button
             type="button"
-            className="btn-primary mt-7 flex h-12 w-full items-center justify-center rounded-pill text-sm font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent"
+            disabled={isSaving}
+            className="btn-primary mt-7 flex h-12 w-full items-center justify-center rounded-pill text-sm font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             onClick={finish}
           >
-            Done
+            {isSaving ? "Saving…" : "Done"}
           </button>
         </div>
       </section>

@@ -2,33 +2,31 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeftIcon, BookIcon } from "@/components/ui/icons";
-
-const languages = [
-  { id: "bengali", label: "বাংলা (Bengali)" },
-  { id: "english", label: "English" },
-  { id: "hindi", label: "हिन्दी (Hindi)" },
-  { id: "arabic", label: "(Arabic) العربية" },
-  { id: "spanish", label: "Español (Spanish)" },
-  { id: "french", label: "Français (French)" },
-  { id: "german", label: "Deutsch (German)" },
-  { id: "japanese", label: "日本語 (Japanese)" },
-  { id: "korean", label: "한국어 (Korean)" },
-  { id: "portuguese", label: "Português (Portuguese)" },
-  { id: "turkish", label: "Türkçe (Turkish)" },
-  { id: "italian", label: "Italiano (Italian)" },
-  { id: "russian", label: "Русский (Russian)" },
-  { id: "chinese", label: "中文 (Chinese)" },
-  { id: "thai", label: "ไทย (Thai)" },
-  { id: "indonesian", label: "Bahasa Indonesia" },
-] as const;
+import { LANGUAGES } from "@/lib/languages";
 
 const defaultLanguages = new Set(["bengali", "english"]);
 
 export function LanguageForm() {
   const router = useRouter();
   const [selectedLanguages, setSelectedLanguages] = useState<Set<string>>(defaultLanguages);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetch("/api/user/profile")
+      .then((response) => (response.ok ? (response.json() as Promise<{ languages?: string[] }>) : null))
+      .then((profile) => {
+        if (!cancelled && profile && profile.languages && profile.languages.length > 0) {
+          setSelectedLanguages(new Set(profile.languages));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function toggleLanguage(languageId: string) {
     setSelectedLanguages((current) => {
@@ -42,11 +40,19 @@ export function LanguageForm() {
     });
   }
 
-  function saveAndContinue() {
-    window.localStorage.setItem(
-      "bookween-onboarding-languages",
-      JSON.stringify([...selectedLanguages]),
-    );
+  async function saveAndContinue() {
+    setIsSaving(true);
+    const response = await fetch("/api/user/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ languages: [...selectedLanguages] }),
+    });
+    setIsSaving(false);
+
+    if (response.status === 401) {
+      router.push("/login");
+      return;
+    }
     router.push("/");
   }
 
@@ -73,7 +79,7 @@ export function LanguageForm() {
           </p>
 
           <div className="mt-7 flex flex-wrap gap-2" aria-label="Languages">
-            {languages.map((language) => {
+            {LANGUAGES.map((language) => {
               const isSelected = selectedLanguages.has(language.id);
               return (
                 <button
@@ -95,10 +101,11 @@ export function LanguageForm() {
 
           <button
             type="button"
-            className="btn-primary mt-7 flex h-12 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent"
+            disabled={isSaving}
+            className="btn-primary mt-7 flex h-12 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             onClick={saveAndContinue}
           >
-            Save &amp; Continue
+            {isSaving ? "Saving…" : "Save & Continue"}
           </button>
         </div>
       </section>

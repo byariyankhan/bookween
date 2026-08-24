@@ -60,6 +60,11 @@ export interface ProfileTable {
   // Not-null (default '{}'), editable via Settings, capped client- and
   // server-side at MAX_PROFILE_INTERESTS (src/lib/reading-interests.ts).
   interests: Generated<string[]>;
+  // Onboarding reading/writing language preferences — see
+  // 0031_profile_languages.ts and src/lib/languages.ts. Same shape as
+  // `interests`; not read by feed/content-language filtering yet (captured
+  // now, consumed later, same pattern as dateOfBirth/gender).
+  languages: Generated<string[]>;
   // Set once by an approved verification decision (0030_profile_verified_category.ts,
   // POST /api/admin/verification/applications/[id]/decide) — never null→set→null
   // again, no revoke flow exists yet. Deliberately not read by publish-gating
