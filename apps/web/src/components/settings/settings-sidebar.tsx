@@ -23,6 +23,7 @@ const policyItems = [
   { href: "/policies/copyright", label: "Copyright & IP" },
   { href: "/policies/appeals", label: "Appeals & Enforcement" },
   { href: "/policies/advertising", label: "Advertising & Sponsored Content" },
+  { href: "/policies/monetization", label: "Monetization Policy" },
 ];
 
 export function SettingsSidebar() {

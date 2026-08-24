@@ -62,6 +62,16 @@ export function MobileMonetizationPage() {
             </p>
           </div>
         </section>
+
+        <p className="mt-4 text-center text-xs text-text-muted">
+          How earnings, thresholds, and payouts work:{" "}
+          <Link
+            href="/policies/monetization"
+            className="font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Monetization Policy
+          </Link>
+        </p>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">

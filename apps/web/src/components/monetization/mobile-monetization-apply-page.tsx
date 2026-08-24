@@ -65,10 +65,21 @@ export function MobileMonetizationApplyPage() {
         <div className="mt-6 flex gap-3 rounded-card border border-border bg-surface px-3 py-3 text-left">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
           <p className="text-xs leading-4 text-text-muted">
-            These numbers are your real, live stats. The partner-programme application itself
-            isn&apos;t open yet — the next screen tracks your progress toward the thresholds.
+            These numbers are your real, live stats — the next screen tracks your progress, and
+            Apply unlocks once both thresholds are met.
           </p>
         </div>
+
+        <p className="mt-4 text-center text-xs text-text-muted">
+          Read the{" "}
+          <Link
+            href="/policies/monetization"
+            className="font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            Monetization Policy
+          </Link>{" "}
+          for how earnings and payouts work.
+        </p>
       </section>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">

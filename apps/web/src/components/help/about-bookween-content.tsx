@@ -58,7 +58,7 @@ export function AboutBookweenContent() {
         <h2 className="text-xl font-bold text-text">Standards apply to everyone</h2>
         <p>Verification alone does not exempt anyone from Bookween&apos;s standards. Published content remains subject to our safety, publishing, copyright, and community policies.</p>
         <p>Bookween may use automated systems and human review to help identify content that violates platform rules. Where pre-publication moderation applies, content can remain private while required checks are completed.</p>
-        <div className="flex flex-wrap gap-x-4 gap-y-2"><PolicyLink href="/policies/community-guidelines">Community Guidelines</PolicyLink><PolicyLink href="/policies/moderation">Moderation Policy</PolicyLink><PolicyLink href="/policies/copyright">Copyright &amp; Intellectual Property Policy</PolicyLink></div>
+        <div className="flex flex-wrap gap-x-4 gap-y-2"><PolicyLink href="/policies/community-guidelines">Community Guidelines</PolicyLink><PolicyLink href="/policies/moderation">Moderation Policy</PolicyLink><PolicyLink href="/policies/copyright">Copyright &amp; Intellectual Property Policy</PolicyLink><PolicyLink href="/policies/monetization">Monetization Policy</PolicyLink></div>
       </section>
       <section className="space-y-2 border-y border-border py-6 text-base font-semibold text-text">{principles.map((principle) => <p key={principle}>{principle}</p>)}</section>
       <section className="space-y-4">

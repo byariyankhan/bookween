@@ -101,6 +101,7 @@ export function MobileSettingsPage({
         <SettingsLink href="/policies/copyright" label="Copyright &amp; Intellectual Property" />
         <SettingsLink href="/policies/appeals" label="Appeals &amp; Enforcement" />
         <SettingsLink href="/policies/advertising" label="Advertising &amp; Sponsored Content" />
+        <SettingsLink href="/policies/monetization" label="Monetization Policy" />
       </SettingsGroup>
     </div>
   );

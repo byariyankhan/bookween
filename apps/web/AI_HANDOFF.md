@@ -2,6 +2,16 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Monetization Policy page at /policies/monetization (committed locally, NOT yet deployed)
+
+User supplied the full Bookween Monetization Policy text (payments collected by Bookween first; Pending/Available/Paid Out states; US $100 minimum payout from Available Balance only; 14th–21st next-month payout window with carry-forward; refunds/chargebacks/fraud adjustments; teaser views not monetized activity; etc.) and asked for a dedicated page in the existing legal-page system.
+
+- **`monetization` added to the `policy-content.ts` registry** — the `/policies/[slug]` dynamic route, static generation, metadata/canonical, and the shared `LegalPage` renderer all pick it up with no new route file or visual pattern. All 19 sections + the intro + the closing principle preserved verbatim as the business source of truth (long bullet-lists as bullets; the source's inline sub-headings like "Pending Earnings" rendered as their own sections/bullets per the renderer's shapes). Cross-links to Verification/Advertising/Moderation/Appeals/Publishing-Standards policies added where the text references those areas; `advertising.related` now links back to it.
+- **Navigation**: added to the mobile Settings "Policies" list, the desktop settings sidebar `policyItems`, the About page's policy-link row, and — the monetization surfaces themselves — a "Monetization Policy" link on the earnings dashboard (under Payout history) and on the eligibility/apply screen. Also refreshed the apply screen's stale disclaimer ("application isn't open yet") to match the previous entry's Apply-unlocks-at-thresholds flow.
+- **Flagged, deliberately**: this page states the product's committed rules (per the standing direct-language convention for Bookween policy pages), but the real earnings-ledger backend it describes — Pending→Available clearing, the $100 threshold check, payout cycles, refunds/adjustments — does not exist yet. That is now REQUIRED backend work before real payouts launch, alongside the payment provider itself. The policy's "paywall teaser views... excluded" rule is already true in code (locked/teaser renders skip the view ping entirely).
+
+Validation: `tsc`/`eslint`/`typegen`/`pnpm build` clean (`/policies/monetization` statically generated). Live checks: page 200s with the correct absolute title, every load-bearing rule string present ($100 Available Balance, 14th–21st window, the February example, all three states, teaser-view exclusion, no-direct-payments, carry-forward), related-policy chips render, and the About page's link resolves.
+
 ## 2026-08-24 - Claude - Monetization thresholds now gate the earnings dashboard AND membership (committed locally, NOT yet deployed)
 
 Founder's rule from the progress-screen review: until the partner thresholds (1,000 followers + 400,000 qualified views — `src/lib/earnings.ts`) are met, the writer can't reach the earnings pages (the progress screen shows a locked **Apply** instead), and — same criteria — **can't turn membership on**.

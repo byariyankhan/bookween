@@ -24,7 +24,8 @@ export type PolicyKey =
   | "moderation"
   | "copyright"
   | "appeals"
-  | "advertising";
+  | "advertising"
+  | "monetization";
 
 export const policyRoutes = {
   terms: "/terms",
@@ -38,6 +39,7 @@ export const policyRoutes = {
   copyright: "/policies/copyright",
   appeals: "/policies/appeals",
   advertising: "/policies/advertising",
+  monetization: "/policies/monetization",
 } as const satisfies Record<PolicyKey, string>;
 
 export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
@@ -268,8 +270,292 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
       { heading: "Quality", paragraphs: ["Bookween may limit ad frequency or placement to protect reading quality and avoid overwhelming long-form content. Advertising should support the platform without turning the reading experience into an attention trap."] },
       { heading: "Sponsored Content and Publishing Standards", paragraphs: ["Sponsored articles remain subject to [Community Guidelines](/policies/community-guidelines), [Content & Publishing Standards](/policies/publishing-standards), and [Moderation Policy](/policies/moderation)."] },
     ],
-    related: ["privacy", "verification", "communityGuidelines", "publishingStandards", "moderation"],
+    related: ["privacy", "verification", "communityGuidelines", "publishingStandards", "moderation", "monetization"],
     closing: "Commercial content should be visible as commercial content. Trust should never depend on guessing.",
+  },
+  monetization: {
+    title: "Monetization Policy",
+    description: "How Bookween collects payments, records publisher earnings, and pays out — eligibility, thresholds, schedules, fees, and protections.",
+    intro: [
+      "Bookween's monetization system is designed to allow eligible verified publishers to earn from their writing, readership, memberships, advertising, and other approved monetization programs while Bookween centrally manages payment collection, accounting, fraud protection, refunds, adjustments, and payouts.",
+    ],
+    sections: [
+      {
+        heading: "1. Monetization Eligibility",
+        paragraphs: [
+          "Monetization is available only to eligible verified publishers on Bookween.",
+          "Verification does not automatically guarantee access to monetization. Bookween may consider account standing, publishing activity, content quality, policy compliance, payment eligibility, financial verification, and other relevant factors before enabling, limiting, suspending, or revoking monetization features.",
+          "See the [Verification Policy](/policies/verification) for how publisher verification works.",
+        ],
+      },
+      {
+        heading: "2. How Payments Work",
+        paragraphs: ["All payments made through Bookween are collected by Bookween first.", "This may include:"],
+        bullets: [
+          "Publisher membership revenue",
+          "Paid or premium content revenue",
+          "Advertising revenue",
+          "Platform bonuses or incentives",
+          "Other eligible monetization programs introduced by Bookween",
+        ],
+      },
+      {
+        heading: "Payments Are Never Direct",
+        paragraphs: [
+          "Readers, advertisers, or other customers do not make direct payments to publishers through Bookween.",
+          "After applicable fees, taxes, refunds, chargebacks, platform revenue share, and other necessary adjustments are calculated, the eligible publisher portion is credited to the publisher's Bookween earnings balance.",
+        ],
+      },
+      {
+        heading: "3. Publisher Earnings",
+        paragraphs: ["Publisher earnings may come from multiple sources."],
+        bullets: [
+          "Membership Earnings — eligible revenue generated from memberships or premium access associated with a publisher.",
+          "Advertising Earnings — eligible revenue attributed to advertising activity associated with a publisher's content.",
+          "Bonuses and Adjustments — promotional incentives, rewards, corrections, or accounting adjustments made by Bookween.",
+        ],
+      },
+      {
+        heading: "One Publisher Balance",
+        paragraphs: ["Eligible earnings from different monetization sources may contribute to the same publisher balance."],
+      },
+      {
+        heading: "4. Earnings Status",
+        paragraphs: ["Publisher earnings may appear in different states."],
+        bullets: [
+          "Pending Earnings — recently generated earnings that are still subject to validation, refunds, fraud review, chargebacks, or other clearing requirements. Pending earnings are not eligible for payout.",
+          "Available Balance — cleared earnings that are eligible to count toward the minimum payout threshold.",
+          "Paid Out — earnings that have already been successfully paid to the publisher.",
+        ],
+      },
+      {
+        heading: "5. Minimum Payout Threshold",
+        paragraphs: [
+          "The minimum payout threshold on Bookween is US $100 in Available Balance.",
+          "A publisher becomes eligible for payout only when their Available Balance reaches or exceeds US $100.",
+          "Pending earnings do not count toward the $100 payout threshold.",
+          "If a publisher's Available Balance remains below $100 at the end of a payout period, the balance will automatically carry forward to the following month and will continue accumulating until the minimum payout threshold is reached.",
+          "The publisher does not lose earnings simply because the threshold has not yet been reached.",
+        ],
+      },
+      {
+        heading: "6. Payout Schedule",
+        paragraphs: [
+          "Publisher earnings are paid during the 14th to 21st of the following month.",
+          "For example: eligible earnings generated during January will be paid between February 14 and February 21, provided the publisher's Available Balance has reached at least US $100.",
+          "Similarly:",
+        ],
+        bullets: [
+          "February earnings are normally paid between March 14 and March 21.",
+          "March earnings are normally paid between April 14 and April 21.",
+          "The same monthly payout cycle continues throughout the year.",
+        ],
+      },
+      {
+        heading: "Carrying a Balance Forward",
+        paragraphs: [
+          "If the publisher's Available Balance is below $100 when a payout cycle is processed, no payout will be issued for that cycle. The balance will remain in the publisher's Bookween account and carry forward until the minimum threshold is reached.",
+          "For example, if a publisher earns $45 in January, $30 in February, and $40 in March, their balance becomes $115. Because the balance did not reach $100 during the January or February payout cycles, no payout would be issued then. Once the eligible balance reaches $115 after March, the publisher would normally receive the eligible payout between April 14 and April 21.",
+          "Payout processing may occasionally take longer because of weekends, banking delays, payment provider requirements, currency conversion, compliance reviews, security checks, or other circumstances outside Bookween's reasonable control.",
+        ],
+      },
+      {
+        heading: "7. Payout Verification",
+        paragraphs: ["Before receiving a payout, a publisher may be required to provide information such as:"],
+        bullets: [
+          "Legal name",
+          "Country of residence",
+          "Valid payout details",
+          "Identity information",
+          "Tax-related information",
+          "Professional or account verification",
+          "Additional information required for regulatory or payment compliance",
+        ],
+      },
+      {
+        heading: "Incomplete Information",
+        paragraphs: ["Bookween may delay or hold payouts if required information is incomplete, inaccurate, inconsistent, or requires further review."],
+      },
+      {
+        heading: "8. Fees and Revenue Share",
+        paragraphs: [
+          "Bookween may apply platform fees or revenue-sharing arrangements to different monetization products.",
+          "Applicable fees or revenue-sharing terms should be presented through the relevant monetization interface or terms.",
+          "Publisher earnings may also be affected by:",
+        ],
+        bullets: [
+          "Payment processing fees",
+          "Currency conversion fees",
+          "Taxes",
+          "Refunds",
+          "Chargebacks",
+          "Banking or payout fees",
+          "Other transaction-related costs",
+        ],
+      },
+      {
+        heading: "No Undisclosed Retroactive Fees",
+        paragraphs: ["Bookween will not intentionally apply undisclosed retroactive fees to completed publisher earnings."],
+      },
+      {
+        heading: "9. Membership Revenue",
+        paragraphs: [
+          "Payments for publisher memberships are collected by Bookween.",
+          "After a membership transaction is successfully processed and applicable deductions are calculated, the eligible publisher share is credited to the publisher's Bookween earnings ledger.",
+          "A membership transaction does not create a direct financial payment relationship between the reader and the publisher.",
+          "The financial transaction is processed through Bookween, and the publisher receives their eligible earnings through Bookween's payout system.",
+        ],
+      },
+      {
+        heading: "10. Advertising Revenue",
+        paragraphs: ["Advertising earnings may be calculated using factors such as:"],
+        bullets: [
+          "Eligible content performance",
+          "Qualified views or impressions",
+          "Ad delivery",
+          "Audience geography",
+          "Advertiser demand",
+          "Platform advertising revenue",
+          "Applicable Bookween revenue-sharing rules",
+        ],
+      },
+      {
+        heading: "What Does Not Count",
+        paragraphs: [
+          "A page load does not necessarily qualify as monetized activity.",
+          "Artificial refreshes, invalid traffic, automated traffic, bot activity, paywall teaser views, manipulated engagement, or other ineligible activity may be excluded from advertising revenue calculations.",
+          "Estimated advertising earnings may be adjusted before becoming Available Balance.",
+          "See the [Advertising & Sponsored Content Policy](/policies/advertising) for advertising standards.",
+        ],
+      },
+      {
+        heading: "11. Refunds and Chargebacks",
+        paragraphs: ["If a transaction is refunded, reversed, disputed, or charged back, the related publisher earnings may be:"],
+        bullets: [
+          "Removed while still pending",
+          "Deducted from Available Balance",
+          "Offset against future earnings",
+          "Recovered from future payouts where permitted",
+        ],
+      },
+      {
+        heading: "Recovery of Invalid Earnings",
+        paragraphs: ["Bookween may recover earnings related to fraudulent, reversed, or otherwise invalid transactions, including amounts that were previously paid out where legally and operationally appropriate."],
+      },
+      {
+        heading: "12. Invalid or Manipulated Activity",
+        paragraphs: ["Publishers must not attempt to artificially increase monetization activity.", "Prohibited conduct includes:"],
+        bullets: [
+          "Generating artificial views, clicks, reads, or engagement",
+          "Using bots, scripts, automated systems, or traffic manipulation",
+          "Coordinating fraudulent engagement",
+          "Using multiple accounts to inflate earnings",
+          "Creating fraudulent transactions",
+          "Misleading users into purchasing memberships or paid access",
+          "Manipulating advertising activity",
+          "Attempting to bypass Bookween's monetization systems",
+          "Encouraging others to perform artificial monetized activity",
+        ],
+      },
+      {
+        heading: "Enforcement",
+        paragraphs: ["Bookween may invalidate earnings, hold payouts, suspend monetization, restrict accounts, or take other appropriate action where manipulation or abuse is detected. See the [Moderation Policy](/policies/moderation) and [Appeals & Enforcement Policy](/policies/appeals)."],
+      },
+      {
+        heading: "13. Content Eligibility",
+        paragraphs: ["Publishing content on Bookween does not automatically make that content eligible for monetization.", "Bookween may consider factors including:"],
+        bullets: [
+          "Content standards",
+          "Originality",
+          "Copyright compliance",
+          "Safety requirements",
+          "Advertising suitability",
+          "Monetization policies",
+          "Platform integrity",
+          "Applicable laws and regulations",
+        ],
+      },
+      {
+        heading: "Published but Not Monetized",
+        paragraphs: ["Content may remain published on Bookween while being restricted from one or more monetization programs. See [Content & Publishing Standards](/policies/publishing-standards)."],
+      },
+      {
+        heading: "14. Taxes",
+        paragraphs: [
+          "Publishers are responsible for understanding and complying with tax obligations applicable to their earnings in their jurisdiction.",
+          "Bookween may request tax information, apply withholding, issue tax-related documentation, or report payments where required by law, regulation, or payment providers.",
+        ],
+      },
+      {
+        heading: "15. Currency and Conversion",
+        paragraphs: [
+          "Bookween may display publisher earnings using a standard accounting currency such as United States dollars.",
+          "If payouts are received in another currency, conversion rates and fees may be applied by Bookween's payment provider, banking partners, or the publisher's financial institution.",
+          "The final amount received by the publisher may therefore differ from the displayed Bookween balance after applicable conversion or payout fees.",
+        ],
+      },
+      {
+        heading: "16. Holds and Reviews",
+        paragraphs: ["Bookween may temporarily hold earnings or payouts when necessary. Reasons may include:"],
+        bullets: [
+          "Account security concerns",
+          "Fraud investigations",
+          "Chargeback activity",
+          "Incomplete verification",
+          "Invalid payout information",
+          "Unusual revenue patterns",
+          "Legal requirements",
+          "Tax or compliance requirements",
+          "Payment provider reviews",
+          "Platform policy investigations",
+        ],
+      },
+      {
+        heading: "Legitimate Earnings",
+        paragraphs: ["Bookween's intention is not to unreasonably withhold legitimate cleared publisher earnings."],
+      },
+      {
+        heading: "17. Suspension or Loss of Monetization",
+        paragraphs: [
+          "Bookween may suspend, limit, or revoke monetization privileges for serious or repeated violations of Bookween policies.",
+          "Where not restricted by law, fraud investigations, chargebacks, payment disputes, or other legitimate obligations, valid cleared earnings will be handled according to the applicable payout terms.",
+          "Loss of monetization access does not necessarily require removal of the publisher's account or previously published content.",
+        ],
+      },
+      {
+        heading: "18. Changes to Monetization Terms",
+        paragraphs: [
+          "Bookween may introduce new monetization products, payout providers, revenue-sharing models, eligibility requirements, payout thresholds, fee structures, or payout procedures over time.",
+          "Material changes affecting publisher earnings or payouts will be communicated with reasonable notice where appropriate.",
+        ],
+      },
+      {
+        heading: "19. Transparency",
+        paragraphs: ["Bookween aims to provide publishers with clear information about their monetization activity. The publisher monetization dashboard may display information such as:"],
+        bullets: [
+          "Pending Earnings",
+          "Available Balance",
+          "Lifetime Earnings",
+          "Paid Out",
+          "Revenue Sources",
+          "Membership Earnings",
+          "Advertising Earnings",
+          "Bonuses",
+          "Adjustments",
+          "Payout History",
+          "Next Payout Window",
+        ],
+      },
+      {
+        heading: "The Principle",
+        paragraphs: [
+          "Bookween's monetization model is based on a simple principle: all revenue flows through Bookween. Publisher earnings are recorded transparently, cleared responsibly, and paid once the minimum payout threshold is reached.",
+          "For eligible publishers, payouts are normally processed between the 14th and 21st of the following month, provided the publisher has reached the minimum US $100 Available Balance threshold.",
+        ],
+      },
+    ],
+    related: ["advertising", "verification", "terms", "publishingStandards"],
+    closing: "All revenue flows through Bookween. Publisher earnings are recorded transparently, cleared responsibly, and paid once the minimum payout threshold is reached.",
   },
 };
 
