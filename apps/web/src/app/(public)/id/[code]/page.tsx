@@ -168,11 +168,15 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     year: "numeric",
   });
 
-  // Reading activity is personal data — only ever computed and shown for
-  // the profile's own owner, the same boundary ProfileTabs already draws
-  // around Bookmarks. Not run at all for a visitor viewing someone else.
+  // Reading activity is deliberately public (unlike Bookmarks, which
+  // ProfileTabs keeps private) — the product goal is encouraging reading by
+  // letting friends see and compare each other's activity, so it's shown to
+  // every visitor, not gated to the profile's own owner. Computed fresh on
+  // every request (this route is force-dynamic), not cached/batched, so
+  // it's always exactly up to date — reflecting a read the moment the
+  // article-view ping that creates its `postRead` row lands.
   const isOwnProfile = session?.user.id === profile.id;
-  const readingStats = isOwnProfile ? await getReadingActivityStats(profile.id) : null;
+  const readingStats = await getReadingActivityStats(profile.id);
   const friendStatus = await getFriendStatus(session?.user.id, profile.id);
 
   return (

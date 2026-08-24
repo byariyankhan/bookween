@@ -107,6 +107,84 @@ export function NotificationRow({
     : variant === "mobile"
       ? "size-11 text-sm"
       : "size-10 text-[13px]";
+
+  const avatar = (
+    <span className="relative inline-flex shrink-0">
+      <span
+        className={`inline-flex items-center justify-center overflow-hidden rounded-full font-semibold text-text ${avatarClassName}`}
+        style={notification.fromUser.image ? undefined : { backgroundColor: notification.fromUser.avatarColor }}
+      >
+        {notification.fromUser.image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
+          <img src={notification.fromUser.image} alt="" className="size-full object-cover" />
+        ) : (
+          notification.fromUser.initials
+        )}
+      </span>
+      <NotificationTypeBadge
+        type={notification.type}
+        isUnread={isUnread}
+        size={variant === "mobile" ? "compact" : "default"}
+      />
+    </span>
+  );
+
+  const textBlock = (
+    <span className="min-w-0 flex-1">
+      <span className="flex min-w-0 items-baseline gap-1.5">
+        <span className="truncate text-[13px] font-semibold leading-5 text-text">
+          {notification.fromUser.name}
+        </span>
+        <span
+          className={`shrink-0 text-[11px] leading-4 ${
+            isUnread ? "text-accent" : "text-text-muted"
+          }`}
+        >
+          {notification.time}
+        </span>
+      </span>
+      <span
+        className={`mt-0.5 block max-w-[300px] truncate text-xs leading-5 ${
+          isUnread ? "text-body" : "text-text-muted"
+        }`}
+      >
+        {notificationText(notification)}
+      </span>
+    </span>
+  );
+
+  // A friend request is the one notification type with a real, inline
+  // action a person expects to take right from the notification itself
+  // (Confirm/Cancel) rather than only ever following the row's link to the
+  // sender's profile to act there — see FriendRequestActions below.
+  if (notification.type === "friend_request") {
+    return (
+      <div
+        className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
+          isUnread ? "bg-accent/4" : "bg-transparent"
+        }`}
+      >
+        {avatar}
+        <div className="min-w-0 flex-1">
+          <Link
+            href={notificationHref(notification)}
+            className="block rounded-control focus-visible:ring-2 focus-visible:ring-accent"
+            onClick={() => onOpen(notification.id)}
+          >
+            {textBlock}
+          </Link>
+          <FriendRequestActions
+            requesterId={notification.fromUser.id}
+            onResolved={() => onOpen(notification.id)}
+          />
+        </div>
+        {isUnread && (
+          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+        )}
+      </div>
+    );
+  }
+
   const rowClassName = isUnread
     ? "h-[76px] bg-accent/4"
     : variant === "mobile"
@@ -119,51 +197,65 @@ export function NotificationRow({
       className={`flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-text/3 focus-visible:ring-2 focus-visible:ring-accent ${rowClassName}`}
       onClick={() => onOpen(notification.id)}
     >
-      <span className="relative inline-flex shrink-0">
-        <span
-          className={`inline-flex items-center justify-center overflow-hidden rounded-full font-semibold text-text ${avatarClassName}`}
-          style={notification.fromUser.image ? undefined : { backgroundColor: notification.fromUser.avatarColor }}
-        >
-          {notification.fromUser.image ? (
-            // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-            <img src={notification.fromUser.image} alt="" className="size-full object-cover" />
-          ) : (
-            notification.fromUser.initials
-          )}
-        </span>
-        <NotificationTypeBadge
-          type={notification.type}
-          isUnread={isUnread}
-          size={variant === "mobile" ? "compact" : "default"}
-        />
-      </span>
-
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-baseline gap-1.5">
-          <span className="truncate text-[13px] font-semibold leading-5 text-text">
-            {notification.fromUser.name}
-          </span>
-          <span
-            className={`shrink-0 text-[11px] leading-4 ${
-              isUnread ? "text-accent" : "text-text-muted"
-            }`}
-          >
-            {notification.time}
-          </span>
-        </span>
-        <span
-          className={`mt-0.5 block max-w-[300px] truncate text-xs leading-5 ${
-            isUnread ? "text-body" : "text-text-muted"
-          }`}
-        >
-          {notificationText(notification)}
-        </span>
-      </span>
-
+      {avatar}
+      {textBlock}
       {isUnread && (
         <span className="size-2 shrink-0 rounded-full bg-accent" aria-hidden="true" />
       )}
     </Link>
+  );
+}
+
+// Real actions, backed by the same POST/DELETE /api/friends/[userId] the
+// profile's own FriendButton uses — confirming or canceling here is the
+// exact same server-side transition, not a notification-local fake state.
+function FriendRequestActions({
+  requesterId,
+  onResolved,
+}: {
+  requesterId: string;
+  onResolved: () => void;
+}) {
+  const [outcome, setOutcome] = useState<"confirmed" | "canceled" | null>(null);
+  const [isActing, setIsActing] = useState(false);
+
+  async function act(method: "POST" | "DELETE", result: "confirmed" | "canceled") {
+    if (isActing) return;
+    setIsActing(true);
+    const response = await fetch(`/api/friends/${requesterId}`, { method });
+    setIsActing(false);
+    if (!response.ok) return;
+    setOutcome(result);
+    onResolved();
+  }
+
+  if (outcome) {
+    return (
+      <p className="mt-2 text-xs text-text-muted">
+        {outcome === "confirmed" ? "Friend request confirmed." : "Request canceled."}
+      </p>
+    );
+  }
+
+  return (
+    <div className="mt-2 flex gap-2" onClick={(event) => event.stopPropagation()}>
+      <button
+        type="button"
+        disabled={isActing}
+        onClick={() => void act("POST", "confirmed")}
+        className="btn-primary h-7 rounded-pill px-3 text-[11px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        Confirm
+      </button>
+      <button
+        type="button"
+        disabled={isActing}
+        onClick={() => void act("DELETE", "canceled")}
+        className="h-7 rounded-pill border border-text-muted/30 px-3 text-[11px] font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        Cancel
+      </button>
+    </div>
   );
 }
 

@@ -48,7 +48,11 @@ export function FriendButton({
     return (
       <button
         type="button"
-        onClick={() => void act("DELETE")}
+        onClick={() => {
+          if (window.confirm("Remove this friend? You can send a new request later.")) {
+            void act("DELETE");
+          }
+        }}
         disabled={isSaving}
         className={`h-10 rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       >

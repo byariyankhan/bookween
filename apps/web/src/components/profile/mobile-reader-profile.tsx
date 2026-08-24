@@ -38,14 +38,14 @@ export function MobileReaderProfile({
   interests: string[];
   isOwnProfile: boolean;
   friendStatus: FriendStatus;
-  // Only present when the viewer is the profile owner — reading activity
-  // is personal data, not shown on anyone else's profile (same reasoning
-  // ProfileTabs already applies to keep Bookmarks off the public profile).
+  // Deliberately public — shown on every profile, not just the owner's own
+  // (see the page-level comment for why: encouraging reading by letting
+  // friends see and compare activity is the point).
   readingStats: {
     thisMonth: { articlesRead: number; avgMinutes: number };
     lifetime: { articlesRead: number; avgMinutes: number };
     readingDaysThisMonth: number;
-  } | null;
+  };
 }) {
   const router = useRouter();
 
@@ -145,37 +145,35 @@ export function MobileReaderProfile({
           )}
         </div>
 
-        {readingStats && (
-          <div className="mt-5">
-            <h2 className="text-[15px] font-bold text-text">Reading Activity</h2>
+        <div className="mt-5">
+          <h2 className="text-[15px] font-bold text-text">Reading Activity</h2>
 
-            <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              This Month
-            </p>
-            <ReadingActivityCard
-              leftValue={String(readingStats.thisMonth.articlesRead)}
-              leftLabel="articles read"
-              rightValue={formatAvgMinutes(readingStats.thisMonth.avgMinutes)}
-              rightLabel="avg reading time"
-            />
+          <p className="mt-4 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            This Month
+          </p>
+          <ReadingActivityCard
+            leftValue={String(readingStats.thisMonth.articlesRead)}
+            leftLabel="articles read"
+            rightValue={formatAvgMinutes(readingStats.thisMonth.avgMinutes)}
+            rightLabel="avg reading time"
+          />
 
-            <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Lifetime
-            </p>
-            <ReadingActivityCard
-              leftValue={String(readingStats.lifetime.articlesRead)}
-              leftLabel="articles read"
-              rightValue={formatAvgMinutes(readingStats.lifetime.avgMinutes)}
-              rightLabel="avg reading time"
-            />
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Lifetime
+          </p>
+          <ReadingActivityCard
+            leftValue={String(readingStats.lifetime.articlesRead)}
+            leftLabel="articles read"
+            rightValue={formatAvgMinutes(readingStats.lifetime.avgMinutes)}
+            rightLabel="avg reading time"
+          />
 
-            <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-text-muted">
-              <OpenBookIcon className="size-3.5" aria-hidden="true" />
-              {readingStats.readingDaysThisMonth} reading day
-              {readingStats.readingDaysThisMonth === 1 ? "" : "s"} this month
-            </p>
-          </div>
-        )}
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-text-muted">
+            <OpenBookIcon className="size-3.5" aria-hidden="true" />
+            {readingStats.readingDaysThisMonth} reading day
+            {readingStats.readingDaysThisMonth === 1 ? "" : "s"} this month
+          </p>
+        </div>
       </main>
       <MobileBottomNav profileHref={`/id/${code}`} />
     </div>
