@@ -4,7 +4,7 @@ import Link from "next/link";
 import { EyeIcon, OpenBookIcon, PencilIcon } from "@/components/ui/icons";
 import { formatUsd } from "@/lib/earnings";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
-import { useMonetizationSummary } from "./use-monetization-summary";
+import { useMonetizationSummary, useRequireMonetizationEligible } from "./use-monetization-summary";
 
 // Real earnings in USD, computed from real qualified views at the
 // founder's internal rate (src/lib/earnings.ts, updatable there). Per the
@@ -13,6 +13,7 @@ import { useMonetizationSummary } from "./use-monetization-summary";
 // unavailable until a payment provider exists.
 export function MobileMonetizationPage() {
   const summary = useMonetizationSummary();
+  useRequireMonetizationEligible(summary);
 
   const metrics = [
     { label: "Qualified Views", value: summary ? summary.qualifiedViewsTotal.toLocaleString() : "—", icon: OpenBookIcon },

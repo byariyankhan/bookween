@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 export type MonetizationSummaryData = {
   qualifiedViewsTotal: number;
@@ -34,4 +35,27 @@ export function useMonetizationSummary() {
   }, []);
 
   return data;
+}
+
+export function isEligibleSummary(summary: MonetizationSummaryData): boolean {
+  return (
+    summary.followerCount >= summary.minFollowers &&
+    summary.qualifiedViewsTotal >= summary.minQualifiedViews
+  );
+}
+
+// The founder's flow rule: the earnings dashboard (and everything past
+// it, e.g. withdraw) is reachable only after both eligibility thresholds
+// are met — until then every path lands back on the progress screen with
+// its locked Apply button. This is UX routing over real API numbers; the
+// money-adjacent mutations (turning membership on, withdrawing) are
+// independently gated server-side.
+export function useRequireMonetizationEligible(summary: MonetizationSummaryData | null) {
+  const router = useRouter();
+
+  useEffect(() => {
+    if (summary && !isEligibleSummary(summary)) {
+      router.replace("/monetization/progress");
+    }
+  }, [router, summary]);
 }

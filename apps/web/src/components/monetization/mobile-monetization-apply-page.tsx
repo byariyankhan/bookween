@@ -27,7 +27,7 @@ export function MobileMonetizationApplyPage() {
   ];
 
   return (
-    <MobileMonetizationShell backHref="/monetization" className="pb-24">
+    <MobileMonetizationShell backHref="/" className="pb-24">
       <div className="px-4 pt-10 text-center">
         <div className="mx-auto flex size-[100px] items-center justify-center rounded-full border-2 border-accent bg-accent/[0.08] text-accent">
           <MonetizationIcon className="size-11" strokeWidth={1.5} aria-hidden="true" />

@@ -2,6 +2,16 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-24 - Claude - Monetization thresholds now gate the earnings dashboard AND membership (committed locally, NOT yet deployed)
+
+Founder's rule from the progress-screen review: until the partner thresholds (1,000 followers + 400,000 qualified views — `src/lib/earnings.ts`) are met, the writer can't reach the earnings pages (the progress screen shows a locked **Apply** instead), and — same criteria — **can't turn membership on**.
+
+- **Server-side (the real gate): `isMonetizationEligible(userId)`** in `src/server/earnings.ts` (computed from the same real summary the screens read). `PATCH /api/user/profile` setting a non-null `membershipPriceUsdCents` now requires it → `403` "Membership unlocks at 1,000 followers and 400,000 qualified views." (numbers from the constants, not hardcoded copy). Turning membership OFF (null) is always allowed, and an already-on membership isn't auto-revoked by dropping below (only *enabling* is gated). Members-only publishing is transitively gated (it already requires membership on). The membership settings sheet surfaces the 403 message as its inline error — no separate UI state built.
+- **Client flow**: `useRequireMonetizationEligible` (in use-monetization-summary.ts) routes `/monetization`, `/monetization/withdraw`, and `/monetization/withdraw/processing` back to `/monetization/progress` for ineligible writers — presentation over the API's real numbers, never the enforcement (the mutations are the enforcement). The progress page's "View Monetization" link is now an **Apply button, disabled until both thresholds are met**; once met it opens the earnings dashboard (there's no separate application-review backend — "apply" = the gate passing; copy updated to match, the old "you'll be notified when the programme opens" wording is gone). Progress back-arrow → `/monetization/apply`; apply back-arrow → `/`.
+- Flagged: no notification fires yet on crossing the thresholds ("Stay Tuned" copy no longer promises one); if the founder wants a real "you're eligible" notification, that's a small follow-up needing a threshold-crossing check somewhere real (e.g. on follow/read writes).
+
+Validation: `tsc`/`eslint`/`pnpm build` clean. E2E (7 checks, all passing, against REAL threshold data — 1,000 real `follow` rows + 400,000 real `postRead` rows created then cleaned up): verified writer below thresholds → 403 with both numbers in the message; followers-only met → still 403; both met (summary API confirms 1000/400000) → 200; turning off below thresholds → 200; re-enabling after dropping below → 403 again.
+
 ## 2026-08-24 - Claude - Verified search/AI crawlers read full members-only content + Article JSON-LD paywall markup (committed locally, NOT yet deployed)
 
 User's call after the SEO discussion: don't leave members-only posts indexed on teaser alone — give verified crawlers (Google, Bing, "and ai etc") the full text now, the way big publishers do it. Two halves, both required to be legitimate:

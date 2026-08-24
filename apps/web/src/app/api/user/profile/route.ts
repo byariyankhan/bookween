@@ -4,7 +4,12 @@ import {
   MEMBERSHIP_MAX_USD_CENTS,
   MEMBERSHIP_MIN_USD_CENTS,
 } from "@/lib/currency";
+import {
+  MONETIZATION_MIN_FOLLOWERS,
+  MONETIZATION_MIN_QUALIFIED_VIEWS,
+} from "@/lib/earnings";
 import { isLanguageId, LANGUAGES } from "@/lib/languages";
+import { isMonetizationEligible } from "@/server/earnings";
 import { isReadingInterest, MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -139,6 +144,17 @@ export async function PATCH(request: Request) {
     if (!profile?.verifiedCategory) {
       return NextResponse.json(
         { error: "Only verified writers can offer memberships." },
+        { status: 403 },
+      );
+    }
+    // Turning membership ON additionally requires the monetization
+    // thresholds (founder's rule — same criteria as the earnings
+    // programme). Turning it OFF (null) is always allowed.
+    if (body.membershipPriceUsdCents !== null && !(await isMonetizationEligible(session.user.id))) {
+      return NextResponse.json(
+        {
+          error: `Membership unlocks at ${MONETIZATION_MIN_FOLLOWERS.toLocaleString("en-US")} followers and ${MONETIZATION_MIN_QUALIFIED_VIEWS.toLocaleString("en-US")} qualified views.`,
+        },
         { status: 403 },
       );
     }

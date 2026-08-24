@@ -1,4 +1,8 @@
-import { earningsUsdForViews } from "@/lib/earnings";
+import {
+  earningsUsdForViews,
+  MONETIZATION_MIN_FOLLOWERS,
+  MONETIZATION_MIN_QUALIFIED_VIEWS,
+} from "@/lib/earnings";
 import { db } from "@/server/db/client";
 
 export type MonetizationSummary = {
@@ -68,4 +72,16 @@ export async function getMonetizationSummary(userId: string): Promise<Monetizati
     earningsTotalUsd: earningsUsdForViews(qualifiedViewsTotal),
     earningsThisMonthUsd: earningsUsdForViews(qualifiedViewsThisMonth),
   };
+}
+
+// The partner-programme eligibility rule, checked server-side wherever a
+// gated action actually happens (membership on, and future apply/payout
+// endpoints) — the client-side routing in use-monetization-summary.ts is
+// presentation over this, never the enforcement.
+export async function isMonetizationEligible(userId: string): Promise<boolean> {
+  const summary = await getMonetizationSummary(userId);
+  return (
+    summary.followerCount >= MONETIZATION_MIN_FOLLOWERS &&
+    summary.qualifiedViewsTotal >= MONETIZATION_MIN_QUALIFIED_VIEWS
+  );
 }
