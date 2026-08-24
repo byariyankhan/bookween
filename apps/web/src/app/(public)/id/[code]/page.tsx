@@ -5,6 +5,7 @@ import { Navbar } from "@/components/navigation/navbar";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
 import { MobileReaderProfile } from "@/components/profile/mobile-reader-profile";
+import { MobileWriterProfile } from "@/components/profile/mobile-writer-profile";
 import { ProfileTabs } from "@/components/profile/profile-tabs";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { estimateReadMinutesRaw } from "@/lib/feed-format";
@@ -93,6 +94,7 @@ async function getProfile(code: string) {
       "profile.location",
       "profile.code",
       "profile.interests",
+      "profile.verifiedCategory",
     ])
     .where("profile.code", "=", code)
     .executeTakeFirst();
@@ -179,25 +181,51 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   const readingStats = await getReadingActivityStats(profile.id);
   const friendStatus = await getFriendStatus(session?.user.id, profile.id);
 
+  // The Reader→Writer role branching: a staff-approved verification (the
+  // decide endpoint setting `verifiedCategory`) is exactly what turns an
+  // account's public mobile profile from the Reader layout (Add Friend +
+  // interests + reading activity) into the Writer layout (Follow + article
+  // stats + articles/tabs), per the confirmed interaction matrix — the
+  // action shown depends on the *target's* role.
+  const isWriter = profile.verifiedCategory !== null;
+
   return (
     <div className="min-h-screen bg-canvas">
       <div className="hidden md:block">
         <Navbar />
       </div>
-      <MobileReaderProfile
-        userId={profile.id}
-        name={profile.name}
-        image={profile.image}
-        code={profile.code}
-        bio={profile.bio}
-        location={profile.location}
-        activityText={activityStatus.text}
-        isOnline={activityStatus.online}
-        interests={profile.interests}
-        isOwnProfile={isOwnProfile}
-        friendStatus={friendStatus}
-        readingStats={readingStats}
-      />
+      {isWriter ? (
+        <MobileWriterProfile
+          userId={profile.id}
+          name={profile.name}
+          image={profile.image}
+          code={profile.code}
+          bio={profile.bio}
+          location={profile.location}
+          activityText={activityStatus.text}
+          isOnline={activityStatus.online}
+          isFollowing={isFollowing}
+          followerCount={Number(followerCount.count)}
+          followingCount={Number(followingCount.count)}
+          joinedLabel={joinedLabel}
+          posts={posts}
+        />
+      ) : (
+        <MobileReaderProfile
+          userId={profile.id}
+          name={profile.name}
+          image={profile.image}
+          code={profile.code}
+          bio={profile.bio}
+          location={profile.location}
+          activityText={activityStatus.text}
+          isOnline={activityStatus.online}
+          interests={profile.interests}
+          isOwnProfile={isOwnProfile}
+          friendStatus={friendStatus}
+          readingStats={readingStats}
+        />
+      )}
       <main className="mx-auto hidden max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 md:block lg:px-10">
         <header className="flex flex-col gap-6 py-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col items-start gap-6 sm:flex-row">
