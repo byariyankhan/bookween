@@ -3,7 +3,19 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { GearIcon, HelpCircleIcon, LogOutIcon, PersonIcon } from "@/components/ui/icons";
+import {
+  BookmarkIcon,
+  FlagIcon,
+  GearIcon,
+  HelpCircleIcon,
+  InfoCircleIcon,
+  LightbulbIcon,
+  LogOutIcon,
+  MonetizationIcon,
+  PencilIcon,
+  PersonIcon,
+  UsersIcon,
+} from "@/components/ui/icons";
 import { MobileProfilePopup } from "@/components/navigation/mobile-profile-popup";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
@@ -150,23 +162,40 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
               </div>
             )}
             <div className="h-px bg-[#1E2837]" />
+            {/* Same rows as the mobile profile popup (founder's call:
+                the desktop dropdown design stays, just carries every
+                mobile option), in the mobile popup's order. */}
             <nav className="py-2">
-              <Link
-                href="/settings"
-                onClick={() => setIsOpen(false)}
-                className="flex w-full items-center gap-3.5 px-5 py-3.5 text-sm font-medium text-text transition-colors hover:bg-white/[0.04]"
-              >
-                <GearIcon className="size-[18px] text-text-muted" aria-hidden="true" />
-                Settings
-              </Link>
-              <Link
-                href="/help"
-                onClick={() => setIsOpen(false)}
-                className="flex w-full items-center gap-3.5 px-5 py-3.5 text-sm font-medium text-text transition-colors hover:bg-white/[0.04]"
-              >
-                <HelpCircleIcon className="size-[18px] text-text-muted" aria-hidden="true" />
+              <DropdownLink href="/bookmarks" icon={<BookmarkIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                Saved Articles
+              </DropdownLink>
+              <DropdownLink href="/friends" icon={<UsersIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                Friends
+              </DropdownLink>
+              <DropdownLink href="/write" icon={<PencilIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                My Drafts
+              </DropdownLink>
+              <DropdownLink href="/monetization" icon={<MonetizationIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                Monetization
+              </DropdownLink>
+            </nav>
+            <div className="h-px bg-[#1E2837]" />
+            <nav className="py-2">
+              <DropdownLink href="/help" icon={<HelpCircleIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Help & Support
-              </Link>
+              </DropdownLink>
+              <DropdownLink href="/help/request-feature" icon={<LightbulbIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                Request a Feature
+              </DropdownLink>
+              <DropdownLink href="/help/report-problem" icon={<FlagIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                Report a Problem
+              </DropdownLink>
+              <DropdownLink href="/settings" icon={<GearIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                Settings
+              </DropdownLink>
+              <DropdownLink href="/about" icon={<InfoCircleIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                About Bookween
+              </DropdownLink>
             </nav>
             <div className="h-px bg-[#1E2837]" />
             <button
@@ -183,5 +212,28 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
         )
       )}
     </div>
+  );
+}
+
+function DropdownLink({
+  href,
+  icon,
+  onNavigate,
+  children,
+}: {
+  href: string;
+  icon: React.ReactNode;
+  onNavigate: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      className="flex w-full items-center gap-3.5 px-5 py-3 text-sm font-medium text-text transition-colors hover:bg-white/[0.04]"
+    >
+      {icon}
+      {children}
+    </Link>
   );
 }
