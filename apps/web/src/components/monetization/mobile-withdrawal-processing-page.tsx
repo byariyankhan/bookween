@@ -9,7 +9,7 @@ export function MobileWithdrawalProcessingPage() {
   useRequireMonetized(useMonetizationStatus());
   return (
     <MobileMonetizationShell backHref="/monetization/withdraw" title="Withdrawal" className="flex min-h-[100dvh] flex-col">
-      <div className="flex flex-1 flex-col px-6 pt-9">
+      <div className="flex flex-1 flex-col px-6 pt-9 md:mx-auto md:max-w-[560px] md:px-0 md:pt-2">
         <section className="text-center">
           <span className="mx-auto flex size-24 items-center justify-center rounded-full border-2 border-accent text-text">
             <span className="flex size-[60px] items-center justify-center rounded-full bg-accent/[0.12]">

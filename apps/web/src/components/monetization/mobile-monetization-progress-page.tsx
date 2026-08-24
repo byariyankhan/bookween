@@ -113,7 +113,7 @@ export function MobileMonetizationProgressPage() {
 
   return (
     <MobileMonetizationShell backHref="/" className="pb-10">
-      <div className="px-4 pt-6">
+      <div className="px-4 pt-6 md:px-0 md:pt-0">
         <section className="rounded-[16px] border border-border bg-surface px-5 py-5 text-center">
           <span className="inline-flex items-center gap-1.5 rounded-pill bg-gold/15 px-3 py-1 text-[11px] font-semibold text-gold">
             <span className="size-1.5 rounded-full bg-gold" aria-hidden="true" />

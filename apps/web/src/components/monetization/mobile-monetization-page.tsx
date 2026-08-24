@@ -33,7 +33,7 @@ export function MobileMonetizationPage() {
   // actually monetized — the founder saw the earnings dashboard flash
   // for a frame or two while the redirect to progress was in flight.
   if (!status || !status.monetized) {
-    return <main className="mobile-page-no-nav-offset min-h-screen bg-canvas md:hidden" />;
+    return <main className="mobile-page-no-nav-offset min-h-screen bg-canvas" />;
   }
 
   const metrics = [
@@ -44,10 +44,10 @@ export function MobileMonetizationPage() {
 
   return (
     <MobileMonetizationShell backHref="/" status="Payouts soon" className="pb-24">
-      <div className="px-4 pt-5">
-        <section className="rounded-[16px] border border-border bg-surface px-5 py-5">
+      <div className="px-4 pt-5 md:px-0 md:pt-0">
+        <section className="rounded-[16px] border border-border bg-surface px-5 py-5 md:p-8">
           <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">Estimated revenue</p>
-          <p className="mt-1 text-[36px] font-bold leading-tight tracking-normal text-text">
+          <p className="mt-1 text-[36px] font-bold leading-tight tracking-normal text-text md:text-[48px]">
             {summary ? formatUsd(summary.earningsTotalUsd) : "—"}
           </p>
           <div className="mt-5">
@@ -95,7 +95,7 @@ export function MobileMonetizationPage() {
         </p>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 md:static md:mt-8 md:border-0 md:bg-transparent md:p-0">
         <Link
           href="/monetization/apply"
           className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"

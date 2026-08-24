@@ -77,7 +77,7 @@ export function MobileMonetizationApplyPage() {
 
   return (
     <MobileMonetizationShell backHref="/" className="pb-24">
-      <div className="px-4 pt-10 text-center">
+      <div className="px-4 pt-10 text-center md:px-0 md:pt-2">
         <div className="mx-auto flex size-[100px] items-center justify-center rounded-full border-2 border-accent bg-accent/[0.08] text-accent">
           <MonetizationIcon className="size-11" strokeWidth={1.5} aria-hidden="true" />
         </div>
@@ -87,7 +87,7 @@ export function MobileMonetizationApplyPage() {
         </p>
       </div>
 
-      <section className="mx-4 mt-6 border-t border-border pt-6">
+      <section className="mx-4 mt-6 border-t border-border pt-6 md:mx-0">
         <h3 className="text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">Eligibility criteria</h3>
         <div className="mt-3 space-y-3">
           {criteria.map((criterion) => (
@@ -131,7 +131,7 @@ export function MobileMonetizationApplyPage() {
         </p>
       </section>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 md:static md:mt-8 md:border-0 md:bg-transparent md:p-0">
         {error && <p className="pb-2 text-center text-xs text-error">{error}</p>}
         {isEligible ? (
           <button

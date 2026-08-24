@@ -32,7 +32,7 @@ export function MobileWithdrawBankDetailsPage() {
 
   return (
     <MobileMonetizationShell backHref="/monetization" title="Withdraw Funds" className="pb-24">
-      <form onSubmit={submitWithdrawal} className="px-4 pt-5">
+      <form onSubmit={submitWithdrawal} className="px-4 pt-5 md:mx-auto md:max-w-[560px] md:px-0 md:pt-0">
         <section className="rounded-[14px] border border-border bg-surface px-4 py-4">
           <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-text-muted">Available balance</p>
           <p className="mt-1 text-[29px] font-bold leading-9 text-text">
@@ -143,7 +143,7 @@ export function MobileWithdrawBankDetailsPage() {
 
         {message && <p role="status" className="mt-3 text-xs text-text-muted">{message}</p>}
 
-        <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3">
+        <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 md:static md:mt-8 md:border-0 md:bg-transparent md:p-0">
           <button
             type="submit"
             className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
