@@ -13,6 +13,7 @@ import {
   LogOutIcon,
   MonetizationIcon,
   PencilIcon,
+  UsersIcon,
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
@@ -64,6 +65,9 @@ export function MobileProfilePopup({
         <nav className="py-1.5" aria-label="Profile actions">
           <MenuLink href="/bookmarks" icon={<BookmarkIcon />} onClick={onClose}>
             Saved Articles
+          </MenuLink>
+          <MenuLink href="/friends" icon={<UsersIcon />} onClick={onClose}>
+            Friends
           </MenuLink>
           <MenuLink href="/write" icon={<PencilIcon />} onClick={onClose}>
             My Drafts

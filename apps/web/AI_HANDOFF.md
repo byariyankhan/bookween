@@ -2,6 +2,17 @@
 
 Shared notes for Codex and Claude while both agents work on Bookween.
 
+## 2026-08-24 - Claude - Real Friends list page, wired into the mobile profile popup
+
+User asked for a "Friends" option in `mobile-profile-popup.tsx`. No friends-list page existed anywhere — only the add/accept/decline/unfriend action (`FriendButton`) and the friend-request notification (previous entry) did.
+
+Changed:
+- `src/server/friends.ts`: new `getFriends(userId)`, same real-query shape as `getFollowedWritersWithStatus` (`server/followed-writers.ts`). `friendRequest` rows don't have a fixed "the other person" column — who's on which side depends on who sent the original request — so this runs two queries (as-requester joined to the addressee's `user`/`profile`, as-addressee joined to the requester's) and merges them in application code, sorted by `respondedAt` (most recently confirmed first).
+- `src/app/(public)/friends/page.tsx` (new route): real, session-gated (redirects to `/login`, same pattern as `/bookmarks`), `force-dynamic` server component. Desktop gets the shared `Navbar` + a simple list; mobile gets its own compact header (`src/components/profile/friends-mobile-header.tsx`, the same back-button-with-`/`-fallback pattern already used by `mobile-reader-profile.tsx`/`mobile-support-header.tsx` — written as its own small file rather than a fourth copy of that logic, but not generalized into a shared component since this is the second real duplicate, not yet worth the abstraction). Each friend row is a real avatar (photo-or-initials) + name + live online dot, linking to their real `/id/{code}` profile. Honest empty state ("No friends yet...") for a real zero, not hidden.
+- `src/components/navigation/mobile-profile-popup.tsx`: added a `Friends` row (reusing the existing `UsersIcon`, already used for the sidebar's "Following" entry) between Saved Articles and My Drafts.
+
+Validation: `tsc --noEmit`, `eslint .`, full `pnpm build` all clean (`/friends` and `/api/friends/[userId]` both compiled). Real end-to-end pass with two disposable accounts: confirmed `/friends` shows the honest empty state before either has a friend; had one send a request and the other confirm it (the real API, same as clicking Confirm on the notification from the entry above); confirmed **both** accounts' `/friends` pages show the other person afterward (the two-query merge is correct in both directions, not just from the request-sender's side); confirmed a fully anonymous request to `/friends` gets a real `307` to `/login`. Test accounts and rows deleted afterward.
+
 ## 2026-08-24 - Claude - Reading Activity is now public, not owner-only; real Confirm/Cancel on friend-request notifications; confirm-before-unfriend
 
 User made an explicit product-direction call: Reading Activity (this-month/lifetime article counts, avg reading time, reading days) should be **public** on every profile, not owner-only — reasoning given directly: the goal is encouraging reading, and readers should be able to share/compare this with friends. This reverses an earlier decision this session (the reading-activity entry from 2026-08-24, which deliberately gated it to `isOwnProfile`, reasoning by analogy to Bookmarks staying private) — noting the reversal here so a future session doesn't "fix" it back.
