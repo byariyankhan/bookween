@@ -2,9 +2,27 @@
 
 import { useState } from "react";
 import { ChevronRightIcon } from "@/components/ui/icons";
+import { LANGUAGES } from "@/lib/languages";
 
-// A fixed set, same pattern as CategoryField — just two options for now.
-const LANGUAGE_OPTIONS = ["English", "Bengali"] as const;
+// The full 16-language list from src/lib/languages.ts — the same ids
+// reader profiles store (profile.languages), which is what makes the
+// feed's hard language filter possible. The field stores the lowercase
+// id; the button shows the human label. Older posts saved before the
+// id-normalization migration (0045) may still hand this component a
+// label like "English" — normalize it so republishing saves the id.
+const labelToId = new Map<string, string>(
+  LANGUAGES.map((language) => [language.label, language.id]),
+);
+const legacyLabelToId = new Map<string, string>([
+  ["English", "english"],
+  ["Bengali", "bengali"],
+]);
+
+export function normalizeLanguageValue(value: string | null): string | null {
+  if (!value) return null;
+  if (LANGUAGES.some((language) => language.id === value)) return value;
+  return legacyLabelToId.get(value) ?? labelToId.get(value) ?? null;
+}
 
 export function LanguageField({
   language,
@@ -14,6 +32,8 @@ export function LanguageField({
   onLanguageChange: (language: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const selectedId = normalizeLanguageValue(language);
+  const selectedLabel = LANGUAGES.find((option) => option.id === selectedId)?.label ?? null;
 
   return (
     <div>
@@ -25,10 +45,10 @@ export function LanguageField({
           aria-expanded={isOpen}
           onClick={() => setIsOpen((open) => !open)}
           className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium transition-colors ${
-            language ? "bg-accent/[0.12] text-accent" : "bg-white/[0.06] text-text-muted"
+            selectedLabel ? "bg-accent/[0.12] text-accent" : "bg-white/[0.06] text-text-muted"
           }`}
         >
-          {language ?? "Select language"}
+          {selectedLabel ?? "Select language"}
           <ChevronRightIcon aria-hidden="true" className="size-3 rotate-90" />
         </button>
 
@@ -42,23 +62,23 @@ export function LanguageField({
             />
             <ul
               role="listbox"
-              className="absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-48 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"
+              className="absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-56 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"
             >
-              {LANGUAGE_OPTIONS.map((option) => (
-                <li key={option}>
+              {LANGUAGES.map((option) => (
+                <li key={option.id}>
                   <button
                     type="button"
                     role="option"
-                    aria-selected={language === option}
+                    aria-selected={selectedId === option.id}
                     onClick={() => {
-                      onLanguageChange(option);
+                      onLanguageChange(option.id);
                       setIsOpen(false);
                     }}
                     className={`flex w-full items-center rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover ${
-                      language === option ? "text-accent" : "text-text"
+                      selectedId === option.id ? "text-accent" : "text-text"
                     }`}
                   >
-                    {option}
+                    {option.label}
                   </button>
                 </li>
               ))}

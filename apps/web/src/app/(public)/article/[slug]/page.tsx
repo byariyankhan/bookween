@@ -260,7 +260,22 @@ export default async function ArticleRoute({
     post.id,
     session?.user.id ?? null,
   );
-  const suggestedPosts = await getSuggestedPosts(post.id);
+  // Related-articles rail obeys the reader's hard language filter, same
+  // as the home feed (it's a suggestion surface).
+  const viewerLanguages = session
+    ? (
+        await db
+          .selectFrom("profile")
+          .select("languages")
+          .where("userId", "=", session.user.id)
+          .executeTakeFirst()
+      )?.languages
+    : undefined;
+  const suggestedPosts = await getSuggestedPosts(
+    post.id,
+    4,
+    viewerLanguages && viewerLanguages.length > 0 ? viewerLanguages : undefined,
+  );
   // `||`, not `??` — see the matching note in layout.tsx.
   const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/article/${post.slug}`;
 

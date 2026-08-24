@@ -102,7 +102,7 @@ export function LanguageForm() {
 
           <button
             type="button"
-            disabled={isSaving}
+            disabled={isSaving || selectedLanguages.size === 0}
             className="btn-primary mt-7 flex h-12 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             onClick={saveAndContinue}
           >

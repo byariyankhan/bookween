@@ -108,16 +108,25 @@ function toPostPreview(row: PostPreviewRow): PostPreview {
   };
 }
 
-export async function getRecentPublishedPosts(limit = 24): Promise<PostPreview[]> {
-  const rows = await db
+export async function getRecentPublishedPosts(
+  limit = 24,
+  // The hard language filter (Reach Engine Phase A): when a signed-in
+  // reader has chosen languages, only posts in those languages reach
+  // their feed — a filter, never a score, so nothing can outweigh it.
+  // Empty/undefined = no filter (guests, and readers who have not
+  // answered the language prompt yet — never a silent guess).
+  languages?: string[],
+): Promise<PostPreview[]> {
+  let query = db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
-    .where("post.publishedAt", "is not", null)
-    .orderBy("post.publishedAt", "desc")
-    .limit(limit)
-    .execute();
+    .where("post.publishedAt", "is not", null);
+  if (languages && languages.length > 0) {
+    query = query.where("post.language", "in", languages);
+  }
+  const rows = await query.orderBy("post.publishedAt", "desc").limit(limit).execute();
 
   return rows.map(toPostPreview);
 }
@@ -149,17 +158,21 @@ export async function getBookmarkedPosts(
 export async function getSuggestedPosts(
   excludePostId: string,
   limit = 4,
+  // Related articles are a suggestion surface, so the reader's hard
+  // language filter applies here exactly like the home feed.
+  languages?: string[],
 ): Promise<PostPreview[]> {
-  const rows = await db
+  let query = db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.publishedAt", "is not", null)
-    .where("post.id", "!=", excludePostId)
-    .orderBy("post.publishedAt", "desc")
-    .limit(limit)
-    .execute();
+    .where("post.id", "!=", excludePostId);
+  if (languages && languages.length > 0) {
+    query = query.where("post.language", "in", languages);
+  }
+  const rows = await query.orderBy("post.publishedAt", "desc").limit(limit).execute();
 
   return rows.map(toPostPreview);
 }

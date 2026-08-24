@@ -1,10 +1,14 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { FeedGrid } from "@/components/feed/feed-grid";
+import { LanguagePromptBanner } from "@/components/feed/language-prompt-banner";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
 import { PencilIcon } from "@/components/ui/icons";
 import { HomeFeedSkeleton } from "@/components/ui/mobile-page-skeleton";
+import { auth } from "@/server/auth";
+import { db } from "@/server/db/client";
 import { getRecentPublishedPosts } from "@/server/post-preview";
 
 // Without this, `next build` tries to statically prerender `/` at build
@@ -15,12 +19,47 @@ import { getRecentPublishedPosts } from "@/server/post-preview";
 export const dynamic = "force-dynamic";
 
 async function HomeFeed() {
-  const posts = await getRecentPublishedPosts();
+  // The hard language filter (Reach Engine Phase A): a signed-in reader
+  // with chosen languages only ever sees posts in those languages. A
+  // reader who hasn't chosen yet sees everything plus a one-time prompt
+  // (never a silent guess); guests see everything.
+  const session = await auth.api.getSession({ headers: await headers() });
+  let languages: string[] | undefined;
+  let needsLanguagePrompt = false;
+  if (session) {
+    const profile = await db
+      .selectFrom("profile")
+      .select("languages")
+      .where("userId", "=", session.user.id)
+      .executeTakeFirst();
+    if (profile && profile.languages.length > 0) {
+      languages = profile.languages;
+    } else {
+      needsLanguagePrompt = true;
+    }
+  }
+
+  const posts = await getRecentPublishedPosts(24, languages);
 
   return (
     <>
+      {needsLanguagePrompt && <LanguagePromptBanner />}
       {posts.length > 0 ? (
         <FeedGrid posts={posts} />
+      ) : languages ? (
+        <div className="flex flex-col items-center gap-4 py-24 text-center">
+          <p className="text-lg font-semibold text-text">Nothing in your languages yet</p>
+          <p className="max-w-sm text-sm text-text-muted">
+            No articles have been published in the languages you read. You can
+            add more languages any time.
+          </p>
+          <Link
+            href="/onboarding/language"
+            className="btn-primary inline-flex h-10 items-center rounded-pill px-4 text-[15px] font-semibold text-accent-contrast"
+          >
+            Update my languages
+          </Link>
+        </div>
       ) : (
         <div className="flex flex-col items-center gap-4 py-24 text-center">
           <p className="text-lg font-semibold text-text">No articles published yet</p>

@@ -22,7 +22,7 @@ import { CategoryField } from "./category-field";
 import { CoverImageField } from "./cover-image-field";
 import { EditorToolbar } from "./editor-toolbar";
 import { KeywordsField } from "./keywords-field";
-import { LanguageField } from "./language-field";
+import { LanguageField, normalizeLanguageValue } from "./language-field";
 
 export type InitialArticleState = {
   title: string;
@@ -57,7 +57,7 @@ export function ArticleEditor({
   const [subtitle] = useState(initial.subtitle);
   const [categoryTags, setCategoryTags] = useState(initial.categoryTags);
   const [keywords, setKeywords] = useState(initial.keywords);
-  const [language, setLanguage] = useState(initial.language);
+  const [language, setLanguage] = useState(normalizeLanguageValue(initial.language));
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
   const [coverImageCredit, setCoverImageCredit] = useState(initial.coverImageCredit);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");

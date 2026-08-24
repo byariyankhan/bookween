@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
+import { isLanguageId } from "@/lib/languages";
 import { slugify } from "@/lib/slugify";
 import { excerptFrom } from "@/lib/tiptap-content";
 
@@ -100,7 +101,11 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     return NextResponse.json({ error: "Choose a category before publishing" }, { status: 400 });
   }
 
-  if (!post.language) {
+  // Must be a valid lowercase id from the shared 16-language list — the
+  // feed's hard language filter compares this against profile.languages,
+  // so a label like "English" or a garbage value would silently make the
+  // post invisible to language-filtered readers.
+  if (!post.language || !isLanguageId(post.language)) {
     return NextResponse.json({ error: "Choose a language before publishing" }, { status: 400 });
   }
 
