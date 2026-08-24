@@ -137,6 +137,7 @@ export function MobileArticleReading({
         {/* `paywalled-content` matches the Article JSON-LD's hasPart
             cssSelector for members-only posts (paywalled-content markup). */}
         <div
+          data-article-body
           className={`prose-editor mt-5 text-[16px] leading-7 text-body${membersOnly ? " paywalled-content" : ""}`}
           dangerouslySetInnerHTML={{ __html: html }}
         />

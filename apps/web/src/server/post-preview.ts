@@ -1,8 +1,9 @@
-import type { ExpressionBuilder } from "kysely";
+import { sql, type ExpressionBuilder } from "kysely";
 import type { PostPreview } from "@/lib/types";
 import { colorForId, estimateReadMinutes, formatShortDate } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { db } from "@/server/db/client";
+import { ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
 import type { Database } from "@/server/db/schema";
 
 // The set of `post`/`user`/`profile` columns every PostPreview mapping below
@@ -117,16 +118,26 @@ export async function getRecentPublishedPosts(
   // answered the language prompt yet — never a silent guess).
   languages?: string[],
 ): Promise<PostPreview[]> {
+  // Reach-ranked (Reach Engine Phase B): engagement quality × freshness,
+  // not newest-first. Scores refresh on demand when stale (feed-ranking.ts);
+  // a brand-new post with no score row yet ranks at the freshness baseline
+  // instead of being invisible until the next refresh.
+  await ensureFreshScores();
   let query = db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin("postScore", "postScore.postId", "post.id")
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.publishedAt", "is not", null);
   if (languages && languages.length > 0) {
     query = query.where("post.language", "in", languages);
   }
-  const rows = await query.orderBy("post.publishedAt", "desc").limit(limit).execute();
+  const rows = await query
+    .orderBy(sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)})`, "desc")
+    .orderBy("post.publishedAt", "desc")
+    .limit(limit)
+    .execute();
 
   return rows.map(toPostPreview);
 }

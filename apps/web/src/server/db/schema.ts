@@ -271,6 +271,14 @@ export interface PostTable {
   updatedAt: GeneratedTimestamp;
 }
 
+// Reach scores (0047) — recomputed by src/server/feed-ranking.ts.
+export interface PostScoreTable {
+  postId: string;
+  score: number;
+  scoreVersion: number;
+  computedAt: GeneratedTimestamp;
+}
+
 export interface BookmarkTable {
   userId: string;
   postId: string;
@@ -325,6 +333,10 @@ export interface PostReactionTable {
 export interface PostReadTable {
   postId: string;
   userId: string;
+  // The read ladder (0046): meaningful = ≥30s active dwell + ≥40% scroll;
+  // completed = reached the end of the body. Server-validated, one-shot.
+  meaningfulAt: Timestamp | null;
+  completedAt: Timestamp | null;
   createdAt: GeneratedTimestamp;
 }
 
@@ -394,6 +406,7 @@ export interface Database {
   supportTicket: SupportTicketTable;
   post: PostTable;
   bookmark: BookmarkTable;
+  postScore: PostScoreTable;
   bookmarkFolder: BookmarkFolderTable;
   bookmarkFolderItem: BookmarkFolderItemTable;
   comment: CommentTable;

@@ -9,6 +9,7 @@ import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { MobileArticleReading } from "@/components/article/mobile-article-reading";
 import { ReadingPaywallPopup } from "@/components/article/reading-paywall-popup";
+import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
 import { ArticleCard } from "@/components/feed/post-card";
@@ -320,6 +321,7 @@ export default async function ArticleRoute({
           never counts toward the author's qualified views/earnings (and a
           crawler's unlocked fetch isn't a read either). */}
       {!isLockedViewer && !crawlerUnlocked && <ViewTracker postId={post.id} />}
+      {!isLockedViewer && !crawlerUnlocked && <ReadProgressTracker postId={post.id} />}
       {isLockedViewer && (
         <ReadingPaywallPopup
           authorName={post.authorName}
@@ -440,6 +442,7 @@ export default async function ArticleRoute({
             )}
 
             <div
+              data-article-body
               className={`prose-editor mt-8 text-base leading-[1.8] text-body${post.visibility === "members" ? " paywalled-content" : ""}`}
               dangerouslySetInnerHTML={{ __html: html }}
             />
