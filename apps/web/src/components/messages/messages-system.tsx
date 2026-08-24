@@ -37,6 +37,10 @@ type ConversationSummary = {
   time: string;
   preview: string;
   unread: boolean;
+  // Message requests (0036): true while this viewer hasn't accepted a
+  // stranger's first contact. Optional — locally-started conversations
+  // (startConversationWith) are always the viewer's own, never requests.
+  isRequest?: boolean;
   kind: "person" | "group";
 };
 
@@ -255,9 +259,12 @@ export function MessagesSystem() {
         return false;
       }
 
-      // Requests will be populated when the message-request backend lands.
-      // Until then, never misrepresent normal conversations as requests.
+      // Real message requests (0036): a stranger's first contact stays in
+      // this tab until accepted (or answered); All/Unread show accepted
+      // conversations only.
       if (activeTab === "requests") {
+        if (!conversation.isRequest) return false;
+      } else if (conversation.isRequest) {
         return false;
       }
 
@@ -446,6 +453,24 @@ export function MessagesSystem() {
 
     return () => window.clearTimeout(timer);
   }, [composeQuery, isComposing, session?.user.id]);
+
+  // Accept keeps the thread (moves it to All); Delete removes the whole
+  // conversation server-side (declined strangers keep no thread).
+  async function respondToRequest(conversationId: string, action: "accept" | "decline") {
+    const response = await fetch(`/api/messages/${conversationId}/request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    if (!response.ok) return;
+    setFetchedConversations((current) =>
+      action === "accept"
+        ? current.map((conversation) =>
+            conversation.id === conversationId ? { ...conversation, isRequest: false } : conversation,
+          )
+        : current.filter((conversation) => conversation.id !== conversationId),
+    );
+  }
 
   function openConversation(conversation: ConversationSummary) {
     setActiveConversationId(conversation.id);
@@ -725,12 +750,31 @@ export function MessagesSystem() {
                   <>
                     <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
                       {visibleConversations.map((conversation) => (
-                        <ConversationRow
-                          key={conversation.id}
-                          conversation={conversation}
-                          isSelected={conversation.id === activeConversationId}
-                          onSelect={openConversation}
-                        />
+                        <div key={conversation.id}>
+                          <ConversationRow
+                            conversation={conversation}
+                            isSelected={conversation.id === activeConversationId}
+                            onSelect={openConversation}
+                          />
+                          {activeTab === "requests" && conversation.isRequest && (
+                            <div className="flex gap-2 px-5 pb-3 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => void respondToRequest(conversation.id, "accept")}
+                                className="btn-primary h-7 flex-1 rounded-pill text-[11px] font-semibold text-accent-contrast"
+                              >
+                                Accept
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void respondToRequest(conversation.id, "decline")}
+                                className="h-7 flex-1 rounded-pill border border-border text-[11px] font-semibold text-text transition-colors hover:bg-surface-hover"
+                              >
+                                Delete
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       ))}
                       {visibleConversations.length === 0 && (
                         <p className="px-5 py-10 text-center text-sm text-text-muted">

@@ -212,6 +212,14 @@ export interface BookmarkTable {
   createdAt: GeneratedTimestamp;
 }
 
+// Bookmark-to-folder membership — see 0035_bookmark_folder_items.ts.
+export interface BookmarkFolderItemTable {
+  folderId: string;
+  postId: string;
+  userId: string;
+  createdAt: GeneratedTimestamp;
+}
+
 export interface BookmarkFolderTable {
   id: string;
   userId: string;
@@ -286,6 +294,11 @@ export interface ConversationParticipantTable {
   conversationId: string;
   userId: string;
   lastReadAt: Timestamp | null;
+  // Message requests (0036): null while this participant hasn't accepted a
+  // stranger's first contact yet — set on accept, on reply, or immediately
+  // at creation when the parties are friends / the recipient follows the
+  // sender.
+  acceptedAt: Timestamp | null;
 }
 
 export interface MessageTable {
@@ -312,6 +325,7 @@ export interface Database {
   post: PostTable;
   bookmark: BookmarkTable;
   bookmarkFolder: BookmarkFolderTable;
+  bookmarkFolderItem: BookmarkFolderItemTable;
   comment: CommentTable;
   commentLike: CommentLikeTable;
   postRead: PostReadTable;

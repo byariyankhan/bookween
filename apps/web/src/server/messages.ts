@@ -26,6 +26,9 @@ export type ConversationSummary = {
   time: string;
   preview: string;
   unread: boolean;
+  // Message requests (0036): true while this viewer has not accepted a
+  // stranger's first contact.
+  isRequest: boolean;
   kind: "person";
 };
 
@@ -38,6 +41,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
     .select([
       "cp.conversationId",
       "cp.lastReadAt",
+      "cp.acceptedAt",
       "other.userId as otherUserId",
       "user.name as otherName",
       "user.image as otherImage",
@@ -82,6 +86,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         time: lastMessageAt ? formatShortRelativeTime(lastMessageAt) : "",
         preview: lastMessage?.body ?? "",
         unread,
+        isRequest: row.acceptedAt === null,
         kind: "person" as const,
       },
       sortKey: lastMessageAt?.getTime() ?? 0,
@@ -132,6 +137,16 @@ export async function sendMessageToConversation(
   const id = uuidv7();
   await db.insertInto("message").values({ id, conversationId, senderId, body }).execute();
 
+  // Replying to a request is accepting it — a person who answers a
+  // stranger has plainly chosen to talk to them.
+  await db
+    .updateTable("conversationParticipant")
+    .set({ acceptedAt: new Date() })
+    .where("conversationId", "=", conversationId)
+    .where("userId", "=", senderId)
+    .where("acceptedAt", "is", null)
+    .execute();
+
   return { id, from: "me", text: body };
 }
 
@@ -164,15 +179,78 @@ export async function findOrCreateConversation(
 
   if (existing) return existing.conversationId;
 
+  // First-contact policy (message requests, 0036): the new conversation
+  // lands in the recipient's Requests tab unless there's already a real
+  // relationship — they're friends, or the recipient follows the sender.
+  // The sender's own side is always accepted (they initiated it).
+  const [friendship, followsBack] = await Promise.all([
+    db
+      .selectFrom("friendRequest")
+      .select("status")
+      .where((eb) =>
+        eb.or([
+          eb.and([eb("requesterId", "=", userId), eb("addresseeId", "=", otherUserId)]),
+          eb.and([eb("requesterId", "=", otherUserId), eb("addresseeId", "=", userId)]),
+        ]),
+      )
+      .where("status", "=", "accepted")
+      .executeTakeFirst(),
+    db
+      .selectFrom("follow")
+      .select("followerId")
+      .where("followerId", "=", otherUserId)
+      .where("followingId", "=", userId)
+      .executeTakeFirst(),
+  ]);
+  const hasRelationship = Boolean(friendship || followsBack);
+  const now = new Date();
+
   const conversationId = uuidv7();
   await db.insertInto("conversation").values({ id: conversationId }).execute();
   await db
     .insertInto("conversationParticipant")
     .values([
-      { conversationId, userId, lastReadAt: null },
-      { conversationId, userId: otherUserId, lastReadAt: null },
+      { conversationId, userId, lastReadAt: null, acceptedAt: now },
+      { conversationId, userId: otherUserId, lastReadAt: null, acceptedAt: hasRelationship ? now : null },
     ])
     .execute();
 
   return conversationId;
+}
+
+// Accept or decline a message request. Accept marks the caller's own
+// participant row; decline removes the whole conversation (messages
+// included) for both sides — a declined stranger keeps no thread. Only a
+// real participant can do either, and only while their side is still
+// unaccepted (declining an established conversation is not a thing —
+// that would be a delete-conversation feature, deliberately out of scope).
+export async function respondToMessageRequest(
+  conversationId: string,
+  userId: string,
+  action: "accept" | "decline",
+): Promise<boolean> {
+  const participant = await db
+    .selectFrom("conversationParticipant")
+    .select("acceptedAt")
+    .where("conversationId", "=", conversationId)
+    .where("userId", "=", userId)
+    .executeTakeFirst();
+  if (!participant || participant.acceptedAt !== null) return false;
+
+  if (action === "accept") {
+    await db
+      .updateTable("conversationParticipant")
+      .set({ acceptedAt: new Date() })
+      .where("conversationId", "=", conversationId)
+      .where("userId", "=", userId)
+      .execute();
+    return true;
+  }
+
+  await db.transaction().execute(async (trx) => {
+    await trx.deleteFrom("message").where("conversationId", "=", conversationId).execute();
+    await trx.deleteFrom("conversationParticipant").where("conversationId", "=", conversationId).execute();
+    await trx.deleteFrom("conversation").where("id", "=", conversationId).execute();
+  });
+  return true;
 }

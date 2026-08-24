@@ -16,6 +16,8 @@ export type MessageConversation = MessageAuthor & {
   time: string;
   preview: string;
   unread: boolean;
+  // Real message-request flag from the API (0036); fixture rows omit it.
+  isRequest?: boolean;
   kind: "person" | "group";
   messages: ChatMessage[];
 };

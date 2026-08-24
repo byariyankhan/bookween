@@ -186,6 +186,34 @@ export function BookmarksPage({
     }
   }
 
+  // Toggle one folder membership for a bookmark — optimistic, rolled back
+  // if the replace-memberships PUT fails.
+  async function handleToggleFolder(postId: string, folderId: string) {
+    const post = posts.find((item) => item.id === postId);
+    if (!post) return;
+
+    const nextFolderIds = post.folderIds.includes(folderId)
+      ? post.folderIds.filter((id) => id !== folderId)
+      : [...post.folderIds, folderId];
+
+    setPosts((currentPosts) =>
+      currentPosts.map((item) => (item.id === postId ? { ...item, folderIds: nextFolderIds } : item)),
+    );
+
+    const response = await fetch(`/api/bookmarks/${postId}/folders`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folderIds: nextFolderIds }),
+    });
+    if (!response.ok) {
+      setPosts((currentPosts) =>
+        currentPosts.map((item) =>
+          item.id === postId ? { ...item, folderIds: post.folderIds } : item,
+        ),
+      );
+    }
+  }
+
   async function handleCreateFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -275,13 +303,41 @@ export function BookmarksPage({
           {visiblePosts.length > 0 ? (
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
               {visiblePosts.map((post) => (
-                <ArticleCard
-                  key={post.id}
-                  post={post}
-                  size="bookmark"
-                  showBookmarkAction
-                  onBookmarkRemove={handleRemoveBookmark}
-                />
+                <div key={post.id}>
+                  <ArticleCard
+                    post={post}
+                    size="bookmark"
+                    showBookmarkAction
+                    onBookmarkRemove={handleRemoveBookmark}
+                  />
+                  {/* Real folder membership toggles (0035) — click a chip
+                      to file/unfile this bookmark in that folder. Only
+                      shown once the user has created at least one folder. */}
+                  {folders.some((folder) => !folder.isSystem) && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {folders
+                        .filter((folder) => !folder.isSystem)
+                        .map((folder) => {
+                          const isMember = post.folderIds.includes(folder.id);
+                          return (
+                            <button
+                              key={folder.id}
+                              type="button"
+                              aria-pressed={isMember}
+                              onClick={() => void handleToggleFolder(post.id, folder.id)}
+                              className={`rounded-pill border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                                isMember
+                                  ? "border-accent bg-accent/15 text-accent"
+                                  : "border-border text-text-muted hover:text-text"
+                              }`}
+                            >
+                              {folder.name}
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           ) : (

@@ -21,7 +21,7 @@ export default async function BookmarksRoute() {
     redirect("/login");
   }
 
-  const [posts, folders] = await Promise.all([
+  const [posts, folders, memberships] = await Promise.all([
     getBookmarkedPosts(session.user.id),
     db
       .selectFrom("bookmarkFolder")
@@ -29,11 +29,26 @@ export default async function BookmarksRoute() {
       .where("userId", "=", session.user.id)
       .orderBy("createdAt", "asc")
       .execute(),
+    db
+      .selectFrom("bookmarkFolderItem")
+      .select(["postId", "folderId"])
+      .where("userId", "=", session.user.id)
+      .execute(),
   ]);
+
+  // Real folder membership per bookmark (0035_bookmark_folder_items) —
+  // this used to be a hardcoded `folderIds: []`, which made the folder
+  // tabs filter over nothing.
+  const folderIdsByPost = new Map<string, string[]>();
+  for (const row of memberships) {
+    const list = folderIdsByPost.get(row.postId) ?? [];
+    list.push(row.folderId);
+    folderIdsByPost.set(row.postId, list);
+  }
 
   return (
     <BookmarksPage
-      initialPosts={posts.map((post) => ({ ...post, folderIds: [] }))}
+      initialPosts={posts.map((post) => ({ ...post, folderIds: folderIdsByPost.get(post.id) ?? [] }))}
       initialFolders={[
         { id: "all", name: "All", isSystem: true },
         ...folders.map((folder) => ({ id: folder.id, name: folder.name, isSystem: false })),

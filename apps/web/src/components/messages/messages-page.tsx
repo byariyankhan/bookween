@@ -15,6 +15,7 @@ type Conversation = {
   time: string;
   preview: string;
   unread: boolean;
+  isRequest?: boolean;
   kind: "person";
 };
 
@@ -74,14 +75,36 @@ export function MessagesListPage() {
 
   const filtered = useMemo(() => conversations.filter((conversation) => {
     const matchesSearch = `${conversation.name} ${conversation.preview}`.toLowerCase().includes(search.toLowerCase());
-    const matchesTab = tab === "all" || (tab === "unread" && conversation.unread);
-    if (tab === "requests") return false;
+    // Requests live only in their own tab; All/Unread show accepted
+    // conversations.
+    const matchesTab =
+      tab === "requests"
+        ? Boolean(conversation.isRequest)
+        : tab === "unread"
+          ? conversation.unread && !conversation.isRequest
+          : !conversation.isRequest;
     return matchesSearch && matchesTab;
   }), [conversations, search, tab]);
 
+  // Accept keeps the thread (moves it to All); Delete removes the whole
+  // conversation server-side (declined strangers keep no thread).
+  async function respondToRequest(conversationId: string, action: "accept" | "decline") {
+    const response = await fetch(`/api/messages/${conversationId}/request`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action }),
+    });
+    if (!response.ok) return;
+    setConversations((current) =>
+      action === "accept"
+        ? current.map((c) => (c.id === conversationId ? { ...c, isRequest: false } : c))
+        : current.filter((c) => c.id !== conversationId),
+    );
+  }
+
   if (isPending || !session) return <main className="min-h-screen bg-canvas" />;
 
-  return <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:hidden"><MessageTopBar title="Chats" onBack={() => router.back()} onNew={() => setNewChatOpen(true)} /><div><label className="mx-4 mt-3 flex h-10 items-center gap-2 rounded-control bg-message-input px-3 text-text-muted"><SearchIcon className="size-4" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted" /></label><div className="flex gap-2 px-4 pb-2 pt-3">{tabs.map((item) => <button type="button" key={item} onClick={() => setTab(item)} className={`rounded-[14px] px-3.5 py-1.5 text-[13px] capitalize ${tab === item ? "border border-accent/30 bg-accent/15 font-semibold text-accent" : "text-text-muted"}`}>{item}</button>)}</div><div>{filtered.map((conversation) => <button type="button" key={conversation.id} onClick={() => router.push(`/messages/${conversation.id}`)} className="flex h-[72px] w-full items-center gap-3 border-b border-border px-4 text-left transition-colors active:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-accent"><Avatar conversation={conversation} /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-1"><span className={`truncate text-[15px] text-text ${conversation.unread ? "font-bold" : "font-medium"}`}>{conversation.name}</span><span className={`shrink-0 text-xs ${conversation.unread ? "text-accent" : "text-text-muted"}`}>&middot; {conversation.time}</span></span><span className={`mt-1 block truncate text-[13px] ${conversation.unread ? "text-body" : "text-text-muted"}`}>{conversation.unread ? conversation.preview : `You: ${conversation.preview}`}</span></span>{conversation.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}</button>)}</div><BottomSafeArea /></div>{newChatOpen && <NewChatModal onClose={() => setNewChatOpen(false)} />}</main>;
+  return <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:hidden"><MessageTopBar title="Chats" onBack={() => router.back()} onNew={() => setNewChatOpen(true)} /><div><label className="mx-4 mt-3 flex h-10 items-center gap-2 rounded-control bg-message-input px-3 text-text-muted"><SearchIcon className="size-4" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search messages" className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted" /></label><div className="flex gap-2 px-4 pb-2 pt-3">{tabs.map((item) => <button type="button" key={item} onClick={() => setTab(item)} className={`rounded-[14px] px-3.5 py-1.5 text-[13px] capitalize ${tab === item ? "border border-accent/30 bg-accent/15 font-semibold text-accent" : "text-text-muted"}`}>{item}</button>)}</div><div>{filtered.map((conversation) => <div key={conversation.id}><button type="button" onClick={() => router.push(`/messages/${conversation.id}`)} className="flex h-[72px] w-full items-center gap-3 border-b border-border px-4 text-left transition-colors active:bg-white/[0.03] focus-visible:ring-2 focus-visible:ring-accent"><Avatar conversation={conversation} /><span className="min-w-0 flex-1"><span className="flex items-baseline gap-1"><span className={`truncate text-[15px] text-text ${conversation.unread ? "font-bold" : "font-medium"}`}>{conversation.name}</span><span className={`shrink-0 text-xs ${conversation.unread ? "text-accent" : "text-text-muted"}`}>&middot; {conversation.time}</span></span><span className={`mt-1 block truncate text-[13px] ${conversation.unread ? "text-body" : "text-text-muted"}`}>{conversation.unread ? conversation.preview : `You: ${conversation.preview}`}</span></span>{conversation.unread && <span className="size-2 shrink-0 rounded-full bg-accent" />}</button>{tab === "requests" && <div className="flex gap-2 border-b border-border px-4 pb-3 pt-1"><button type="button" onClick={() => void respondToRequest(conversation.id, "accept")} className="btn-primary h-8 flex-1 rounded-pill text-xs font-semibold text-accent-contrast">Accept</button><button type="button" onClick={() => void respondToRequest(conversation.id, "decline")} className="h-8 flex-1 rounded-pill border border-border text-xs font-semibold text-text">Delete</button></div>}</div>)}</div><BottomSafeArea /></div>{newChatOpen && <NewChatModal onClose={() => setNewChatOpen(false)} />}</main>;
 }
 
 function NewChatModal({ onClose }: { onClose: () => void }) {
