@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { getFriendStatus } from "@/server/friends";
 import { createNotification } from "@/server/notifications";
 
 // One endpoint handles both "send a new request" and "accept an incoming
@@ -90,6 +91,13 @@ export async function POST(request: Request, { params }: RouteContext<"/api/frie
 // users. Only a party to that row can ever remove it — a third party
 // passing someone else's userId here just deletes nothing, it can never
 // reach into a relationship it isn't part of.
+//
+// `?pendingOnly=1` scopes the delete to a still-`pending` row — the
+// decline path for a notification's inline Cancel button. Without it, a
+// Cancel clicked on a stale notification (the request was accepted moments
+// earlier, e.g. in another tab) would silently delete the now-real
+// friendship. The status check lives in the DELETE's own WHERE clause, so
+// it's atomic — no read-then-delete race window.
 export async function DELETE(request: Request, { params }: RouteContext<"/api/friends/[userId]">) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
@@ -97,16 +105,28 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/fr
   }
 
   const { userId } = await params;
+  const pendingOnly = new URL(request.url).searchParams.get("pendingOnly") === "1";
 
-  await db
+  let query = db
     .deleteFrom("friendRequest")
     .where((eb) =>
       eb.or([
         eb.and([eb("requesterId", "=", session.user.id), eb("addresseeId", "=", userId)]),
         eb.and([eb("requesterId", "=", userId), eb("addresseeId", "=", session.user.id)]),
       ]),
-    )
-    .execute();
+    );
+  if (pendingOnly) {
+    query = query.where("status", "=", "pending");
+  }
+  const deleted = await query.returning("requesterId").executeTakeFirst();
+
+  // With pendingOnly, matching zero rows means the request was already
+  // resolved (likely accepted) — report the real current state so the
+  // client can reconcile instead of assuming the decline went through.
+  if (pendingOnly && !deleted) {
+    const current = await getFriendStatus(session.user.id, userId);
+    return NextResponse.json({ status: current });
+  }
 
   return NextResponse.json({ status: "none" });
 }

@@ -27,6 +27,13 @@ export type NotificationItem = {
   time: string;
   isRead: boolean;
   section: NotificationSection;
+  // Only set on `friend_request` notifications: the *current, live*
+  // relationship between the recipient and the sender, recomputed by the
+  // server every fetch (src/server/notifications.ts). A notification is a
+  // historical record — the request it announced may have been accepted,
+  // declined, or superseded since — so the inline Confirm/Cancel buttons
+  // must key off this live value, never off the notification's existence.
+  friendRequestPending?: boolean;
 };
 
 export const notificationSectionLabels: Record<NotificationSection, string> = {

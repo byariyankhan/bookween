@@ -78,6 +78,29 @@ export async function getNotificationsForUser(
     .limit(limit)
     .execute();
 
+  // A friend_request notification is a historical record — the request it
+  // announced may already be accepted, declined, or superseded. The inline
+  // Confirm/Cancel actions must only ever appear while the sender's request
+  // is *still actually pending*, so recompute that live, in one batched
+  // query for every friend_request sender in this page of notifications.
+  // Without this, a stale notification's Cancel button would silently
+  // delete an already-accepted friendship (the DELETE endpoint removes
+  // whatever row exists between the two users, by design).
+  const friendRequestSenderIds = [
+    ...new Set(rows.filter((row) => row.type === "friend_request").map((row) => row.actorId)),
+  ];
+  const pendingSenders = new Set<string>();
+  if (friendRequestSenderIds.length > 0) {
+    const pendingRows = await db
+      .selectFrom("friendRequest")
+      .select("requesterId")
+      .where("addresseeId", "=", recipientId)
+      .where("requesterId", "in", friendRequestSenderIds)
+      .where("status", "=", "pending")
+      .execute();
+    for (const row of pendingRows) pendingSenders.add(row.requesterId);
+  }
+
   return rows.map((row) => {
     const createdAt = new Date(row.createdAt);
     return {
@@ -100,6 +123,9 @@ export async function getNotificationsForUser(
       time: formatShortRelativeTime(createdAt),
       isRead: row.isRead,
       section: sectionFor(createdAt),
+      ...(row.type === "friend_request"
+        ? { friendRequestPending: pendingSenders.has(row.actorId) }
+        : {}),
     };
   });
 }

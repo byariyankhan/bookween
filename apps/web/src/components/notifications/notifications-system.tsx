@@ -157,7 +157,14 @@ export function NotificationRow({
   // action a person expects to take right from the notification itself
   // (Confirm/Cancel) rather than only ever following the row's link to the
   // sender's profile to act there — see FriendRequestActions below.
-  if (notification.type === "friend_request") {
+  //
+  // Only while the request is *actually still pending* per the server's
+  // live check (`friendRequestPending`, recomputed on every fetch — see
+  // src/server/notifications.ts). The notification itself is a permanent
+  // historical record; once the request has been accepted, declined, or
+  // superseded, the buttons must not render — a stale Cancel would
+  // otherwise delete a friendship that has since become real.
+  if (notification.type === "friend_request" && notification.friendRequestPending) {
     return (
       <div
         className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
@@ -209,6 +216,10 @@ export function NotificationRow({
 // Real actions, backed by the same POST/DELETE /api/friends/[userId] the
 // profile's own FriendButton uses — confirming or canceling here is the
 // exact same server-side transition, not a notification-local fake state.
+// Cancel uses `?pendingOnly=1`, so it can only ever decline a request
+// that's genuinely still pending — if the request resolved since this
+// panel loaded (accepted in another tab, on the profile page, etc.), the
+// server declines nothing and reports the real current state instead.
 function FriendRequestActions({
   requesterId,
   onResolved,
@@ -216,23 +227,41 @@ function FriendRequestActions({
   requesterId: string;
   onResolved: () => void;
 }) {
-  const [outcome, setOutcome] = useState<"confirmed" | "canceled" | null>(null);
+  const [outcome, setOutcome] = useState<"confirmed" | "canceled" | "already-friends" | null>(null);
   const [isActing, setIsActing] = useState(false);
 
-  async function act(method: "POST" | "DELETE", result: "confirmed" | "canceled") {
+  async function confirm() {
     if (isActing) return;
     setIsActing(true);
-    const response = await fetch(`/api/friends/${requesterId}`, { method });
+    const response = await fetch(`/api/friends/${requesterId}`, { method: "POST" });
     setIsActing(false);
     if (!response.ok) return;
-    setOutcome(result);
+    setOutcome("confirmed");
+    onResolved();
+  }
+
+  async function cancel() {
+    if (isActing) return;
+    setIsActing(true);
+    const response = await fetch(`/api/friends/${requesterId}?pendingOnly=1`, { method: "DELETE" });
+    setIsActing(false);
+    if (!response.ok) return;
+    const body = (await response.json()) as { status: string };
+    // The pending row was already gone — most likely this request got
+    // accepted elsewhere while the panel sat open. Show what actually
+    // happened rather than a false "canceled".
+    setOutcome(body.status === "friends" ? "already-friends" : "canceled");
     onResolved();
   }
 
   if (outcome) {
     return (
       <p className="mt-2 text-xs text-text-muted">
-        {outcome === "confirmed" ? "Friend request confirmed." : "Request canceled."}
+        {outcome === "confirmed"
+          ? "Friend request confirmed."
+          : outcome === "already-friends"
+            ? "You're already friends."
+            : "Request canceled."}
       </p>
     );
   }
@@ -242,7 +271,7 @@ function FriendRequestActions({
       <button
         type="button"
         disabled={isActing}
-        onClick={() => void act("POST", "confirmed")}
+        onClick={() => void confirm()}
         className="btn-primary h-7 rounded-pill px-3 text-[11px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
       >
         Confirm
@@ -250,7 +279,7 @@ function FriendRequestActions({
       <button
         type="button"
         disabled={isActing}
-        onClick={() => void act("DELETE", "canceled")}
+        onClick={() => void cancel()}
         className="h-7 rounded-pill border border-text-muted/30 px-3 text-[11px] font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
       >
         Cancel
