@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireStaffSession } from "@/server/admin-auth";
 import { auth } from "@/server/auth";
+import { db } from "@/server/db/client";
 
 // Verification has no "skip" anymore (see AuthForm/EmailOtpForm) — this is
 // what actually makes that mean something. Better-Auth grants a full,
@@ -15,6 +16,7 @@ const EXEMPT_PATHS = new Set([
   "/login",
   "/signup",
   "/verify-email",
+  "/suspended",
   "/forgot-password",
   "/onboarding/interests",
   "/onboarding/language",
@@ -43,6 +45,23 @@ export async function proxy(request: NextRequest) {
   }
 
   const session = await auth.api.getSession({ headers: request.headers });
+
+  // Suspension, enforced site-wide. Sign-in is already blocked at the
+  // session-creation hook (auth.ts) and suspending deletes existing
+  // sessions, so this is defence in depth rather than the only barrier —
+  // but it's what guarantees a session that somehow survives can't keep
+  // browsing. Read fresh from the DB so reinstating is immediate.
+  if (session) {
+    const account = await db
+      .selectFrom("user")
+      .select("status")
+      .where("id", "=", session.user.id)
+      .executeTakeFirst();
+    if (account?.status === "suspended") {
+      return NextResponse.redirect(new URL("/suspended", request.url));
+    }
+  }
+
   if (session && !session.user.emailVerified) {
     return NextResponse.redirect(new URL("/verify-email", request.url));
   }

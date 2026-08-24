@@ -31,6 +31,15 @@ export interface UserTable {
   // to become staff exists; the only staff account today is seeded by that
   // migration.
   role: Generated<"user" | "staff">;
+  // Account suspension — see 0041_user_status.ts. "suspended" blocks
+  // sign-in outright (auth.ts's session.create.before hook) and every
+  // page route (proxy.ts); existing sessions are deleted at the moment
+  // of suspension, so a suspended account has no way back in until staff
+  // reinstate it. Plain text, app-enforced.
+  status: Generated<"active" | "suspended">;
+  statusReason: string | null;
+  statusChangedAt: Timestamp | null;
+  statusChangedBy: string | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

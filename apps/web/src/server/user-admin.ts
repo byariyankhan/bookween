@@ -1,0 +1,119 @@
+import { sql, type ExpressionBuilder } from "kysely";
+import { db } from "@/server/db/client";
+import type { Database } from "@/server/db/schema";
+
+export type AdminUserRow = {
+  id: string;
+  name: string;
+  email: string;
+  role: "user" | "staff";
+  status: "active" | "suspended";
+  statusReason: string | null;
+  code: string | null;
+  verifiedCategory: string | null;
+  monetized: boolean;
+  articleCount: number;
+  followerCount: number;
+  createdAt: Date;
+};
+
+export type AdminUserFilters = {
+  query?: string;
+  role?: "reader" | "writer" | "staff";
+  status?: "active" | "suspended";
+  page?: number;
+};
+
+export const ADMIN_USERS_PAGE_SIZE = 25;
+
+// The admin Users listing — filtered, searched, and paginated in
+// Postgres, never by shipping every row to the browser. Counts come from
+// correlated subqueries so the 1:1 user/profile join can't fan out.
+export async function listAdminUsers(filters: AdminUserFilters): Promise<{
+  users: AdminUserRow[];
+  total: number;
+  page: number;
+  pageCount: number;
+}> {
+  const page = Math.max(1, filters.page ?? 1);
+
+  // One filter expression, applied to both the page query and the count
+  // query, so the two can never drift apart.
+  const matches = (eb: ExpressionBuilder<Database, "user" | "profile">) => {
+    const conditions = [];
+    if (filters.query) {
+      const like = `%${filters.query}%`;
+      conditions.push(
+        eb.or([eb("user.name", "ilike", like), eb("user.email", "ilike", like)]),
+      );
+    }
+    if (filters.role === "staff") conditions.push(eb("user.role", "=", "staff"));
+    if (filters.role === "writer") conditions.push(eb("profile.verifiedCategory", "is not", null));
+    if (filters.role === "reader") {
+      conditions.push(eb("profile.verifiedCategory", "is", null));
+      conditions.push(eb("user.role", "=", "user"));
+    }
+    if (filters.status) conditions.push(eb("user.status", "=", filters.status));
+    return eb.and(conditions);
+  };
+
+  const baseQuery = db.selectFrom("user").leftJoin("profile", "profile.userId", "user.id");
+
+  const [rows, totalRow] = await Promise.all([
+    baseQuery
+      .select((eb) => [
+        "user.id",
+        "user.name",
+        "user.email",
+        "user.role",
+        "user.status",
+        "user.statusReason",
+        "user.createdAt",
+        "profile.code",
+        "profile.verifiedCategory",
+        "profile.monetizedAt",
+        eb
+          .selectFrom("post")
+          .select((inner) => inner.fn.countAll<string>().as("c"))
+          .whereRef("post.authorId", "=", "user.id")
+          .where("post.publishedAt", "is not", null)
+          .as("articleCount"),
+        eb
+          .selectFrom("follow")
+          .select((inner) => inner.fn.countAll<string>().as("c"))
+          .whereRef("follow.followingId", "=", "user.id")
+          .as("followerCount"),
+      ])
+      .where(matches)
+      .orderBy("user.createdAt", "desc")
+      .limit(ADMIN_USERS_PAGE_SIZE)
+      .offset((page - 1) * ADMIN_USERS_PAGE_SIZE)
+      .execute(),
+    baseQuery
+      .select(sql<string>`count(*)`.as("total"))
+      .where(matches)
+      .executeTakeFirstOrThrow(),
+  ]);
+
+  const total = Number(totalRow.total);
+
+  return {
+    users: rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      status: row.status,
+      statusReason: row.statusReason,
+      code: row.code,
+      verifiedCategory: row.verifiedCategory,
+      monetized: row.monetizedAt != null,
+      articleCount: Number(row.articleCount ?? 0),
+      followerCount: Number(row.followerCount ?? 0),
+      createdAt: new Date(row.createdAt),
+    })),
+    total,
+    page,
+    pageCount: Math.max(1, Math.ceil(total / ADMIN_USERS_PAGE_SIZE)),
+  };
+}

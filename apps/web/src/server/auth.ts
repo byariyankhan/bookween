@@ -91,6 +91,25 @@ export const auth = betterAuth({
     updateAge: 60 * 60 * 24, // refresh once per day of activity
   },
   databaseHooks: {
+    session: {
+      create: {
+        // The real sign-in block for a suspended account. Suspending
+        // deletes every existing session (see the admin status route), so
+        // this is the other half: without it a suspended user could just
+        // log in again and get a fresh one. Returning `false` refuses the
+        // session — Better-Auth's own docs point at this hook for exactly
+        // this. Read fresh from the DB per sign-in, so reinstating takes
+        // effect on the very next attempt.
+        async before(session) {
+          const user = await db
+            .selectFrom("user")
+            .select("status")
+            .where("id", "=", session.userId)
+            .executeTakeFirst();
+          if (user?.status === "suspended") return false;
+        },
+      },
+    },
     user: {
       create: {
         // There's no username/@handle concept, and never will be one the

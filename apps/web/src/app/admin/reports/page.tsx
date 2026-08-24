@@ -36,14 +36,19 @@ export default async function AdminReportsPage({ searchParams }: PageProps<"/adm
 
   return (
     <main className="mx-auto min-h-screen max-w-[820px] bg-canvas px-6 py-10 text-text">
-      <div className="flex items-baseline justify-between gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-4">
         <h1 className="text-2xl font-bold">Reports queue</h1>
-        <Link href="/admin/monetization" className="text-sm font-medium text-accent hover:text-accent-hover">
-          Monetization queue →
-        </Link>
-        <Link href="/admin/verification" className="text-sm font-medium text-accent hover:text-accent-hover">
-          Verification queue →
-        </Link>
+        <div className="flex gap-4">
+          <Link href="/admin/users" className="text-sm font-medium text-accent hover:text-accent-hover">
+            Users →
+          </Link>
+          <Link href="/admin/monetization" className="text-sm font-medium text-accent hover:text-accent-hover">
+            Monetization queue →
+          </Link>
+          <Link href="/admin/verification" className="text-sm font-medium text-accent hover:text-accent-hover">
+            Verification queue →
+          </Link>
+        </div>
       </div>
       <p className="mt-1 text-sm text-text-muted">Staff-only review of article and comment reports.</p>
 

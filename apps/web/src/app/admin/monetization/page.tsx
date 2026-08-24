@@ -55,6 +55,9 @@ export default async function AdminMonetizationQueuePage({
       <div className="flex flex-wrap items-baseline justify-between gap-4">
         <h1 className="text-2xl font-bold">Monetization queue</h1>
         <div className="flex gap-4">
+          <Link href="/admin/users" className="text-sm font-medium text-accent hover:text-accent-hover">
+            Users →
+          </Link>
           <Link href="/admin/verification" className="text-sm font-medium text-accent hover:text-accent-hover">
             Verification queue →
           </Link>
