@@ -317,7 +317,13 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   }
 
   if (stage === "verify") {
-    return <EmailOtpForm email={values.email.trim()} isSignup />;
+    return (
+      <EmailOtpForm
+        email={values.email.trim()}
+        isSignup
+        onBackToForm={() => setStage("form")}
+      />
+    );
   }
 
   return (

@@ -9,11 +9,13 @@ export function MobileMonetizationShell({
   children,
   backHref,
   status,
+  title = "Monetization",
   className = "",
 }: {
   children: ReactNode;
   backHref: string;
   status?: string;
+  title?: string;
   className?: string;
 }) {
   const router = useRouter();
@@ -40,7 +42,7 @@ export function MobileMonetizationShell({
         >
           <ArrowLeftIcon className="size-6" aria-hidden="true" />
         </button>
-        <h1 className="ml-2 flex-1 text-[17px] font-semibold">Monetization</h1>
+        <h1 className="ml-2 flex-1 text-[17px] font-semibold">{title}</h1>
         {status && <span className="rounded-card bg-accent/[0.12] px-2 py-1 text-[11px] font-medium text-text-muted">{status}</span>}
       </header>
       {children}

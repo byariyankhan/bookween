@@ -42,12 +42,19 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 export function EmailOtpForm({
   email,
   isSignup = false,
+  onBackToForm,
 }: {
   email: string;
   // Signup's own copy ("we sent a code") vs. the standalone page's copy
   // (a returning, still-unverified visitor — nothing was "just sent" from
   // their perspective this session).
   isSignup?: boolean;
+  // Only passed by AuthForm's own signup stage — this and that stage live
+  // in the same route (/signup), so a navigation back to "/signup" doesn't
+  // remount anything and can't reset AuthForm's `stage` state on its own;
+  // this callback is what actually gets back to the form. The standalone
+  // /verify-email page has no form to go back to, so it doesn't pass one.
+  onBackToForm?: () => void;
 }) {
   const router = useRouter();
   const [otp, setOtp] = useState("");
@@ -142,6 +149,22 @@ export function EmailOtpForm({
 
     setResendState("sent");
     setResendSeconds(RESEND_DELAY_SECONDS);
+  }
+
+  // Two distinct actions, not one shared handler branching on context — the
+  // desktop "Log out" button always means "log out and go to /login," full
+  // stop, regardless of whether a signup form is available to go back to;
+  // only the mobile "back" button should ever use `onBackToForm`. Both
+  // still sign out first (there's an active, just-unverified session
+  // either way).
+  async function handleBackOrLogOut() {
+    await authClient.signOut();
+    if (onBackToForm) {
+      onBackToForm();
+      return;
+    }
+    router.push("/login");
+    router.refresh();
   }
 
   async function handleLogOut() {
@@ -264,11 +287,17 @@ export function EmailOtpForm({
         </button>
         <button
           type="button"
-          onClick={() => void handleLogOut()}
-          className="mt-4 text-accent transition-colors hover:text-accent-hover lg:mt-0 lg:text-text-muted lg:hover:text-text"
+          onClick={() => void handleBackOrLogOut()}
+          className="mt-4 text-accent transition-colors hover:text-accent-hover lg:hidden"
         >
-          <span className="lg:hidden">Back to Sign Up</span>
-          <span className="hidden lg:inline">Log out</span>
+          {onBackToForm ? "Back to Sign Up" : "Log out"}
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleLogOut()}
+          className="hidden text-text-muted transition-colors hover:text-text lg:inline"
+        >
+          Log out
         </button>
       </div>
       </section>

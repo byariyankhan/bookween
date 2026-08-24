@@ -2,6 +2,289 @@
 
 Shared notes for Codex and Claude while both agents work on Bookween.
 
+## 2026-08-24 - Claude - Review pass on Codex's mobile UI batch, repo cleanup, git repair
+
+Scope confirmed with the user: the entire mobile UI layer was a deliberate, planned rebuild handed to Codex for design only. Claude owns the real backend/APIs underneath it — the "Claude backend follow-up" sections throughout this file are the standing task list, to be prioritized with the user next, not started unilaterally.
+
+Working tree cleanup:
+- The local working tree had accumulated 78 pending changes. Reviewed each: legitimate source changes were kept, Codex's own throwaway design-reference/test screenshots at the repo root (`.tmp-*.png`, `help-reference-*.png`, `mobile-help-support-preview.png`) were deleted after confirming no source file referenced them.
+- Local `.git` had 6 corrupt objects (5 loose, 1 packed) from concurrent Git processes on Windows — matches a corruption class Codex's own notes independently flagged. Verified all 6 were unreachable garbage (not part of any real commit tree) via `git fsck --full`, `git ls-tree -r HEAD`, and `git rev-list --objects --all`, then removed the loose objects directly and ran `git repack -a -d`. `git fsck --full` is now clean.
+
+Bugs found in Codex's mobile batch and fixed:
+- `src/components/write/article-editor.tsx`: real `react-hooks/set-state-in-effect` lint error — a `useEffect` synced `isBodyEmpty` from `editor?.isEmpty` on every editor change. Replaced with a lazy `useState` initializer computed from the already-available `initial.content` prop; the existing `onUpdate` callback was already doing the correct event-driven sync and needed no change.
+- `src/components/auth/email-otp-form.tsx` + `src/components/auth/auth-form.tsx`: the mobile-only "Back to Sign Up" button and desktop "Log out" button shared one handler that always signed out and redirected to `/login`, so "Back to Sign Up" actually left signup. Fixed by adding an `onBackToForm` callback prop (passed only by `AuthForm`'s signup stage, since the OTP stage lives in the same `/signup` route and a same-route `router.push` doesn't remount or reset `AuthForm`'s `stage` state) and splitting into two genuinely separate handlers so the desktop button never branches on it.
+- `src/components/monetization/mobile-withdraw-bank-details-page.tsx`: showed a hardcoded `$1,248.50` balance and a `"Verified Partner"` badge to every signed-in user, no disclaimer — violates this project's standing "an honest zero beats a plausible-looking fake number" rule (unlike `/monetization/apply`, which already disclaimed correctly). Changed the balance to a real `$0.00` (no payout backend exists yet) and replaced the fake badge with a disclaimer explaining the form can't actually send money yet.
+- `src/components/monetization/mobile-monetization-progress-page.tsx`: same class of issue — fake "Application Submitted" status and fake follower/view progress numbers shown unconditionally, no disclaimer. Kept the illustrative numbers (removing them would leave empty progress bars) but added the same shield-icon disclaimer pattern used on `/monetization/apply`, explaining no application was actually submitted and the figures are illustrative.
+
+Validation: `tsc --noEmit`, `eslint .` (clean except the pre-existing `setSubtitle` unused-var warning), and `next build` (all routes, including the four touched here) all pass. All four fixes were also verified live via Playwright against a real signed-up/verified test session (mobile 390x844 and desktop 1280px viewports), not just by reading the diff.
+
+VPS follow-up (not yet done): `/opt/bookween/src` has no `.git` directory anymore. Root cause is almost certainly Codex's own "Direct production deployment of current workspace" entry below, which explicitly did a raw source-sync-and-replace deploy ("Replaced the VPS source directory atomically") rather than a git-based deploy — that would wipe `.git` while leaving the working files intact. The running container's deployed code was confirmed correct/functional via direct compiled-bundle inspection despite the tracking gap. Restoring a real git checkout there is still open.
+
+---
+
+## 2026-08-24 - Codex - Mobile profile Message action repair
+
+Root cause:
+- The real messaging backend was not removed. `POST /api/conversations`, the message read/send endpoints, database conversation creation, and the mobile `/messages/[conversationId]` chat route are intact.
+- `MessageButton` created the conversation and dispatched the desktop navbar-popup event on every viewport. Mobile writer profiles deliberately do not mount `Navbar`/`MessagesSystem`, so no listener received that event and the action appeared to do nothing.
+
+Changed:
+- `src/components/profile/message-button.tsx` now detects the mobile breakpoint after a successful real conversation creation and navigates to `/messages/{conversationId}`. Desktop continues opening the existing navbar chat popup.
+- No API contract, database table, or server authorization changed.
+
+Validation:
+- `pnpm build` passed, including TypeScript validation.
+
+---
+
+## 2026-08-24 - Codex - Direct production deployment of current workspace
+
+Deployed:
+- Deployed the complete current Bookween workspace directly to the VPS over the configured `bookween-vps` SSH connection. This was a source sync and Docker rebuild, not a Git-push-only deployment, so the live release includes uncommitted current work as well as existing committed work.
+- The release includes the latest mobile reference work: the reference-matched home/article/profile skeletons, shared mobile sheet/notification/icon refinements, legal/policy/help/about surfaces, mobile profile-popup updates, custom-page spacing fixes, and all other source changes present locally at deployment time.
+- Replaced the VPS source directory atomically after staging it. The archived staging validation confirmed the new `mobile-page-skeleton.tsx` exists and the removed duplicate `feed/post-skeleton.tsx` is absent.
+
+Production procedure and verification:
+- Local `pnpm build` passed before deployment.
+- On the VPS, ran `docker compose build --no-cache web migrate`, `docker compose run --rm migrate`, and `docker compose up -d web --force-recreate` from `/opt/bookween`.
+- `web`, `postgres`, and `redis` are running. The web container was recreated from a new image.
+- The deployed `mobile-page-skeleton.tsx` SHA-256 matches the local source exactly: `a667f2cebad110c5a05b4aa9c622dbc9c73ed11d70cfd1fc65b9cdfd8f4f3687`.
+- Confirmed VPS localhost `/` and `/privacy`, plus public `https://bookween.com/`, `/privacy`, and `/terms`, all return HTTP `200`.
+
+Claude note:
+- Production now reflects this local workspace snapshot. For later work, do not assume a commit or local hot reload reaches production: perform the same direct SSH source-sync plus no-cache Compose rebuild/migration/recreate, and verify a changed source marker as well as public HTTP responses.
+
+---
+
+## 2026-08-24 - Codex - Reference-matched mobile skeletons
+
+Claude note:
+- No prior Claude handoff requested a skeleton system or identified a skeleton backend/API dependency.
+
+Changed:
+- Rebuilt `src/components/ui/mobile-page-skeleton.tsx` against the supplied mobile references: home-feed cards are `343x205` with a `129px` media block, article loading has the compact header/title/author/hero/body/action layout, and profile loading has the reference avatar, stats, tabs, compact article, and bottom-nav composition.
+- Preserved one shared shape primitive and the existing desktop skeleton fallbacks; mobile skeleton geometry is no longer generic card scaffolding.
+- Removed `src/components/feed/post-skeleton.tsx`, an unused older duplicate. No remaining imports or references exist.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed.
+- Confirmed `rg "PostSkeleton" src` returns no stale references.
+
+---
+
+## 2026-08-24 - Codex - Custom mobile page spacing fix
+
+Changed:
+- Fixed `globals.css` so pages using `.mobile-page-no-nav-offset` clear both legacy mobile body offsets, not only `padding-top`. The generic `body:has(header)` rule was leaving an 84px bottom offset on custom pages with their own headers.
+- Reduced the mobile Settings page's final content padding from `40px` to `16px`.
+
+Why this matters:
+- The un-cleared body bottom offset combined with `min-h-screen` created the repeated artificial blank space users saw at the start or end of custom mobile screens.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed.
+
+---
+
+## 2026-08-24 - Codex - About version label removed
+
+Changed:
+- Removed the `Version 1.0` label from the mobile About Bookween page.
+
+---
+
+## 2026-08-24 - Codex - About Bookween product narrative
+
+Changed:
+- Replaced the short `/about` placeholder copy with the supplied full Bookween product narrative across mobile and desktop.
+- Added `src/components/help/about-bookween-content.tsx` as the single shared content source, so the two layouts do not duplicate or drift from the approved copy.
+- Added direct links to Verification, Publishing Standards, Community Guidelines, Moderation, and Copyright policies.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed.
+
+---
+
+## 2026-08-24 - Codex - Mobile profile popup icon upgrade
+
+Changed:
+- Updated `src/components/navigation/mobile-profile-popup.tsx` so every action uses the same shared 20px icon scale, muted icon color, 56px row rhythm, and common chevron treatment.
+- Replaced the old undersized settings glyph with the standard outline `GearIcon` in `src/components/ui/icons.tsx`. Desktop and mobile account menus now consume that same global icon component.
+- Constrained the popup to the mobile viewport with internal scrolling so the expanded support-action list remains reachable on shorter screens.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed.
+
+---
+
+## 2026-08-24 - Codex - Policy language and API enforcement handoff
+
+Changed:
+- Restored direct target-product language for verification and publishing. The policy pages state current Bookween standards directly, without presenting the verification gate or publishing requirements as merely intended behaviour.
+
+API work required for Claude before marketing/launch:
+- Enforce an active verification category before a user can publish.
+- Persist verification applications, professional categories, review state, decisions, reasons, and audit history.
+- Enforce server-side publishing requirements: 4,000-character minimum, 74-100-character title range, metadata requirements, originality/moderation state, and reporting/moderation workflows.
+- Keep policy copy and API validation in sync whenever a rule changes.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed after this copy correction.
+
+---
+
+## 2026-08-24 - Codex - Legal, privacy, trust, and policy system
+
+Changed:
+- Replaced the separate Terms/Privacy/Data & Privacy render paths with one reusable server-rendered policy layout in `src/components/legal/legal-page.tsx` and a single `policy-content.ts` registry. It renders semantic headings, accessible internal links, related-policy links, the shared last-updated date, and Bookween's existing responsive editorial layout without duplicating page shells.
+- Refined `/terms` and `/privacy`; added `/data-controls`, `/security`, and seven static policy routes under `/policies`: `verification`, `community-guidelines`, `publishing-standards`, `moderation`, `copyright`, `appeals`, and `advertising`.
+- Added individual metadata descriptions, absolute SEO titles, and canonical URLs to every policy route. The dynamic policy route uses `generateStaticParams`, so the seven policy pages are statically generated.
+- Preserved old `/data-privacy` links with a server-side `307` redirect to `/data-controls`.
+- Updated mobile Settings and the desktop Settings sidebar with Privacy & Security and Policies & Standards navigation. Support remains in the mobile profile popup, per the user's later navigation decision, rather than being moved back into Settings.
+- Updated ESLint's generated-output ignores for `.next.recovery-*`; this recovery cache was being linted as application source.
+
+Accuracy / backend follow-up for Claude:
+- Email verification is actually enforced by `proxy.ts` and the OTP flow. The publication endpoint currently enforces a title range of `50-100`, category, and language only.
+- There is no persistence/model/API for professional category verification, no active-verification publishing gate, no 4,000-character publish validation, and no pre-publication moderation queue. The policy pages state Bookween's required product standards directly; these must be enforced before marketing or launch.
+- Before marketing or launch, implement: category verification data model and review workflow, active/revoked status checks in `/api/articles/[id]/publish`, content-length validation, moderation status/state transitions that keep pending content non-public, reviewer tooling, appeals/ticket contracts, and auditing/notifications.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed.
+- `pnpm build` passed, including static generation of all seven `/policies/*` routes.
+- Local route checks returned `200` for `/terms`, `/privacy`, `/data-controls`, `/security`, and all seven policy routes. `/data-privacy` returned `307` with `Location: /data-controls`.
+- `pnpm lint` is blocked only by pre-existing `src/components/write/article-editor.tsx:156` (`react-hooks/set-state-in-effect`) and one unused `setSubtitle` warning. Generated recovery-cache lint failures are now excluded; no new policy-file lint errors were reported.
+
+## 2026-08-24 - Codex - Mobile profile popup ordering
+
+Changed:
+- Set all mobile profile-popup row labels to a consistent `17px` size.
+- Moved `Settings` down so it appears immediately before `About Bookween`; support actions now lead that lower section.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed.
+
+## 2026-08-24 - Codex - Support actions moved to the mobile profile popup
+
+Changed:
+- Removed the mobile Settings page's Support group. Settings now remains focused on account, preferences, and privacy/security controls.
+- Added `Report a Problem` (`/help/report-problem`) and `About Bookween` (`/about`) to the existing mobile profile bottom sheet, alongside `Help & Support` and `Request a Feature`.
+- Added shared `InfoCircleIcon` to `src/components/ui/icons.tsx`; `Report a Problem` uses the existing shared `FlagIcon`. No page-local SVG markup was introduced.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed.
+
+## 2026-08-24 - Codex - Feature request profile-menu entry
+
+Changed:
+- Added `Request a Feature` directly below `Help & Support` in the mobile profile bottom sheet, linking to the existing `/help/request-feature` route.
+- Added shared `LightbulbIcon` to `src/components/ui/icons.tsx` rather than embedding a page-only icon in the menu.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed. Local `GET /help/request-feature` returned `200`; `pnpm dev` is running at `http://localhost:3000`.
+
+## 2026-08-24 - Codex - Mobile support subpages
+
+User supplied `mobile-request-feature.svg`, `mobile-request-feature-success.svg`, `mobile-report-problem.svg`, and `mobile-about-bookween.svg` as references.
+
+Changed:
+- Added mobile-first routes: `/help/request-feature`, `/help/request-feature/success`, `/help/report-problem`, and `/about`.
+- Added shared `MobileSupportHeader`, `MobileFeedbackForm`, and `DesktopSupportPage` components. This keeps back navigation, feedback-field behavior, and desktop nonblank fallbacks centralized instead of duplicating the four screen shells.
+- Implemented the supplied Request a Feature form and success state. A filled request currently transitions to the success screen as a UI-only flow.
+- Implemented Report a Problem. A filled report opens a pre-populated native email to `support@bookween.com`; it does not claim server-side ticket creation.
+- Implemented the About Bookween screen with the reference copy, version, positioning statement, and copyright line.
+- Updated mobile Settings links so Report a Problem opens `/help/report-problem` and About Bookween opens `/about`.
+
+Claude backend follow-up:
+- No feedback/ticket persistence API exists. Create authenticated `featureRequest` and `supportTicket` contracts with category, message, timestamp, rate limits, spam protection, staff authorization, lifecycle/status updates, and staff/user notifications. Only after that should Request a Feature navigate to a success screen based on a successful API response.
+- Replace the current `mailto:` fallback with the ticket API once available. Confirm the support mailbox/domain before production.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed. Local GET checks returned `200` for all four routes; `pnpm dev` is running at `http://localhost:3000`.
+
+## 2026-08-24 - Codex - Mobile Help & Support
+
+User supplied `mobile-help-support.svg` as the reference.
+
+Changed:
+- Replaced the `/help` placeholder with a reference-matched mobile Help & Support page: compact back header, FAQ heading, expandable FAQ rows, and Contact Us / Email Support row.
+- Added `src/components/help/mobile-help-support.tsx` as the small client boundary needed for accordion state and reliable back navigation. Desktop receives a matching readable FAQ surface; the existing desktop navbar remains unchanged.
+- Email Support uses `mailto:support@bookween.com`; no fake client-side ticket submission was added.
+
+Claude backend follow-up:
+- There is no support-ticket API, support inbox, FAQ CMS, or help-content API. Keep the two FAQs as product copy until those contracts exist. A future ticket flow needs authenticated ticket creation, category/attachment support, rate limiting, staff authorization, status updates, and notification delivery.
+- Confirm the final support mailbox/domain before launch; `support@bookween.com` is the current UI destination.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed. Local `GET /help` returned `200`; `pnpm dev` is running at `http://localhost:3000`.
+
+## 2026-08-24 - Codex - Full Terms of Service content
+
+Changed:
+- Replaced the temporary `/terms` copy with the complete user-provided Terms of Service and set its revision line to `Last updated: August 2026`.
+- Used the existing shared legal content renderer; no additional page or layout was duplicated.
+- Structured the supplied content into readable sections for accounts, category-based verification, publishing standards, moderation, IP, professional content, community features, data/privacy, platform integrity, enforcement, availability, liability, updates, and contact.
+
+Content follow-up:
+- This presents the supplied terms but must be legally reviewed and reconciled with actual product behavior before launch, particularly verification eligibility, editorial review, appeals, licensing, moderation, retention, availability, and liability provisions.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed. Local `GET /terms` returned `200`.
+
+## 2026-08-24 - Codex - Full Privacy Policy content
+
+Changed:
+- Replaced the temporary `/privacy` copy with the user-provided, comprehensive Privacy Policy and updated its revision line to `Last updated: August 2026`.
+- Extended `LegalSection.body` to allow multiple paragraphs; the shared legal renderer now preserves readable paragraphs and optional bullet lists rather than flattening a long policy into one block.
+- Structured the policy into sections covering account data, verification evidence, automatic collection, uses, moderation, public information, messages, personalization, cookies, service providers, legal disclosures, advertising, security, retention, deletion, rights, international transfers, children, third-party links, updates, and contact.
+
+Content follow-up:
+- The page accurately presents the supplied copy, but its legal/operational promises require a privacy-law review and must match production behavior before launch (especially cookies, moderation, data transfers, retention, deletion, and verification evidence handling).
+
+Validation:
+- `pnpm exec tsc --noEmit` passed. Local `GET /privacy` returned `200`; `pnpm dev` is running at `http://localhost:3000`.
+
+## 2026-08-24 - Codex - Data & Privacy page content
+
+Changed:
+- Added public `/data-privacy` and updated the existing mobile Settings `Data & Privacy` row to point there instead of the account placeholder.
+- Added the user-provided Data & Privacy content: collected data, permitted uses, public/private information, verification documents, messages, account controls, security, no-sale commitment, deletion, and policy updates.
+- Extended the shared `LegalPage` content model with optional bullet lists and a closing statement. Terms, Privacy Policy, and Data & Privacy retain one common layout component.
+
+Content follow-up:
+- This is user-supplied product copy, not legal advice. Before release, obtain legal review for statements around search-engine indexing, verification-document access, retention/anonymization, message processing, deletion exceptions, and jurisdiction-specific rights.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed. Local `GET /data-privacy` returned `200`.
+
+## 2026-08-24 - Codex - Terms and privacy settings links
+
+Changed:
+- Replaced the mobile Settings `Blocked Users` row with `Terms of Service` linking to `/terms`, and added a matching `Privacy Policy` row linking to `/privacy`. The existing `Data & Privacy` row remains untouched.
+- Added real public `/terms` and `/privacy` routes instead of leaving the new settings links pointing to 404 pages.
+- Both routes share `src/components/legal/legal-page.tsx`; the layout is not duplicated and each route provides only title/content metadata and its content type.
+
+Content follow-up:
+- The current legal text is concise placeholder copy suitable for the UI. Before public launch, replace it with counsel-approved policy text, effective dates, jurisdiction, contact details, data-retention/deletion rules, and any monetization/payment terms that apply.
+
+Validation:
+- `pnpm exec tsc --noEmit` passed. Local `GET /terms` and `GET /privacy` both returned `200`.
+
+## 2026-08-23 - Codex - Shared mobile loading skeletons
+
+User supplied `mobile-skeleton-home-feed.svg`, `mobile-skeleton-article.svg`, and `mobile-skeleton-profile.svg` as references.
+
+Changed:
+- Added the shared `src/components/ui/skeleton-block.tsx` shimmer primitive and `src/components/ui/mobile-page-skeleton.tsx`. The latter owns mobile feed/article/profile loading layouts plus desktop-safe fallback surfaces, so skeleton geometry and shimmer are not duplicated per route.
+- Updated the formerly standalone `src/components/feed/post-skeleton.tsx` to compose `SkeletonBlock`; all current and future card placeholders use the same visual primitive.
+- Refactored the public home page to stream its database-backed feed inside `Suspense`. The real `Navbar` and desktop sidebar remain visible while feed cards load; the fallback is a mobile card feed skeleton and a responsive desktop grid.
+- Added route-level loading boundaries for `/article/[slug]` and `/id/[code]`. They render their corresponding mobile skeleton during route navigation and include a nonblank desktop fallback.
+
+Backend/API follow-up:
+- No backend work is required. These are server rendering/loading boundaries around existing post/profile queries and make no new requests or persistence changes.
+
+Validation:
+- `pnpm exec tsc --noEmit` and `pnpm build` passed.
+
 ## 2026-08-23 - Codex - Mobile profile popup
 
 User supplied `mobile-profile-popup.svg` as the reference for the mobile avatar/account menu.
@@ -2392,3 +2675,91 @@ Validation:
 
 - Deployed the `7d155da` navbar rollback through the configured `bookween-vps` SSH key using a no-cache Docker Compose rebuild, migration, and forced web recreate.
 - A concurrent GitHub Actions build briefly left the prior image running; waited for the final SSH-origin build to complete before verifying. VPS origin and public `https://bookween.com` now return no `mobile-nav-light-leak`, HTTP `200`, and all web/postgres/redis services are running.
+## 2026-08-23 - Codex - Consolidated Work Summary for Claude
+
+### Delivered mobile UI work
+
+- Authentication: redesigned sign-up and login flows, mobile auth artwork/branding, forgot/reset password routes, and six-digit email OTP verification presentation.
+- Onboarding: added interests, language, and location mobile routes/forms. These are UI-only until the corresponding preference APIs are available; their individual handoff notes list the needed contracts.
+- Navigation/feed: replaced the old mobile writers drawer with the following feed, added the mobile account sheet, refined the animated Bookween logo/title treatment, and reduced the home feed's intentional mobile top spacing to 16px below the normal navbar clearance.
+- Reading/community: added mobile article reading toolbar/layout, shared article engagement icons, mobile comments layout, bookmarks, notifications, following, messages, writer profile, settings, reporting, delete confirmation, and verification/account-status surfaces.
+- Writing: implemented mobile editor layout and image credit persistence (`post.coverImageCredit`, migration `0023_post_cover_image_credit.ts`) while retaining existing draft/publish APIs.
+- Monetization: added mobile overview, apply, and progress routes with the flow `profile menu -> apply -> progress -> overview`. It is a presentation preview only; no application, eligibility, payout, or revenue backend exists.
+
+### Reuse and backend boundaries
+
+- Reused shared feed cards, real follow/messaging/comment/engagement where the existing APIs support them, and centralized new icon artwork in shared icon components instead of page-local SVG copies.
+- Do not treat the new onboarding, verification, reporting, or monetization presentation routes as backend-complete. Their detailed API/model requirements are documented in their individual entries above; implement server-authorized status and persistence before enabling real success states.
+
+### Deployment and local maintenance
+
+- Production currently serves the navbar rollback from source commit `7d155da`: original dark `bg-chrome` top header, visible top nav, and viewport-bottom mobile navigation. The green radial navbar experiment was removed after `backdrop-filter` made the nested fixed bottom nav position within the header.
+- Direct SSH production deployment uses the configured `bookween-vps` key. Avoid starting it while the GitHub Actions deploy workflow is building: concurrent Docker builds can temporarily leave an older image running. Verify source SHA, service state, and a rendered HTML marker after the new container is ready.
+- Added `/.next.recovery-*/` to `apps/web/.gitignore`. The local `.next.recovery-20260823` folder is an interrupted Next cache, not source; it should be deleted locally and never committed.
+- Local Git has reported corrupt loose-object errors during automatic geometric repacks, although commits and pushes completed. Repair or reclone the local repository before doing Git maintenance; do not use reset/revert on shared work to work around it.
+## 2026-08-23 - Codex - Notification Icon Global Verification
+
+- Confirmed that notification type badges are globally shared. `src/components/notifications/notification-type-badge.tsx` is the sole renderer for Follow (`+`), Like (heart), and Comment (pencil) badges.
+- Both the desktop notification popup (`NotificationsSystem`) and the full mobile `/notifications` page use the same exported `NotificationRow`, which renders that same `NotificationTypeBadge`. Mobile passes only a compact size variant; icon artwork, colors, and type mapping remain shared.
+- The navbar notification bell is also shared through `BellIcon` from `src/components/ui/icons.tsx`, used by the desktop and mobile navbar instance of `NotificationsSystem`.
+- No duplicate notification-type badge renderer was found. A change to `NotificationTypeBadge` changes these indicators across PC and mobile together.
+## 2026-08-23 - Codex - Fixed Mobile Following Feed Top Gap
+
+- Removed the duplicate `pt-14` top reserve from `src/components/following/mobile-following-feed.tsx`.
+- The fixed mobile `Navbar` is already accounted for by the global `body:has(header)` mobile offset. Keeping both reserves produced the large empty area between the navbar and "Writers you follow".
+- The following feed now retains only its intended 12px section spacing below the standard navbar reserve. `pnpm exec tsc --noEmit` passed.
+## 2026-08-23 - Codex - Restored Local Auth Preview
+
+- The local browser's `Failed to get session` overlay occurred because the PC restart had stopped `pnpm db:tunnel`; local ports `5432` (PostgreSQL) and `6379` (Redis) were closed.
+- Restarted `pnpm db:tunnel` from the repository root, then restarted the web dev server. Verified `http://localhost:3000/api/auth/get-session` and `/following` both return HTTP 200.
+- Keep both background processes running while previewing authenticated pages locally: `pnpm db:tunnel` at repository root and `pnpm dev` (or `pnpm --filter web dev`). A PC restart stops both.
+## 2026-08-23 - Codex - Draggable Mobile Profile Sheet
+
+- Added pointer-drag dismissal to the handle in `src/components/navigation/mobile-profile-popup.tsx`.
+- Dragging the handle downward by at least 96px closes the account bottom sheet; shorter drags animate it back into position. The gesture is constrained to the handle so action links and normal sheet interactions remain unchanged.
+- Used Pointer Events and pointer capture instead of a mobile-only touch handler, so it supports touch, mouse, and pen input. `pnpm exec tsc --noEmit` passed.
+## 2026-08-23 - Codex - Global Mobile Sheet Handle and Dismiss Gesture
+
+- Replaced per-sheet handle markup and the profile-popup-only drag logic with `src/components/ui/mobile-bottom-sheet.tsx`.
+- `MobileBottomSheet` is now the single source for the handle artwork, Pointer Event drag mechanics, 96px downward-dismiss threshold, and snap-back animation.
+- Adopted by every current handle-bearing mobile sheet/status surface: profile menu, author verification prompt, article report, article deletion, verification approved/rejected/pending, and verification submitted.
+- Each caller supplies its existing appropriate close behavior: modal sheets call their existing close callback; route-based account status surfaces return to `/`, matching their Dismiss/Done actions. `pnpm exec tsc --noEmit` passed, and a source search finds only the shared handle artwork.
+## 2026-08-23 - Codex - Fixed Mobile Conversation Viewport and Auto-scroll
+
+- Reworked `MessagesChatPage` in `src/components/messages/messages-page.tsx` into a fixed `100dvh` flex layout: header and composer are now normal, non-scrolling flex children, with the message thread as the only `min-h-0` scroll container.
+- This removes the unnecessary page scrollbar and large top reserve that came from combining a `min-h-screen` page with independently fixed header/composer bars.
+- Added a message-end ref and effect. Initial fetched messages and every newly sent optimistic message scroll into view at the bottom automatically.
+- Validation: `pnpm exec tsc --noEmit` passed and local `/messages` responds HTTP 200.
+## 2026-08-23 - Codex - Mobile Withdraw Bank Details
+
+- Added the mobile-first `GET /monetization/withdraw` route and `src/components/monetization/mobile-withdraw-bank-details-page.tsx`, matching the supplied `mobile-withdraw-bank-details.svg`: Withdraw Funds header, available-balance/partner card, amount with All Funds shortcut, bank account holder/name/number/routing fields, and fixed confirmation action.
+- Extended `MobileMonetizationShell` with an optional `title` prop so the withdraw route reuses the existing authenticated mobile monetization chrome instead of duplicating it.
+- This is presentation plus client-side completeness validation only. The shown balance is reference/demo data and Confirm Withdrawal reports that requests are not yet available; no bank details or payout request are sent or persisted. `pnpm exec tsc --noEmit` passed and local `/monetization/withdraw` returns HTTP 200.
+
+### Claude backend follow-up - Required before enabling withdrawals
+
+- Add an authenticated ledger-backed earnings balance with currency, minimum-payout rule, available/pending/paid amounts, and a server-calculated max withdrawal. Never accept the visible client amount as authoritative.
+- Add an encrypted payout-account store with country/currency-aware validation, ownership/audit history, and a masked retrieval representation; never return or log raw account and routing/SWIFT values.
+- Add idempotent payout requests with amount validation, partner/eligibility enforcement, approval/review lifecycle, provider transfer IDs, webhook reconciliation, failure/return states, and user notification records.
+- Expose only the approved withdrawal eligibility and payout history to this route. Replace illustrative `$1,248.50` and the client-only confirmation message when those APIs exist.
+## 2026-08-23 - Codex - Mobile Withdrawal Processing
+
+- Added `GET /monetization/withdraw/processing` and `src/components/monetization/mobile-withdrawal-processing-page.tsx`, matching the supplied processing reference: Withdrawal header, clock treatment, submitted/7-14-business-day status copy, support action, and fixed Back to Monetization button.
+- The client-only confirmation path from `/monetization/withdraw` now routes here once all reference fields are completed. This is a navigation preview, not proof that a payment was requested.
+- `pnpm exec tsc --noEmit` passed and local `/monetization/withdraw/processing` returns HTTP 200.
+
+### Claude backend follow-up - Processing state
+
+- Route to this screen only from a server-created payout request. Read an authenticated request ID and display its real `submitted`/`reviewing`/`processing` status, expected transfer window, amount/currency, and destination-account mask.
+- The confirmation endpoint must be idempotent and must atomically reserve/debit the available ledger balance before a provider transfer is initiated. Do not let the client navigate here solely because local fields are non-empty.
+- Support should receive a request ID and limited payout status context, never raw bank credentials. Update the screen and notification history from provider/webhook transitions.
+## 2026-08-23 - Codex - Global Notification Icon Library
+
+- Added `src/components/ui/notification-icons.tsx` as the shared, semantic notification icon system. It contains the reference-aligned Like, Comment, Follow, Payout, Published, Verified, System, Tip, Milestone, and Warning symbols, their central background-color map, and a reusable 40px `NotificationIconBadge` surface.
+- Refactored `src/components/notifications/notification-type-badge.tsx` to map current notification types to this library. The desktop popup and full mobile notifications page continue to share `NotificationRow`/`NotificationTypeBadge`, so Follow/Like/Comment artwork and colors now have a true UI-level single source of truth.
+- Removed the old page-local Heart and Comment badge SVG functions. `pnpm exec tsc --noEmit` passed and local `/notifications` returns HTTP 200.
+
+### Claude backend follow-up - Notification type expansion
+
+- The server/fixture `NotificationType` currently permits only `follow`, `like`, and `comment`. When adding payout, published, verified, system, tip, milestone, or warning events, extend the server enum/validation, migration/domain model, API serialization, grouping/copy formatter, and client union together.
+- Use the already-created `NotificationIconKind` mapping rather than embedding new artwork in a screen. Event severity/status must be server-authorized, especially for payout, verification, and warning notifications.

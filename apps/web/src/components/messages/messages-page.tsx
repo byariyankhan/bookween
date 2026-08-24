@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
@@ -95,13 +95,50 @@ export function MessagesChatPage({ conversationId }: { conversationId: string })
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
+  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (!session) return; fetch("/api/messages").then((response) => response.ok ? response.json() : null).then((data: { conversations: Conversation[] } | null) => setConversation(data?.conversations.find((item) => item.id === conversationId) ?? null)); fetch(`/api/messages/${conversationId}`).then((response) => response.ok ? response.json() : null).then((data: { messages: Message[] } | null) => { if (data) setMessages(data.messages); }); void fetch(`/api/messages/${conversationId}/read`, { method: "POST" }); }, [conversationId, session]);
 
   useEffect(() => { if (!isPending && !session) router.replace("/login"); }, [isPending, router, session]);
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ block: "end" });
+  }, [messages]);
+
   async function send(event: FormEvent) { event.preventDefault(); const text = draft.trim(); if (!text) return; setDraft(""); setMessages((current) => [...current, { id: `pending-${Date.now()}`, from: "me", text }]); await fetch(`/api/messages/${conversationId}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) }); }
 
   if (isPending || !session || !conversation) return <main className="min-h-screen bg-canvas" />;
-  return <main className="flex min-h-screen flex-col bg-canvas md:hidden"><header className="fixed inset-x-0 top-0 z-[100] flex h-[60px] items-center gap-2.5 bg-chrome px-3 shadow-[0_1px_4px_rgb(0_0_0/0.3)]"><button type="button" aria-label="Back to chats" onClick={() => router.push("/messages")} className="flex size-8 items-center justify-center text-text"><BackIcon /></button><Avatar conversation={conversation} size="sm" /><span className="flex min-w-0 flex-1 flex-col"><strong className="truncate text-base font-semibold text-text">{conversation.name}</strong><span className="text-[11px] text-online">{conversation.online ? "Active now" : "Offline"}</span></span><button type="button" aria-label="More options" className="text-text-muted"><DotsIcon className="size-5" /></button></header><div className="flex flex-1 flex-col gap-2 overflow-y-auto px-3 pb-[82px] pt-[76px]">{messages.map((message) => <div key={message.id} className={`flex flex-col gap-0.5 ${message.from === "me" ? "items-end" : "items-start"}`}><p className={`max-w-[75%] rounded-[16px] px-3.5 py-2.5 text-sm leading-[1.45] ${message.from === "me" ? "rounded-br bg-accent/25 text-text" : "rounded-bl bg-surface text-body"}`}>{message.text}</p><span className="text-[10px] text-text-muted">10:32 AM</span></div>)}</div><form onSubmit={send} className="fixed inset-x-0 bottom-0 z-[100] flex items-center gap-2 bg-chrome px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 shadow-[0_-1px_4px_rgb(0_0_0/0.2)]"><button type="button" aria-label="Attach file" className="px-1 text-lg text-text-muted">&#x1F4CE;</button><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Type a message..." className="h-10 min-w-0 flex-1 rounded-full bg-message-input px-4 text-sm text-text outline-none placeholder:text-text-muted" /><button type="submit" aria-label="Send message" disabled={!draft.trim()} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-text disabled:opacity-40">&rarr;</button></form></main>;
+  return (
+    <main className="fixed inset-0 z-[110] flex h-[100dvh] flex-col overflow-hidden bg-canvas md:hidden">
+      <header className="flex h-[60px] shrink-0 items-center gap-2.5 bg-chrome px-3 shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+        <button type="button" aria-label="Back to chats" onClick={() => router.push("/messages")} className="flex size-8 items-center justify-center text-text">
+          <BackIcon />
+        </button>
+        <Avatar conversation={conversation} size="sm" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <strong className="truncate text-base font-semibold text-text">{conversation.name}</strong>
+          <span className="text-[11px] text-online">{conversation.online ? "Active now" : "Offline"}</span>
+        </span>
+        <button type="button" aria-label="More options" className="text-text-muted"><DotsIcon className="size-5" /></button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        <div className="flex min-h-full flex-col justify-end gap-2">
+          {messages.map((message) => (
+            <div key={message.id} className={`flex flex-col gap-0.5 ${message.from === "me" ? "items-end" : "items-start"}`}>
+              <p className={`max-w-[75%] rounded-[16px] px-3.5 py-2.5 text-sm leading-[1.45] ${message.from === "me" ? "rounded-br bg-accent/25 text-text" : "rounded-bl bg-surface text-body"}`}>{message.text}</p>
+              <span className="text-[10px] text-text-muted">10:32 AM</span>
+            </div>
+          ))}
+          <div ref={messagesEndRef} />
+        </div>
+      </div>
+
+      <form onSubmit={send} className="flex shrink-0 items-center gap-2 bg-chrome px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 shadow-[0_-1px_4px_rgb(0_0_0/0.2)]">
+        <button type="button" aria-label="Attach file" className="px-1 text-lg text-text-muted">&#x1F4CE;</button>
+        <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Type a message..." className="h-10 min-w-0 flex-1 rounded-full bg-message-input px-4 text-sm text-text outline-none placeholder:text-text-muted" />
+        <button type="submit" aria-label="Send message" disabled={!draft.trim()} className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-text disabled:opacity-40">&rarr;</button>
+      </form>
+    </main>
+  );
 }

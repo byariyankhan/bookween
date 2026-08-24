@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { CheckIcon, ClockIcon } from "@/components/ui/icons";
 
 export function VerifyAuthorSubmitted() {
@@ -8,8 +9,11 @@ export function VerifyAuthorSubmitted() {
 
   return (
     <main className="min-h-screen bg-canvas text-text md:flex md:justify-center md:bg-[#050912] md:py-8">
-      <section className="min-h-screen w-full bg-surface px-7 pt-3 md:min-h-[589px] md:max-w-[375px] md:rounded-[28px] md:shadow-card">
-        <div className="mx-auto h-1 w-10 rounded-pill bg-[#4D5966]/50" aria-hidden="true" />
+      <MobileBottomSheet
+        ariaLabel="Verification application submitted"
+        onClose={() => router.push("/")}
+        className="min-h-screen w-full bg-surface px-7 pt-3 md:min-h-[589px] md:max-w-[375px] md:rounded-[28px] md:shadow-card"
+      >
 
         <div className="mt-7 flex h-[72px] w-8 items-center justify-center rounded-pill bg-accent/15 text-accent">
           <CheckIcon className="size-6" strokeWidth={2.25} aria-hidden="true" />
@@ -37,7 +41,7 @@ export function VerifyAuthorSubmitted() {
         >
           Done
         </button>
-      </section>
+      </MobileBottomSheet>
     </main>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { TrashIcon } from "@/components/ui/icons";
 
 export function DeleteArticleSheet({
@@ -32,13 +33,11 @@ export function DeleteArticleSheet({
         onClick={onCancel}
         className="absolute inset-0 bg-black/55"
       />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="delete-article-title"
-        className="animate-[fade-in-up_200ms_ease-out_both] absolute inset-x-0 bottom-0 min-h-[363px] rounded-t-[28px] bg-surface px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
+      <MobileBottomSheet
+        ariaLabelledBy="delete-article-title"
+        onClose={onCancel}
+        className="absolute inset-x-0 bottom-0 min-h-[363px] rounded-t-[28px] bg-surface px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
       >
-        <div className="mx-auto h-1 w-10 rounded-pill bg-[#4D5966]/50" aria-hidden="true" />
 
         <div className="pt-9 text-center">
           <TrashIcon className="mx-auto size-6 text-error" aria-hidden="true" />
@@ -74,7 +73,7 @@ export function DeleteArticleSheet({
             Cancel
           </button>
         </div>
-      </section>
+      </MobileBottomSheet>
     </div>
   );
 }

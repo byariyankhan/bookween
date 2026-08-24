@@ -1,7 +1,12 @@
 import Link from "next/link";
-import { BellIcon } from "@/components/ui/icons";
+import { BellIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
+// Illustrative numbers only, matching /monetization/apply's own explicit
+// "preview" framing — there's no real application/eligibility backend yet
+// (see AI_HANDOFF.md), so these can't reflect anything about whoever is
+// actually viewing this page. The disclaimer below is what keeps this from
+// reading as a real status for a real application nobody submitted.
 const progress = [
   { label: "Followers", current: "847", target: "1,000", percent: "84.7%", width: "84.7%" },
   { label: "Article Views", current: "312,450", target: "400,000", percent: "78.1%", width: "78.1%" },
@@ -21,6 +26,15 @@ export function MobileMonetizationProgressPage() {
             Our curation team is currently verifying your profile and audience stats to initiate your Partner Status.
           </p>
         </section>
+
+        <div className="mt-4 flex gap-3 rounded-card border border-border bg-surface px-3 py-3 text-left">
+          <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+          <p className="text-xs leading-4 text-text-muted">
+            This preview shows what the post-application screen will look like. No application has actually been
+            submitted, and the figures below are illustrative — eligibility tracking will be available when the
+            programme launches.
+          </p>
+        </div>
 
         <section className="mt-6">
           <h3 className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-muted">Your progress</h3>

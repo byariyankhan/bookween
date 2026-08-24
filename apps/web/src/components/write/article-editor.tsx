@@ -16,7 +16,7 @@ import { Toast, useToast } from "@/components/ui/toast";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
-import { tiptapExtensions } from "@/lib/tiptap-content";
+import { extractImageUrls, extractPlainText, tiptapExtensions } from "@/lib/tiptap-content";
 import { ArticleSettingsSidebar } from "./article-settings-sidebar";
 import { CategoryField } from "./category-field";
 import { CoverImageField } from "./cover-image-field";
@@ -53,7 +53,19 @@ export function ArticleEditor({
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
   const [coverImageCredit, setCoverImageCredit] = useState(initial.coverImageCredit);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
-  const [isBodyEmpty, setIsBodyEmpty] = useState(true);
+  // Computed directly from the initial content prop rather than synced from
+  // the live Tiptap editor via an effect — `useEditor`'s `immediatelyRender:
+  // false` means `editor` doesn't exist on the first render at all, but
+  // `initial.content` is already available synchronously, so there's a
+  // correct starting value with no effect-driven sync needed. Checks for
+  // images too, not just text, so re-opening a draft that's only an image
+  // doesn't show the "Write your article here..." hint on top of it.
+  // `onUpdate` below is what keeps this in sync as the user actually types.
+  const [isBodyEmpty, setIsBodyEmpty] = useState(
+    () =>
+      extractPlainText(initial.content).trim().length === 0 &&
+      extractImageUrls(initial.content).length === 0,
+  );
   const [isPublishing, setIsPublishing] = useState(false);
   const { toast, showToast } = useToast();
 
@@ -151,10 +163,6 @@ export function ArticleEditor({
     }).catch(() => {});
     setSaveStatus("saved");
   }, [editor, postId]);
-
-  useEffect(() => {
-    setIsBodyEmpty(editor?.isEmpty ?? true);
-  }, [editor]);
 
   const scheduleSave = useCallback(() => {
     setSaveStatus("unsaved");

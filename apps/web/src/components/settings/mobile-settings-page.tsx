@@ -30,7 +30,7 @@ export function MobileSettingsPage({
   }
 
   return (
-    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-10 md:hidden">
+    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-4 md:hidden">
       <header className="flex h-14 items-center border-b border-border bg-chrome px-5">
         <button
           type="button"
@@ -54,13 +54,19 @@ export function MobileSettingsPage({
         <SettingsLink href="/onboarding/interests" label="Interests" value="Not set" />
       </SettingsGroup>
       <SettingsGroup title="Privacy &amp; Security">
-        <SettingsLink href="/settings/account" label="Blocked Users" />
-        <SettingsLink href="/settings/account" label="Data &amp; Privacy" />
+        <SettingsLink href="/terms" label="Terms of Service" />
+        <SettingsLink href="/privacy" label="Privacy Policy" />
+        <SettingsLink href="/data-controls" label="Your Data &amp; Controls" />
+        <SettingsLink href="/security" label="Security" />
       </SettingsGroup>
-      <SettingsGroup title="Support">
-        <SettingsLink href="/help" label="Help &amp; Support" />
-        <SettingsLink href="/help" label="Report a Problem" />
-        <SettingsLink href="/help" label="About Bookween" value="v1.0" />
+      <SettingsGroup title="Policies &amp; Standards">
+        <SettingsLink href="/policies/verification" label="Verification Policy" />
+        <SettingsLink href="/policies/community-guidelines" label="Community Guidelines" />
+        <SettingsLink href="/policies/publishing-standards" label="Content &amp; Publishing Standards" />
+        <SettingsLink href="/policies/moderation" label="Moderation Policy" />
+        <SettingsLink href="/policies/copyright" label="Copyright &amp; Intellectual Property" />
+        <SettingsLink href="/policies/appeals" label="Appeals &amp; Enforcement" />
+        <SettingsLink href="/policies/advertising" label="Advertising &amp; Sponsored Content" />
       </SettingsGroup>
     </div>
   );

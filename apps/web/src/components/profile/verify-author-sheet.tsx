@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 
 export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
   const router = useRouter();
@@ -23,13 +24,11 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
         className="absolute inset-0 bg-black/55"
         onClick={onClose}
       />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="verify-author-title"
-        className="animate-[fade-in-up_200ms_ease-out_both] absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-[28px] bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
+      <MobileBottomSheet
+        ariaLabelledBy="verify-author-title"
+        onClose={onClose}
+        className="absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-[28px] bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
       >
-        <div className="mx-auto h-1 w-10 rounded-pill bg-[#4D5966]/50" aria-hidden="true" />
 
         <div className="mt-8">
           <h2 id="verify-author-title" className="max-w-[290px] text-[24px] font-bold leading-[1.25] text-text">
@@ -65,7 +64,7 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
             Apply Now
           </button>
         </div>
-      </section>
+      </MobileBottomSheet>
     </div>
   );
 }

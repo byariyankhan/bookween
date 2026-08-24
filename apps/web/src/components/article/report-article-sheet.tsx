@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { FlagIcon } from "@/components/ui/icons";
 
 const reasons = [
@@ -42,13 +43,11 @@ export function ReportArticleSheet({ onClose }: { onClose: () => void }) {
         onClick={onClose}
         className="absolute inset-0 bg-black/55"
       />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="report-article-title"
-        className="animate-[fade-in-up_200ms_ease-out_both] absolute inset-x-0 bottom-0 rounded-t-[28px] bg-surface px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
+      <MobileBottomSheet
+        ariaLabelledBy="report-article-title"
+        onClose={onClose}
+        className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-surface px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
       >
-        <div className="mx-auto h-1 w-10 rounded-pill bg-[#4D5966]/50" aria-hidden="true" />
         <form onSubmit={handleSubmit} className="pt-5">
           <h2 id="report-article-title" className="flex items-center gap-2 text-[17px] font-semibold text-text">
             <FlagIcon className="size-[18px]" aria-hidden="true" />
@@ -127,7 +126,7 @@ export function ReportArticleSheet({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         </form>
-      </section>
+      </MobileBottomSheet>
     </div>
   );
 }

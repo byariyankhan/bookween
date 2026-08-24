@@ -50,6 +50,14 @@ export function MessageButton({
     if (!response.ok) return;
 
     const data: { conversationId: string } = await response.json();
+
+    // Mobile profile/article routes intentionally do not mount the navbar
+    // popup, so this must navigate to their real mobile chat surface.
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      router.push(`/messages/${data.conversationId}`);
+      return;
+    }
+
     // Opens the real chat UI in the navbar's MessagesSystem popup (works on
     // both desktop and mobile there) instead of navigating to `/messages/
     // {id}` — that route only ever had a mobile-only view built for it, so

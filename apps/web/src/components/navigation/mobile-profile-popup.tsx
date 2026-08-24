@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import {
   BookmarkIcon,
   ChevronRightIcon,
+  FlagIcon,
   GearIcon,
   HelpCircleIcon,
+  InfoCircleIcon,
+  LightbulbIcon,
   LogOutIcon,
   MonetizationIcon,
   PencilIcon,
@@ -35,13 +39,11 @@ export function MobileProfilePopup({
         onClick={onClose}
         className="absolute inset-0 bg-black/50"
       />
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label="Your profile menu"
-        className="animate-[fade-in-up_200ms_ease-out_both] absolute inset-x-0 bottom-0 min-h-[419px] overflow-hidden rounded-t-[20px] bg-surface shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
+      <MobileBottomSheet
+        ariaLabel="Your profile menu"
+        onClose={onClose}
+        className="absolute inset-x-0 bottom-0 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-t-[20px] bg-surface pt-9 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
       >
-        <div className="mx-auto mt-4 h-1 w-10 rounded-pill bg-[#4D5966]" aria-hidden="true" />
         {profileCode ? (
           <Link
             href={`/id/${profileCode}`}
@@ -60,24 +62,33 @@ export function MobileProfilePopup({
 
         <div className="h-px bg-border" />
         <nav className="py-1.5" aria-label="Profile actions">
-          <MenuLink href="/bookmarks" icon={<BookmarkIcon className="size-[18px]" />} onClick={onClose}>
+          <MenuLink href="/bookmarks" icon={<BookmarkIcon />} onClick={onClose}>
             Saved Articles
           </MenuLink>
-          <MenuLink href="/write" icon={<PencilIcon className="size-[17px]" />} onClick={onClose}>
+          <MenuLink href="/write" icon={<PencilIcon />} onClick={onClose}>
             My Drafts
           </MenuLink>
-          <MenuLink href="/monetization/apply" icon={<MonetizationIcon className="size-[18px]" />} onClick={onClose}>
+          <MenuLink href="/monetization/apply" icon={<MonetizationIcon />} onClick={onClose}>
             Monetization
           </MenuLink>
         </nav>
 
         <div className="h-px bg-border" />
-        <nav className="py-1.5" aria-label="Account actions">
-          <MenuLink href="/settings" icon={<GearIcon className="size-[18px]" />} onClick={onClose}>
+        <nav className="py-1.5" aria-label="Account and support actions">
+          <MenuLink href="/help" icon={<HelpCircleIcon />} onClick={onClose}>
+            Help &amp; Support
+          </MenuLink>
+          <MenuLink href="/help/request-feature" icon={<LightbulbIcon />} onClick={onClose}>
+            Request a Feature
+          </MenuLink>
+          <MenuLink href="/help/report-problem" icon={<FlagIcon />} onClick={onClose}>
+            Report a Problem
+          </MenuLink>
+          <MenuLink href="/settings" icon={<GearIcon />} onClick={onClose}>
             Settings
           </MenuLink>
-          <MenuLink href="/help" icon={<HelpCircleIcon className="size-[18px]" />} onClick={onClose}>
-            Help &amp; Support
+          <MenuLink href="/about" icon={<InfoCircleIcon />} onClick={onClose}>
+            About Bookween
           </MenuLink>
         </nav>
 
@@ -86,12 +97,12 @@ export function MobileProfilePopup({
           type="button"
           disabled={isSigningOut}
           onClick={onSignOut}
-          className="flex h-16 w-full items-center gap-3 px-6 text-left text-sm font-medium text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-14 w-full items-center gap-3 px-6 text-left text-[17px] font-medium text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <LogOutIcon className="size-[18px]" aria-hidden="true" />
+          <LogOutIcon className="size-5" aria-hidden="true" />
           {isSigningOut ? "Logging out..." : "Log Out"}
         </button>
-      </section>
+      </MobileBottomSheet>
     </div>
   );
 }
@@ -111,9 +122,9 @@ function MenuLink({
     <Link
       href={href}
       onClick={onClick}
-      className="flex h-11 items-center gap-3 px-6 text-sm font-medium text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+      className="flex h-14 items-center gap-3 px-6 text-[17px] font-medium text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
     >
-      <span className="text-text-muted" aria-hidden="true">{icon}</span>
+      <span className="flex size-5 shrink-0 items-center justify-center text-text-muted [&>svg]:size-5" aria-hidden="true">{icon}</span>
       <span className="flex-1">{children}</span>
       <ChevronRightIcon className="size-4 text-text-muted" aria-hidden="true" />
     </Link>
