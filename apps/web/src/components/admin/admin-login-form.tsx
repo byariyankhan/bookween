@@ -230,17 +230,22 @@ export function AdminLoginForm({ mode }: { mode: "setup" | "login" }) {
       {mode === "login" && (
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-medium">Authenticator code</span>
+          {/* Deliberately NOT `required`: an account claimed before 2FA
+              existed has no code to give, and the server answers that case
+              with needsEnrollment (see the login route) — an HTML-level
+              required attribute would block them from ever submitting. The
+              server validates the code either way. */}
           <input
             inputMode="numeric"
             autoComplete="one-time-code"
-            required
             value={code}
             onChange={(event) => setCode(event.target.value)}
             className={`${FIELD_CLASS} font-mono tracking-widest`}
             placeholder="123456"
           />
           <span className="text-xs text-text-muted">
-            Lost your phone? Enter one of your recovery codes instead.
+            Lost your phone? Enter one of your recovery codes instead. If you haven&apos;t set up
+            two-factor authentication yet, leave this blank.
           </span>
         </label>
       )}
