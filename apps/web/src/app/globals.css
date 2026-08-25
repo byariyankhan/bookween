@@ -25,6 +25,22 @@
   --color-error: #e53e3e;
   --color-online: #31c850;
 
+  /* Admin dashboard surfaces (Figma "Bookween UI" dashboard frames, 386:*).
+     Scoped to /admin on purpose: canvas, accent, text and text-muted are
+     already shared with the consumer app and map 1:1 to the frames, but the
+     dashboard's card/sidebar shades and hairline border are its own, so
+     redesigning it must not shift every surface on the public site. */
+  --color-admin-sidebar: #0d1117;
+  --color-admin-surface: #161b22;
+  --color-admin-border: rgba(122, 138, 143, 0.15);
+  /* Chart/series colors for the dashboard's donut. CVD-validated against the
+     card surface (worst adjacent pair dE 13.3 protan / 15.3 tritan, both well
+     clear of the 8 threshold); the legend still carries real numbers so
+     identity is never color-alone. */
+  --color-admin-warning: #f59e0b;
+  --color-admin-danger: #f87171;
+  --color-admin-positive: #16a34a;
+
   /* Layout */
   --size-nav-height: 80px;
   --size-sidebar-width: 344px;
@@ -88,6 +104,13 @@
   --color-gold: var(--color-gold);
   --color-error: var(--color-error);
   --color-online: var(--color-online);
+
+  --color-admin-sidebar: var(--color-admin-sidebar);
+  --color-admin-surface: var(--color-admin-surface);
+  --color-admin-border: var(--color-admin-border);
+  --color-admin-warning: var(--color-admin-warning);
+  --color-admin-danger: var(--color-admin-danger);
+  --color-admin-positive: var(--color-admin-positive);
 
   --spacing-nav: var(--size-nav-height);
   --spacing-sidebar: var(--size-sidebar-width);

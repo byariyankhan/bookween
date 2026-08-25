@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export function AdminLogoutButton() {
+export function AdminLogoutButton({ className = "" }: { className?: string }) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -24,7 +24,7 @@ export function AdminLogoutButton() {
       type="button"
       onClick={handleLogout}
       disabled={isSubmitting}
-      className="text-xs font-medium text-text-muted transition-colors hover:text-text disabled:opacity-60"
+      className={`text-xs font-medium text-text-muted transition-colors hover:text-text disabled:opacity-60 ${className}`}
     >
       Log out
     </button>
