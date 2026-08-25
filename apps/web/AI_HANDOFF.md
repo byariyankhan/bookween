@@ -2,6 +2,25 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-25 - Claude - Dashboard screens 02 (Verification Requests) + 07 (Users) redesigned to the Figma dashboard frames
+
+Founder's next two picks after the Overview. Both from real Figma design context (nodes 390:10 and 478:712), both keeping every behavior that already existed and changing only presentation — plus the queue gained real pagination it never had.
+
+**02 — Verification Requests (`/admin/verification` rewritten):**
+- Three stat cards (real counts via new `getVerificationStats()` — one grouped query), with honest status words instead of the frame's decorative ones: Pending shows "Awaiting review"/amber, flipping to "All caught up"/green at zero; the frame's "Requires Review" under Rejected made no semantic sense (rejected items are done) and was replaced with "Declined so far".
+- Pill filter tabs now include **All** (new — `listApplications` accepts `"all"`), and the queue is **paginated** (`VERIFICATION_QUEUE_PAGE_SIZE = 10` — it previously loaded every application). Pending sorts oldest-first (a queue), decided newest-first (a history). `GET /api/admin/verification/applications` gained `status=all` + `page` and now returns `{applications, total}`.
+- Request cards per the frame: real `UserAvatar` (photo or colored initials), name → profile link, email + applied date, category name + the application's real notes as the excerpt line, status badge, View Details, and **inline Approve/Reject on pending cards** (`verification-request-actions.tsx`). Reject expands into a reason field because the decide route genuinely 400s a reasonless rejection — the frame's bare Reject button would just bounce. Decisions `router.refresh()` in place instead of leaving the queue.
+- The detail page (`[id]`) is untouched — View Details still lands on the full application with documents.
+
+**07 — Users (`/admin/users` rewritten):**
+- Role/Status as real dropdowns (`users-filters.tsx`, native selects pushing URL params — same server-side filters the old pill row drove), "Page X of Y · 25 per page", and the frame's rounded table: 28px `UserAvatar` with a REAL presence dot (`user.image` + `user.lastSeenAt` added to `listAdminUsers`; `isOnline` from presence.ts — the frame's dot was a static SVG), email, joined, real article/follower counts, tag badges (Writer/Reader + Staff + the actual verified-category name + Monetized + Suspended-with-reason), and the existing `UserStatusActions` suspend/reinstate reused in the Actions column.
+- Numbered pagination (1 2 3 … N — first/last/neighbours with ellipses, honest at any page count) instead of prev/next only. The page's own search form is gone — the shared header's search box already posts here.
+- The old header cross-links to other queues dropped from both pages (the sidebar owns navigation now).
+
+Validation: tsc/eslint/build clean. Browser E2E at 1440px on the sandbox stack with seeded variety (2 pending / 2 approved / 1 rejected applications; users incl. a monetized journalist, a suspended reader, online + never-seen accounts): stats 2/2/1 → inline-approved one card, inline-rejected another with a reason → pending hit its "All caught up" empty state and All showed 5 with correct per-status badges; Users: role filter → exactly the 4 writers (including the just-approved one — proof the two screens share live data), status filter, Reinstate on the suspended row, full suspend flow (expand → reason → Confirm → Suspended tag + reason line) and reinstate back, no horizontal overflow. Screenshots reviewed. Two E2E-script false alarms worth remembering: `waitForLoadState("networkidle")` resolves instantly on client-side router.push (wait for URL/content instead), and UserStatusActions' confirm button is labelled "Confirm", not "Suspend". All seed rows deleted after.
+
+Deliberate deviations: stat-card icons are the shared ShieldCheck for all three (the frame itself repeats one icon-frame); the Users table's empty state is a colspan row inside the table rather than a separate panel. Remaining frames (02b detail, 02c categories, 03 monetization, 04–06 reports/tickets, 08 audit, 09 settings) are later passes — those pages still render their old layouts inside the new shell.
+
 ## 2026-08-25 - Claude - Dashboard "01 — Overview" built from the Figma dashboard design (386:6); shared admin shell (sidebar + header)
 
 Founder's call: give the dashboard the modern look from the Figma "Bookween UI" dashboard frames, starting with 01 — Overview, including Subscription Overview and Membership Overview now with APIs to follow ("পরে এগুলা চালু করলে api বসাব"). Built via the real Figma MCP design context (node 386:6), not screenshot re-creation.

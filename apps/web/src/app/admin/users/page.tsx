@@ -1,10 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { UsersFilters } from "@/components/admin/users-filters";
 import { UserStatusActions } from "@/components/admin/user-status-actions";
-import { formatShortDate } from "@/lib/feed-format";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { colorForId, formatShortDate } from "@/lib/feed-format";
+import { isOnline } from "@/lib/presence";
+import { getInitials } from "@/lib/user-display";
 import { requireAdminPage } from "@/server/admin-auth";
-import { listAdminUsers } from "@/server/user-admin";
+import { ADMIN_USERS_PAGE_SIZE, listAdminUsers } from "@/server/user-admin";
 
 export const metadata: Metadata = { title: "Users", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -13,195 +18,224 @@ function getParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-const ROLE_TABS = [
-  { value: undefined, label: "All" },
-  { value: "reader" as const, label: "Readers" },
-  { value: "writer" as const, label: "Writers" },
-  { value: "staff" as const, label: "Staff" },
-];
-
-const STATUS_TABS = [
-  { value: undefined, label: "Any status" },
-  { value: "active" as const, label: "Active" },
-  { value: "suspended" as const, label: "Suspended" },
-];
-
-// Staff-only user management: real server-side search, filtering and
-// pagination, plus suspend/reinstate. Deliberately read-only otherwise —
-// staff role changes still go through the database on purpose.
+// User management, redesigned to Figma 478:658 "07 — Users": Role/Status
+// dropdown filters, the rounded table (avatar + presence dot, joined date,
+// article/follower counts, tag badges), numbered pagination. Search lives
+// in the page header (the shared header's box posts here). Same real
+// server-side search/filter/pagination and suspend/reinstate as before —
+// only the presentation changed.
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
-  const staff = await requireAdminPage();
-  if (!staff.ok) notFound();
+  const admin = await requireAdminPage();
+  if (!admin.ok) notFound();
 
   const params = await searchParams;
   const query = getParam(params.q)?.trim() || undefined;
   const roleParam = getParam(params.role);
   const statusParam = getParam(params.status);
-  const role = ROLE_TABS.some((tab) => tab.value === roleParam)
-    ? (roleParam as "reader" | "writer" | "staff" | undefined)
-    : undefined;
+  const role =
+    roleParam === "reader" || roleParam === "writer" || roleParam === "staff" ? roleParam : undefined;
   const status = statusParam === "active" || statusParam === "suspended" ? statusParam : undefined;
   const page = Number.parseInt(getParam(params.page) ?? "1", 10) || 1;
 
   const { users, total, pageCount } = await listAdminUsers({ query, role, status, page });
 
-  const linkFor = (next: Record<string, string | undefined>) => {
+  const linkFor = (nextPage: number) => {
     const search = new URLSearchParams();
-    const merged = { q: query, role, status, page: String(page), ...next };
-    for (const [key, value] of Object.entries(merged)) {
-      if (value && value !== "1") search.set(key, value);
-    }
+    if (query) search.set("q", query);
+    if (role) search.set("role", role);
+    if (status) search.set("status", status);
+    if (nextPage > 1) search.set("page", String(nextPage));
     const qs = search.toString();
     return `/admin/users${qs ? `?${qs}` : ""}`;
   };
 
+  // The frame's 1 2 3 … 14 strip, kept honest at any page count: first,
+  // last, and the current page's neighbours, with one ellipsis per gap.
+  const pageNumbers: (number | "gap")[] = [];
+  for (let n = 1; n <= pageCount; n += 1) {
+    if (n === 1 || n === pageCount || Math.abs(n - page) <= 1) {
+      pageNumbers.push(n);
+    } else if (pageNumbers[pageNumbers.length - 1] !== "gap") {
+      pageNumbers.push("gap");
+    }
+  }
+
+  const rangeStart = total === 0 ? 0 : (page - 1) * ADMIN_USERS_PAGE_SIZE + 1;
+  const rangeEnd = Math.min(page * ADMIN_USERS_PAGE_SIZE, total);
+
   return (
-    <main className="mx-auto min-h-screen max-w-[1100px] bg-canvas px-6 py-10 text-text">
-      <div className="flex flex-wrap items-baseline justify-between gap-4">
-        <h1 className="text-2xl font-bold">Users</h1>
-        <div className="flex gap-4">
-          <Link href="/admin/verification" className="text-sm font-medium text-accent hover:text-accent-hover">
-            Verification queue →
-          </Link>
-          <Link href="/admin/monetization" className="text-sm font-medium text-accent hover:text-accent-hover">
-            Monetization queue →
-          </Link>
+    <>
+      <AdminPageHeader title="Users" />
+      <div className="flex flex-col gap-5 px-8 py-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <UsersFilters role={role} status={status} query={query} />
+          <p className="text-[13px] text-text-muted">
+            Page {Math.min(page, pageCount)} of {pageCount} &middot; {ADMIN_USERS_PAGE_SIZE} per page
+          </p>
+        </div>
+
+        <div className="overflow-x-auto rounded-xl border border-admin-border bg-admin-surface">
+          <table className="w-full min-w-[900px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-admin-border text-[13px] font-semibold text-text-muted">
+                <th scope="col" className="py-3.5 pl-5 pr-4 font-semibold">Name</th>
+                <th scope="col" className="py-3.5 pr-4 font-semibold">Email</th>
+                <th scope="col" className="w-[110px] py-3.5 pr-4 font-semibold">Joined</th>
+                <th scope="col" className="w-[80px] py-3.5 pr-4 font-semibold">Articles</th>
+                <th scope="col" className="w-[90px] py-3.5 pr-4 font-semibold">Followers</th>
+                <th scope="col" className="w-[240px] py-3.5 pr-4 font-semibold">Tags</th>
+                <th scope="col" className="w-[110px] py-3.5 pr-5 text-right font-semibold">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-5 py-10 text-center text-[13px] text-text-muted">
+                    No accounts match these filters.
+                  </td>
+                </tr>
+              )}
+              {users.map((user) => (
+                <tr key={user.id} className="border-b border-admin-border align-top last:border-0">
+                  <td className="max-w-0 truncate py-3.5 pl-5 pr-4">
+                    <span className="flex items-center gap-2.5">
+                      <UserAvatar
+                        image={user.image}
+                        name={user.name}
+                        initials={getInitials(user.name)}
+                        color={colorForId(user.id)}
+                        isOnline={isOnline(user.lastSeenAt)}
+                        className="size-7 text-[10px]"
+                      />
+                      <span className="min-w-0 truncate text-[13px] font-semibold text-text">
+                        {user.code ? (
+                          <Link href={`/id/${user.code}`} className="hover:text-accent">
+                            {user.name}
+                          </Link>
+                        ) : (
+                          user.name
+                        )}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="max-w-0 truncate py-4 pr-4 text-[13px] text-text-muted">{user.email}</td>
+                  <td className="py-4 pr-4 text-[13px] text-text-muted">{formatShortDate(user.createdAt)}</td>
+                  <td className="py-4 pr-4 text-[13px] text-text-muted">
+                    {user.articleCount.toLocaleString("en-US")}
+                  </td>
+                  <td className="py-4 pr-4 text-[13px] text-text-muted">
+                    {user.followerCount.toLocaleString("en-US")}
+                  </td>
+                  <td className="py-3.5 pr-4">
+                    <span className="flex flex-wrap gap-1">
+                      <Tag
+                        label={user.verifiedCategory ? "Writer" : "Reader"}
+                        className={
+                          user.verifiedCategory
+                            ? "bg-accent/12 text-accent"
+                            : "bg-[#3182ce]/15 text-[#5ea3e0]"
+                        }
+                      />
+                      {user.role === "staff" && (
+                        <Tag label="Staff" className="bg-gold/15 text-gold" />
+                      )}
+                      {user.verifiedCategory && (
+                        <Tag
+                          label={user.verifiedCategoryName ?? "Verified"}
+                          className="bg-accent/12 text-accent"
+                        />
+                      )}
+                      {user.monetized && (
+                        <Tag label="Monetized" className="bg-admin-warning/12 text-admin-warning" />
+                      )}
+                      {user.status === "suspended" && (
+                        <Tag label="Suspended" className="bg-admin-danger/12 text-admin-danger" />
+                      )}
+                    </span>
+                    {user.status === "suspended" && user.statusReason && (
+                      <p className="mt-1.5 max-w-[220px] text-[11px] leading-4 text-text-muted">
+                        Reason: {user.statusReason}
+                      </p>
+                    )}
+                  </td>
+                  <td className="py-3.5 pr-5">
+                    <div className="flex justify-end">
+                      {user.role === "staff" ? (
+                        <span className="text-[12px] text-text-muted">&mdash;</span>
+                      ) : (
+                        <UserStatusActions userId={user.id} userName={user.name} status={user.status} />
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[13px] text-text-muted">
+            Showing {rangeStart}&ndash;{rangeEnd} of {total.toLocaleString("en-US")} user
+            {total === 1 ? "" : "s"}
+          </p>
+          {pageCount > 1 && (
+            <nav className="flex items-center gap-2" aria-label="Pagination">
+              {page > 1 ? (
+                <Link
+                  href={linkFor(page - 1)}
+                  className="rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-muted hover:text-text"
+                >
+                  Previous
+                </Link>
+              ) : (
+                <span className="cursor-not-allowed rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-faint">
+                  Previous
+                </span>
+              )}
+              {pageNumbers.map((entry, index) =>
+                entry === "gap" ? (
+                  <span key={`gap-${index}`} className="px-1 text-[13px] font-semibold text-text-muted">
+                    &hellip;
+                  </span>
+                ) : (
+                  <Link
+                    key={entry}
+                    href={linkFor(entry)}
+                    aria-current={entry === page ? "page" : undefined}
+                    className={`rounded-md px-3 py-1.5 text-[13px] font-semibold ${
+                      entry === page
+                        ? "bg-accent text-accent-contrast"
+                        : "text-text-muted hover:text-text"
+                    }`}
+                  >
+                    {entry}
+                  </Link>
+                ),
+              )}
+              {page < pageCount ? (
+                <Link
+                  href={linkFor(page + 1)}
+                  className="rounded-md bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover"
+                >
+                  Next
+                </Link>
+              ) : (
+                <span className="cursor-not-allowed rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-faint">
+                  Next
+                </span>
+              )}
+            </nav>
+          )}
         </div>
       </div>
-      <p className="mt-1 text-sm text-text-muted">
-        {total.toLocaleString("en-US")} account{total === 1 ? "" : "s"}. Suspending signs the
-        account out everywhere and blocks sign-in until it&apos;s reinstated.
-      </p>
+    </>
+  );
+}
 
-      <form method="get" className="mt-6 flex gap-2">
-        <input
-          type="search"
-          name="q"
-          defaultValue={query ?? ""}
-          placeholder="Search name or email…"
-          className="h-10 flex-1 rounded-control border border-border bg-input px-4 text-sm text-text outline-none focus:border-accent"
-        />
-        {role && <input type="hidden" name="role" value={role} />}
-        {status && <input type="hidden" name="status" value={status} />}
-        <button type="submit" className="btn-primary h-10 rounded-pill px-5 text-sm font-semibold text-accent-contrast">
-          Search
-        </button>
-      </form>
-
-      <div className="mt-4 flex flex-wrap gap-4">
-        <nav className="flex gap-2" aria-label="Filter by role">
-          {ROLE_TABS.map((tab) => (
-            <Link
-              key={tab.label}
-              href={linkFor({ role: tab.value, page: undefined })}
-              className={`rounded-pill px-3 py-1.5 text-xs font-medium transition-colors ${
-                tab.value === role ? "bg-accent text-accent-contrast" : "border border-border text-text-muted hover:text-text"
-              }`}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-        <nav className="flex gap-2" aria-label="Filter by status">
-          {STATUS_TABS.map((tab) => (
-            <Link
-              key={tab.label}
-              href={linkFor({ status: tab.value, page: undefined })}
-              className={`rounded-pill px-3 py-1.5 text-xs font-medium transition-colors ${
-                tab.value === status ? "bg-accent text-accent-contrast" : "border border-border text-text-muted hover:text-text"
-              }`}
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
-      </div>
-
-      <div className="mt-6 space-y-3">
-        {users.length === 0 ? (
-          <p className="rounded-card border border-border bg-surface px-4 py-8 text-center text-sm text-text-muted">
-            No accounts match these filters.
-          </p>
-        ) : (
-          users.map((user) => (
-            <section key={user.id} className="rounded-card border border-border bg-surface p-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-2 text-base font-semibold">
-                    {user.code ? (
-                      <Link href={`/id/${user.code}`} className="hover:text-accent">
-                        {user.name}
-                      </Link>
-                    ) : (
-                      user.name
-                    )}
-                    {user.role === "staff" && (
-                      <span className="rounded-pill bg-gold/15 px-2 py-0.5 text-[10px] font-bold uppercase text-gold">
-                        Staff
-                      </span>
-                    )}
-                    {user.verifiedCategory && (
-                      <span className="rounded-pill bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase text-accent">
-                        {user.verifiedCategoryName ?? user.verifiedCategory}
-                      </span>
-                    )}
-                    {user.monetized && (
-                      <span className="rounded-pill bg-accent/15 px-2 py-0.5 text-[10px] font-bold uppercase text-accent">
-                        Monetized
-                      </span>
-                    )}
-                    <span
-                      className={`rounded-pill px-2 py-0.5 text-[10px] font-bold uppercase ${
-                        user.status === "suspended" ? "bg-error/15 text-error" : "bg-surface-hover text-text-muted"
-                      }`}
-                    >
-                      {user.status}
-                    </span>
-                  </p>
-                  <p className="mt-1 text-xs text-text-muted">
-                    {user.email} · joined {formatShortDate(user.createdAt)} ·{" "}
-                    {user.articleCount.toLocaleString("en-US")} article
-                    {user.articleCount === 1 ? "" : "s"} ·{" "}
-                    {user.followerCount.toLocaleString("en-US")} follower
-                    {user.followerCount === 1 ? "" : "s"}
-                  </p>
-                  {user.status === "suspended" && user.statusReason && (
-                    <p className="mt-2 rounded-control bg-canvas px-3 py-2 text-xs text-text-muted">
-                      Reason: {user.statusReason}
-                    </p>
-                  )}
-                </div>
-
-                {user.role !== "staff" && (
-                  <UserStatusActions userId={user.id} userName={user.name} status={user.status} />
-                )}
-              </div>
-            </section>
-          ))
-        )}
-      </div>
-
-      {pageCount > 1 && (
-        <nav className="mt-6 flex items-center justify-between" aria-label="Pagination">
-          <Link
-            href={linkFor({ page: String(Math.max(1, page - 1)) })}
-            aria-disabled={page === 1}
-            className={`rounded-pill border border-border px-4 py-2 text-sm ${page === 1 ? "pointer-events-none opacity-40" : "hover:bg-surface-hover"}`}
-          >
-            ← Previous
-          </Link>
-          <span className="text-sm text-text-muted">
-            Page {page} of {pageCount}
-          </span>
-          <Link
-            href={linkFor({ page: String(Math.min(pageCount, page + 1)) })}
-            aria-disabled={page === pageCount}
-            className={`rounded-pill border border-border px-4 py-2 text-sm ${page === pageCount ? "pointer-events-none opacity-40" : "hover:bg-surface-hover"}`}
-          >
-            Next →
-          </Link>
-        </nav>
-      )}
-    </main>
+function Tag({ label, className }: { label: string; className: string }) {
+  return (
+    <span className={`inline-flex rounded-md px-2 py-[3px] text-[10px] font-semibold leading-4 ${className}`}>
+      {label}
+    </span>
   );
 }

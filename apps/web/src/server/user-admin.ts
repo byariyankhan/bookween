@@ -6,6 +6,8 @@ export type AdminUserRow = {
   id: string;
   name: string;
   email: string;
+  image: string | null;
+  lastSeenAt: Date | null;
   role: "user" | "staff";
   status: "active" | "suspended";
   statusReason: string | null;
@@ -69,6 +71,8 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
         "user.id",
         "user.name",
         "user.email",
+        "user.image",
+        "user.lastSeenAt",
         "user.role",
         "user.status",
         "user.statusReason",
@@ -106,6 +110,8 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
     users: rows.map((row) => ({
       id: row.id,
       name: row.name,
+      image: row.image,
+      lastSeenAt: row.lastSeenAt ? new Date(row.lastSeenAt) : null,
       email: row.email,
       role: row.role,
       status: row.status,

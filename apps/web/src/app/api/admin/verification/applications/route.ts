@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/server/admin-auth";
-import { listApplications, type VerificationStatus } from "@/server/verification-admin";
+import { listApplications, type VerificationQueueFilter } from "@/server/verification-admin";
 
-const STATUSES = new Set<VerificationStatus>(["pending", "approved", "rejected"]);
+const FILTERS = new Set<VerificationQueueFilter>(["all", "pending", "approved", "rejected"]);
 
 // Staff-only review queue. `requireAdminSession` is the real authorization
 // boundary — re-checked here independently of the page-level gate and
@@ -13,12 +13,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
   }
 
-  const statusParam = new URL(request.url).searchParams.get("status");
-  const status: VerificationStatus =
-    statusParam && STATUSES.has(statusParam as VerificationStatus)
-      ? (statusParam as VerificationStatus)
+  const url = new URL(request.url);
+  const statusParam = url.searchParams.get("status");
+  const filter: VerificationQueueFilter =
+    statusParam && FILTERS.has(statusParam as VerificationQueueFilter)
+      ? (statusParam as VerificationQueueFilter)
       : "pending";
+  const page = Number.parseInt(url.searchParams.get("page") ?? "1", 10) || 1;
 
-  const applications = await listApplications(status);
-  return NextResponse.json({ applications });
+  const { applications, total } = await listApplications(filter, page);
+  return NextResponse.json({ applications, total });
 }
