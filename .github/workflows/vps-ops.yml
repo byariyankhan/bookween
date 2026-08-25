@@ -58,8 +58,14 @@ jobs:
             grep -n "ADMIN_HOST_ONLY" /opt/bookween/docker-compose.yml || echo "(not present)"
             echo "=== ADMIN_HOST_ONLY inside the running web container:"
             cd /opt/bookween && docker compose exec -T web sh -c "env | grep ADMIN_HOST_ONLY" || echo "(not set in container)"
-            echo "=== nginx server_name lines:"
-            grep -rn "server_name" /etc/nginx/sites-enabled/ || true
+            echo "=== nginx sites-enabled:"
+            ls -la /etc/nginx/sites-enabled/ || true
+            echo "=== nginx server_name lines (sites-available — sites-enabled are symlinks grep -r skips):"
+            grep -Hn "server_name" /etc/nginx/sites-available/* || true
+            echo "=== dashboard host served locally (through real nginx + DNS):"
+            curl -sS -o /dev/null -w "%{http_code} -> %{redirect_url}\n" https://dashboard.bookween.com/ || echo "(request failed)"
+            echo "=== main-domain /admin (expect 404 while ADMIN_HOST_ONLY=1):"
+            curl -sS -o /dev/null -w "%{http_code}\n" https://bookween.com/admin/verification || echo "(request failed)"
             echo "=== certbot certificates:"
             certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry" || echo "(certbot listing unavailable)"
             echo "=== staff accounts:"
