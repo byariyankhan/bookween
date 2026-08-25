@@ -452,19 +452,6 @@ export default async function ArticleRoute({
               </figure>
             )}
 
-            {post.categoryTags.length > 0 && (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {post.categoryTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-[14px] bg-accent/[0.12] px-3 py-1.5 text-xs font-medium text-accent"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            )}
-
             <div
               data-article-body
               className={`prose-editor mt-8 text-base leading-[1.8] text-body${post.visibility === "members" ? " paywalled-content" : ""}`}
