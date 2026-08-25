@@ -139,18 +139,16 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     notFound();
   }
 
-  const [posts, session, followerCount, followingCount] = await Promise.all([
+  // No following-count query: how many people a writer follows is private
+  // everywhere (founder's rule — mobile never showed it, desktop no
+  // longer does).
+  const [posts, session, followerCount] = await Promise.all([
     getPublishedPostsByAuthor(profile.id),
     auth.api.getSession({ headers: await headers() }),
     db
       .selectFrom("follow")
       .select((eb) => eb.fn.countAll<string>().as("count"))
       .where("followingId", "=", profile.id)
-      .executeTakeFirstOrThrow(),
-    db
-      .selectFrom("follow")
-      .select((eb) => eb.fn.countAll<string>().as("count"))
-      .where("followerId", "=", profile.id)
       .executeTakeFirstOrThrow(),
   ]);
 
@@ -249,7 +247,6 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           isOwnProfile={isOwnProfile}
           isFollowing={isFollowing}
           followerCount={Number(followerCount.count)}
-          followingCount={Number(followingCount.count)}
           membershipPriceUsdCents={profile.membershipPriceUsdCents}
           isMonetized={profile.monetizedAt != null}
           badge={badge}

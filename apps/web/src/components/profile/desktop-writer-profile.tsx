@@ -43,7 +43,6 @@ export function DesktopWriterProfile({
   isOwnProfile,
   isFollowing,
   followerCount,
-  followingCount,
   membershipPriceUsdCents,
   isMonetized,
   badge,
@@ -61,7 +60,6 @@ export function DesktopWriterProfile({
   isOwnProfile: boolean;
   isFollowing: boolean;
   followerCount: number;
-  followingCount: number;
   membershipPriceUsdCents: number | null;
   isMonetized: boolean;
   badge: { slug: string; label: string; meaning: string };
@@ -113,11 +111,13 @@ export function DesktopWriterProfile({
             isOnline={isOnline}
             indicatorSize="profile"
           />
+          {/* Articles | Followers only — how many people a writer follows
+              is private (founder's rule; the mobile writer profile made
+              the same cut). */}
           <dl className="flex min-w-0 flex-1 items-baseline gap-6">
             {[
               { value: posts.length, label: "Articles" },
               { value: followerCount, label: "Followers" },
-              { value: followingCount, label: "Following" },
             ].map((stat) => (
               <div key={stat.label} className="flex flex-col gap-1">
                 <dt className="sr-only">{stat.label}</dt>

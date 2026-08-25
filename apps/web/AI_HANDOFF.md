@@ -2,6 +2,10 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-25 - Claude - Writer's Following count is private on desktop too (founder report)
+
+Founder's rule (already enforced on mobile since the 2026-08-24 frame-parity pass): a writer profile shows **Articles | Followers only** — how many people the writer follows is nobody's business. Desktop pass 1's new `desktop-writer-profile.tsx` had reintroduced a Following stat. Removed: the stat from the stats row, the `followingCount` prop, and the now-unused follow-count query in `/id/[code]/page.tsx` (one less query per profile view; repo-wide grep confirms zero `followingCount` references remain). The Follow button's own "Following" *state label* is unrelated and untouched. Validated: tsc/eslint/build clean; real writer profile at 1440px renders exactly "Articles | Followers" (dl innerText checked).
+
 ## 2026-08-25 - Claude - Every desktop popup now has its real Figma desktop design (9 frames); two real bugs found on the way
 
 Founder asked whether the desktop popups were actually designed per the desktop frames or just the mobile ones centered — audit: **five were literally the mobile 375px card centered on the page** (Verification Approved/Rejected/Pending/Submitted + the monetization non-writer popup), two existed but off-frame (report/delete, pass-3 modals), one was mobile-only-by-construction (verify-author gate — `md:hidden`), and the profile dropdown predated its frame. All nine now match their frames (269:2211/2235/2303/1207, 517:327, 269:2165/2346/1096/1832), mobile untouched throughout.
