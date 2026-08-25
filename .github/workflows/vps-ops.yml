@@ -1,0 +1,129 @@
+name: VPS ops
+
+# Manually-triggered maintenance operations on the production VPS, over the
+# same SSH key the deploy workflow already uses. Never runs on its own.
+#
+# modes:
+#   diagnose          — read-only: ADMIN_HOST_ONLY state, nginx server_names,
+#                       certbot certs, staff accounts. Changes nothing.
+#   apply-dashboard   — set up dashboard.bookween.com: add the subdomain to
+#                       nginx server_name, issue its TLS cert, and disable a
+#                       prematurely-set ADMIN_HOST_ONLY flag (backups taken;
+#                       nginx -t / docker compose config gate every change).
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Operation to run"
+        required: true
+        type: choice
+        options:
+          - diagnose
+          - apply-dashboard
+
+jobs:
+  ops:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          max_attempts=3
+          attempt=1
+          until ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan_err; do
+            cat /tmp/keyscan_err >&2
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "ssh-keyscan failed after $max_attempts attempts"
+              exit 1
+            fi
+            attempt=$((attempt + 1))
+            sleep 5
+          done
+
+      - name: Diagnose
+        if: ${{ inputs.mode == 'diagnose' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" '
+            set -u
+            echo "=== ADMIN_HOST_ONLY in /opt/bookween/.env:"
+            grep -n "ADMIN_HOST_ONLY" /opt/bookween/.env || echo "(not present)"
+            echo "=== ADMIN_HOST_ONLY in docker-compose.yml:"
+            grep -n "ADMIN_HOST_ONLY" /opt/bookween/docker-compose.yml || echo "(not present)"
+            echo "=== ADMIN_HOST_ONLY inside the running web container:"
+            cd /opt/bookween && docker compose exec -T web sh -c "env | grep ADMIN_HOST_ONLY" || echo "(not set in container)"
+            echo "=== nginx server_name lines:"
+            grep -rn "server_name" /etc/nginx/sites-enabled/ || true
+            echo "=== certbot certificates:"
+            certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry" || echo "(certbot listing unavailable)"
+            echo "=== staff accounts:"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select email, role, status from \"user\" where role = '"'"'staff'"'"'" || echo "(query failed)"
+          '
+
+      - name: Apply dashboard setup
+        if: ${{ inputs.mode == 'apply-dashboard' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" '
+            set -eu
+            ts=$(date +%s)
+
+            # 1. Neutralize a prematurely-set ADMIN_HOST_ONLY flag (the
+            # dashboard cutover flag must stay off until the subdomain works).
+            if grep -q "ADMIN_HOST_ONLY" /opt/bookween/.env 2>/dev/null; then
+              cp /opt/bookween/.env /opt/bookween/.env.bak.$ts
+              sed -i "s/^ADMIN_HOST_ONLY=.*/ADMIN_HOST_ONLY=0/" /opt/bookween/.env
+              echo "flag: .env set to ADMIN_HOST_ONLY=0 (backup .env.bak.$ts)"
+            fi
+            recreate_web=0
+            if grep -q "ADMIN_HOST_ONLY" /opt/bookween/docker-compose.yml 2>/dev/null; then
+              cp /opt/bookween/docker-compose.yml /opt/bookween/docker-compose.yml.bak.$ts
+              sed -i "s/ADMIN_HOST_ONLY.*/ADMIN_HOST_ONLY: \"0\"/" /opt/bookween/docker-compose.yml
+              cd /opt/bookween && docker compose config --quiet
+              echo "flag: compose set to ADMIN_HOST_ONLY: 0 (backup docker-compose.yml.bak.$ts)"
+              recreate_web=1
+            fi
+            if [ "$recreate_web" = "1" ]; then
+              cd /opt/bookween && docker compose up -d web --force-recreate
+              echo "flag: web container recreated"
+            fi
+
+            # 2. Nginx: serve dashboard.bookween.com from the same app.
+            conf=/etc/nginx/sites-available/bookween
+            if ! grep -q "dashboard.bookween.com" "$conf"; then
+              cp "$conf" "$conf.bak.$ts"
+              sed -i "s/server_name bookween.com www.bookween.com;/server_name bookween.com www.bookween.com dashboard.bookween.com;/g" "$conf"
+              grep -q "dashboard.bookween.com" "$conf" || { echo "server_name pattern did not match — manual edit needed"; exit 1; }
+              nginx -t
+              systemctl reload nginx
+              echo "nginx: dashboard.bookween.com added (backup $conf.bak.$ts)"
+            else
+              echo "nginx: dashboard.bookween.com already present"
+            fi
+
+            # 3. TLS cert for the subdomain (existing certbot account → -n).
+            if ! certbot certificates 2>/dev/null | grep -q "dashboard.bookween.com"; then
+              certbot --nginx -d dashboard.bookween.com -n
+              echo "certbot: certificate issued"
+            else
+              echo "certbot: certificate already covers the subdomain"
+            fi
+
+            echo "=== resulting server_name lines:"
+            grep -rn "server_name" /etc/nginx/sites-enabled/ || true
+          '
+
+      - name: Verify from outside
+        if: ${{ inputs.mode == 'apply-dashboard' }}
+        run: |
+          echo "main site:"; curl -sS -o /dev/null -w "%{http_code}\n" https://bookween.com/
+          echo "dashboard root (anonymous — 404 after redirect into /admin is CORRECT, it proves TLS + host routing work):"
+          curl -sS -o /dev/null -w "%{http_code} -> %{redirect_url}\n" https://dashboard.bookween.com/
+          curl -sSL -o /dev/null -w "final: %{http_code}\n" https://dashboard.bookween.com/
