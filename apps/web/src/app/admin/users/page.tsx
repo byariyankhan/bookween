@@ -32,8 +32,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
   const query = getParam(params.q)?.trim() || undefined;
   const roleParam = getParam(params.role);
   const statusParam = getParam(params.status);
-  const role =
-    roleParam === "reader" || roleParam === "writer" || roleParam === "staff" ? roleParam : undefined;
+  const role = roleParam === "reader" || roleParam === "writer" ? roleParam : undefined;
   const status = statusParam === "active" || statusParam === "suspended" ? statusParam : undefined;
   const page = Number.parseInt(getParam(params.page) ?? "1", 10) || 1;
 
@@ -136,9 +135,6 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                             : "bg-[#3182ce]/15 text-[#5ea3e0]"
                         }
                       />
-                      {user.role === "staff" && (
-                        <Tag label="Staff" className="bg-gold/15 text-gold" />
-                      )}
                       {user.verifiedCategory && (
                         <Tag
                           label={user.verifiedCategoryName ?? "Verified"}
@@ -160,11 +156,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                   </td>
                   <td className="py-3.5 pr-5">
                     <div className="flex justify-end">
-                      {user.role === "staff" ? (
-                        <span className="text-[12px] text-text-muted">&mdash;</span>
-                      ) : (
-                        <UserStatusActions userId={user.id} userName={user.name} status={user.status} />
-                      )}
+                      <UserStatusActions userId={user.id} userName={user.name} status={user.status} />
                     </div>
                   </td>
                 </tr>

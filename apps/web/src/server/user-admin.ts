@@ -8,7 +8,6 @@ export type AdminUserRow = {
   email: string;
   image: string | null;
   lastSeenAt: Date | null;
-  role: "user" | "staff";
   status: "active" | "suspended";
   statusReason: string | null;
   code: string | null;
@@ -20,9 +19,13 @@ export type AdminUserRow = {
   createdAt: Date;
 };
 
+// "Role" here is purely the site-side Reader/Writer distinction
+// (verifiedCategory set or not). Dashboard staff are a separate identity
+// system (adminUser, 0052) and never appear as a role on this listing —
+// the legacy user.role column is historical data, not an access level.
 export type AdminUserFilters = {
   query?: string;
-  role?: "reader" | "writer" | "staff";
+  role?: "reader" | "writer";
   status?: "active" | "suspended";
   page?: number;
 };
@@ -50,12 +53,8 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
         eb.or([eb("user.name", "ilike", like), eb("user.email", "ilike", like)]),
       );
     }
-    if (filters.role === "staff") conditions.push(eb("user.role", "=", "staff"));
     if (filters.role === "writer") conditions.push(eb("profile.verifiedCategory", "is not", null));
-    if (filters.role === "reader") {
-      conditions.push(eb("profile.verifiedCategory", "is", null));
-      conditions.push(eb("user.role", "=", "user"));
-    }
+    if (filters.role === "reader") conditions.push(eb("profile.verifiedCategory", "is", null));
     if (filters.status) conditions.push(eb("user.status", "=", filters.status));
     return eb.and(conditions);
   };
@@ -73,7 +72,6 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
         "user.email",
         "user.image",
         "user.lastSeenAt",
-        "user.role",
         "user.status",
         "user.statusReason",
         "user.createdAt",
@@ -113,7 +111,6 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
       image: row.image,
       lastSeenAt: row.lastSeenAt ? new Date(row.lastSeenAt) : null,
       email: row.email,
-      role: row.role,
       status: row.status,
       statusReason: row.statusReason,
       code: row.code,

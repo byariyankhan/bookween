@@ -2,6 +2,18 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-25 - Claude - "Staff" removed from the admin Users page — site roles and dashboard identity are now fully decoupled in the UI too
+
+Founder's architecture correction after the screens-02/07 pass: since the 0052 rebuild, dashboard admins are a completely separate identity system (`adminUser`), so the normal-users screen must not present `Staff` as a site role anymore. Dashboard people will be managed by a future separate "Team & Access" system.
+
+- **Users page**: `Staff` option removed from the Role filter (`users-filters.tsx`), `role=staff` no longer accepted as a URL param, the gold `Staff` tag badge is gone, and the Actions column no longer special-cases staff-marked rows with "—" — every site account now gets the normal Suspend/Reinstate actions.
+- **`listAdminUsers`** no longer selects or returns `user.role` at all; the Reader filter is now purely `verifiedCategory is null` (it used to also require `role='user'`, which silently hid the founder's staff-marked site account from the Readers filter). Role on this screen means only Reader/Writer.
+- **`POST /api/admin/users/[id]/status`**: the "Staff accounts can't be suspended here" 400 guard is deleted — its purpose was protecting dashboard access back when `user.role='staff'` WAS dashboard access; now suspending any site account (including the founder's own site account) only affects the site, never the dashboard. UI and API are consistent again.
+- **NOT changed**: the `user.role` column itself (historical data, schema.ts already labels it a historical marker — dropping it is a separate migration decision), the admin auth system (untouched, per the founder's instruction), and the verification/monetization/reports pages' "staff-only" comments (those describe the admin-session gate, not user.role).
+- **Verified the decoupling**: repo-wide grep confirms nothing outside migrations/schema reads `user.role` anymore; `admin-auth.ts` never touches it (0052); `auth.ts`'s sign-in hooks read only `user.status`. The 0052 entry's E2E had already proven a `role='staff'` site session gets 404/redirect/401 on all three dashboard surfaces.
+
+Validation: tsc/eslint/full build clean.
+
 ## 2026-08-25 - Claude - Dashboard screens 02 (Verification Requests) + 07 (Users) redesigned to the Figma dashboard frames
 
 Founder's next two picks after the Overview. Both from real Figma design context (nodes 390:10 and 478:712), both keeping every behavior that already existed and changing only presentation — plus the queue gained real pagination it never had.

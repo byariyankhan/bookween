@@ -40,16 +40,16 @@ export async function POST(
     );
   }
 
+  // Any site account can be suspended — there is no "staff" carve-out.
+  // Dashboard access is a fully separate identity system (adminUser, 0052),
+  // so suspending a site account can never lock anyone out of this dashboard.
   const target = await db
     .selectFrom("user")
-    .select(["id", "role", "status"])
+    .select(["id", "status"])
     .where("id", "=", id)
     .executeTakeFirst();
   if (!target) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
-  }
-  if (target.role === "staff") {
-    return NextResponse.json({ error: "Staff accounts can't be suspended here." }, { status: 400 });
   }
 
   const newStatus = body.action === "suspend" ? "suspended" : "active";

@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 // Suspend / reinstate one account. The API re-validates everything
-// independently (staff role, reason required, never staff or self) — this
-// is responsiveness, not the gate.
+// independently (admin session, reason required) — this is
+// responsiveness, not the gate.
 export function UserStatusActions({
   userId,
   userName,

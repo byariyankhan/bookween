@@ -42,7 +42,6 @@ export function UsersFilters({
           <option value="">All Roles</option>
           <option value="reader">Readers</option>
           <option value="writer">Writers</option>
-          <option value="staff">Staff</option>
         </select>
       </label>
       <label className="flex items-center gap-2 text-[13px] text-text-muted">
