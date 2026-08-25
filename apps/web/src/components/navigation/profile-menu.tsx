@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   BookmarkIcon,
+  ChevronRightIcon,
   FlagIcon,
   GearIcon,
   HelpCircleIcon,
@@ -16,6 +17,7 @@ import {
   PersonIcon,
   UsersIcon,
 } from "@/components/ui/icons";
+import { WriterBadge } from "@/components/verification/writer-badge";
 import { MobileProfilePopup } from "@/components/navigation/mobile-profile-popup";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
@@ -32,6 +34,7 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [profileCode, setProfileCode] = useState<string | null>(null);
+  const [verifiedCategory, setVerifiedCategory] = useState<string | null>(null);
 
   useEffect(() => {
     if (!session) return;
@@ -39,8 +42,11 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
     let cancelled = false;
     fetch("/api/user/profile-code")
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: { code: string | null } | null) => {
-        if (!cancelled && data) setProfileCode(data.code);
+      .then((data: { code: string | null; verifiedCategory?: string | null } | null) => {
+        if (!cancelled && data) {
+          setProfileCode(data.code);
+          setVerifiedCategory(data.verifiedCategory ?? null);
+        }
       });
 
     return () => {
@@ -137,35 +143,37 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
             onClick={() => setIsOpen(false)}
           />
 
+          {/* Figma frame 269:1832 (desktop-profile-popup): 420px card,
+              16px radius, 44px avatar + name + writer badge header,
+              chevroned rows in the frame's groups. The Friends row stays
+              (real feature, mobile-popup parity) even though the frame
+              omits it — flagged deviation. */}
           <section
             aria-label="Account"
-            className="animate-dropdown-in fixed left-4 right-4 top-nav z-[80] rounded-card border border-[#1E2837] bg-surface py-4 shadow-[0_8px_24px_rgba(0,0,0,0.3),0_2px_6px_rgba(0,0,0,0.15)] md:absolute md:left-auto md:right-0 md:top-[calc(100%+10px)] md:w-[280px]"
+            className="animate-dropdown-in fixed left-4 right-4 top-nav z-[80] overflow-hidden rounded-[16px] border border-border bg-surface shadow-[0_18px_40px_-12px_rgba(0,0,0,0.4)] md:absolute md:left-auto md:right-0 md:top-[calc(100%+10px)] md:w-[360px]"
           >
             {profileCode ? (
               <Link
                 href={`/id/${profileCode}`}
                 onClick={() => setIsOpen(false)}
                 aria-label="Your profile"
-                className="flex items-center gap-3 rounded-control px-5 pb-4 transition-opacity hover:opacity-80"
+                className="flex items-center gap-3 p-4 transition-opacity hover:opacity-80"
               >
-                <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
-                <p className="truncate text-[15px] font-semibold text-text">
-                  {session.user.name}
+                <UserAvatar name={session.user.name} image={session.user.image} className="size-11 text-base" />
+                <p className="flex min-w-0 items-center gap-2 truncate text-base font-bold text-text">
+                  {session.user.name} <WriterBadge slug={verifiedCategory} className="size-4" />
                 </p>
               </Link>
             ) : (
-              <div className="flex items-center gap-3 px-5 pb-4">
-                <UserAvatar name={session.user.name} image={session.user.image} className="size-[42px] text-sm" />
-                <p className="truncate text-[15px] font-semibold text-text">
-                  {session.user.name}
+              <div className="flex items-center gap-3 p-4">
+                <UserAvatar name={session.user.name} image={session.user.image} className="size-11 text-base" />
+                <p className="flex min-w-0 items-center gap-2 truncate text-base font-bold text-text">
+                  {session.user.name} <WriterBadge slug={verifiedCategory} className="size-4" />
                 </p>
               </div>
             )}
-            <div className="h-px bg-[#1E2837]" />
-            {/* Same rows as the mobile profile popup (founder's call:
-                the desktop dropdown design stays, just carries every
-                mobile option), in the mobile popup's order. */}
-            <nav className="py-2">
+            <div className="h-px bg-border" />
+            <nav>
               <DropdownLink href="/bookmarks" icon={<BookmarkIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Saved Articles
               </DropdownLink>
@@ -179,8 +187,8 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
                 Monetization
               </DropdownLink>
             </nav>
-            <div className="h-px bg-[#1E2837]" />
-            <nav className="py-2">
+            <div className="h-px bg-border" />
+            <nav>
               <DropdownLink href="/help" icon={<HelpCircleIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Help & Support
               </DropdownLink>
@@ -190,6 +198,9 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
               <DropdownLink href="/help/report-problem" icon={<FlagIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Report a Problem
               </DropdownLink>
+            </nav>
+            <div className="h-px bg-border" />
+            <nav>
               <DropdownLink href="/settings" icon={<GearIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Settings
               </DropdownLink>
@@ -197,15 +208,18 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
                 About Bookween
               </DropdownLink>
             </nav>
-            <div className="h-px bg-[#1E2837]" />
+            <div className="h-px bg-border" />
             <button
               type="button"
               disabled={isSigningOut}
               onClick={handleSignOut}
-              className="mt-2 flex w-full items-center gap-3.5 px-5 py-3.5 text-left text-sm font-medium text-[#DC3C3C] transition-colors hover:bg-[#DC3C3C]/[0.08] disabled:opacity-60"
+              className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-error transition-colors hover:bg-error/[0.08] disabled:opacity-60"
             >
-              <LogOutIcon className="size-4" aria-hidden="true" />
-              {isSigningOut ? "Signing out…" : "Log Out"}
+              <span className="flex items-center gap-3">
+                <LogOutIcon className="size-[18px]" aria-hidden="true" />
+                {isSigningOut ? "Signing out…" : "Log Out"}
+              </span>
+              <ChevronRightIcon className="size-[18px]" aria-hidden="true" />
             </button>
           </section>
           </>
@@ -230,10 +244,13 @@ function DropdownLink({
     <Link
       href={href}
       onClick={onNavigate}
-      className="flex w-full items-center gap-3.5 px-5 py-3 text-sm font-medium text-text transition-colors hover:bg-white/[0.04]"
+      className="flex w-full items-center justify-between px-4 py-3.5 text-sm font-semibold text-text transition-colors hover:bg-white/[0.04]"
     >
-      {icon}
-      {children}
+      <span className="flex items-center gap-3">
+        {icon}
+        {children}
+      </span>
+      <ChevronRightIcon className="size-[18px] text-text-muted" aria-hidden="true" />
     </Link>
   );
 }

@@ -14,9 +14,14 @@ export async function GET(request: Request) {
 
   const profile = await db
     .selectFrom("profile")
-    .select("code")
+    .select(["code", "verifiedCategory"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
-  return NextResponse.json({ code: profile?.code ?? null });
+  // verifiedCategory rides along for the caller's own header/menu badge
+  // (WriterBadge renders nothing for null) — same query, no extra trip.
+  return NextResponse.json({
+    code: profile?.code ?? null,
+    verifiedCategory: profile?.verifiedCategory ?? null,
+  });
 }

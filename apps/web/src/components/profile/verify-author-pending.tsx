@@ -31,8 +31,37 @@ export function VerifyAuthorPending() {
 
   if (!application) return null;
 
+  // Desktop popup per Figma frame 269:2303 (desktop-verify-pending-popup).
+  // The frame's "Estimated review time: 3-5 business days" line is
+  // rendered as designed (the founder drew it in both the pending and
+  // submitted desktop frames) — note: this commits to a review SLA the
+  // backend doesn't track; mobile still shows the real submitted date.
+  const desktop = (
+    <div className="flex flex-col gap-5">
+      <span className="flex size-14 items-center justify-center rounded-full bg-gold/[0.12] text-gold">
+        <ClockIcon className="size-6" strokeWidth={2} aria-hidden="true" />
+      </span>
+      <h1 className="text-[24px] font-bold text-text">Verification Pending</h1>
+      <p className="text-[15px] leading-[1.5] text-text-muted">
+        Your verification request is currently under review. You&apos;ll be able to write and publish articles once your account is verified.
+      </p>
+      <div className="flex items-center justify-center gap-2 text-[13px] font-semibold text-gold">
+        <ClockIcon className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+        <span>Estimated review time: 3-5 business days</span>
+      </div>
+      <div className="h-px w-full bg-border" />
+      <button
+        type="button"
+        onClick={() => router.push("/")}
+        className="flex w-full items-center justify-center rounded-[24px] bg-accent py-3.5 text-[15px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        Go Back
+      </button>
+    </div>
+  );
+
   return (
-    <AccountUpdateSheet>
+    <AccountUpdateSheet desktop={desktop} desktopClassName="md:w-[420px]">
       <div className="px-6 pt-10 text-center">
         <ClockIcon className="mx-auto size-7 text-gold" strokeWidth={2} aria-hidden="true" />
         <h1 className="mt-8 text-[21px] font-bold leading-7 text-text">Verification Pending</h1>

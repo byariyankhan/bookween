@@ -77,14 +77,14 @@ export function ReportArticleSheet({
       <MobileBottomSheet
         ariaLabelledBy="report-article-title"
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-surface px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:w-[600px] md:max-w-[calc(100vw-4rem)] md:rounded-card md:border md:border-border md:px-8 md:pb-8"
+        className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-surface px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:w-[520px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-8"
       >
-        <form onSubmit={handleSubmit} className="pt-5">
-          <h2 id="report-article-title" className="flex items-center gap-2 text-[17px] font-semibold text-text">
-            <FlagIcon className="size-[18px]" aria-hidden="true" />
+        <form onSubmit={handleSubmit} className="pt-5 md:pt-0">
+          <h2 id="report-article-title" className="flex items-center gap-2 text-[17px] font-semibold text-text md:gap-3 md:text-[18px] md:font-bold">
+            <FlagIcon className="size-[18px] md:size-6 md:text-error" aria-hidden="true" />
             {targetType === "article" ? "Report Article" : "Report Comment"}
           </h2>
-          <p className="mt-1 text-xs leading-4 text-text-muted">
+          <p className="mt-1 text-xs leading-4 text-text-muted md:mt-4 md:text-sm md:leading-[1.4]">
             Help us understand the issue. We review all reports within 24 hours.
           </p>
 
@@ -95,8 +95,10 @@ export function ReportArticleSheet({
               return (
                 <label
                   key={option}
-                  className={`flex min-h-[59px] cursor-pointer items-center gap-3 rounded-card border px-3 text-[13px] font-medium leading-4 transition-colors ${
-                    selected ? "border-accent bg-accent/[0.07] text-text" : "border-border text-text-muted"
+                  // Frame 290:204: desktop radios are plain rows (no
+                  // bordered chips) in the same two-column grid.
+                  className={`flex min-h-[59px] cursor-pointer items-center gap-3 rounded-card border px-3 text-[13px] font-medium leading-4 transition-colors md:min-h-0 md:border-0 md:px-0 md:py-1.5 md:text-sm ${
+                    selected ? "border-accent bg-accent/[0.07] text-text md:bg-transparent md:font-semibold" : "border-border text-text-muted md:font-normal md:text-text"
                   }`}
                 >
                   <input
@@ -135,7 +137,7 @@ export function ReportArticleSheet({
               setStatus(null);
             }}
             placeholder="Describe the issue in detail..."
-            className="mt-2 h-[88px] w-full resize-none rounded-card border border-border bg-input px-3 py-3 text-[13px] text-text outline-none placeholder:text-text-muted focus:border-accent"
+            className="mt-2 h-[88px] w-full resize-none rounded-card border border-border bg-input px-3 py-3 text-[13px] text-text outline-none placeholder:text-text-muted focus:border-accent md:h-[120px] md:rounded-[12px] md:bg-canvas md:p-4 md:text-sm"
             required
           />
           {status && <p role="status" className="mt-2 text-xs text-text-muted">{status}</p>}

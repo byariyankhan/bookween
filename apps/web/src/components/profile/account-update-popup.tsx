@@ -45,8 +45,50 @@ export function AccountUpdatePopup() {
 
   if (!data?.verifiedCategory) return null;
 
+  // Desktop popup per Figma frame 269:2211 (desktop-account-update-popup).
+  const desktop = (
+    <div className="flex flex-col items-center gap-5 text-center">
+      <span className="flex size-14 items-center justify-center rounded-full border-[2.5px] border-online text-online">
+        <CheckIcon className="size-6" strokeWidth={2.5} aria-hidden="true" />
+      </span>
+      <div className="flex flex-col gap-3">
+        <h1 className="text-[24px] font-bold text-text">Verification Approved</h1>
+        <p className="text-[15px] leading-[1.5] text-text-muted">
+          Congratulations! Your verification request has been approved. You&apos;re now a verified author on Bookween.
+        </p>
+      </div>
+      <span className="flex items-center gap-2 rounded-pill border border-accent bg-accent/[0.12] px-4 py-2 text-[13px] font-semibold uppercase text-accent">
+        <CategoryBadgeIcon slug={data.verifiedCategory} className="size-4" aria-hidden="true" />
+        {data.verifiedCategoryLabel ?? "Verified Publisher"}
+      </span>
+      {data.application?.reviewedAt && (
+        <p className="text-[12px] font-medium text-text-muted">
+          {formatRelativeTime(new Date(data.application.reviewedAt))}
+        </p>
+      )}
+      <div className="h-px w-full bg-border" />
+      <div className="flex w-full flex-col items-center gap-4">
+        <button
+          type="button"
+          disabled={isOpeningProfile}
+          onClick={() => void openProfile()}
+          className="flex w-full items-center justify-center rounded-[24px] bg-accent py-3.5 text-[15px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isOpeningProfile ? "Opening profile..." : "View Profile"}
+        </button>
+        <button
+          type="button"
+          onClick={() => router.push("/")}
+          className="text-sm font-semibold text-text-muted underline transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <AccountUpdateSheet>
+    <AccountUpdateSheet desktop={desktop} desktopClassName="md:w-[460px]">
       <div className="px-6 pt-10 text-center">
           <CheckIcon className="mx-auto size-6 text-online" strokeWidth={2.5} aria-hidden="true" />
           <h1 className="mt-8 text-[21px] font-bold leading-7 text-text">Verification Approved</h1>

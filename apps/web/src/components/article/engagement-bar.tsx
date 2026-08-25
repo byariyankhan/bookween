@@ -274,6 +274,7 @@ export function EngagementBar({
         </button>
       </div>
 
+      <div className="flex items-center gap-2">
       <button
         type="button"
         aria-label={isBookmarked ? "Remove bookmark" : "Save to bookmarks"}
@@ -291,6 +292,17 @@ export function EngagementBar({
         )}
         <span>Save</span>
       </button>
+      {/* The report flag existed only in the mobile bar — desktop had no
+          way to open the report popup (frame 269:2165) at all. */}
+      <button
+        type="button"
+        aria-label="Report article"
+        onClick={openReport}
+        className="flex size-9 items-center justify-center rounded-pill border border-border text-text-muted transition-colors hover:bg-surface-hover hover:text-text"
+      >
+        <ArticleEngagementIcon name="report" className="size-4" />
+      </button>
+      </div>
       </div>
       {restState && (
         <p className="mt-2 px-1 text-xs text-text-muted">

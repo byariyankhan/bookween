@@ -63,8 +63,11 @@ export function MobileBottomSheet({
       className={`${className} ${dragOffset === 0 ? "animate-[fade-in-up_200ms_ease-out_both] transition-transform duration-200 ease-out" : ""}`}
       style={dragOffset > 0 ? { transform: `translateY(${dragOffset}px)` } : undefined}
     >
+      {/* Drag handle is a mobile affordance — hidden at md+, where these
+          sheets render as centered desktop modals (per the desktop popup
+          frames, which have no handle). */}
       <div
-        className="absolute inset-x-0 top-0 z-10 flex h-9 touch-none cursor-grab items-center justify-center active:cursor-grabbing"
+        className="absolute inset-x-0 top-0 z-10 flex h-9 touch-none cursor-grab items-center justify-center active:cursor-grabbing md:hidden"
         onPointerDown={beginDrag}
         onPointerMove={moveDrag}
         onPointerUp={endDrag}

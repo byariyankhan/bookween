@@ -30,15 +30,15 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
       <MobileBottomSheet
         ariaLabelledBy="verify-author-title"
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-[28px] bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[520px] md:max-w-[calc(100vw-4rem)] md:rounded-card md:border md:border-border md:pb-8"
+        className="absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-[28px] bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[480px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-8"
       >
 
-        <div className="mt-8">
-          <h2 id="verify-author-title" className="max-w-[290px] text-[24px] font-bold leading-[1.25] text-text md:max-w-none">
+        <div className="mt-8 md:mt-0">
+          <h2 id="verify-author-title" className="max-w-[290px] text-[24px] font-bold leading-[1.25] text-text md:max-w-[320px] md:text-[28px] md:font-extrabold md:leading-[34px]">
             Publishing on Bookween is earned.
           </h2>
 
-          <div className="mt-8 space-y-5 text-[14px] leading-[1.55] text-text-muted">
+          <div className="mt-8 space-y-5 text-[14px] leading-[1.55] text-text-muted md:mt-6 md:space-y-3 md:text-[15px] md:leading-[22px] md:text-text">
             <p>
               Bookween values the time and effort of every reader. That&apos;s why publishing is limited to people whose work, profession, expertise, or established background has been reviewed and verified by Bookween.
             </p>

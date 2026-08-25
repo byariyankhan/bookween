@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { TrashIcon } from "@/components/ui/icons";
 
@@ -24,7 +25,11 @@ export function DeleteArticleSheet({
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isDeleting, onCancel]);
 
-  return (
+  // Portaled to <body>: this sheet mounts inside an ArticleCard, whose
+  // hover-lift transform creates a containing block — a `fixed` overlay
+  // rendered in place would position against the CARD, not the viewport
+  // (real bug: the modal rendered squashed inside the card on desktop).
+  return createPortal(
     <div className="fixed inset-0 z-[220] md:flex md:items-center md:justify-center">
       <button
         type="button"
@@ -36,12 +41,16 @@ export function DeleteArticleSheet({
       <MobileBottomSheet
         ariaLabelledBy="delete-article-title"
         onClose={onCancel}
-        className="absolute inset-x-0 bottom-0 min-h-[363px] rounded-t-[28px] bg-surface px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[500px] md:max-w-[calc(100vw-4rem)] md:rounded-card md:border md:border-border md:pb-8"
+        className="absolute inset-x-0 bottom-0 min-h-[363px] rounded-t-[28px] bg-surface px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[420px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-8"
       >
 
-        <div className="pt-9 text-center">
-          <TrashIcon className="mx-auto size-6 text-error" aria-hidden="true" />
-          <h2 id="delete-article-title" className="mt-8 text-[21px] font-bold leading-7 text-text">
+        <div className="pt-9 text-center md:pt-0">
+          {/* Frame 269:2346: the trash icon sits in a red-tinted circle
+              on desktop. */}
+          <span className="mx-auto flex size-12 items-center justify-center rounded-full text-error md:bg-error/10">
+            <TrashIcon className="size-6" aria-hidden="true" />
+          </span>
+          <h2 id="delete-article-title" className="mt-8 text-[21px] font-bold leading-7 text-text md:mt-5 md:text-[22px]">
             Delete Article?
           </h2>
           <p className="mt-3 text-sm leading-5 text-text-muted">
@@ -55,12 +64,13 @@ export function DeleteArticleSheet({
           )}
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 md:mt-5">
+          <div className="hidden h-px w-full bg-border md:mb-5 md:block" />
           <button
             type="button"
             disabled={isDeleting}
             onClick={() => void onDelete()}
-            className="flex h-12 w-full items-center justify-center rounded-pill bg-error text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center rounded-pill bg-error text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:rounded-[24px] md:text-[15px]"
           >
             {isDeleting ? "Deleting..." : "Delete Permanently"}
           </button>
@@ -68,12 +78,13 @@ export function DeleteArticleSheet({
             type="button"
             disabled={isDeleting}
             onClick={onCancel}
-            className="mt-2 flex h-10 w-full items-center justify-center text-sm font-semibold text-text transition-colors hover:text-text-muted disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-2 flex h-10 w-full items-center justify-center text-sm font-semibold text-text transition-colors hover:text-text-muted disabled:cursor-not-allowed disabled:opacity-60 md:mt-3 md:h-auto md:text-text-muted md:underline md:hover:text-text"
           >
             Cancel
           </button>
         </div>
       </MobileBottomSheet>
-    </div>
+    </div>,
+    document.body,
   );
 }

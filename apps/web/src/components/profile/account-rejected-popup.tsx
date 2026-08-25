@@ -30,8 +30,49 @@ export function AccountRejectedPopup() {
 
   if (!application) return null;
 
+  // Desktop popup per Figma frame 269:2235 (desktop-account-rejected-popup).
+  const desktop = (
+    <div className="flex flex-col items-center gap-5 text-center">
+      <span className="flex size-14 items-center justify-center rounded-full border-[2.5px] border-error text-error">
+        <XIcon className="size-6" strokeWidth={2.25} aria-hidden="true" />
+      </span>
+      <h1 className="text-[24px] font-bold text-text">Verification Rejected</h1>
+      <p className="text-[15px] leading-[1.5] text-text-muted">
+        Unfortunately, your verification request could not be approved at this time.
+      </p>
+      <div className="flex w-full flex-col gap-2 rounded-[12px] border border-border bg-canvas p-4 text-left">
+        <h2 className="text-[12px] font-bold uppercase text-error">Reason</h2>
+        <p className="text-sm leading-[1.4] text-text">
+          {application.decisionReason || "No reason was provided."}
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="text-[13px] leading-[1.5] text-text-muted">To reapply, please provide:</p>
+        <p className="text-sm leading-[1.5] text-text">
+          A valid government-issued ID or professional credential, links to your published work or portfolio, and an updated profile with accurate information.
+        </p>
+      </div>
+      <div className="flex w-full flex-col items-center gap-3">
+        <button
+          type="button"
+          onClick={() => router.push("/verify-author")}
+          className="flex w-full items-center justify-center rounded-[24px] bg-accent py-3.5 text-[15px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          Reapply for Verification
+        </button>
+        <button
+          type="button"
+          onClick={() => router.push("/")}
+          className="text-sm font-semibold text-text-muted underline transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          Dismiss
+        </button>
+      </div>
+    </div>
+  );
+
   return (
-    <AccountUpdateSheet>
+    <AccountUpdateSheet desktop={desktop} desktopClassName="md:w-[480px]">
       <div className="px-6 pt-10 text-center">
         <XIcon className="mx-auto size-6 text-error" strokeWidth={2.25} aria-hidden="true" />
         <h1 className="mt-8 text-[21px] font-bold leading-7 text-text">Verification Rejected</h1>
