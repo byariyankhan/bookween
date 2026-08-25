@@ -2,6 +2,7 @@ import { sql, type ExpressionBuilder } from "kysely";
 import type { PostPreview } from "@/lib/types";
 import { colorForId, estimateReadMinutes, formatShortDate } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
+import { primaryLabel } from "@/lib/taxonomy";
 import { db } from "@/server/db/client";
 import { ANON_LANGUAGE_BOOST, ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
 import type { Database } from "@/server/db/schema";
@@ -22,6 +23,7 @@ export const postPreviewSelect = [
   "post.excerpt",
   "post.content",
   "post.categoryTags",
+  "post.primaryCategory",
   "post.coverImageUrl",
   "post.viewCount",
   "post.likeCount",
@@ -42,6 +44,7 @@ export type PostPreviewRow = {
   excerpt: string | null;
   content: unknown;
   categoryTags: string[];
+  primaryCategory: string | null;
   coverImageUrl: string | null;
   viewCount: number;
   likeCount: number;
@@ -83,7 +86,7 @@ export function toPostPreview(row: PostPreviewRow): PostPreview {
     id: row.id,
     thumbnailUrl: row.coverImageUrl,
     visibility: row.visibility,
-    topic: row.categoryTags[0] ?? "Article",
+    topic: primaryLabel(row.primaryCategory) ?? row.categoryTags[0] ?? "Article",
     title: row.title,
     excerpt: row.excerpt ?? row.subtitle ?? "",
     author: {

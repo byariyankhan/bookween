@@ -256,6 +256,12 @@ export interface PostTable {
   content: unknown; // structured JSON document (ProseMirror/Tiptap) — see docs/ARCHITECTURE.md §0.2
   excerpt: string | null;
   categoryTags: string[];
+  // Canonical taxonomy (0049, src/lib/taxonomy.ts): one broad primary slug
+  // (diversity caps + displayed topic) and up to 5 fine-grained canonical
+  // topic slugs (what personalization matches). categoryTags stays as a
+  // [primary label] mirror for older display surfaces.
+  primaryCategory: string | null;
+  topicTags: Generated<string[]>;
   keywords: string[];
   language: string | null;
   coverImageUrl: string | null;

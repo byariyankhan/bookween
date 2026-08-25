@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookIcon } from "@/components/ui/icons";
-import { MAX_PROFILE_INTERESTS, READING_INTERESTS as topics } from "@/lib/reading-interests";
+import { MAX_PROFILE_INTERESTS, READING_INTEREST_OPTIONS as topics } from "@/lib/reading-interests";
 
 export function InterestsForm() {
   const router = useRouter();
@@ -77,7 +77,8 @@ export function InterestsForm() {
           </p>
 
           <div className="mt-7 flex flex-wrap gap-2" aria-label="Topics of interest">
-            {topics.map((topic) => {
+            {topics.map((option) => {
+              const topic = option.slug;
               const isSelected = selectedTopics.has(topic);
               const isDisabled = !isSelected && selectedTopics.size >= MAX_PROFILE_INTERESTS;
               return (
@@ -93,7 +94,7 @@ export function InterestsForm() {
                   }`}
                   onClick={() => toggleTopic(topic)}
                 >
-                  {topic}
+                  {option.label}
                 </button>
               );
             })}

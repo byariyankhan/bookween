@@ -19,6 +19,7 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { extractImageUrls, extractPlainText, tiptapExtensions } from "@/lib/tiptap-content";
 import { ArticleSettingsSidebar } from "./article-settings-sidebar";
 import { CategoryField } from "./category-field";
+import { TopicTagsField } from "./topic-tags-field";
 import { CoverImageField } from "./cover-image-field";
 import { EditorToolbar } from "./editor-toolbar";
 import { KeywordsField } from "./keywords-field";
@@ -29,6 +30,7 @@ export type InitialArticleState = {
   subtitle: string;
   content: unknown;
   categoryTags: string[];
+  topicTags: string[];
   keywords: string[];
   language: string | null;
   coverImageUrl: string | null;
@@ -56,6 +58,7 @@ export function ArticleEditor({
   // but existing posts' subtitles still round-trip through autosave.
   const [subtitle] = useState(initial.subtitle);
   const [categoryTags, setCategoryTags] = useState(initial.categoryTags);
+  const [topicTags, setTopicTags] = useState(initial.topicTags);
   const [keywords, setKeywords] = useState(initial.keywords);
   const [language, setLanguage] = useState(normalizeLanguageValue(initial.language));
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
@@ -86,10 +89,10 @@ export function ArticleEditor({
   // Fields the debounced/manual save reads at fire time, kept current after
   // every render so a save triggered from a stale closure (the timer, a
   // keyboard shortcut) still sends the latest values.
-  const latest = useRef({ title, subtitle, categoryTags, keywords, language, coverImageUrl, coverImageCredit });
+  const latest = useRef({ title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit });
   useEffect(() => {
-    latest.current = { title, subtitle, categoryTags, keywords, language, coverImageUrl, coverImageCredit };
-  }, [title, subtitle, categoryTags, keywords, language, coverImageUrl, coverImageCredit]);
+    latest.current = { title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit };
+  }, [title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit]);
 
   // The title field auto-grows to fit wrapped text (see the textarea below)
   // instead of scrolling off-screen — recalculated on every value change,
@@ -166,6 +169,7 @@ export function ArticleEditor({
         subtitle: latest.current.subtitle,
         content: editor.getJSON(),
         categoryTags: latest.current.categoryTags,
+        topicTags: latest.current.topicTags,
         keywords: latest.current.keywords,
         language: latest.current.language,
         coverImageUrl: latest.current.coverImageUrl,
@@ -372,6 +376,13 @@ export function ArticleEditor({
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
                 setCategoryTags([next]);
+                scheduleSave();
+              }}
+            />
+            <TopicTagsField
+              topicTags={topicTags}
+              onTopicTagsChange={(next) => {
+                setTopicTags(next);
                 scheduleSave();
               }}
             />

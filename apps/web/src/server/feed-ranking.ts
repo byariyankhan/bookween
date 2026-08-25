@@ -72,7 +72,11 @@ export const ANON_LANGUAGE_BOOST = 1.25; // guests: browser language, soft boost
 export type RankableCandidate = {
   id: string;
   authorId: string;
-  categoryTags: string[];
+  // Personalization matches on these (article topicTags + its primary
+  // slug — see taxonomy.ts articleMatchTags); the diversity cap uses the
+  // broad primary alone, per the founder's core taxonomy rule.
+  matchTags: string[];
+  capCategory: string | null;
   baseScore: number;
 };
 
@@ -102,8 +106,8 @@ export function personalizeAndRank<T extends RankableCandidate>(
   explorationQueue: string[] = [],
 ): T[] {
   const scored = candidates.map((candidate) => {
-    const interestMatches = candidate.categoryTags.filter((tag) => ctx.interests.has(tag)).length;
-    const historyMatches = candidate.categoryTags.filter((tag) => ctx.historyTags.has(tag)).length;
+    const interestMatches = candidate.matchTags.filter((tag) => ctx.interests.has(tag)).length;
+    const historyMatches = candidate.matchTags.filter((tag) => ctx.historyTags.has(tag)).length;
     const interest = Math.min(Math.pow(INTEREST_BOOST, interestMatches), INTEREST_CAP);
     const history = Math.min(Math.pow(HISTORY_BOOST, historyMatches), HISTORY_CAP);
     const follow = ctx.followedAuthorIds.has(candidate.authorId) ? FOLLOW_BOOST : 1;
@@ -120,7 +124,7 @@ export function personalizeAndRank<T extends RankableCandidate>(
 
   function fitsCaps(candidate: T): boolean {
     if ((perAuthor.get(candidate.authorId) ?? 0) >= AUTHOR_CAP_PER_PAGE) return false;
-    const category = candidate.categoryTags[0] ?? "";
+    const category = candidate.capCategory ?? "";
     if (category && (perCategory.get(category) ?? 0) >= CATEGORY_CAP_PER_PAGE) return false;
     return true;
   }
@@ -128,7 +132,7 @@ export function personalizeAndRank<T extends RankableCandidate>(
     page.push(candidate);
     used.add(candidate.id);
     perAuthor.set(candidate.authorId, (perAuthor.get(candidate.authorId) ?? 0) + 1);
-    const category = candidate.categoryTags[0] ?? "";
+    const category = candidate.capCategory ?? "";
     if (category) perCategory.set(category, (perCategory.get(category) ?? 0) + 1);
   }
 

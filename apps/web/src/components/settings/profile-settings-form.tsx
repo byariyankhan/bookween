@@ -5,7 +5,7 @@ import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
-import { MAX_PROFILE_INTERESTS, READING_INTERESTS } from "@/lib/reading-interests";
+import { MAX_PROFILE_INTERESTS, READING_INTEREST_OPTIONS } from "@/lib/reading-interests";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
 function sameInterests(a: string[], b: string[]) {
@@ -290,7 +290,8 @@ export function ProfileSettingsForm() {
           </span>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Reading interests">
-          {READING_INTERESTS.map((topic) => {
+          {READING_INTEREST_OPTIONS.map((option) => {
+            const topic = option.slug;
             const isSelected = interests.includes(topic);
             const isDisabled = !isSelected && interests.length >= MAX_PROFILE_INTERESTS;
             return (
@@ -306,7 +307,7 @@ export function ProfileSettingsForm() {
                     : "border-[#1E2837] bg-message-input text-body hover:border-text-muted/60"
                 }`}
               >
-                {topic}
+                {option.label}
               </button>
             );
           })}

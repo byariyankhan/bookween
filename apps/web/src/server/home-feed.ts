@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import type { PostPreview } from "@/lib/types";
+import { articleMatchTags } from "@/lib/taxonomy";
 import { db } from "@/server/db/client";
 import {
   CANDIDATE_POOL_SIZE,
@@ -44,6 +45,7 @@ export async function getHomeFeed(
     .leftJoin("profile", "profile.userId", "user.id")
     .leftJoin("postScore", "postScore.postId", "post.id")
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
+    .select(["post.primaryCategory", "post.topicTags"])
     .select(sql<number | null>`"postScore"."score"`.as("reachScore"))
     .where("post.publishedAt", "is not", null)
     .where("post.authorId", "!=", viewerId)
@@ -152,7 +154,7 @@ export async function getHomeFeed(
     db
       .selectFrom("postRead")
       .innerJoin("post", "post.id", "postRead.postId")
-      .select("post.categoryTags")
+      .select(["post.topicTags", "post.primaryCategory"])
       .where("postRead.userId", "=", viewerId)
       .where("postRead.meaningfulAt", "is not", null)
       .orderBy("postRead.meaningfulAt", "desc")
@@ -162,7 +164,9 @@ export async function getHomeFeed(
 
   const tagCounts = new Map<string, number>();
   for (const row of historyRows) {
-    for (const tag of row.categoryTags) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+    for (const tag of articleMatchTags(row.primaryCategory, row.topicTags)) {
+      tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+    }
   }
   const historyTags = new Set(
     [...tagCounts.entries()]
@@ -204,7 +208,12 @@ export async function getHomeFeed(
     .execute();
 
   const ranked = personalizeAndRank(
-    candidates.map((row) => ({ ...row, baseScore: row.reachScore ?? FRESH_BASELINE })),
+    candidates.map((row) => ({
+      ...row,
+      matchTags: [...articleMatchTags(row.primaryCategory, row.topicTags)],
+      capCategory: row.primaryCategory,
+      baseScore: row.reachScore ?? FRESH_BASELINE,
+    })),
     {
       interests: new Set(profileRow?.interests ?? []),
       historyTags,

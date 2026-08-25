@@ -1,5 +1,6 @@
 "use client";
 
+import { interestLabel } from "@/lib/reading-interests";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
@@ -174,7 +175,7 @@ export function MobileReaderProfile({
                   key={topic}
                   className="rounded-pill border border-accent/60 bg-accent/10 px-3 py-1.5 text-[12px] font-medium text-accent"
                 >
-                  {topic}
+                  {interestLabel(topic)}
                 </span>
               ))}
             </div>

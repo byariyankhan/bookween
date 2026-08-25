@@ -2,21 +2,17 @@
 
 import { useState } from "react";
 import { ChevronRightIcon } from "@/components/ui/icons";
+import { LEGACY_CATEGORY_TO_PRIMARY, PRIMARY_CATEGORIES, primaryLabel } from "@/lib/taxonomy";
 
-// A fixed set the writer picks from — category is not free text, unlike
-// Keywords.
-const CATEGORY_OPTIONS = [
-  "Literature",
-  "Technology",
-  "Personal",
-  "Philosophy",
-  "Culture",
-  "Science",
-  "Business",
-  "Health",
-  "Travel",
-  "Politics",
-] as const;
+// The article's one PRIMARY CATEGORY — a broad slug from the canonical
+// taxonomy (src/lib/taxonomy.ts). The value handed around is the SLUG;
+// the label is display-only. Older drafts may hand this component a
+// display label ("Technology") — normalized on read.
+export function normalizeCategoryValue(value: string | null): string | null {
+  if (!value) return null;
+  if (PRIMARY_CATEGORIES.some((c) => c.slug === value)) return value;
+  return LEGACY_CATEGORY_TO_PRIMARY[value] ?? null;
+}
 
 export function CategoryField({
   category,
@@ -26,6 +22,8 @@ export function CategoryField({
   onCategoryChange: (category: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const selectedSlug = normalizeCategoryValue(category);
+  const selectedLabel = primaryLabel(selectedSlug);
 
   return (
     <div>
@@ -37,10 +35,10 @@ export function CategoryField({
           aria-expanded={isOpen}
           onClick={() => setIsOpen((open) => !open)}
           className={`inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 text-xs font-medium transition-colors ${
-            category ? "bg-accent/[0.12] text-accent" : "bg-white/[0.06] text-text-muted"
+            selectedLabel ? "bg-accent/[0.12] text-accent" : "bg-white/[0.06] text-text-muted"
           }`}
         >
-          {category ?? "Select category"}
+          {selectedLabel ?? "Select category"}
           <ChevronRightIcon aria-hidden="true" className="size-3 rotate-90" />
         </button>
 
@@ -56,21 +54,21 @@ export function CategoryField({
               role="listbox"
               className="absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-48 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"
             >
-              {CATEGORY_OPTIONS.map((option) => (
-                <li key={option}>
+              {PRIMARY_CATEGORIES.map((option) => (
+                <li key={option.slug}>
                   <button
                     type="button"
                     role="option"
-                    aria-selected={category === option}
+                    aria-selected={selectedSlug === option.slug}
                     onClick={() => {
-                      onCategoryChange(option);
+                      onCategoryChange(option.slug);
                       setIsOpen(false);
                     }}
                     className={`flex w-full items-center rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover ${
-                      category === option ? "text-accent" : "text-text"
+                      selectedSlug === option.slug ? "text-accent" : "text-text"
                     }`}
                   >
-                    {option}
+                    {option.label}
                   </button>
                 </li>
               ))}

@@ -5,7 +5,7 @@ import {
   MEMBERSHIP_MIN_USD_CENTS,
 } from "@/lib/currency";
 import { isLanguageId, LANGUAGES } from "@/lib/languages";
-import { isReadingInterest, MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
+import { isReadingInterest, MAX_PROFILE_INTERESTS, normalizeInterest } from "@/lib/reading-interests";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 
@@ -99,7 +99,11 @@ export async function PATCH(request: Request) {
         { status: 400 },
       );
     }
-    updates.interests = [...new Set(body.interests)];
+    // Store canonical topic SLUGS (taxonomy.ts) — display labels from an
+    // in-flight older client are normalized, never stored raw.
+    updates.interests = [
+      ...new Set(body.interests.map((value) => normalizeInterest(value)!).filter(Boolean)),
+    ];
   }
 
   if (body.languages !== undefined) {

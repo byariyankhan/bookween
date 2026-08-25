@@ -1,45 +1,39 @@
-// Single source of truth for the reading-interest/genre topic list, shared
-// by the onboarding interests picker (still `localStorage`-only — see
-// interests-form.tsx's own follow-up note) and the real, persisted profile
-// interests field (Settings + the Reader profile's interest chips).
-export const READING_INTERESTS = [
-  "Fiction",
-  "Non-Fiction",
-  "Poetry",
-  "Science Fiction",
-  "Fantasy",
-  "Mystery",
-  "Thriller",
-  "Romance",
-  "Horror",
-  "Biography",
-  "History",
-  "Philosophy",
-  "Psychology",
-  "Science",
-  "Technology",
-  "Travel",
-  "Food & Culture",
-  "Self-Help",
-  "Business",
-  "Politics",
-  "Art & Design",
-  "Music",
-  "Film & TV",
-  "Health & Wellness",
-  "Environment",
-  "Education",
-  "Spirituality",
-  "Sports",
-  "Humor",
-  "True Crime",
-] as const;
+import { LEGACY_INTEREST_TO_TOPIC, TOPIC_TAGS, isTopicSlug, topicLabel } from "@/lib/taxonomy";
 
-export type ReadingInterest = (typeof READING_INTERESTS)[number];
+// Reader interests now live on the canonical taxonomy (src/lib/taxonomy.ts):
+// profile.interests stores TOPIC SLUGS (stable ids — never display labels),
+// the same slugs articles carry in post.topicTags, which is what makes
+// feed personalization a direct slug-to-slug match. This module stays as
+// the interests-picker view over that taxonomy.
 
-// Matches the Reader profile design's fixed two-row chip layout.
+// Every canonical topic is pickable as an interest.
+export const READING_INTEREST_OPTIONS = TOPIC_TAGS.map((tag) => ({
+  slug: tag.slug,
+  label: tag.label,
+}));
+
+// Back-compat: the old exported list of labels (a few older call sites
+// only need something to render). Prefer READING_INTEREST_OPTIONS.
+export const READING_INTERESTS = READING_INTEREST_OPTIONS.map((option) => option.label);
+
+export type ReadingInterest = string;
+
 export const MAX_PROFILE_INTERESTS = 6;
 
-export function isReadingInterest(value: string): value is ReadingInterest {
-  return (READING_INTERESTS as readonly string[]).includes(value);
+// Valid stored value = a canonical topic slug. Old display labels are
+// accepted and normalized (defensive — 0049 migrated stored rows, but an
+// in-flight client could still submit a label).
+export function normalizeInterest(value: string): string | null {
+  if (isTopicSlug(value)) return value;
+  return LEGACY_INTEREST_TO_TOPIC[value] ?? null;
+}
+
+export function isReadingInterest(value: string): boolean {
+  return normalizeInterest(value) !== null;
+}
+
+// Display label for a stored slug (falls back to the raw value so an
+// unknown legacy string degrades to visible text, never a crash).
+export function interestLabel(slug: string): string {
+  return topicLabel(slug);
 }
