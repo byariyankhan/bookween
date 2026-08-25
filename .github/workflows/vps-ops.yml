@@ -156,6 +156,11 @@ jobs:
 
           echo "=== 3. dashboard /admin/login (WANT 200):"
           curl -sS -o /dev/null -w "%{http_code}\n" https://dashboard.bookween.com/admin/login
+          echo "=== 3b. the DEPLOYED login page really carries the 2FA fields (status alone would not prove the build shipped):"
+          page=$(curl -sS https://dashboard.bookween.com/admin/login)
+          echo "$page" | grep -q "Authenticator code" && echo "  code field: present" || echo "  code field: MISSING"
+          echo "$page" | grep -q "leave this blank" && echo "  pre-2FA hint: present" || echo "  pre-2FA hint: MISSING"
+          echo "$page" | grep -q 'one-time-code" required' && echo "  WARNING: code input still HTML-required" || echo "  code input not HTML-required: ok"
 
           echo "=== 4. main-domain /admin (expect 404 — ADMIN_HOST_ONLY stealth):"
           curl -sS -o /dev/null -w "%{http_code}\n" https://bookween.com/admin/verification
