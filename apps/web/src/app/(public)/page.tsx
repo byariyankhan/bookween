@@ -8,6 +8,7 @@ import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
 import { PencilIcon } from "@/components/ui/icons";
 import { HomeFeedSkeleton } from "@/components/ui/mobile-page-skeleton";
+import { languageIdsFromAcceptLanguage } from "@/lib/languages";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { getHomeFeed } from "@/server/home-feed";
@@ -42,10 +43,16 @@ async function HomeFeed() {
   }
 
   // Signed-in readers get the personalized, no-repeat feed; guests get
-  // trending (base reach ranking, all languages).
+  // trending — all languages, with the browser's Accept-Language as a
+  // soft ranking boost only (a device locale is not a declaration of
+  // what someone can read, so it never filters).
   const posts = session
     ? await getHomeFeed(session.user.id, languages)
-    : await getRecentPublishedPosts(24, undefined);
+    : await getRecentPublishedPosts(
+        24,
+        undefined,
+        languageIdsFromAcceptLanguage((await headers()).get("accept-language")),
+      );
 
   return (
     <>

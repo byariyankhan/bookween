@@ -25,3 +25,38 @@ export type LanguageId = (typeof LANGUAGES)[number]["id"];
 export function isLanguageId(value: string): value is LanguageId {
   return LANGUAGES.some((language) => language.id === value);
 }
+
+// Browser Accept-Language → our language ids (Reach Engine §06). Used ONLY
+// as a soft ranking boost for anonymous visitors — a browser locale is a
+// device setting, not a declaration of what someone can read, so it never
+// filters anything out. Signed-in readers' own explicit choice is the one
+// hard filter.
+const ISO_TO_LANGUAGE_ID: Record<string, LanguageId> = {
+  bn: "bengali",
+  en: "english",
+  hi: "hindi",
+  ar: "arabic",
+  es: "spanish",
+  fr: "french",
+  de: "german",
+  ja: "japanese",
+  ko: "korean",
+  pt: "portuguese",
+  tr: "turkish",
+  it: "italian",
+  ru: "russian",
+  zh: "chinese",
+  th: "thai",
+  id: "indonesian",
+};
+
+export function languageIdsFromAcceptLanguage(header: string | null): LanguageId[] {
+  if (!header) return [];
+  const ids = new Set<LanguageId>();
+  for (const part of header.split(",")) {
+    const iso = part.trim().split(";")[0].split("-")[0].toLowerCase();
+    const id = ISO_TO_LANGUAGE_ID[iso];
+    if (id) ids.add(id);
+  }
+  return [...ids];
+}

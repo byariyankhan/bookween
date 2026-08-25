@@ -3,7 +3,7 @@ import type { PostPreview } from "@/lib/types";
 import { colorForId, estimateReadMinutes, formatShortDate } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { db } from "@/server/db/client";
-import { ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
+import { ANON_LANGUAGE_BOOST, ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
 import type { Database } from "@/server/db/schema";
 
 // The set of `post`/`user`/`profile` columns every PostPreview mapping below
@@ -117,6 +117,10 @@ export async function getRecentPublishedPosts(
   // Empty/undefined = no filter (guests, and readers who have not
   // answered the language prompt yet — never a silent guess).
   languages?: string[],
+  // Guests only (Reach Engine §06): browser Accept-Language as a SOFT
+  // ranking boost — matching posts rank higher, nothing is excluded. A
+  // device locale is not a declaration of what someone can read.
+  softBoostLanguages?: string[],
 ): Promise<PostPreview[]> {
   // Reach-ranked (Reach Engine Phase B): engagement quality × freshness,
   // not newest-first. Scores refresh on demand when stale (feed-ranking.ts);
@@ -133,8 +137,12 @@ export async function getRecentPublishedPosts(
   if (languages && languages.length > 0) {
     query = query.where("post.language", "in", languages);
   }
+  const boost =
+    softBoostLanguages && softBoostLanguages.length > 0
+      ? sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)}) * (case when "post"."language" in (${sql.join(softBoostLanguages.map((l) => sql.lit(l)))}) then ${sql.lit(ANON_LANGUAGE_BOOST)} else 1 end)`
+      : sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)})`;
   const rows = await query
-    .orderBy(sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)})`, "desc")
+    .orderBy(boost, "desc")
     .orderBy("post.publishedAt", "desc")
     .limit(limit)
     .execute();

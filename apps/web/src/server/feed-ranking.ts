@@ -63,6 +63,12 @@ export const CATEGORY_CAP_PER_PAGE = 4;
 export const CANDIDATE_POOL_SIZE = 120;
 export const HISTORY_TOP_TAGS = 5;
 
+// ─── Exploration (plan §06) — new articles get a fair audition ─────────
+export const EXPLORATION_SLOT_INTERVAL = 8; // 1 card in 8
+export const EXPLORATION_MAX_AGE_DAYS = 7; // "recent" = this young
+export const EXPLORATION_MAX_IMPRESSIONS = 100; // audition budget: total shows
+export const ANON_LANGUAGE_BOOST = 1.25; // guests: browser language, soft boost only
+
 export type RankableCandidate = {
   id: string;
   authorId: string;
@@ -85,6 +91,15 @@ export function personalizeAndRank<T extends RankableCandidate>(
   candidates: T[],
   ctx: PersonalizationContext,
   limit: number,
+  // Exploration queue (plan §06): candidate ids eligible for the 1-in-8
+  // audition slot — young posts still under their impression budget —
+  // ordered LEAST-exposed first (fewest total shows, then newest). Every
+  // EXPLORATION_SLOT_INTERVAL-th page position goes to the first unused
+  // queue entry that fits the caps; with none left, the slot falls back
+  // to normal ranking. Least-exposed-first is what makes it an audition:
+  // the slot always goes to whoever has had the least chance so far, not
+  // to whichever young post already ranks well anyway.
+  explorationQueue: string[] = [],
 ): T[] {
   const scored = candidates.map((candidate) => {
     const interestMatches = candidate.categoryTags.filter((tag) => ctx.interests.has(tag)).length;
@@ -99,18 +114,42 @@ export function personalizeAndRank<T extends RankableCandidate>(
   scored.sort((a, b) => b.finalScore - a.finalScore);
 
   const page: T[] = [];
+  const used = new Set<string>();
   const perAuthor = new Map<string, number>();
   const perCategory = new Map<string, number>();
-  for (const { candidate } of scored) {
-    if (page.length >= limit) break;
-    const authorCount = perAuthor.get(candidate.authorId) ?? 0;
-    if (authorCount >= AUTHOR_CAP_PER_PAGE) continue;
+
+  function fitsCaps(candidate: T): boolean {
+    if ((perAuthor.get(candidate.authorId) ?? 0) >= AUTHOR_CAP_PER_PAGE) return false;
     const category = candidate.categoryTags[0] ?? "";
-    const categoryCount = perCategory.get(category) ?? 0;
-    if (category && categoryCount >= CATEGORY_CAP_PER_PAGE) continue;
+    if (category && (perCategory.get(category) ?? 0) >= CATEGORY_CAP_PER_PAGE) return false;
+    return true;
+  }
+  function take(candidate: T) {
     page.push(candidate);
-    perAuthor.set(candidate.authorId, authorCount + 1);
-    if (category) perCategory.set(category, categoryCount + 1);
+    used.add(candidate.id);
+    perAuthor.set(candidate.authorId, (perAuthor.get(candidate.authorId) ?? 0) + 1);
+    const category = candidate.categoryTags[0] ?? "";
+    if (category) perCategory.set(category, (perCategory.get(category) ?? 0) + 1);
+  }
+
+  const byId = new Map(scored.map((s) => [s.candidate.id, s.candidate]));
+  while (page.length < limit) {
+    const isExplorationSlot = (page.length + 1) % EXPLORATION_SLOT_INTERVAL === 0;
+    let picked: T | undefined;
+    if (isExplorationSlot) {
+      for (const id of explorationQueue) {
+        const candidate = byId.get(id);
+        if (candidate && !used.has(id) && fitsCaps(candidate)) {
+          picked = candidate;
+          break;
+        }
+      }
+    }
+    if (!picked) {
+      picked = scored.find((s) => !used.has(s.candidate.id) && fitsCaps(s.candidate))?.candidate;
+    }
+    if (!picked) break;
+    take(picked);
   }
   return page;
 }

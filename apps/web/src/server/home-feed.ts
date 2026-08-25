@@ -4,6 +4,8 @@ import { db } from "@/server/db/client";
 import {
   CANDIDATE_POOL_SIZE,
   ensureFreshScores,
+  EXPLORATION_MAX_AGE_DAYS,
+  EXPLORATION_MAX_IMPRESSIONS,
   FRESH_BASELINE,
   HISTORY_TOP_TAGS,
   IMPRESSION_REST_COUNT,
@@ -163,6 +165,38 @@ export async function getHomeFeed(
       .map(([tag]) => tag),
   );
 
+  // Exploration queue (plan §06): candidates young enough for an audition
+  // and still under their total-impression budget across all readers,
+  // ordered least-exposed first (fewest total shows, then newest) — the
+  // slot always goes to whoever has had the least chance so far.
+  const explorationRows = await db
+    .selectFrom("post")
+    .select("post.id")
+    .select(
+      sql<number>`(select coalesce(sum("tpi"."count"), 0) from "postImpression" tpi where "tpi"."postId" = "post"."id")`.as(
+        "totalShows",
+      ),
+    )
+    .where("post.id", "in", candidateIds)
+    .where(
+      "post.publishedAt",
+      ">",
+      sql<Date>`now() - make_interval(days => ${sql.lit(EXPLORATION_MAX_AGE_DAYS)})`,
+    )
+    .where((eb) =>
+      eb(
+        eb
+          .selectFrom("postImpression as tpi")
+          .select(sql<number>`coalesce(sum("tpi"."count"), 0)`.as("total"))
+          .whereRef("tpi.postId", "=", "post.id"),
+        "<",
+        EXPLORATION_MAX_IMPRESSIONS,
+      ),
+    )
+    .orderBy("totalShows", "asc")
+    .orderBy("post.publishedAt", "desc")
+    .execute();
+
   const ranked = personalizeAndRank(
     candidates.map((row) => ({ ...row, baseScore: row.reachScore ?? FRESH_BASELINE })),
     {
@@ -172,6 +206,7 @@ export async function getHomeFeed(
       impressionCounts: new Map(impressionRows.map((row) => [row.postId, row.count])),
     },
     limit,
+    explorationRows.map((row) => row.id),
   );
 
   return ranked.map(toPostPreview);
