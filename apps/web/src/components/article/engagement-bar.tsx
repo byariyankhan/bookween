@@ -224,9 +224,9 @@ export function EngagementBar({
         <ReportArticleSheet targetType="article" targetId={postId} onClose={() => setIsReportOpen(false)} />
       )}
 
-      <div className="mt-12 hidden flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-surface p-3 md:flex">
+      <div className="mt-10 hidden flex-wrap items-center justify-between gap-3 border-y border-border py-3 md:flex">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex items-center overflow-hidden rounded-pill border border-border">
+        <div className="flex items-center overflow-hidden rounded-pill border border-border bg-surface">
           <button
             type="button"
             aria-label="Like"
@@ -257,7 +257,7 @@ export function EngagementBar({
 
         <a
           href="#comments"
-          className="flex h-9 items-center gap-2 rounded-pill border border-border px-3.5 text-sm font-medium text-text transition-colors hover:bg-surface-hover"
+          className="flex h-9 items-center gap-2 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-surface-hover"
         >
           <ArticleEngagementIcon name="comment" className="size-[18px]" />
           <span>{formatCount(commentCount)}</span>
@@ -267,7 +267,7 @@ export function EngagementBar({
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="flex h-9 items-center gap-2 rounded-pill border border-border px-3.5 text-sm font-medium text-text transition-colors hover:bg-surface-hover"
+          className="flex h-9 items-center gap-2 rounded-pill border border-border bg-surface px-3.5 text-sm font-medium text-text transition-colors hover:bg-surface-hover"
         >
           <ArticleEngagementIcon name="share" className="size-[18px]" />
           <span>{shareStatus === "copied" ? "Copied!" : "Share"}</span>

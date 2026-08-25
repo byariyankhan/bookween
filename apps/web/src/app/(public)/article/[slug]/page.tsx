@@ -12,6 +12,7 @@ import { ReadingPaywallPopup } from "@/components/article/reading-paywall-popup"
 import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
+import { FollowButton } from "@/components/profile/follow-button";
 import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -378,14 +379,64 @@ export default async function ArticleRoute({
       <main className="mx-auto hidden max-w-[1200px] px-6 py-12 md:block">
         <div className="grid items-start gap-10 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)]">
           <div className="mx-auto w-full min-w-0 max-w-[var(--size-article-content)] min-[1180px]:mx-0">
+            <h1 className="text-[26px] font-bold leading-tight text-text sm:text-[32px]">
+              {post.title}
+            </h1>
+            {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
+
+            <div className="mt-4 flex items-center gap-3 border-b border-border py-3">
+              {post.authorCode ? (
+                <Link
+                  href={`/id/${post.authorCode}`}
+                  aria-label={`${post.authorName}'s profile`}
+                  className="shrink-0 rounded-full transition-opacity hover:opacity-80"
+                >
+                  <UserAvatar
+                    name={post.authorName}
+                    image={post.authorImage}
+                    color={colorForId(post.authorId)}
+                    className="size-10 text-sm"
+                  />
+                </Link>
+              ) : (
+                <UserAvatar
+                  name={post.authorName}
+                  image={post.authorImage}
+                  color={colorForId(post.authorId)}
+                  className="size-10 shrink-0 text-sm"
+                />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-2 text-sm font-semibold text-text">
+                  {post.authorCode ? (
+                    <Link href={`/id/${post.authorCode}`} className="hover:underline">
+                      {post.authorName}
+                    </Link>
+                  ) : (
+                    post.authorName
+                  )}
+                  <WriterBadge slug={post.authorBadgeSlug} />
+                  <FollowButton
+                    userId={post.authorId}
+                    initiallyFollowing={isFollowing}
+                    variant="compact"
+                  />
+                </p>
+                <p className="mt-0.5 text-xs text-text-muted">
+                  {post.viewCount.toLocaleString()} views
+                  {publishedDate ? ` · ${publishedDate}` : ""} · {estimateReadMinutes(post.content)} min read
+                </p>
+              </div>
+            </div>
+
             {post.coverImageUrl && (
-              <figure className="mb-8">
+              <figure className="mt-6">
                 <div className="relative">
                   {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
                   <img
                     src={post.coverImageUrl}
                     alt=""
-                    className="aspect-[16/9] w-full rounded-card object-cover"
+                    className="h-[380px] w-full rounded-2xl object-cover"
                   />
                   {post.visibility === "members" && (
                     <span className="absolute bottom-3 right-3">
@@ -400,45 +451,6 @@ export default async function ArticleRoute({
                 )}
               </figure>
             )}
-
-            <h1 className="text-[26px] font-bold leading-tight text-text sm:text-[32px]">
-              {post.title}
-            </h1>
-            {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
-
-            <div className="mt-6 flex items-center gap-3">
-              {post.authorCode ? (
-                <Link
-                  href={`/id/${post.authorCode}`}
-                  aria-label={`${post.authorName}'s profile`}
-                  className="flex items-center gap-3 rounded-control transition-opacity hover:opacity-80"
-                >
-                  <UserAvatar
-                    name={post.authorName}
-                    image={post.authorImage}
-                    color={colorForId(post.authorId)}
-                    className="size-10 text-sm"
-                  />
-                  <div className="text-sm">
-                    <p className="flex items-center gap-1.5 font-medium text-text">{post.authorName} <WriterBadge slug={post.authorBadgeSlug} /></p>
-                    {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
-                  </div>
-                </Link>
-              ) : (
-                <div className="flex items-center gap-3">
-                  <UserAvatar
-                    name={post.authorName}
-                    image={post.authorImage}
-                    color={colorForId(post.authorId)}
-                    className="size-10 text-sm"
-                  />
-                  <div className="text-sm">
-                    <p className="flex items-center gap-1.5 font-medium text-text">{post.authorName} <WriterBadge slug={post.authorBadgeSlug} /></p>
-                    {publishedDate && <p className="text-text-muted">{publishedDate}</p>}
-                  </div>
-                </div>
-              )}
-            </div>
 
             {post.categoryTags.length > 0 && (
               <div className="mt-4 flex flex-wrap gap-2">
