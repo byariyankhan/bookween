@@ -127,7 +127,13 @@ export async function getHomeFeed(
     .limit(CANDIDATE_POOL_SIZE)
     .execute();
 
-  if (candidates.length === 0) return [];
+  // NOTE: zero candidates does NOT mean an empty page — the thin-catalog
+  // backfill below still runs (this exact early-return was the founder's
+  // reported "my feed is blank" bug: every post filtered by read-rest /
+  // own-post exclusion left nothing to personalize, and the function
+  // returned before backfill existed).
+  let page: PostPreview[] = [];
+  if (candidates.length > 0) {
   const candidateIds = candidates.map((row) => row.id);
 
   // Personalization context — four cheap point lookups in parallel.
@@ -209,5 +215,49 @@ export async function getHomeFeed(
     explorationRows.map((row) => row.id),
   );
 
-  return ranked.map(toPostPreview);
+  page = ranked.map(toPostPreview);
+  }
+  if (page.length >= limit) return page;
+
+  // Thin-catalog backfill: on a small platform the strict no-repeat
+  // filters (read-rest, impression-rest, never-own-posts) can empty the
+  // page entirely — and an empty home is worse than a repeat. Fill the
+  // remaining slots with everything those filters excluded (own posts and
+  // resting reads included), score-ranked, BELOW every primary pick — so
+  // rest becomes a demotion when content is scarce, never a blank screen.
+  // Only two exclusions stay absolute: "Not interested" and the hard
+  // language filter.
+  const pickedIds = new Set(page.map((post) => post.id));
+  let backfillQuery = db
+    .selectFrom("post")
+    .innerJoin("user", "user.id", "post.authorId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .leftJoin("postScore", "postScore.postId", "post.id")
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
+    .where("post.publishedAt", "is not", null)
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom("feedPreference as fp")
+            .select("fp.userId")
+            .whereRef("fp.postId", "=", "post.id")
+            .where("fp.userId", "=", viewerId)
+            .where("fp.state", "=", "hidden"),
+        ),
+      ),
+    );
+  if (languages && languages.length > 0) {
+    backfillQuery = backfillQuery.where("post.language", "in", languages);
+  }
+  if (pickedIds.size > 0) {
+    backfillQuery = backfillQuery.where("post.id", "not in", [...pickedIds]);
+  }
+  const backfill = await backfillQuery
+    .orderBy(sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)})`, "desc")
+    .orderBy("post.publishedAt", "desc")
+    .limit(limit - page.length)
+    .execute();
+
+  return [...page, ...backfill.map(toPostPreview)];
 }
