@@ -28,7 +28,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   }
 }
 
-export async function down(_db: Kysely<unknown>): Promise<void> {
+export async function down(): Promise<void> {
   // The 10→14 mapping is not uniquely reversible (personal and travel both
   // became food-lifestyle); a rollback keeps the 14-scheme values.
 }
