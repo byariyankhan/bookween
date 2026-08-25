@@ -3,13 +3,20 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-// Inline Approve / Reject on a queue card (Figma 390:10). The decide route
-// re-validates everything independently — admin session, application still
-// pending, reason required to reject — so this is responsiveness, not the
-// gate. Reject expands into a reason field because the server genuinely
-// refuses a reasonless rejection; a bare frame-style Reject button would
-// just bounce off a 400.
-export function VerificationRequestActions({ applicationId }: { applicationId: string }) {
+// Inline Approve / Reject on a queue card (Figma 390:10) or table row
+// (478:6 — the monetization queue passes its own endpoint). The decide
+// route re-validates everything independently — admin session, application
+// still pending, reason required to reject — so this is responsiveness,
+// not the gate. Reject expands into a reason field because both decide
+// routes genuinely refuse a reasonless rejection; a bare frame-style
+// Reject button would just bounce off a 400.
+export function VerificationRequestActions({
+  applicationId,
+  endpoint = "/api/admin/verification/applications",
+}: {
+  applicationId: string;
+  endpoint?: string;
+}) {
   const router = useRouter();
   const [isRejecting, setIsRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -24,7 +31,7 @@ export function VerificationRequestActions({ applicationId }: { applicationId: s
     setIsSubmitting(true);
     setError(null);
 
-    const response = await fetch(`/api/admin/verification/applications/${applicationId}/decide`, {
+    const response = await fetch(`${endpoint}/${applicationId}/decide`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ decision, reason: decision === "reject" ? reason.trim() : undefined }),

@@ -285,3 +285,69 @@ export async function countUnusedRecoveryCodes(adminUserId: string): Promise<num
     .executeTakeFirst();
   return Number(row?.count ?? 0);
 }
+
+// Step-up re-authentication for sensitive settings actions (change
+// password, rotate the authenticator, regenerate recovery codes — Figma
+// 478:395's Security card). A valid session cookie alone is NOT enough for
+// these: the caller must re-prove the password AND a second factor (a live
+// TOTP code, which is burned against replay exactly like login, or a
+// recovery code), so a stolen session can't quietly take over the account.
+// Failures spend the same lockout budget as login — otherwise this would
+// be an unmetered password oracle for anyone holding a session cookie.
+export type StepUpResult =
+  | { ok: true; email: string }
+  | { ok: false; status: 401 | 429; error: string; retryAfterSeconds?: number };
+
+export async function stepUpAdmin(
+  adminId: string,
+  password: string,
+  code: string,
+  ip: string | null,
+): Promise<StepUpResult> {
+  const { verifyTotp } = await import("@/server/admin-totp");
+
+  const admin = await db
+    .selectFrom("adminUser")
+    .select(["id", "email", "passwordHash", "totpSecret", "totpLastStep"])
+    .where("id", "=", adminId)
+    .executeTakeFirst();
+  if (!admin) {
+    return { ok: false, status: 401, error: "Invalid password or code." };
+  }
+
+  const lockout = await checkLoginLockout(admin.email, ip);
+  if (lockout.locked) {
+    return {
+      ok: false,
+      status: 429,
+      error: `Too many failed attempts. Try again in ${Math.ceil(lockout.retryAfterSeconds / 60)} minute(s).`,
+      retryAfterSeconds: lockout.retryAfterSeconds,
+    };
+  }
+
+  const fail = async (): Promise<StepUpResult> => {
+    await recordFailedLogin(admin.email, ip);
+    return { ok: false, status: 401, error: "Invalid password or code." };
+  };
+
+  if (!password || !verifyPassword(password, admin.passwordHash)) {
+    return fail();
+  }
+
+  if (!admin.totpSecret) {
+    // Un-enrolled accounts can't exist past first login anymore; refuse
+    // rather than letting password-only authorize a security change.
+    return fail();
+  }
+
+  const lastStep = admin.totpLastStep === null ? null : Number(admin.totpLastStep);
+  const step = verifyTotp(admin.totpSecret, code, lastStep);
+  if (step !== null) {
+    await db.updateTable("adminUser").set({ totpLastStep: step }).where("id", "=", admin.id).execute();
+  } else if (!(await consumeRecoveryCode(admin.id, code))) {
+    return fail();
+  }
+
+  await clearLoginFailures(admin.email);
+  return { ok: true, email: admin.email };
+}

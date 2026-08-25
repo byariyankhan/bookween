@@ -1,4 +1,5 @@
 import { db } from "@/server/db/client";
+import { estimateReadMinutesRaw } from "@/lib/feed-format";
 
 export type VerificationStatus = "pending" | "approved" | "rejected";
 export type VerificationQueueFilter = VerificationStatus | "all";
@@ -99,6 +100,7 @@ export async function getApplicationDetail(id: string) {
       "user.name as applicantName",
       "user.email as applicantEmail",
       "user.image as applicantImage",
+      "user.createdAt as applicantMemberSince",
       "profile.code as applicantCode",
       "profile.bio as applicantBio",
     ])
@@ -113,5 +115,55 @@ export async function getApplicationDetail(id: string) {
     .where("applicationId", "=", id)
     .execute();
 
-  return { application, documents };
+  const stats = await getApplicantPlatformStats(application.applicantId);
+
+  return { application, documents, stats };
+}
+
+// The detail screen's "Platform Activity" card (Figma 392:4) — every
+// number is real. "Avg. focus time" is the same honestly-labelled figure
+// the public reader profile shows: the average ESTIMATED length of the
+// articles this person actually read (word-count/200wpm), not measured
+// time-on-page — no such tracking exists. Reads are capped at the latest
+// 200 rows for the average so one heavy reader can't make the review page
+// slow (the count itself is exact).
+export async function getApplicantPlatformStats(userId: string) {
+  const [readCount, commentCount, bookmarkCount, recentReads] = await Promise.all([
+    db
+      .selectFrom("postRead")
+      .select(({ fn }) => fn.countAll<string>().as("count"))
+      .where("userId", "=", userId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("comment")
+      .select(({ fn }) => fn.countAll<string>().as("count"))
+      .where("authorId", "=", userId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("bookmark")
+      .select(({ fn }) => fn.countAll<string>().as("count"))
+      .where("userId", "=", userId)
+      .executeTakeFirst(),
+    db
+      .selectFrom("postRead")
+      .innerJoin("post", "post.id", "postRead.postId")
+      .select(["post.content"])
+      .where("postRead.userId", "=", userId)
+      .orderBy("postRead.createdAt", "desc")
+      .limit(200)
+      .execute(),
+  ]);
+
+  const avgFocusMinutes =
+    recentReads.length === 0
+      ? 0
+      : recentReads.reduce((sum, row) => sum + estimateReadMinutesRaw(row.content), 0) /
+        recentReads.length;
+
+  return {
+    articlesRead: Number(readCount?.count ?? 0),
+    avgFocusMinutes,
+    commentsPosted: Number(commentCount?.count ?? 0),
+    bookmarkedItems: Number(bookmarkCount?.count ?? 0),
+  };
 }

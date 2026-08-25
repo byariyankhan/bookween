@@ -2,6 +2,8 @@ import { db } from "@/server/db/client";
 
 export type ReportStatus = "open" | "resolved" | "dismissed";
 
+export const REPORTS_PAGE_SIZE = 10;
+
 export type AdminReportListItem = {
   id: string;
   targetType: "article" | "comment";
@@ -10,42 +12,67 @@ export type AdminReportListItem = {
   details: string;
   status: ReportStatus;
   createdAt: Date;
+  reporterId: string;
   reporterName: string;
+  reporterEmail: string;
+  reporterImage: string | null;
   // Where staff can actually look at the reported thing: the article's
   // real URL, or for a comment its article's URL (comments have no page of
   // their own) — null when the target has since been deleted.
   targetHref: string | null;
   targetLabel: string;
+  // A longer look at the reported thing for the detail drawer (Figma
+  // 390:199): the comment's full body, or the article's title + stored
+  // excerpt. Real content, capped, never a fabricated passage.
+  targetExcerpt: string;
 };
 
 // Shared by the /admin/reports page and any future API consumer — same
-// pattern as verification-admin.ts.
-export async function listReports(status: ReportStatus): Promise<AdminReportListItem[]> {
-  const rows = await db
-    .selectFrom("report")
-    .innerJoin("user", "user.id", "report.reporterId")
-    .select([
-      "report.id",
-      "report.targetType",
-      "report.targetId",
-      "report.reason",
-      "report.details",
-      "report.status",
-      "report.createdAt",
-      "user.name as reporterName",
-    ])
-    .where("report.status", "=", status)
-    .orderBy("report.createdAt", "asc")
-    .execute();
+// pattern as verification-admin.ts. Paginated since the dashboard redesign;
+// open reports oldest-first (a queue), decided newest-first (a history).
+export async function listReports(
+  status: ReportStatus,
+  page = 1,
+): Promise<{ reports: AdminReportListItem[]; total: number }> {
+  const safePage = Math.max(1, page);
+  const base = db.selectFrom("report").where("report.status", "=", status);
 
-  if (rows.length === 0) return [];
+  const [rows, counted] = await Promise.all([
+    base
+      .innerJoin("user", "user.id", "report.reporterId")
+      .select([
+        "report.id",
+        "report.targetType",
+        "report.targetId",
+        "report.reason",
+        "report.details",
+        "report.status",
+        "report.createdAt",
+        "user.id as reporterId",
+        "user.name as reporterName",
+        "user.email as reporterEmail",
+        "user.image as reporterImage",
+      ])
+      .orderBy("report.createdAt", status === "open" ? "asc" : "desc")
+      .limit(REPORTS_PAGE_SIZE)
+      .offset((safePage - 1) * REPORTS_PAGE_SIZE)
+      .execute(),
+    base.select(({ fn }) => fn.countAll<string>().as("count")).executeTakeFirst(),
+  ]);
+
+  const total = Number(counted?.count ?? 0);
+  if (rows.length === 0) return { reports: [], total };
 
   const articleIds = rows.filter((r) => r.targetType === "article").map((r) => r.targetId);
   const commentIds = rows.filter((r) => r.targetType === "comment").map((r) => r.targetId);
 
   const [articles, comments] = await Promise.all([
     articleIds.length > 0
-      ? db.selectFrom("post").select(["id", "slug", "title"]).where("id", "in", articleIds).execute()
+      ? db
+          .selectFrom("post")
+          .select(["id", "slug", "title", "excerpt"])
+          .where("id", "in", articleIds)
+          .execute()
       : Promise.resolve([]),
     commentIds.length > 0
       ? db
@@ -59,7 +86,7 @@ export async function listReports(status: ReportStatus): Promise<AdminReportList
   const articleById = new Map(articles.map((a) => [a.id, a]));
   const commentById = new Map(comments.map((c) => [c.id, c]));
 
-  return rows.map((row) => {
+  const reports = rows.map((row) => {
     if (row.targetType === "article") {
       const article = articleById.get(row.targetId);
       return {
@@ -67,6 +94,9 @@ export async function listReports(status: ReportStatus): Promise<AdminReportList
         createdAt: new Date(row.createdAt),
         targetHref: article ? `/article/${article.slug}` : null,
         targetLabel: article ? article.title : "(article deleted)",
+        targetExcerpt: article
+          ? [article.title, article.excerpt].filter(Boolean).join(" — ").slice(0, 500)
+          : "(article deleted)",
       };
     }
     const comment = commentById.get(row.targetId);
@@ -75,6 +105,24 @@ export async function listReports(status: ReportStatus): Promise<AdminReportList
       createdAt: new Date(row.createdAt),
       targetHref: comment ? `/article/${comment.postSlug}#comments` : null,
       targetLabel: comment ? `Comment: "${comment.body.slice(0, 80)}"` : "(comment deleted)",
+      targetExcerpt: comment ? comment.body.slice(0, 500) : "(comment deleted)",
     };
   });
+
+  return { reports, total };
+}
+
+// The tab badges — one grouped query.
+export async function getReportCounts() {
+  const rows = await db
+    .selectFrom("report")
+    .select(({ fn }) => ["status", fn.countAll<string>().as("count")])
+    .groupBy("status")
+    .execute();
+  const byStatus = new Map(rows.map((row) => [row.status, Number(row.count)]));
+  return {
+    open: byStatus.get("open") ?? 0,
+    resolved: byStatus.get("resolved") ?? 0,
+    dismissed: byStatus.get("dismissed") ?? 0,
+  };
 }

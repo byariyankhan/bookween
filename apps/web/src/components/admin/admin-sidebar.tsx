@@ -4,8 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ClockIcon,
+  FileTextIcon,
   FlagIcon,
+  GearIcon,
   GridIcon,
+  LightbulbIcon,
   MonetizationIcon,
   NoticeIcon,
   OpenBookIcon,
@@ -42,8 +45,11 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin/monetization", label: "Monetization Requests", icon: MonetizationIcon },
   { href: "/admin/reports", label: "Reported Content", icon: FlagIcon },
   { href: "/admin/tickets", label: "Problem Reports", icon: NoticeIcon },
+  { href: "/admin/feature-requests", label: "Feature Requests", icon: LightbulbIcon },
   { href: "/admin/feed", label: "Feed Quality", icon: ClockIcon },
   { href: "/admin/users", label: "Users", icon: UsersIcon },
+  { href: "/admin/audit", label: "Audit Log", icon: FileTextIcon },
+  { href: "/admin/settings", label: "Settings", icon: GearIcon },
 ];
 
 export function AdminSidebar({ email }: { email: string }) {

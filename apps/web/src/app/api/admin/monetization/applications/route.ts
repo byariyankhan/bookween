@@ -5,7 +5,7 @@ import {
   type MonetizationApplicationStatus,
 } from "@/server/monetization";
 
-const STATUSES: MonetizationApplicationStatus[] = ["pending", "approved", "rejected"];
+const STATUSES: (MonetizationApplicationStatus | "all")[] = ["pending", "approved", "rejected", "all"];
 
 export async function GET(request: Request) {
   const admin = await requireAdminSession(request);
@@ -14,8 +14,8 @@ export async function GET(request: Request) {
   }
 
   const statusParam = new URL(request.url).searchParams.get("status");
-  const status = STATUSES.includes(statusParam as MonetizationApplicationStatus)
-    ? (statusParam as MonetizationApplicationStatus)
+  const status = STATUSES.includes(statusParam as MonetizationApplicationStatus | "all")
+    ? (statusParam as MonetizationApplicationStatus | "all")
     : "pending";
 
   return NextResponse.json({ applications: await listMonetizationApplications(status) });

@@ -8,10 +8,26 @@ import { SearchIcon } from "@/components/ui/icons";
 // search exists — only /admin/users has a real server-side query behind it.
 // Rather than ship a box that silently does nothing, this is a real GET form
 // pointed at that page, and the placeholder says what it actually searches.
-export function AdminPageHeader({ title, children }: { title: string; children?: React.ReactNode }) {
+export function AdminPageHeader({
+  title,
+  leading,
+  accessory,
+  children,
+}: {
+  title: string;
+  // Rendered before the title (detail screens' back button) and right after
+  // it (a status badge) — both from the 392:4 header layout.
+  leading?: React.ReactNode;
+  accessory?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   return (
     <header className="flex h-[72px] shrink-0 items-center justify-between gap-4 border-b border-admin-border px-8 py-4">
-      <h1 className="truncate text-[24px] font-bold leading-8 text-text">{title}</h1>
+      <div className="flex min-w-0 items-center gap-3">
+        {leading}
+        <h1 className="truncate text-[24px] font-bold leading-8 text-text">{title}</h1>
+        {accessory}
+      </div>
       <div className="flex shrink-0 items-center gap-3">
         {children}
         <form method="get" action="/admin/users" className="hidden sm:block">

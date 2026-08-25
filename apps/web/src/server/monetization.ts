@@ -47,6 +47,8 @@ export type AdminMonetizationApplication = {
   reviewedAt: Date | null;
   decisionReason: string | null;
   applicantName: string;
+  applicantEmail: string;
+  applicantImage: string | null;
   applicantCode: string | null;
   verifiedCategory: string | null;
   verifiedCategoryName: string | null;
@@ -58,11 +60,14 @@ export type AdminMonetizationApplication = {
 // The staff queue, with each applicant's LIVE numbers computed fresh (not
 // stored on the application) — "requirements complete" is something staff
 // verify against reality at review time, never a client claim. Volume is
-// tiny, so a summary computation per row is fine.
+// tiny, so a summary computation per row is fine. "all" (Figma 478:6's All
+// tab) lists every application; pending sorts oldest-first (a queue),
+// everything else newest-first (a history), same convention as the
+// verification queue.
 export async function listMonetizationApplications(
-  status: MonetizationApplicationStatus,
+  status: MonetizationApplicationStatus | "all",
 ): Promise<AdminMonetizationApplication[]> {
-  const rows = await db
+  let base = db
     .selectFrom("monetizationApplication")
     .innerJoin("user", "user.id", "monetizationApplication.userId")
     .leftJoin("profile", "profile.userId", "user.id")
@@ -75,12 +80,17 @@ export async function listMonetizationApplications(
       "monetizationApplication.reviewedAt",
       "monetizationApplication.decisionReason",
       "user.name as applicantName",
+      "user.email as applicantEmail",
+      "user.image as applicantImage",
       "profile.code as applicantCode",
       "profile.verifiedCategory",
       "verificationCategory.name as verifiedCategoryName",
-    ])
-    .where("monetizationApplication.status", "=", status)
-    .orderBy("monetizationApplication.createdAt", "asc")
+    ]);
+  if (status !== "all") {
+    base = base.where("monetizationApplication.status", "=", status);
+  }
+  const rows = await base
+    .orderBy("monetizationApplication.createdAt", status === "pending" ? "asc" : "desc")
     .execute();
 
   return Promise.all(
@@ -97,6 +107,8 @@ export async function listMonetizationApplications(
         reviewedAt: row.reviewedAt ? new Date(row.reviewedAt) : null,
         decisionReason: row.decisionReason,
         applicantName: row.applicantName,
+        applicantEmail: row.applicantEmail,
+        applicantImage: row.applicantImage,
         applicantCode: row.applicantCode,
         verifiedCategory: row.verifiedCategory,
         verifiedCategoryName: row.verifiedCategoryName,
