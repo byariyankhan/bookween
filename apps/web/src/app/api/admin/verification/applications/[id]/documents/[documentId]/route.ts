@@ -24,9 +24,9 @@ export async function GET(
   request: Request,
   { params }: RouteContext<"/api/admin/verification/applications/[id]/documents/[documentId]">,
 ) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
-    return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
+    return NextResponse.json({ error: "Not authorized" }, { status: admin.status });
   }
 
   const { id, documentId } = await params;
@@ -49,7 +49,7 @@ export async function GET(
 
   await logVerificationAudit({
     applicationId: id,
-    actorId: staff.adminId,
+    actorId: admin.adminId,
     action: "document_viewed",
     detail: documentId,
   });

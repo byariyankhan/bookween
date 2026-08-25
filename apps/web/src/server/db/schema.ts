@@ -25,12 +25,10 @@ export interface UserTable {
   // Presence heartbeat (0010_presence.ts) — see src/lib/presence.ts for how
   // this becomes an online/offline/"last seen" label.
   lastSeenAt: Timestamp | null;
-  // Historical role marker — see 0026_user_role.ts. "user" | "staff",
-  // plain text. Since 0052_admin_auth.ts this NO LONGER grants dashboard
-  // access (the dashboard has its own adminUser credentials, fully
-  // separate from site accounts); it remains only as a data attribute —
-  // e.g. staff-marked accounts can't be suspended via /api/admin/users.
-  role: Generated<"user" | "staff">;
+  // NOTE: the legacy `role` column ("user" | "staff", 0026_user_role.ts)
+  // is DROPPED by 0054_drop_user_role.ts — dashboard access is a fully
+  // separate identity system (adminUser, 0052) and site accounts carry no
+  // role concept at all.
   // Account suspension — see 0041_user_status.ts. "suspended" blocks
   // sign-in outright (auth.ts's session.create.before hook) and every
   // page route (proxy.ts); existing sessions are deleted at the moment

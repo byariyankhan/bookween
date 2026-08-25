@@ -8,8 +8,8 @@ import { db } from "@/server/db/client";
 // verification decide endpoint: a second concurrent resolve matches zero
 // rows and gets a clean 409 instead of double-processing.
 export async function POST(request: Request, { params }: RouteContext<"/api/admin/reports/[id]/resolve">) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
 
   const updated = await db
     .updateTable("report")
-    .set({ status: body.action, resolverId: staff.adminId, resolvedAt: new Date() })
+    .set({ status: body.action, resolverId: admin.adminId, resolvedAt: new Date() })
     .where("id", "=", id)
     .where("status", "=", "open")
     .returning("id")

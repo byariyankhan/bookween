@@ -66,8 +66,8 @@ function rate(part: number, whole: number): string {
 }
 
 export default async function AdminFeedPage() {
-  const staff = await requireAdminPage();
-  if (!staff.ok) notFound();
+  const admin = await requireAdminPage();
+  if (!admin.ok) notFound();
 
   const { reads, impressions, prefs, posts } = await getFeedMetrics();
 

@@ -39,8 +39,8 @@ function getParam(value: string | string[] | undefined) {
 export default async function AdminMonetizationQueuePage({
   searchParams,
 }: PageProps<"/admin/monetization">) {
-  const staff = await requireAdminPage();
-  if (!staff.ok) notFound();
+  const admin = await requireAdminPage();
+  if (!admin.ok) notFound();
 
   const params = await searchParams;
   const statusParam = getParam(params.status);

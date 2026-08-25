@@ -2,6 +2,19 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-25 - Claude - Legacy `user.role` column DROPPED (0054) — the site-side staff concept no longer exists at all
+
+Follow-up to the entry below, on the founder's instruction after a full audit (code sweep + a live vps-ops diagnose confirming production held exactly one `role='staff'` row — the founder's own site account, granting nothing). The audit verdict: purely legacy — no privilege flowed from it, nothing read it after the entry below deployed, and no supported path could assign it (`role` was never a Better-Auth `additionalFields` entry, so signup/updateUser could not touch it; the only writer in the repo was 0026's founder seed).
+
+- **`0054_drop_user_role.ts`**: drops `user.role`. `down()` restores the column shape only (default `'user'`) — the one staff marker encoded nothing, so it is deliberately not restorable. Ordering was already safe: the code that stopped referencing `role` deployed first (previous entry), so the drop can never race a query.
+- **0026 stays frozen** (applied migrations are never edited): on a fresh DB it still creates + seeds the column and 0054 drops it a moment later — verified by a full 55-migration fresh-database replay in the sandbox, plus an up→down→up round-trip of 0054 against a DB mirroring production's exact state.
+- **schema.ts**: `role` removed from `UserTable` — tsc passing is now the proof nothing references it.
+- **vps-ops.yml diagnose**: the `role='staff'` roster query replaced with the question that matters now — the `adminUser` roster with a per-account `enrolled_2fa` boolean (no secrets).
+- **Cosmetic**: the 16 admin routes/pages binding `const staff = await requireAdmin…` renamed the local to `admin` (identifier only; prose comments untouched).
+- Site accounts now have NO role concept: Reader/Writer is derived from `profile.verifiedCategory`; dashboard people live only in `adminUser` (a future separate Team & Access screen manages them). `FOUNDER_EMAIL` in profile-code.ts is unrelated (digit-free profile code) and stays.
+
+Validation: sandbox migration tests above; tsc/eslint/full build clean. Production verified after deploy via vps-ops diagnose (column gone, admin roster query working).
+
 ## 2026-08-25 - Claude - "Staff" removed from the admin Users page — site roles and dashboard identity are now fully decoupled in the UI too
 
 Founder's architecture correction after the screens-02/07 pass: since the 0052 rebuild, dashboard admins are a completely separate identity system (`adminUser`), so the normal-users screen must not present `Staff` as a site role anymore. Dashboard people will be managed by a future separate "Team & Access" system.

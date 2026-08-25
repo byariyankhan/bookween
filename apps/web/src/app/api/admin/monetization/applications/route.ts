@@ -8,9 +8,9 @@ import {
 const STATUSES: MonetizationApplicationStatus[] = ["pending", "approved", "rejected"];
 
 export async function GET(request: Request) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
-    return NextResponse.json({ error: "Not found" }, { status: staff.status });
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
+    return NextResponse.json({ error: "Not found" }, { status: admin.status });
   }
 
   const statusParam = new URL(request.url).searchParams.get("status");

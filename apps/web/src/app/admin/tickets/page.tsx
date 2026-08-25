@@ -21,8 +21,8 @@ function getParam(value: string | string[] | undefined) {
 
 // Staff-only, same three-layer gating as the other /admin pages.
 export default async function AdminTicketsPage({ searchParams }: PageProps<"/admin/tickets">) {
-  const staff = await requireAdminPage();
-  if (!staff.ok) notFound();
+  const admin = await requireAdminPage();
+  if (!admin.ok) notFound();
 
   const params = await searchParams;
   const statusParam = getParam(params.status);

@@ -23,8 +23,8 @@ function getParam(value: string | string[] | undefined) {
 // /admin/verification: proxy.ts's /admin 404-gate, this page's own check,
 // and every /api/admin/* route's own check.
 export default async function AdminReportsPage({ searchParams }: PageProps<"/admin/reports">) {
-  const staff = await requireAdminPage();
-  if (!staff.ok) notFound();
+  const admin = await requireAdminPage();
+  if (!admin.ok) notFound();
 
   const params = await searchParams;
   const statusParam = getParam(params.status);

@@ -8,9 +8,9 @@ const FILTERS = new Set<VerificationQueueFilter>(["all", "pending", "approved", 
 // boundary — re-checked here independently of the page-level gate and
 // proxy.ts's route-level gate (see docs in admin-auth.ts).
 export async function GET(request: Request) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
-    return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
+    return NextResponse.json({ error: "Not authorized" }, { status: admin.status });
   }
 
   const url = new URL(request.url);

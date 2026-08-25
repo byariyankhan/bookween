@@ -18,8 +18,8 @@ export default async function AdminVerificationDetailPage({
   params,
 }: PageProps<"/admin/verification/[id]">) {
   const { id } = await params;
-  const staff = await requireAdminPage();
-  if (!staff.ok) notFound();
+  const admin = await requireAdminPage();
+  if (!admin.ok) notFound();
 
   const detail = await getApplicationDetail(id);
   if (!detail) notFound();

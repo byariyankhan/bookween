@@ -20,8 +20,8 @@ export const dynamic = "force-dynamic";
 // here yet — a new category without an icon would ship a generic seal.
 // Same three-layer staff gating as every admin surface.
 export default async function AdminVerificationCategoriesPage() {
-  const staff = await requireAdminPage();
-  if (!staff.ok) notFound();
+  const admin = await requireAdminPage();
+  if (!admin.ok) notFound();
 
   const categories = await listVerificationCategoriesForAdmin();
 

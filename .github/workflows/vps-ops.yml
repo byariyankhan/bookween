@@ -5,7 +5,7 @@ name: VPS ops
 #
 # modes:
 #   diagnose          — read-only: ADMIN_HOST_ONLY state, nginx server_names,
-#                       certbot certs, staff accounts. Changes nothing.
+#                       certbot certs, dashboard admin accounts. Changes nothing.
 #   apply-dashboard   — set up dashboard.bookween.com: add the subdomain to
 #                       nginx server_name, issue its TLS cert, and disable a
 #                       prematurely-set ADMIN_HOST_ONLY flag (backups taken;
@@ -74,8 +74,8 @@ jobs:
             curl -sS -o /dev/null -w "%{http_code}\n" https://bookween.com/admin/verification || echo "(request failed)"
             echo "=== certbot certificates:"
             certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry" || echo "(certbot listing unavailable)"
-            echo "=== staff accounts:"
-            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select email, role, status from \"user\" where role = '"'"'staff'"'"'" || echo "(query failed)"
+            echo "=== dashboard admin accounts (adminUser — the separate identity system; user.role is dropped, 0054):"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select email, \"createdAt\", (\"totpSecret\" is not null) as enrolled_2fa from \"adminUser\"" || echo "(query failed)"
           '
 
       - name: Apply dashboard setup

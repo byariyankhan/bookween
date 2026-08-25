@@ -19,9 +19,9 @@ export async function PATCH(
   request: Request,
   { params }: RouteContext<"/api/admin/verification/categories/[slug]">,
 ) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
-    return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
+    return NextResponse.json({ error: "Not authorized" }, { status: admin.status });
   }
 
   const { slug } = await params;

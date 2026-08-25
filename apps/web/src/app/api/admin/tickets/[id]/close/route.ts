@@ -6,15 +6,15 @@ import { db } from "@/server/db/client";
 // UPDATE, same double-processing protection as the report/verification
 // decide endpoints.
 export async function POST(request: Request, { params }: RouteContext<"/api/admin/tickets/[id]/close">) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const { id } = await params;
   const updated = await db
     .updateTable("supportTicket")
-    .set({ status: "closed", resolverId: staff.adminId, resolvedAt: new Date() })
+    .set({ status: "closed", resolverId: admin.adminId, resolvedAt: new Date() })
     .where("id", "=", id)
     .where("status", "=", "open")
     .returning("id")

@@ -14,9 +14,9 @@ export async function POST(
   request: Request,
   { params }: RouteContext<"/api/admin/users/[id]/status">,
 ) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
-    return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
+    return NextResponse.json({ error: "Not authorized" }, { status: admin.status });
   }
 
   const { id } = await params;
@@ -61,7 +61,7 @@ export async function POST(
         status: newStatus,
         statusReason: newStatus === "suspended" ? reason : null,
         statusChangedAt: new Date(),
-        statusChangedBy: staff.adminId,
+        statusChangedBy: admin.adminId,
       })
       .where("id", "=", id)
       .execute();

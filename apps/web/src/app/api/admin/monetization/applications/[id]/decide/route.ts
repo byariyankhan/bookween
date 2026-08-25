@@ -16,9 +16,9 @@ export async function POST(
   request: Request,
   { params }: RouteContext<"/api/admin/monetization/applications/[id]/decide">,
 ) {
-  const staff = await requireAdminSession(request);
-  if (!staff.ok) {
-    return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
+  const admin = await requireAdminSession(request);
+  if (!admin.ok) {
+    return NextResponse.json({ error: "Not authorized" }, { status: admin.status });
   }
 
   const { id } = await params;
@@ -48,7 +48,7 @@ export async function POST(
       .updateTable("monetizationApplication")
       .set({
         status: newStatus,
-        reviewerId: staff.adminId,
+        reviewerId: admin.adminId,
         reviewedAt: new Date(),
         decisionReason: reason || null,
       })
