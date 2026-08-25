@@ -4,7 +4,7 @@ import { db } from "@/server/db/client";
 import { emptyTiptapDoc } from "@/lib/tiptap-content";
 import {
   isPrimarySlug,
-  isTopicSlug,
+  isTopicOfPrimary,
   LEGACY_CATEGORY_TO_PRIMARY,
   MAX_TOPIC_TAGS,
   primaryLabel,
@@ -57,8 +57,13 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
       ? rawPrimary
       : (LEGACY_CATEGORY_TO_PRIMARY[rawPrimary] ?? null)
     : null;
+  // Topics must belong to the chosen primary (founder rule) — anything
+  // else is dropped server-side, so no client can attach off-category
+  // topics to game matching.
   const topicSlugs = [
-    ...new Set(asStringArray(topicTags, MAX_TOPIC_TAGS).filter((slug) => isTopicSlug(slug))),
+    ...new Set(
+      asStringArray(topicTags, MAX_TOPIC_TAGS).filter((slug) => isTopicOfPrimary(slug, primarySlug)),
+    ),
   ];
 
   const values = {

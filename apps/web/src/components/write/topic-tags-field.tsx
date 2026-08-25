@@ -1,20 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_TOPIC_TAGS, PRIMARY_CATEGORIES, TOPIC_TAGS, topicLabel } from "@/lib/taxonomy";
+import { MAX_TOPIC_TAGS, primaryLabel, topicLabel, topicsForPrimary } from "@/lib/taxonomy";
 
 // The article's canonical TOPIC TAGS (up to MAX_TOPIC_TAGS) — the
 // fine-grained slugs personalization matches against reader interests.
-// Distinct from Keywords, which stay free text for search/SEO. Values are
-// slugs; labels are display-only.
+// Topics belong to the article's selected PRIMARY CATEGORY: the picker
+// only offers that category's topics (founder's rule — a topic must fit
+// its category), and the draft API re-enforces the same server-side.
+// Values are slugs; labels are display-only.
 export function TopicTagsField({
+  primaryCategory,
   topicTags,
   onTopicTagsChange,
 }: {
+  primaryCategory: string | null;
   topicTags: string[];
   onTopicTagsChange: (topicTags: string[]) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const options = topicsForPrimary(primaryCategory);
 
   function toggle(slug: string) {
     if (topicTags.includes(slug)) {
@@ -60,46 +65,42 @@ export function TopicTagsField({
                 className="fixed inset-0 z-overlay cursor-default bg-transparent"
                 onClick={() => setIsOpen(false)}
               />
-              <ul
-                role="listbox"
-                aria-multiselectable="true"
-                className="absolute left-0 top-[calc(100%+6px)] z-[80] max-h-72 w-60 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"
-              >
-                {PRIMARY_CATEGORIES.map((primary) => {
-                  const topics = TOPIC_TAGS.filter((tag) => tag.primary === primary.slug);
-                  if (topics.length === 0) return null;
-                  return (
-                    <li key={primary.slug}>
-                      <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-                        {primary.label}
-                      </p>
-                      <ul>
-                        {topics.map((tag) => {
-                          const isSelected = topicTags.includes(tag.slug);
-                          const isDisabled = !isSelected && topicTags.length >= MAX_TOPIC_TAGS;
-                          return (
-                            <li key={tag.slug}>
-                              <button
-                                type="button"
-                                role="option"
-                                aria-selected={isSelected}
-                                disabled={isDisabled}
-                                onClick={() => toggle(tag.slug)}
-                                className={`flex w-full items-center justify-between rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40 ${
-                                  isSelected ? "text-accent" : "text-text"
-                                }`}
-                              >
-                                {tag.label}
-                                {isSelected && <span aria-hidden="true">✓</span>}
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </li>
-                  );
-                })}
-              </ul>
+              <div className="absolute right-0 top-[calc(100%+6px)] z-[80] w-60 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-popup shadow-card">
+                {primaryCategory === null ? (
+                  <p className="px-4 py-3 text-sm text-text-muted">
+                    Choose a category first — topics belong to the category.
+                  </p>
+                ) : (
+                  <>
+                    <p className="border-b border-border px-3 pb-2 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                      {primaryLabel(primaryCategory)} topics
+                    </p>
+                    <ul role="listbox" aria-multiselectable="true" className="max-h-64 overflow-y-auto p-1.5">
+                      {options.map((tag) => {
+                        const isSelected = topicTags.includes(tag.slug);
+                        const isDisabled = !isSelected && topicTags.length >= MAX_TOPIC_TAGS;
+                        return (
+                          <li key={tag.slug}>
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              disabled={isDisabled}
+                              onClick={() => toggle(tag.slug)}
+                              className={`flex w-full items-center justify-between rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40 ${
+                                isSelected ? "text-accent" : "text-text"
+                              }`}
+                            >
+                              {tag.label}
+                              {isSelected && <span aria-hidden="true">✓</span>}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
+                )}
+              </div>
             </>
           )}
         </div>

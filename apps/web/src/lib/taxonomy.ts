@@ -192,6 +192,15 @@ export function primaryLabel(slug: string | null): string | null {
 export function topicLabel(slug: string): string {
   return topicBySlug.get(slug)?.label ?? slug;
 }
+// A topic belongs to exactly one primary — the picker only offers (and the
+// server only accepts) topics of the article's selected primary category.
+export function isTopicOfPrimary(slug: string, primary: string | null): boolean {
+  return primary !== null && topicBySlug.get(slug)?.primary === primary;
+}
+export function topicsForPrimary(primary: string | null): TopicTag[] {
+  if (!primary) return [];
+  return TOPIC_TAGS.filter((tag) => tag.primary === primary);
+}
 
 // ─── Legacy value maps (migrations 0049/0050 + backward-compat) ─────────
 

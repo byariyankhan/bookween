@@ -20,6 +20,8 @@ import { extractImageUrls, extractPlainText, tiptapExtensions } from "@/lib/tipt
 import { ArticleSettingsSidebar } from "./article-settings-sidebar";
 import { CategoryField } from "./category-field";
 import { TopicTagsField } from "./topic-tags-field";
+import { isTopicOfPrimary } from "@/lib/taxonomy";
+import { normalizeCategoryValue } from "./category-field";
 import { CoverImageField } from "./cover-image-field";
 import { EditorToolbar } from "./editor-toolbar";
 import { KeywordsField } from "./keywords-field";
@@ -376,10 +378,14 @@ export function ArticleEditor({
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
                 setCategoryTags([next]);
+                // Topics belong to the category — switching primaries drops
+                // any picked topic that no longer fits (server re-enforces).
+                setTopicTags((current) => current.filter((slug) => isTopicOfPrimary(slug, next)));
                 scheduleSave();
               }}
             />
             <TopicTagsField
+              primaryCategory={normalizeCategoryValue(categoryTags[0] ?? null)}
               topicTags={topicTags}
               onTopicTagsChange={(next) => {
                 setTopicTags(next);
