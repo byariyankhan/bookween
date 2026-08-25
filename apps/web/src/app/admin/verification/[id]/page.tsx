@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DecisionActions } from "@/components/admin/decision-actions";
 import { formatShortDate } from "@/lib/feed-format";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import { getApplicationDetail } from "@/server/verification-admin";
 
 export const metadata: Metadata = { title: "Application review", robots: { index: false, follow: false } };
@@ -18,7 +18,7 @@ export default async function AdminVerificationDetailPage({
   params,
 }: PageProps<"/admin/verification/[id]">) {
   const { id } = await params;
-  const staff = await requireStaffPage(`/admin/verification/${id}`);
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const detail = await getApplicationDetail(id);

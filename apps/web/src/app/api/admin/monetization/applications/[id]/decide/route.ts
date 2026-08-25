@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { uuidv7 } from "uuidv7";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
 
 const MAX_REASON_LENGTH = 1000;
@@ -16,7 +16,7 @@ export async function POST(
   request: Request,
   { params }: RouteContext<"/api/admin/monetization/applications/[id]/decide">,
 ) {
-  const staff = await requireStaffSession(request);
+  const staff = await requireAdminSession(request);
   if (!staff.ok) {
     return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
   }
@@ -48,7 +48,7 @@ export async function POST(
       .updateTable("monetizationApplication")
       .set({
         status: newStatus,
-        reviewerId: staff.userId,
+        reviewerId: staff.adminId,
         reviewedAt: new Date(),
         decisionReason: reason || null,
       })
@@ -67,22 +67,22 @@ export async function POST(
         .execute();
     }
 
-    // Same no-self-notification rule as createNotification (which can't
-    // be used here — it isn't transaction-aware): staff deciding their
-    // own application shouldn't notify themselves.
-    if (decided.userId !== staff.userId) {
-      await trx
-        .insertInto("notification")
-        .values({
-          id: uuidv7(),
-          recipientId: decided.userId,
-          actorId: staff.userId,
-          type: newStatus === "approved" ? "monetization_approved" : "monetization_rejected",
-          postId: null,
-          commentBody: null,
-        })
-        .execute();
-    }
+    // actorId must reference a real `user` row (getNotificationsForUser
+    // inner-joins on it) and an admin is no longer a site user — the
+    // recipient stands in as their own actor. The old skip-if-self-decide
+    // guard is gone with the staff-role system: an admin can't be the
+    // applicant anymore.
+    await trx
+      .insertInto("notification")
+      .values({
+        id: uuidv7(),
+        recipientId: decided.userId,
+        actorId: decided.userId,
+        type: newStatus === "approved" ? "monetization_approved" : "monetization_rejected",
+        postId: null,
+        commentBody: null,
+      })
+      .execute();
 
     return decided;
   });

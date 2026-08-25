@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TicketActions } from "@/components/admin/ticket-actions";
 import { formatShortDate } from "@/lib/feed-format";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
 
 export const metadata: Metadata = { title: "Support tickets", robots: { index: false, follow: false } };
@@ -21,7 +21,7 @@ function getParam(value: string | string[] | undefined) {
 
 // Staff-only, same three-layer gating as the other /admin pages.
 export default async function AdminTicketsPage({ searchParams }: PageProps<"/admin/tickets">) {
-  const staff = await requireStaffPage("/admin/tickets");
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const params = await searchParams;

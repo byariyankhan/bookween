@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { uuidv7 } from "uuidv7";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
 import { logVerificationAudit } from "@/server/verification-audit";
 
@@ -20,7 +20,7 @@ export async function POST(
   request: Request,
   { params }: RouteContext<"/api/admin/verification/applications/[id]/decide">,
 ) {
-  const staff = await requireStaffSession(request);
+  const staff = await requireAdminSession(request);
   if (!staff.ok) {
     return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
   }
@@ -49,7 +49,7 @@ export async function POST(
       .updateTable("verificationApplication")
       .set({
         status: newStatus,
-        reviewerId: staff.userId,
+        reviewerId: staff.adminId,
         reviewedAt: new Date(),
         decisionReason: reason || null,
       })
@@ -72,17 +72,20 @@ export async function POST(
       // blocks NEW requests sent TO a writer.
     }
 
-    if (decided.userId !== staff.userId) {
-      await trx
-        .insertInto("notification")
-        .values({
-          id: uuidv7(),
-          recipientId: decided.userId,
-          actorId: staff.userId,
-          type: newStatus === "approved" ? "verification_approved" : "verification_rejected",
-        })
-        .execute();
-    }
+    // actorId must reference a real `user` row (getNotificationsForUser
+    // inner-joins on it) and an admin is no longer a site user — the
+    // recipient stands in as their own actor. The old skip-if-self-decide
+    // guard is gone with the staff-role system: an admin can't be the
+    // applicant anymore.
+    await trx
+      .insertInto("notification")
+      .values({
+        id: uuidv7(),
+        recipientId: decided.userId,
+        actorId: decided.userId,
+        type: newStatus === "approved" ? "verification_approved" : "verification_rejected",
+      })
+      .execute();
 
     return decided;
   });
@@ -96,7 +99,7 @@ export async function POST(
 
   await logVerificationAudit({
     applicationId: id,
-    actorId: staff.userId,
+    actorId: staff.adminId,
     action: newStatus === "approved" ? "approved" : "rejected",
     detail: reason || null,
   });

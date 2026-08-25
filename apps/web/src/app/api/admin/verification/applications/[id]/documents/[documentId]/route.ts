@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
 import { logVerificationAudit } from "@/server/verification-audit";
 import { downloadVerificationDocument } from "@/server/verification-storage";
@@ -24,7 +24,7 @@ export async function GET(
   request: Request,
   { params }: RouteContext<"/api/admin/verification/applications/[id]/documents/[documentId]">,
 ) {
-  const staff = await requireStaffSession(request);
+  const staff = await requireAdminSession(request);
   if (!staff.ok) {
     return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
   }
@@ -49,7 +49,7 @@ export async function GET(
 
   await logVerificationAudit({
     applicationId: id,
-    actorId: staff.userId,
+    actorId: staff.adminId,
     action: "document_viewed",
     detail: documentId,
   });

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { UserStatusActions } from "@/components/admin/user-status-actions";
 import { formatShortDate } from "@/lib/feed-format";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import { listAdminUsers } from "@/server/user-admin";
 
 export const metadata: Metadata = { title: "Users", robots: { index: false, follow: false } };
@@ -30,7 +30,7 @@ const STATUS_TABS = [
 // pagination, plus suspend/reinstate. Deliberately read-only otherwise —
 // staff role changes still go through the database on purpose.
 export default async function AdminUsersPage({ searchParams }: PageProps<"/admin/users">) {
-  const staff = await requireStaffPage("/admin/users");
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const params = await searchParams;
@@ -172,7 +172,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                   )}
                 </div>
 
-                {user.role !== "staff" && user.id !== staff.userId && (
+                {user.role !== "staff" && (
                   <UserStatusActions userId={user.id} userName={user.name} status={user.status} />
                 )}
               </div>

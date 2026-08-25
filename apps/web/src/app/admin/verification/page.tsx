@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatShortDate } from "@/lib/feed-format";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import { listApplications, type VerificationStatus } from "@/server/verification-admin";
 
 export const metadata: Metadata = { title: "Verification queue", robots: { index: false, follow: false } };
@@ -21,7 +21,7 @@ function getParam(value: string | string[] | undefined) {
 export default async function AdminVerificationQueuePage({
   searchParams,
 }: PageProps<"/admin/verification">) {
-  const staff = await requireStaffPage("/admin/verification");
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const params = await searchParams;

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 
@@ -51,13 +51,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Layer 1 of 3 for the staff-only verification dashboard (see
-  // admin-auth.ts's `requireStaffSession` for the other two — the page
-  // itself and every /api/admin/* route independently re-check the same
-  // thing, so this layer being bypassed or misconfigured is never the only
-  // thing standing between a non-staff visitor and real data). A plain 404
-  // status, not a redirect to /login — a non-staff visitor shouldn't be
-  // able to tell this route exists at all.
+  // Layer 1 of 3 for the admin dashboard (see admin-auth.ts's
+  // `requireAdminSession` for the other two — every admin page and every
+  // /api/admin/* route independently re-check the same thing, so this
+  // layer being bypassed or misconfigured is never the only thing standing
+  // between an outsider and real data). Dashboard auth is its own
+  // email/password system (adminUser/adminSession) — a site session,
+  // whatever its role, does not count here.
   // The professional admin entry point is the dedicated subdomain
   // (dashboard.bookween.com). On that host, the root goes straight to
   // the admin area; nothing else on that host is meant to be browsed.
@@ -70,13 +70,24 @@ export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/admin")) {
     // Once ADMIN_HOST_ONLY is set (after the dashboard subdomain's
     // DNS + TLS are live), the main domain stops serving /admin entirely
-    // — same anonymous-looking 404, even for staff. Until then both
+    // — same anonymous-looking 404, even for admins. Until then both
     // hosts work, so flipping the env var is the whole cutover.
     if (!isDashboardHost && process.env.ADMIN_HOST_ONLY === "1") {
       return new NextResponse("Not found", { status: 404 });
     }
-    const staff = await requireStaffSession(request);
-    if (!staff.ok) {
+    // The dashboard's own login page — the one /admin path that must be
+    // reachable WITHOUT an admin session (it's where you get one).
+    if (request.nextUrl.pathname === "/admin/login") {
+      return NextResponse.next();
+    }
+    const admin = await requireAdminSession(request);
+    if (!admin.ok) {
+      // On the dedicated dashboard host, an unauthenticated visitor is
+      // sent to the dashboard's login; on the main domain the stealth 404
+      // stands — the admin area shouldn't be discoverable there.
+      if (isDashboardHost) {
+        return NextResponse.redirect(new URL("/admin/login", request.url));
+      }
       return new NextResponse("Not found", { status: 404 });
     }
     return NextResponse.next();

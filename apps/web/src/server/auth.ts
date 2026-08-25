@@ -15,16 +15,10 @@ export const auth = betterAuth({
     database: {
       generateId: () => uuidv7(),
     },
-    // Session cookie shared across subdomains in production so a
-    // bookween.com login also authenticates dashboard.bookween.com (the
-    // admin subdomain) — without this the cookie is host-only and the
-    // dashboard host can never see a session (its own /login redirects
-    // into /admin, so there is no way to sign in there either).
-    // Conditional on the production URL: a hardcoded ".bookween.com"
-    // domain would break local-dev login on localhost.
-    ...(process.env.BETTER_AUTH_URL?.includes("bookween.com")
-      ? { crossSubDomainCookies: { enabled: true, domain: ".bookween.com" } }
-      : {}),
+    // No crossSubDomainCookies: the dashboard subdomain has its own
+    // separate auth (src/server/admin-auth.ts, founder's call 2026-08-25),
+    // so a site session has no reason to reach dashboard.bookween.com —
+    // keeping the session cookie host-only is the smaller surface.
   },
   emailAndPassword: {
     enabled: true,

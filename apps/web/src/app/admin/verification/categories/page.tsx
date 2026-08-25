@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CategoryEditor } from "@/components/admin/category-editor";
 import { CategoryBadgeIcon } from "@/components/verification/verification-badges";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import { listVerificationCategoriesForAdmin } from "@/server/verification-categories";
 
 export const metadata: Metadata = {
@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 // here yet — a new category without an icon would ship a generic seal.
 // Same three-layer staff gating as every admin surface.
 export default async function AdminVerificationCategoriesPage() {
-  const staff = await requireStaffPage("/admin/verification/categories");
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const categories = await listVerificationCategoriesForAdmin();

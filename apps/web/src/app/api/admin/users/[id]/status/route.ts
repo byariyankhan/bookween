@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
 
 const MAX_REASON_LENGTH = 1000;
@@ -14,7 +14,7 @@ export async function POST(
   request: Request,
   { params }: RouteContext<"/api/admin/users/[id]/status">,
 ) {
-  const staff = await requireStaffSession(request);
+  const staff = await requireAdminSession(request);
   if (!staff.ok) {
     return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
   }
@@ -40,13 +40,6 @@ export async function POST(
     );
   }
 
-  // Locking yourself out of the admin panel, or two staff suspending each
-  // other, is a foot-gun with no legitimate use — staff changes go
-  // through the database deliberately.
-  if (id === staff.userId) {
-    return NextResponse.json({ error: "You can't suspend your own account." }, { status: 400 });
-  }
-
   const target = await db
     .selectFrom("user")
     .select(["id", "role", "status"])
@@ -68,7 +61,7 @@ export async function POST(
         status: newStatus,
         statusReason: newStatus === "suspended" ? reason : null,
         statusChangedAt: new Date(),
-        statusChangedBy: staff.userId,
+        statusChangedBy: staff.adminId,
       })
       .where("id", "=", id)
       .execute();

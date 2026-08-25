@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReportActions } from "@/components/admin/report-actions";
 import { formatShortDate } from "@/lib/feed-format";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import { listReports, type ReportStatus } from "@/server/report-admin";
 
 export const metadata: Metadata = { title: "Reports queue", robots: { index: false, follow: false } };
@@ -23,7 +23,7 @@ function getParam(value: string | string[] | undefined) {
 // /admin/verification: proxy.ts's /admin 404-gate, this page's own check,
 // and every /api/admin/* route's own check.
 export default async function AdminReportsPage({ searchParams }: PageProps<"/admin/reports">) {
-  const staff = await requireStaffPage("/admin/reports");
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const params = await searchParams;

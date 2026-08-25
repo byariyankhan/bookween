@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import { getApplicationDetail } from "@/server/verification-admin";
 
 export async function GET(request: Request, { params }: RouteContext<"/api/admin/verification/applications/[id]">) {
-  const staff = await requireStaffSession(request);
+  const staff = await requireAdminSession(request);
   if (!staff.ok) {
     return NextResponse.json({ error: "Not authorized" }, { status: staff.status });
   }

@@ -25,11 +25,11 @@ export interface UserTable {
   // Presence heartbeat (0010_presence.ts) — see src/lib/presence.ts for how
   // this becomes an online/offline/"last seen" label.
   lastSeenAt: Timestamp | null;
-  // Authorization role — see 0026_user_role.ts. "user" | "staff", plain
-  // text (no DB check constraint), enforced in application code via
-  // `requireStaffSession` (src/server/admin-auth.ts). No self-service way
-  // to become staff exists; the only staff account today is seeded by that
-  // migration.
+  // Historical role marker — see 0026_user_role.ts. "user" | "staff",
+  // plain text. Since 0052_admin_auth.ts this NO LONGER grants dashboard
+  // access (the dashboard has its own adminUser credentials, fully
+  // separate from site accounts); it remains only as a data attribute —
+  // e.g. staff-marked accounts can't be suspended via /api/admin/users.
   role: Generated<"user" | "staff">;
   // Account suspension — see 0041_user_status.ts. "suspended" blocks
   // sign-in outright (auth.ts's session.create.before hook) and every
@@ -412,8 +412,29 @@ export interface MessageTable {
   createdAt: GeneratedTimestamp;
 }
 
+// Dashboard-only credential store (0052_admin_auth.ts) — deliberately NOT
+// linked to `user` in any way (founder's call, 2026-08-25): admin access is
+// a separate email/password whose compromise or rotation never touches a
+// site account, and vice versa. Sessions are opaque random tokens in
+// adminSession, checked by src/server/admin-auth.ts on every request.
+export interface AdminUserTable {
+  id: string;
+  email: string;
+  passwordHash: string;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface AdminSessionTable {
+  token: string;
+  adminUserId: string;
+  createdAt: GeneratedTimestamp;
+  expiresAt: Timestamp;
+}
+
 export interface Database {
   user: UserTable;
+  adminUser: AdminUserTable;
+  adminSession: AdminSessionTable;
   session: SessionTable;
   account: AccountTable;
   verification: VerificationTable;

@@ -7,7 +7,7 @@ import {
   MONETIZATION_MIN_QUALIFIED_VIEWS,
 } from "@/lib/earnings";
 import { formatShortDate } from "@/lib/feed-format";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import {
   listMonetizationApplications,
   type MonetizationApplicationStatus,
@@ -39,7 +39,7 @@ function getParam(value: string | string[] | undefined) {
 export default async function AdminMonetizationQueuePage({
   searchParams,
 }: PageProps<"/admin/monetization">) {
-  const staff = await requireStaffPage("/admin/monetization");
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const params = await searchParams;

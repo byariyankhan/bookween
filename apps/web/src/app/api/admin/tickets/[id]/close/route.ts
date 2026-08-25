@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
 
 // Staff-only, independently re-checked (layer 3). Atomic conditional
 // UPDATE, same double-processing protection as the report/verification
 // decide endpoints.
 export async function POST(request: Request, { params }: RouteContext<"/api/admin/tickets/[id]/close">) {
-  const staff = await requireStaffSession(request);
+  const staff = await requireAdminSession(request);
   if (!staff.ok) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
   const { id } = await params;
   const updated = await db
     .updateTable("supportTicket")
-    .set({ status: "closed", resolverId: staff.userId, resolvedAt: new Date() })
+    .set({ status: "closed", resolverId: staff.adminId, resolvedAt: new Date() })
     .where("id", "=", id)
     .where("status", "=", "open")
     .returning("id")

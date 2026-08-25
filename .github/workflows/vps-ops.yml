@@ -132,11 +132,11 @@ jobs:
             grep -rn "server_name" /etc/nginx/sites-enabled/ || true
           '
 
-      # Ground-truth check of the cross-subdomain session cookie: a
-      # disposable prod account (created, promoted to staff, then fully
-      # deleted) signs in for real, and we inspect the Set-Cookie Domain
-      # attribute + whether the session actually authenticates the
-      # dashboard host. Token values are redacted from the logs.
+      # Ground-truth check of the NEW separate dashboard auth (0052): the
+      # dashboard host redirects anonymous visitors to its own /admin/login,
+      # the login page serves, a site user session no longer counts, and the
+      # main-domain /admin stays a stealth 404. Read-only — no accounts are
+      # created and no credentials pass through this workflow.
       - name: Test dashboard auth end-to-end
         if: ${{ inputs.mode == 'test-dashboard-auth' }}
         env:
@@ -145,43 +145,32 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
           set -eu
           cd /opt/bookween
-          EMAIL="dashtest$(date +%s)@example.com"
-          cleanup() {
-            docker compose exec -T postgres psql -U bookween -d bookween -c "
-              delete from \"session\" where \"userId\" in (select id from \"user\" where email = '$EMAIL');
-              delete from \"verification\" where identifier like '%' || '$EMAIL' || '%';
-              delete from \"account\" where \"userId\" in (select id from \"user\" where email = '$EMAIL');
-              delete from profile where \"userId\" in (select id from \"user\" where email = '$EMAIL');
-              delete from \"user\" where email = '$EMAIL';
-            " >/dev/null || true
-            rm -f /tmp/dj /tmp/dh1 /tmp/dh2
-          }
-          trap cleanup EXIT
 
-          echo "=== 1. sign-up ($EMAIL):"
-          curl -sS -c /tmp/dj -D /tmp/dh1 -o /dev/null -X POST https://bookween.com/api/auth/sign-up/email \
-            -H 'Content-Type: application/json' -H 'Origin: https://bookween.com' \
-            -d "{\"name\":\"Dash Test\",\"email\":\"$EMAIL\",\"password\":\"Testpass123!\",\"dateOfBirth\":\"2000-01-01T00:00:00.000Z\",\"gender\":\"other\"}"
-          echo "sign-up Set-Cookie (token redacted):"
-          grep -i '^set-cookie' /tmp/dh1 | sed 's/=[^;]*;/=<redacted>;/' || echo "(none)"
+          echo "=== 1. admin tables + claim state (adminUser count; 0 = setup screen is live):"
+          docker compose exec -T postgres psql -U bookween -d bookween -t -A -c \
+            'select count(*) from "adminUser"' </dev/null || echo "(adminUser table missing — migration 0052 not applied?)"
 
-          OTP=$(docker compose exec -T postgres psql -U bookween -d bookween -t -A -c \
-            "select split_part(value, ':', 1) from \"verification\" order by \"createdAt\" desc limit 1")
-          echo "=== 2. verify email (OTP from DB):"
-          curl -sS -b /tmp/dj -c /tmp/dj -D /tmp/dh2 -o /dev/null -X POST https://bookween.com/api/auth/email-otp/verify-email \
-            -H 'Content-Type: application/json' -H 'Origin: https://bookween.com' \
-            -d "{\"email\":\"$EMAIL\",\"otp\":\"$OTP\"}"
-          grep -i '^set-cookie' /tmp/dh2 | sed 's/=[^;]*;/=<redacted>;/' || echo "(no set-cookie on verify)"
+          echo "=== 2. anonymous dashboard root (expect redirect chain into /admin/login):"
+          curl -sS -o /dev/null -w "%{http_code} -> %{redirect_url}\n" https://dashboard.bookween.com/
+          curl -sS -o /dev/null -w "%{http_code} -> %{redirect_url}\n" https://dashboard.bookween.com/admin/verification
 
-          echo "=== 3. cookie jar (values redacted) — the domain column is the verdict:"
-          awk '{ $7 = "<redacted>"; print }' /tmp/dj | grep -v '^#' || true
+          echo "=== 3. dashboard /admin/login (WANT 200):"
+          curl -sS -o /dev/null -w "%{http_code}\n" https://dashboard.bookween.com/admin/login
 
-          docker compose exec -T postgres psql -U bookween -d bookween -c \
-            "update \"user\" set role = 'staff' where email = '$EMAIL'" >/dev/null
-          echo "=== 4. main-domain /admin with this session (expect 404 — ADMIN_HOST_ONLY):"
-          curl -sS -b /tmp/dj -o /dev/null -w "%{http_code}\n" https://bookween.com/admin/verification
-          echo "=== 5. dashboard /admin with this session (WANT 200):"
-          curl -sS -b /tmp/dj -o /dev/null -w "%{http_code}\n" https://dashboard.bookween.com/admin/verification
+          echo "=== 4. main-domain /admin (expect 404 — ADMIN_HOST_ONLY stealth):"
+          curl -sS -o /dev/null -w "%{http_code}\n" https://bookween.com/admin/verification
+
+          echo "=== 5. login with wrong credentials (WANT 401, generic error):"
+          curl -sS -o /dev/null -w "%{http_code}\n" -X POST https://dashboard.bookween.com/api/admin/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"email":"nobody@example.com","password":"wrong-password"}'
+
+          echo "=== 6. setup endpoint refuses once claimed (409 after claim; 400/200 only while unclaimed):"
+          curl -sS -o /dev/null -w "%{http_code}\n" -X POST https://dashboard.bookween.com/api/admin/auth/setup \
+            -H 'Content-Type: application/json' -d '{}'
+
+          echo "=== 7. admin API without a session (WANT 401):"
+          curl -sS -o /dev/null -w "%{http_code}\n" https://dashboard.bookween.com/api/admin/verification/applications
           REMOTE
 
       - name: Verify from outside

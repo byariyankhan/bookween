@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "kysely";
-import { requireStaffPage } from "@/server/admin-auth";
+import { requireAdminPage } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
 
 export const metadata: Metadata = {
@@ -66,7 +66,7 @@ function rate(part: number, whole: number): string {
 }
 
 export default async function AdminFeedPage() {
-  const staff = await requireStaffPage("/admin/feed");
+  const staff = await requireAdminPage();
   if (!staff.ok) notFound();
 
   const { reads, impressions, prefs, posts } = await getFeedMetrics();

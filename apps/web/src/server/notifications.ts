@@ -104,23 +104,45 @@ export async function getNotificationsForUser(
     for (const row of pendingRows) pendingSenders.add(row.requesterId);
   }
 
+  // Staff decision notifications (verification/monetization approved or
+  // rejected) are written with actorId = the recipient themselves — the
+  // deciding admin lives in adminUser (0052), not `user`, so there is no
+  // site account to join to. Rendering the recipient's own name as the
+  // "from" line would read absurdly ("You approved your application"), so
+  // these present as from Bookween itself.
+  const isDecisionType = (type: string) =>
+    type === "verification_approved" ||
+    type === "verification_rejected" ||
+    type === "monetization_approved" ||
+    type === "monetization_rejected";
+
   return rows.map((row) => {
     const createdAt = new Date(row.createdAt);
     return {
       id: row.id,
       type: row.type,
-      fromUser: {
-        id: row.actorId,
-        // Real profile URL is `/id/{code}` (see notificationHref's follow
-        // branch in NotificationsSystem) — reusing the `username` slot
-        // rather than adding a new field to an already-shared fixture type.
-        username: row.actorCode ?? "",
-        name: row.actorName,
-        initials: getInitials(row.actorName),
-        avatarColor: avatarHexForId(row.actorId),
-        image: row.actorImage,
-        badgeSlug: row.actorBadgeSlug,
-      },
+      fromUser: isDecisionType(row.type)
+        ? {
+            id: row.actorId,
+            username: "",
+            name: "Bookween",
+            initials: "B",
+            avatarColor: "#0f6b57",
+            image: null,
+            badgeSlug: null,
+          }
+        : {
+            id: row.actorId,
+            // Real profile URL is `/id/{code}` (see notificationHref's follow
+            // branch in NotificationsSystem) — reusing the `username` slot
+            // rather than adding a new field to an already-shared fixture type.
+            username: row.actorCode ?? "",
+            name: row.actorName,
+            initials: getInitials(row.actorName),
+            avatarColor: avatarHexForId(row.actorId),
+            image: row.actorImage,
+            badgeSlug: row.actorBadgeSlug,
+          },
       targetArticle:
         row.postSlug && row.postTitle ? { id: row.postSlug, title: row.postTitle } : null,
       commentPreview: row.commentBody,

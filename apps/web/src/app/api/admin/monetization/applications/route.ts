@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireStaffSession } from "@/server/admin-auth";
+import { requireAdminSession } from "@/server/admin-auth";
 import {
   listMonetizationApplications,
   type MonetizationApplicationStatus,
@@ -8,7 +8,7 @@ import {
 const STATUSES: MonetizationApplicationStatus[] = ["pending", "approved", "rejected"];
 
 export async function GET(request: Request) {
-  const staff = await requireStaffSession(request);
+  const staff = await requireAdminSession(request);
   if (!staff.ok) {
     return NextResponse.json({ error: "Not found" }, { status: staff.status });
   }
