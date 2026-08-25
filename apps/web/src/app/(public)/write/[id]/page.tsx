@@ -30,10 +30,19 @@ export default async function WriteEditorRoute({
   // re-checks this server-side regardless of what the UI offered.
   const profile = await db
     .selectFrom("profile")
-    .select("membershipPriceUsdCents")
+    .select(["membershipPriceUsdCents", "verifiedCategory"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
-  const canPublishMembersOnly = profile?.membershipPriceUsdCents != null;
+
+  // Founder's rule: only verified writers write. The editor itself is
+  // gated, not just publish — a direct /write/{id} URL from an unverified
+  // account goes to the verification application, same as every other
+  // Write entry point.
+  if (!profile?.verifiedCategory) {
+    redirect("/verify-author");
+  }
+
+  const canPublishMembersOnly = profile.membershipPriceUsdCents != null;
 
   const initial: InitialArticleState = post
     ? {

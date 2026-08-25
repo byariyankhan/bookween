@@ -17,7 +17,10 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-[220] md:hidden">
+    // Was md:hidden (mobile-only) — the desktop navbar's Write button now
+    // opens this same gate, so at md+ it renders as a centered modal card,
+    // the same convention as the report/delete popups.
+    <div className="fixed inset-0 z-[220] md:flex md:items-center md:justify-center">
       <button
         type="button"
         aria-label="Close author verification"
@@ -27,11 +30,11 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
       <MobileBottomSheet
         ariaLabelledBy="verify-author-title"
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-[28px] bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
+        className="absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-[28px] bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[520px] md:max-w-[calc(100vw-4rem)] md:rounded-card md:border md:border-border md:pb-8"
       >
 
         <div className="mt-8">
-          <h2 id="verify-author-title" className="max-w-[290px] text-[24px] font-bold leading-[1.25] text-text">
+          <h2 id="verify-author-title" className="max-w-[290px] text-[24px] font-bold leading-[1.25] text-text md:max-w-none">
             Publishing on Bookween is earned.
           </h2>
 
@@ -48,7 +51,7 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="absolute inset-x-7 bottom-[calc(34px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-3">
+        <div className="absolute inset-x-7 bottom-[calc(34px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-3 md:static md:mt-10">
           <button
             type="button"
             onClick={onClose}

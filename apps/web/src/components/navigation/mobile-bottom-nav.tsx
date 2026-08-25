@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useWriteGate } from "@/lib/use-write-gate";
 import { useEffect, useState } from "react";
 import { VerifyAuthorSheet } from "@/components/profile/verify-author-sheet";
 import { EnvelopeIcon, PencilIcon, PersonIcon, SearchIcon, UsersIcon } from "@/components/ui/icons";
@@ -24,38 +25,11 @@ const defaultTabs = [
 
 export function MobileBottomNav({ profileHref }: { profileHref?: string } = {}) {
   const pathname = usePathname();
-  const router = useRouter();
   const [isHidden, setIsHidden] = useState(false);
-  const [isVerifyAuthorOpen, setIsVerifyAuthorOpen] = useState(false);
-  const [isCheckingWriter, setIsCheckingWriter] = useState(false);
-
-  // The Write tab used to ALWAYS open the verification gate sheet — which
-  // meant an already-approved writer could never reach the editor from
-  // mobile at all (real founder-reported bug). Checked on tap, not on
-  // mount, so the nav (rendered on every page) costs nothing extra:
-  // verified writers go straight to /write, everyone else gets the
-  // apply-for-verification gate. Publishing stays independently gated
-  // server-side either way.
-  async function handleWriteTap() {
-    if (isCheckingWriter) return;
-    setIsCheckingWriter(true);
-    try {
-      const response = await fetch("/api/monetization/status");
-      if (response.ok) {
-        const status = (await response.json()) as { isWriter?: boolean };
-        if (status.isWriter) {
-          router.push("/write");
-          return;
-        }
-      }
-    } catch {
-      // Network hiccup — fall through to the gate sheet rather than a
-      // dead button.
-    } finally {
-      setIsCheckingWriter(false);
-    }
-    setIsVerifyAuthorOpen(true);
-  }
+  // The shared Write gate (also used by the desktop navbar's Write
+  // button): verified writers go straight to /write, everyone else gets
+  // the apply-for-verification sheet.
+  const { openWrite, isVerifyOpen, closeVerify } = useWriteGate();
   const tabs = profileHref
     ? [
         ...defaultTabs.slice(0, 4),
@@ -122,10 +96,9 @@ export function MobileBottomNav({ profileHref }: { profileHref?: string } = {}) 
                 key={href}
                 aria-label="Write"
                 aria-haspopup="dialog"
-                aria-expanded={isVerifyAuthorOpen}
+                aria-expanded={isVerifyOpen}
                 className={itemClassName}
-                disabled={isCheckingWriter}
-                onClick={() => void handleWriteTap()}
+                onClick={() => void openWrite()}
               >
                 <span className="flex size-7 items-center justify-center rounded-[4px] border border-accent text-accent">
                   <Icon className="size-4" aria-hidden="true" />
@@ -150,7 +123,7 @@ export function MobileBottomNav({ profileHref }: { profileHref?: string } = {}) 
         })}
       </div>
       <div className="h-5" aria-hidden="true" />
-      {isVerifyAuthorOpen && <VerifyAuthorSheet onClose={() => setIsVerifyAuthorOpen(false)} />}
+      {isVerifyOpen && <VerifyAuthorSheet onClose={closeVerify} />}
     </nav>
   );
 }

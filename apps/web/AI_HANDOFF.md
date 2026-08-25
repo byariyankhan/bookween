@@ -2,6 +2,22 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-25 - Claude - The writer gate now holds EVERYWHERE (desktop had a hole); mobile Related Articles with See more/less
+
+Two founder reports. First: "নন-ভেরিফাইড লেখক পিসিতে লিখতে পারছে" — real inconsistency, confirmed: the mobile Write tab checked isWriter and gated, but the desktop navbar Write button was a bare `<Link href="/write">`, and NOTHING server-side gated the editor either — `/write`, `/write/[id]`, the draft API, and the upload API all allowed any signed-in account; only publish checked `verifiedCategory`. So an unverified account on PC could open the editor, write, autosave drafts, and upload images — only the final publish failed.
+
+**Closed at every layer** (founder's rule: only verified writers write, not just publish):
+- **`PUT /api/articles/[id]/draft`**: 403 for accounts without `profile.verifiedCategory` (fresh-read per call, same as the publish gate) — the unbypassable layer.
+- **`POST /api/upload/image`**: same 403 — article images are a writer-only surface; an unverified account can no longer push objects into the media bucket. (Edge, accepted + flagged: a pre-rule reader-owned published post's "Change cover" would now 403 on the upload step — no such post exists in prod outside the team's own accounts.)
+- **`/write`**: now a server component — anonymous → `/login`, non-writer → `/verify-author`, writer → redirect to `/write/{fresh uuid}` (the mint-id-then-hand-off behavior is unchanged, just server-side now).
+- **`/write/[id]`**: non-writer → `/verify-author` (the profile query already ran for `membershipPriceUsdCents`; it now also selects `verifiedCategory`).
+- **Desktop navbar Write button**: no longer a link — same gate as the mobile tab via the new shared **`src/lib/use-write-gate.ts`** (isWriter → `/write`, else the VerifyAuthorSheet). `mobile-bottom-nav.tsx` refactored onto the same hook, so the two entry points can't drift again. Other `/write` links (profile menus' My Drafts, homepage CTA) stay links — the server redirect catches them.
+- **`verify-author-sheet.tsx` was `md:hidden`** (mobile-only by construction — it would have silently no-opped on desktop): now renders as a centered desktop modal at `md+`, same convention as the report/delete popups from desktop pass 3.
+
+Second: **mobile Related Articles** (didn't exist at all — the mobile article view's footer was engagement + comments only). New `src/components/article/related-articles.tsx`: the same `ArticleCard`s as the desktop rail, first 3, "See more" → 7, "See less" → 3 (founder's exact spec), rendered after comments with bottom padding clearing the fixed mobile comment composer. The page now fetches 7 suggestions; the desktop rail still shows its usual first 4 (`slice(0, 4)`), unchanged.
+
+Validation: `tsc`/`eslint`/full `pnpm build` clean. Real E2E on the sandbox stack (throwaway local Postgres+Redis, all migrations): non-writer session → `/write` and `/write/{id}` both 307 to `/verify-author`, draft PUT 403 with zero rows created, upload 403; desktop Write click → URL unchanged + the verify modal (screenshotted, mobile sheet regression-checked too), Apply Now → `/verify-author`; then the same account flipped to `verifiedCategory='author'` → Write click lands in the editor, 8 real articles drafted+published through the APIs (200s). Related: mobile 390px shows exactly 3 → See more → 7 → See less → 3 (counted, screenshotted), See-less button measured clear of the fixed composer bar, desktop rail still exactly 4. No dev/prod data touched.
+
 ## 2026-08-25 - Claude - Desktop settings rebuilt to the Figma "desktop-settings" frame (269:1762); old sidebar layout deleted
 
 Founder: the mobile settings was built earlier — the PC version now follows it, per the Figma desktop frame. The old desktop layout (left `SettingsSidebar` + wide form column) is gone; desktop settings is now the frame's centered 700px surface panel, with the SAME row list the mobile version already has.

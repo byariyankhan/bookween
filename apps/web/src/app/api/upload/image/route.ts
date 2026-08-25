@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { uuidv7 } from "uuidv7";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { auth } from "@/server/auth";
+import { db } from "@/server/db/client";
 import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage";
 
 const MAX_WIDTH = 1600;
@@ -20,6 +21,22 @@ export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  // Article images are a writer-only surface (editor cover/body images,
+  // change-cover on own posts) — same verified-writer rule as the draft
+  // and publish APIs, so an unverified account can't push objects into
+  // the media bucket through this route. Avatars have their own route.
+  const callerProfile = await db
+    .selectFrom("profile")
+    .select("verifiedCategory")
+    .where("userId", "=", session.user.id)
+    .executeTakeFirst();
+  if (!callerProfile?.verifiedCategory) {
+    return NextResponse.json(
+      { error: "Only verified writers can upload article images." },
+      { status: 403 },
+    );
   }
 
   if (!isObjectStorageConfigured()) {

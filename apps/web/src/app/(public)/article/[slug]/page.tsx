@@ -9,6 +9,7 @@ import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { MobileArticleReading } from "@/components/article/mobile-article-reading";
 import { ReadingPaywallPopup } from "@/components/article/reading-paywall-popup";
+import { RelatedArticles } from "@/components/article/related-articles";
 import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
@@ -284,9 +285,11 @@ export default async function ArticleRoute({
     if (prefRow?.state === "restore") feedRestState = "restored";
     else if (readRow) feedRestState = "resting";
   }
+  // 7 fetched: mobile's See-more expands 3 → 7 (RelatedArticles); the
+  // desktop rail keeps showing its usual first 4.
   const suggestedPosts = await getSuggestedPosts(
     post.id,
-    4,
+    7,
     viewerLanguages && viewerLanguages.length > 0 ? viewerLanguages : undefined,
   );
   // `||`, not `??` — see the matching note in layout.tsx.
@@ -373,6 +376,13 @@ export default async function ArticleRoute({
                 currentUser={currentUser}
               />
             </div>
+            {suggestedPosts.length > 0 && (
+              // pb clears the fixed mobile comment composer bar (~56px +
+              // safe area) so See more / the last card never sit under it.
+              <div className="px-4 pb-24 pt-2">
+                <RelatedArticles posts={suggestedPosts} />
+              </div>
+            )}
           </>
         }
       />
@@ -495,7 +505,7 @@ export default async function ArticleRoute({
             <aside className="w-full min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
               <h2 className="text-base font-bold text-text">Related Articles</h2>
               <div className="mt-4 space-y-5">
-                {suggestedPosts.map((suggested) => (
+                {suggestedPosts.slice(0, 4).map((suggested) => (
                   <ArticleCard key={suggested.id} post={suggested} />
                 ))}
               </div>

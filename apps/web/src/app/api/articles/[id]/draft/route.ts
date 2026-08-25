@@ -26,6 +26,21 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
+  // Founder's rule: only verified writers write — enforced at the API, not
+  // just the editor UI, so a direct request can't create/edit drafts from
+  // an unverified account. Fresh-read per call (same as the publish gate).
+  const callerProfile = await db
+    .selectFrom("profile")
+    .select("verifiedCategory")
+    .where("userId", "=", session.user.id)
+    .executeTakeFirst();
+  if (!callerProfile?.verifiedCategory) {
+    return NextResponse.json(
+      { error: "Only verified writers can write articles. Apply for verification from your profile." },
+      { status: 403 },
+    );
+  }
+
   const { id } = await params;
   const existing = await db
     .selectFrom("post")

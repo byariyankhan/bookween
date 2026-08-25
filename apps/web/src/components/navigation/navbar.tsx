@@ -4,6 +4,8 @@ import Link from "next/link";
 import { BookmarkFilledIcon, PencilIcon } from "@/components/ui/icons";
 import { MessagesSystem } from "@/components/messages/messages-system";
 import { NotificationsSystem } from "@/components/notifications/notifications-system";
+import { VerifyAuthorSheet } from "@/components/profile/verify-author-sheet";
+import { useWriteGate } from "@/lib/use-write-gate";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { AnimatedBookLogo } from "./animated-book-logo";
 import { ProfileMenu } from "./profile-menu";
@@ -29,6 +31,7 @@ export function Navbar({
   hideMobileBottomNav = false,
 }: NavbarProps = {}) {
   const isBookmarksActive = activeItem === "bookmarks";
+  const { openWrite, isVerifyOpen, closeVerify } = useWriteGate();
 
   return (
     <header className="fixed inset-x-0 top-0 z-nav h-14 border-b border-border bg-chrome shadow-[0_1px_4px_rgb(0_0_0/0.3)] md:sticky md:h-nav md:shadow-none">
@@ -71,13 +74,18 @@ export function Navbar({
             <BookmarkFilledIcon className="size-[17px]" aria-hidden="true" />
           </Link>
 
-          <Link
-            href="/write"
+          {/* Same gate as the mobile Write tab (useWriteGate): verified
+              writers open the editor, everyone else gets the
+              apply-for-verification sheet — previously this was a bare
+              link, so desktop skipped the gate the mobile tab enforced. */}
+          <button
+            type="button"
+            onClick={openWrite}
             className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-pill px-4 text-[15px] font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent"
           >
             <PencilIcon className="size-3.5" aria-hidden="true" />
             <span>Write</span>
-          </Link>
+          </button>
 
           <ProfileMenu />
         </div>
@@ -86,6 +94,7 @@ export function Navbar({
           <ProfileMenu mobile />
         </div>
       </nav>
+      {isVerifyOpen && <VerifyAuthorSheet onClose={closeVerify} />}
       {!hideMobileBottomNav && <MobileBottomNav />}
     </header>
   );
