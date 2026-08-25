@@ -126,18 +126,28 @@ export function VerifyAuthorApplication() {
   if (canApply === null) return null;
 
   return (
-    <main className="min-h-screen bg-canvas text-text md:flex md:justify-center md:bg-[#050912] md:py-8">
-      <section className="min-h-screen w-full bg-canvas px-6 py-5 md:min-h-[812px] md:max-w-[375px] md:rounded-[32px] md:shadow-card">
+    <main className="min-h-screen bg-canvas text-text md:flex md:flex-col md:items-center">
+      <div className="hidden h-16 w-full items-center border-b border-border bg-chrome px-8 md:flex">
         <button
           type="button"
           aria-label="Back"
           onClick={() => router.back()}
-          className="-ml-2 flex size-8 items-center justify-center rounded-full text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex size-9 items-center justify-center rounded-full text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ArrowLeftIcon className="size-5" />
+        </button>
+      </div>
+      <section className="min-h-screen w-full bg-canvas px-6 py-5 md:min-h-0 md:max-w-[600px] md:px-0 md:py-14">
+        <button
+          type="button"
+          aria-label="Back"
+          onClick={() => router.back()}
+          className="-ml-2 flex size-8 items-center justify-center rounded-full text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent md:hidden"
         >
           <ArrowLeftIcon className="size-5" />
         </button>
 
-        <h1 className="mt-4 text-[24px] font-bold leading-7 text-text">Apply for Verification</h1>
+        <h1 className="mt-4 text-[24px] font-bold leading-7 text-text md:mt-0 md:text-[32px] md:leading-tight">Apply for Verification</h1>
         <p className="mt-2 text-sm leading-5 text-text-muted">
           Tell us about your expertise and what you&apos;d like to publish on Bookween.
         </p>

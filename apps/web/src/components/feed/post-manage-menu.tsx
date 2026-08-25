@@ -98,15 +98,10 @@ export function PostManageMenu({
 
   function requestDelete() {
     setIsOpen(false);
-    if (window.matchMedia("(max-width: 767px)").matches) {
-      setDeleteError(null);
-      setIsDeleteOpen(true);
-      return;
-    }
-
-    if (window.confirm("Delete this article? This can't be undone.")) {
-      void deleteArticle();
-    }
+    // The designed confirmation dialog on every viewport (it centers as a
+    // modal card on md+ — Figma desktop-delete-article-popup).
+    setDeleteError(null);
+    setIsDeleteOpen(true);
   }
 
   return (

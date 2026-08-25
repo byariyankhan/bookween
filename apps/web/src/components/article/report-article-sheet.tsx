@@ -67,7 +67,7 @@ export function ReportArticleSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-[220] md:hidden">
+    <div className="fixed inset-0 z-[220] md:flex md:items-center md:justify-center">
       <button
         type="button"
         aria-label="Close report form"
@@ -77,7 +77,7 @@ export function ReportArticleSheet({
       <MobileBottomSheet
         ariaLabelledBy="report-article-title"
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-surface px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
+        className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-surface px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:w-[600px] md:max-w-[calc(100vw-4rem)] md:rounded-card md:border md:border-border md:px-8 md:pb-8"
       >
         <form onSubmit={handleSubmit} className="pt-5">
           <h2 id="report-article-title" className="flex items-center gap-2 text-[17px] font-semibold text-text">

@@ -29,8 +29,10 @@
   --size-nav-height: 80px;
   --size-sidebar-width: 344px;
   --size-home-content: 1160px;
-  --size-article-content: 720px;
-  --size-related-sidebar: 320px;
+  /* Figma desktop-article-reading (519:4): 800px article column,
+     280px related rail. */
+  --size-article-content: 800px;
+  --size-related-sidebar: 280px;
 
   /* Spacing */
   --space-page-x: 48px;
