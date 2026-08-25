@@ -7,7 +7,10 @@ export type NotificationType =
   | "verification_approved"
   | "verification_rejected"
   | "monetization_approved"
-  | "monetization_rejected";
+  | "monetization_rejected"
+  | "report_resolved"
+  | "report_dismissed"
+  | "content_removed";
 export type NotificationSection = "today" | "this-week" | "earlier";
 
 export type NotificationItem = {

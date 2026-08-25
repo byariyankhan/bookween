@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { extractImageUrls } from "@/lib/tiptap-content";
 import { auth } from "@/server/auth";
+import { deletePostRows, postImageUrls } from "@/server/content-removal";
 import { db } from "@/server/db/client";
 import { deletePublicObjects } from "@/server/storage";
 
@@ -44,13 +44,10 @@ export async function PATCH(request: Request, { params }: RouteContext<"/api/art
   return NextResponse.json({ coverImageUrl: body.coverImageUrl });
 }
 
-// No FK/cascade exists on any `postId` column (comment, commentLike via
-// comment.id, bookmark, postRead, postReaction, notification) — deleting a
-// post without also clearing these leaves orphaned rows other
-// pages would otherwise have to defend against (e.g. a bookmark pointing at
-// a post that no longer exists). Done inside a transaction so a failure
-// partway through can't leave the post gone but its comments still around,
-// or vice versa.
+// The full cleanup lives in server/content-removal.ts, shared with the
+// moderation remove action — one definition of "this post is gone", inside
+// a transaction so a failure partway through can't leave the post deleted
+// but its comments still around, or vice versa.
 export async function DELETE(request: Request, { params }: RouteContext<"/api/articles/[id]">) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
@@ -70,29 +67,7 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/ar
     .executeTakeFirst();
 
   await db.transaction().execute(async (trx) => {
-    const comments = await trx
-      .selectFrom("comment")
-      .select("id")
-      .where("postId", "=", id)
-      .execute();
-
-    if (comments.length > 0) {
-      await trx
-        .deleteFrom("commentLike")
-        .where(
-          "commentId",
-          "in",
-          comments.map((comment) => comment.id),
-        )
-        .execute();
-    }
-
-    await trx.deleteFrom("comment").where("postId", "=", id).execute();
-    await trx.deleteFrom("bookmark").where("postId", "=", id).execute();
-    await trx.deleteFrom("postRead").where("postId", "=", id).execute();
-    await trx.deleteFrom("postReaction").where("postId", "=", id).execute();
-    await trx.deleteFrom("notification").where("postId", "=", id).execute();
-    await trx.deleteFrom("post").where("id", "=", id).execute();
+    await deletePostRows(trx, id);
   });
 
   // Storage cleanup happens after the DB transaction commits, and its
@@ -101,8 +76,7 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/ar
   // is a smaller problem than telling the user their delete failed when it
   // actually succeeded.
   if (post) {
-    const imageUrls = [...(post.coverImageUrl ? [post.coverImageUrl] : []), ...extractImageUrls(post.content)];
-    await deletePublicObjects(imageUrls).catch(() => {});
+    await deletePublicObjects(postImageUrls(post)).catch(() => {});
   }
 
   return NextResponse.json({ ok: true });

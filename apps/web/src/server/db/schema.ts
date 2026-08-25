@@ -398,7 +398,10 @@ export interface NotificationTable {
     | "verification_approved"
     | "verification_rejected"
     | "monetization_approved"
-    | "monetization_rejected";
+    | "monetization_rejected"
+    | "report_resolved"
+    | "report_dismissed"
+    | "content_removed";
   postId: string | null;
   commentBody: string | null;
   isRead: Generated<boolean>;

@@ -16,7 +16,10 @@ type CreateNotificationInput = {
     | "verification_approved"
     | "verification_rejected"
     | "monetization_approved"
-    | "monetization_rejected";
+    | "monetization_rejected"
+    | "report_resolved"
+    | "report_dismissed"
+    | "content_removed";
   postId?: string;
   commentBody?: string;
 };
@@ -114,7 +117,10 @@ export async function getNotificationsForUser(
     type === "verification_approved" ||
     type === "verification_rejected" ||
     type === "monetization_approved" ||
-    type === "monetization_rejected";
+    type === "monetization_rejected" ||
+    type === "report_resolved" ||
+    type === "report_dismissed" ||
+    type === "content_removed";
 
   return rows.map((row) => {
     const createdAt = new Date(row.createdAt);

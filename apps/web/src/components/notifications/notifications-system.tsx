@@ -36,6 +36,17 @@ const EMPTY_NOTIFICATIONS: NotificationItem[] = [];
 
 export function notificationHref(notification: NotificationItem) {
   if (
+    notification.type === "report_resolved" ||
+    notification.type === "report_dismissed" ||
+    notification.type === "content_removed"
+  ) {
+    // Report/moderation outcomes: link to the article when it still exists
+    // (a dismissed report, or a removed comment whose article remains) —
+    // removed articles have nowhere to go, so those land on home.
+    return notification.targetArticle ? `/p/${notification.targetArticle.id}` : "/";
+  }
+
+  if (
     notification.type === "monetization_approved" ||
     notification.type === "monetization_rejected"
   ) {
@@ -73,6 +84,28 @@ export function notificationHref(notification: NotificationItem) {
 }
 
 export function notificationText(notification: NotificationItem) {
+  // Report/moderation outcomes render as from "Bookween" (see
+  // src/server/notifications.ts) — commentPreview carries a short excerpt
+  // of the reported/removed content so the reader knows which report or
+  // post this outcome is about.
+  if (notification.type === "report_resolved") {
+    return `reviewed your report and removed the reported content${
+      notification.commentPreview ? `: "${notification.commentPreview}"` : ""
+    }`;
+  }
+
+  if (notification.type === "report_dismissed") {
+    return `reviewed your report${
+      notification.commentPreview ? ` about "${notification.commentPreview}"` : ""
+    } and found no violation — no action was taken`;
+  }
+
+  if (notification.type === "content_removed") {
+    return `removed your content for violating community guidelines${
+      notification.commentPreview ? `: "${notification.commentPreview}"` : ""
+    }`;
+  }
+
   if (notification.type === "monetization_approved") {
     return "approved your monetization application";
   }

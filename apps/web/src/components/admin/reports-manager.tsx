@@ -25,9 +25,11 @@ export type ReportRow = {
 
 // The 390:199 reports table + right detail drawer. A row click opens the
 // drawer with the real reported content and the reporter's real
-// explanation; Resolve/Dismiss (row or drawer) post to the existing
-// resolve route, which re-validates the admin session and refuses a
-// double-decision with a 409.
+// explanation. Decisions are real actions now: Remove DELETES the reported
+// comment/article (cascade + images), resolves every open report on it,
+// and notifies the reporters and the author; Dismiss closes just this
+// report and tells its reporter no action was taken. The route
+// re-validates the admin session and refuses a double-decision with a 409.
 export function ReportsManager({ reports }: { reports: ReportRow[] }) {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -36,7 +38,15 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
 
   const selected = reports.find((report) => report.id === selectedId) ?? null;
 
-  async function decide(reportId: string, action: "resolved" | "dismissed") {
+  async function decide(reportId: string, action: "remove" | "dismiss") {
+    if (action === "remove") {
+      const target = reports.find((report) => report.id === reportId);
+      const what = target?.targetType === "article" ? "article" : "comment";
+      const confirmed = window.confirm(
+        `Delete this reported ${what}? It's removed permanently, every open report on it is resolved, and the reporters and the author are notified. This can't be undone.`,
+      );
+      if (!confirmed) return;
+    }
     setSubmitting(`${reportId}:${action}`);
     setError(null);
     const response = await fetch(`/api/admin/reports/${reportId}/resolve`, {
@@ -144,18 +154,18 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
                       <button
                         type="button"
                         disabled={submitting !== null}
-                        onClick={() => void decide(report.id, "resolved")}
-                        className="rounded-lg border border-accent bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-accent hover:bg-accent/10 disabled:opacity-60"
+                        onClick={() => void decide(report.id, "remove")}
+                        className="rounded-lg border border-admin-danger/60 bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-admin-danger hover:bg-admin-danger/10 disabled:opacity-60"
                       >
-                        {submitting === `${report.id}:resolved` ? "…" : "Resolve"}
+                        {submitting === `${report.id}:remove` ? "…" : "Remove"}
                       </button>
                       <button
                         type="button"
                         disabled={submitting !== null}
-                        onClick={() => void decide(report.id, "dismissed")}
+                        onClick={() => void decide(report.id, "dismiss")}
                         className="rounded-lg border border-text-muted/50 bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-text-muted hover:text-text disabled:opacity-60"
                       >
-                        {submitting === `${report.id}:dismissed` ? "…" : "Dismiss"}
+                        {submitting === `${report.id}:dismiss` ? "…" : "Dismiss"}
                       </button>
                     </span>
                   ) : (
@@ -233,7 +243,7 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
                 <button
                   type="button"
                   disabled={submitting !== null}
-                  onClick={() => void decide(selected.id, "dismissed")}
+                  onClick={() => void decide(selected.id, "dismiss")}
                   className="rounded-lg border border-admin-border px-3.5 py-2 text-[12px] font-semibold text-text hover:bg-admin-sidebar disabled:opacity-60"
                 >
                   Dismiss
@@ -241,10 +251,10 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
                 <button
                   type="button"
                   disabled={submitting !== null}
-                  onClick={() => void decide(selected.id, "resolved")}
-                  className="rounded-lg bg-accent px-3.5 py-2 text-[12px] font-semibold text-accent-contrast hover:bg-accent-hover disabled:opacity-60"
+                  onClick={() => void decide(selected.id, "remove")}
+                  className="rounded-lg bg-admin-danger px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-admin-danger/85 disabled:opacity-60"
                 >
-                  Resolve
+                  Remove {selected.targetType}
                 </button>
               </span>
             )}

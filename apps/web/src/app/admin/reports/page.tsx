@@ -29,8 +29,10 @@ function getParam(value: string | string[] | undefined) {
 // item + type chip, color-coded reason, reporter identity, relative time,
 // inline Resolve/Dismiss), pagination the old page never had, and a row
 // click opening the detail drawer with the real reported content and the
-// reporter's real explanation. Same three-layer gating and the same
-// resolve route as before — presentation only.
+// reporter's real explanation. Decisions take real action since the
+// founder's moderation rule landed: Remove deletes the reported content
+// and notifies everyone involved; Dismiss tells the reporter no action
+// was taken. Same three-layer gating as every admin surface.
 export default async function AdminReportsPage({ searchParams }: PageProps<"/admin/reports">) {
   const admin = await requireAdminPage();
   if (!admin.ok) notFound();
@@ -85,6 +87,13 @@ export default async function AdminReportsPage({ searchParams }: PageProps<"/adm
         </nav>
 
         <ReportsManager reports={reports} />
+
+        <p className="text-xs leading-4 text-text-muted">
+          Remove permanently deletes the reported comment or article, resolves every open report on
+          it, and notifies the reporters and the author. Dismiss closes only this report and tells
+          its reporter that no violation was found. Both are final — a second decision on the same
+          report is refused.
+        </p>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] text-text-muted">

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { deleteCommentRows } from "@/server/content-removal";
 import { db } from "@/server/db/client";
 
 export async function PUT(request: Request, { params }: RouteContext<"/api/comments/[id]">) {
@@ -51,11 +52,12 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/co
     return NextResponse.json({ error: "Comment not found" }, { status: 404 });
   }
 
-  // Replies aren't a recursive structure (see 0009_comments.ts) — deleting a
-  // top-level comment just needs one extra delete for anything pointing at
-  // it, not a recursive walk.
-  await db.deleteFrom("comment").where("parentId", "=", id).execute();
-  await db.deleteFrom("comment").where("id", "=", id).execute();
+  // Shared cascade (server/content-removal.ts, also used by the moderation
+  // remove action): replies + every like on the comment or its replies —
+  // this route used to leave commentLike orphans behind.
+  await db.transaction().execute(async (trx) => {
+    await deleteCommentRows(trx, id);
+  });
 
   return NextResponse.json({ ok: true });
 }

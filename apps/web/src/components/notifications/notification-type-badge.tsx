@@ -17,6 +17,9 @@ const notificationKinds: Record<NotificationType, NotificationIconKind> = {
   verification_rejected: "warning",
   monetization_approved: "payout",
   monetization_rejected: "warning",
+  report_resolved: "system",
+  report_dismissed: "system",
+  content_removed: "warning",
 };
 
 /**
