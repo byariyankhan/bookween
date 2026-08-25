@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { Navbar } from "@/components/navigation/navbar";
-import { FollowButton } from "@/components/profile/follow-button";
-import { MessageButton } from "@/components/profile/message-button";
+import { DesktopReaderProfile } from "@/components/profile/desktop-reader-profile";
+import { DesktopWriterProfile } from "@/components/profile/desktop-writer-profile";
 import { MobileReaderProfile } from "@/components/profile/mobile-reader-profile";
 import { MobileWriterProfile } from "@/components/profile/mobile-writer-profile";
-import { ProfileTabs } from "@/components/profile/profile-tabs";
-import { UserAvatar } from "@/components/ui/user-avatar";
-import { WriterBadge } from "@/components/verification/writer-badge";
 import { estimateReadMinutesRaw } from "@/lib/feed-format";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
@@ -170,10 +166,6 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     : false;
 
   const activityStatus = getProfileActivityStatus(profile.lastSeenAt);
-  const joinedLabel = new Date(profile.createdAt).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-  });
 
   // Reading activity is deliberately public (unlike Bookmarks, which
   // ProfileTabs keeps private) — the product goal is encouraging reading by
@@ -208,9 +200,6 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
 
   return (
     <div className="min-h-screen bg-canvas">
-      <div className="hidden md:block">
-        <Navbar />
-      </div>
       {isWriter ? (
         <MobileWriterProfile
           userId={profile.id}
@@ -246,76 +235,41 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           readingStats={readingStats}
         />
       )}
-      <main className="mx-auto hidden max-w-[1120px] px-4 pb-20 pt-8 sm:px-8 md:block lg:px-10">
-        <header className="flex flex-col gap-6 py-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col items-start gap-6 sm:flex-row">
-            <UserAvatar
-              name={profile.name}
-              image={profile.image}
-              isOnline={activityStatus.online}
-              indicatorSize="profile"
-              className="size-[100px] text-2xl"
-            />
-            <div className="max-w-[520px]">
-              <h1 className="flex items-center gap-2 text-[26px] font-bold leading-tight text-text">{profile.name}{isWriter && <WriterBadge slug={profile.verifiedCategory} className="size-[18px]" />}</h1>
-              <div className="mt-1 flex flex-wrap items-center gap-2.5 text-xs">
-                {profile.location && (
-                  <span className="inline-flex items-center gap-1.5 text-text-muted">
-                    <svg aria-hidden="true" className="size-[11px]" viewBox="0 0 12 16" fill="currentColor">
-                      <path fillRule="evenodd" d="M6 0C2.69 0 0 2.69 0 6c0 4.5 6 10 6 10s6-5.5 6-10c0-3.31-2.69-6-6-6zm0 8c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z" />
-                    </svg>
-                    <span>{profile.location}</span>
-                  </span>
-                )}
-                <span className={`inline-flex items-center gap-1.5 font-medium ${activityStatus.online ? "text-online" : "text-text-muted"}`}>
-                  <span className={`size-1.5 rounded-full ${activityStatus.online ? "bg-online" : "bg-text-muted"}`} />
-                  <span>{activityStatus.text}</span>
-                </span>
-              </div>
-              {profile.bio ? (
-                <p className="mt-3 text-sm leading-[22px] text-body">{profile.bio}</p>
-              ) : (
-                <p className="mt-3 text-sm leading-[22px] text-text-muted">No bio yet.</p>
-              )}
-
-              <dl className="mt-6 flex gap-8">
-                <div>
-                  <dd className="text-xl font-bold text-text">{posts.length}</dd>
-                  <dt className="text-xs text-text-muted">Articles</dt>
-                </div>
-                <div>
-                  <dd className="text-xl font-bold text-text">{followerCount.count}</dd>
-                  <dt className="text-xs text-text-muted">Followers</dt>
-                </div>
-                <div>
-                  <dd className="text-xl font-bold text-text">{followingCount.count}</dd>
-                  <dt className="text-xs text-text-muted">Following</dt>
-                </div>
-              </dl>
-            </div>
-          </div>
-
-          <div className="flex gap-3">
-            {/* Strict role rule: only writers can be followed. */}
-            {isWriter && <FollowButton userId={profile.id} initiallyFollowing={isFollowing} />}
-            <MessageButton
-              userId={profile.id}
-              name={profile.name}
-              image={profile.image}
-              profileHref={`/id/${profile.code}`}
-            />
-          </div>
-        </header>
-
-        <ProfileTabs
+      {isWriter ? (
+        <DesktopWriterProfile
+          userId={profile.id}
           name={profile.name}
+          image={profile.image}
+          code={profile.code}
+          bio={profile.bio}
+          about={profile.about}
+          location={profile.location}
+          activityText={activityStatus.text}
+          isOnline={activityStatus.online}
+          isOwnProfile={isOwnProfile}
+          isFollowing={isFollowing}
+          followerCount={Number(followerCount.count)}
+          followingCount={Number(followingCount.count)}
+          membershipPriceUsdCents={profile.membershipPriceUsdCents}
+          isMonetized={profile.monetizedAt != null}
+          badge={badge}
+          posts={posts}
+        />
+      ) : (
+        <DesktopReaderProfile
+          userId={profile.id}
+          name={profile.name}
+          image={profile.image}
+          code={profile.code}
           bio={profile.bio}
           location={profile.location}
-          joinedLabel={joinedLabel}
-          posts={posts}
-          profileUserId={profile.id}
+          activityText={activityStatus.text}
+          isOnline={activityStatus.online}
+          interests={profile.interests}
+          friendStatus={friendStatus}
+          readingStats={readingStats}
         />
-      </main>
+      )}
     </div>
   );
 }

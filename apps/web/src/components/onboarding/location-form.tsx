@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeftIcon, ChevronDownIcon } from "@/components/ui/icons";
+import { OnboardingDesktopShell } from "./onboarding-desktop-shell";
 
 const locations = ["Dhaka", "Chattogram", "Rajshahi", "Khulna", "Sylhet"] as const;
 const countries = ["Bangladesh"] as const;
@@ -50,8 +51,67 @@ export function LocationForm() {
     router.push("/");
   }
 
+  const desktop = (
+    <OnboardingDesktopShell
+      step={3}
+      kicker="ROOTED IN PLACE"
+      headline="Where you are shapes what you discover."
+      body="Your location helps Bookween surface writing, people, and perspectives that are more relevant to where you live, without limiting you to your region."
+      bullets={["Discover voices from your region", "Find locally relevant writing", "Stay connected to the wider world"]}
+      footer="Local context. Global perspective."
+      title="Set Your Location"
+      subtitle="Choose your location to make local discovery more relevant."
+    >
+      <div className="flex flex-col gap-5">
+        <label className="flex flex-col gap-2">
+          <span className="text-[13px] font-semibold text-text/60">Country</span>
+          <span className="relative">
+            <select
+              value={country}
+              onChange={(event) => setCountry(event.target.value as (typeof countries)[number])}
+              className="h-12 w-full appearance-none rounded-3xl border border-accent bg-[#0e1424] px-5 pr-10 text-[15px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {countries.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+            <ChevronDownIcon aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+          </span>
+        </label>
+        <label className="flex flex-col gap-2">
+          <span className="flex items-baseline justify-between">
+            <span className="text-[13px] font-semibold text-text/60">City / State / Region</span>
+            <span className="text-[11px] text-text/40">Choose one only</span>
+          </span>
+          <span className="relative">
+            <select
+              value={location}
+              onChange={(event) => setLocation(event.target.value as (typeof locations)[number])}
+              className="h-12 w-full appearance-none rounded-3xl border border-text/[0.12] bg-[#0e1424] px-5 pr-10 text-[15px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              {locations.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+            </select>
+            <ChevronDownIcon aria-hidden="true" className="pointer-events-none absolute right-4 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+          </span>
+        </label>
+      </div>
+      <button
+        type="button"
+        disabled={isSaving}
+        onClick={finish}
+        className="btn-primary flex h-12 w-full items-center justify-center rounded-3xl text-[15px] font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isSaving ? "Saving…" : "Done"}
+      </button>
+    </OnboardingDesktopShell>
+  );
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#050912] px-0 text-text sm:px-6">
+    <>
+    {desktop}
+    <main className="flex min-h-screen items-center justify-center bg-[#050912] px-0 text-text sm:px-6 md:hidden">
       <section className="relative min-h-screen w-full max-w-[375px] overflow-hidden rounded-[32px] bg-canvas px-6 py-5 sm:min-h-[812px] sm:shadow-card">
         <Link
           href="/onboarding/language"
@@ -109,5 +169,6 @@ export function LocationForm() {
         </div>
       </section>
     </main>
+    </>
   );
 }

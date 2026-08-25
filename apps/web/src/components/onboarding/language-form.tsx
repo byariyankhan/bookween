@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeftIcon, BookIcon } from "@/components/ui/icons";
+import { OnboardingDesktopShell } from "./onboarding-desktop-shell";
 import { LANGUAGES } from "@/lib/languages";
 
 export function LanguageForm() {
@@ -57,8 +58,68 @@ export function LanguageForm() {
     router.push("/");
   }
 
+  const desktop = (
+    <OnboardingDesktopShell
+      step={2}
+      kicker="READ IN YOUR LANGUAGE"
+      headline="Ideas should never be limited by language."
+      body="Bookween is built for readers and writers across cultures. Choose the languages you understand, and we'll use them to shape the articles, voices, and perspectives you discover."
+      bullets={["Read in the languages you know", "Discover voices from different cultures", "Personalize your reading experience"]}
+      footer="Different languages. Shared ideas."
+      title="Select Your Language"
+      subtitle="Choose the languages you'd like to read on Bookween."
+    >
+      <div className="flex max-h-[46vh] flex-col gap-3 overflow-y-auto pr-1" aria-label="Languages">
+        {LANGUAGES.map((option) => {
+          const isSelected = selectedLanguages.has(option.id);
+          const parenIndex = option.label.indexOf(" (");
+          const native = parenIndex === -1 ? option.label : option.label.slice(0, parenIndex);
+          const english = parenIndex === -1 ? "" : option.label.slice(parenIndex + 2, -1);
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => toggleLanguage(option.id)}
+              className={`flex w-full items-center justify-between rounded-xl border bg-[#0e1424] p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                isSelected ? "border-accent" : "border-text/[0.12] hover:border-text-muted/60"
+              }`}
+            >
+              <span className="flex items-baseline gap-3">
+                <span className="text-base font-semibold text-text">{english || native}</span>
+                {english && <span className="text-sm text-text/40">({native})</span>}
+              </span>
+              <span
+                aria-hidden="true"
+                className={`flex size-5 items-center justify-center rounded-[10px] ${
+                  isSelected ? "bg-accent text-text" : "border-2 border-text/[0.12]"
+                }`}
+              >
+                {isSelected && (
+                  <svg viewBox="0 0 12 10" className="size-2.5" fill="none">
+                    <path d="M1 5.2 4.4 8.6 11 1.4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        disabled={isSaving || selectedLanguages.size === 0}
+        onClick={saveAndContinue}
+        className="btn-primary flex h-12 w-full items-center justify-center rounded-3xl text-[15px] font-semibold text-accent-contrast focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {isSaving ? "Saving…" : "Save & Continue"}
+      </button>
+    </OnboardingDesktopShell>
+  );
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#050912] px-0 text-text sm:px-6">
+    <>
+    {desktop}
+    <main className="flex min-h-screen items-center justify-center bg-[#050912] px-0 text-text sm:px-6 md:hidden">
       <section className="relative min-h-screen w-full max-w-[375px] overflow-hidden rounded-[32px] bg-canvas px-6 py-5 sm:min-h-[812px] sm:shadow-card">
         <BookIcon
           aria-hidden="true"
@@ -111,5 +172,6 @@ export function LanguageForm() {
         </div>
       </section>
     </main>
+    </>
   );
 }
