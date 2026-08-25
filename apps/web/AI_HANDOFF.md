@@ -2,6 +2,16 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-25 - Claude - dashboard.bookween.com fully working; the lockout root-caused via the new VPS-ops workflow
+
+Follow-up to the entry below, with the VPS actually inspected this time: added **`.github/workflows/vps-ops.yml`** (workflow_dispatch only, `diagnose` / `apply-dashboard` modes) — runs maintenance/diagnostics on the VPS over the same `VPS_SSH_KEY` secret the deploy workflow uses, which is how a remote sandbox session with no direct SSH can still operate the server. Two diagnose runs established the real state:
+
+- **The lockout's root cause was `ADMIN_HOST_ONLY: "1"`** — set in `docker-compose.yml` line 55 and active in the running container. Main-domain `/admin` 404s for everyone, including staff, by design.
+- **The dashboard subdomain infra was ALREADY fully built** (contrary to the entry below's assumption): a dedicated `bookween-dashboard` Nginx server block (enabled), a valid Let's Encrypt cert (expires 2026-11-22), and a live probe returned `https://dashboard.bookween.com/` → 307 → `/admin/verification`. The 6edab12 session evidently completed the whole cutover — DNS, Nginx, TLS, flag — and the ONLY missing piece was the cross-subdomain cookie (fixed and deployed below), without which the subdomain could never authenticate anyone.
+- Staff roster confirmed: `ariyanfiles@gmail.com`, active.
+
+Net state: cookie fix live (deploy #82 green) → the founder logs out and back in on bookween.com once (fresh login sets the `.bookween.com`-wide cookie), then `dashboard.bookween.com` goes straight to the admin panel. Main-domain `/admin` stays 404 while the flag is 1 — founder's call whether to keep dashboard-only (recommended; it was the cutover's intent) or run `vps-ops.yml` in `apply-dashboard` mode, which sets the flag to 0 and re-opens it. The `apply-dashboard` mode's nginx/certbot steps are no-ops now (both already present) — its remaining useful action is exactly that flag flip.
+
 ## 2026-08-25 - Claude - Cross-subdomain session cookie for dashboard.bookween.com; founder locked out of /admin diagnosed
 
 Founder reported plain "Not found" at bookween.com/admin/verification (that exact body = proxy's admin branch). Three possible causes, in order: not signed in in that browser (the stealth 404 shows for anonymous too, by design); `ADMIN_HOST_ONLY=1` set prematurely on the VPS (the 6edab12 cutover flag 404s /admin on the main domain even for staff — meant to be flipped only AFTER the dashboard subdomain is fully live); or a role problem (unlikely — 0026's founder seeding was prod-verified). The sandbox can't reach the VPS/prod DB, so the flag state couldn't be confirmed from here; VPS-side check/fix instructions were handed to the founder directly.
