@@ -1,4 +1,5 @@
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import net from "node:net";
 import { headers as nextHeaders } from "next/headers";
 import { uuidv7 } from "uuidv7";
 import { db } from "@/server/db/client";
@@ -115,4 +116,172 @@ export async function requireAdminSession(request: Request): Promise<AdminCheckR
 // since a page component doesn't receive a Request object.
 export async function requireAdminPage(): Promise<AdminCheckResult> {
   return checkAdmin(await nextHeaders());
+}
+
+
+// ---------------------------------------------------------------------------
+// Brute-force lockout
+// ---------------------------------------------------------------------------
+// /admin/login is reachable from the open internet, so the password+TOTP pair
+// needs an attempt budget or it can simply be sprayed. Backed by a real table
+// rather than Redis: Redis is provisioned but unused by this app, and putting
+// login on it would mean deciding whether a Redis outage locks every admin out
+// (fail-closed) or lets everyone through (fail-open). A DB row has neither
+// problem and matches the per-feature DB-count caps already used for uploads,
+// reports and tickets.
+
+const LOCKOUT_WINDOW_MINUTES = 15;
+// Per submitted email: five wrong tries and that email is frozen for the rest
+// of the window, whether or not an account by that name exists.
+const MAX_EMAIL_FAILURES = 5;
+// Per source IP, across every email: stops one host from spraying a list of
+// guessed addresses to stay under the per-email budget.
+const MAX_IP_FAILURES = 20;
+
+export type LockoutState = { locked: false } | { locked: true; retryAfterSeconds: number };
+
+// The caller's real IP. Nginx overwrites `X-Real-IP` from the socket address
+// in production, so it can't be spoofed there; the X-Forwarded-For fallback
+// takes the LAST entry (the one our proxy appended), never the
+// client-editable first one. Same rule as src/server/crawler-verify.ts, kept
+// local so admin auth doesn't pull in that module's DNS machinery.
+export function clientIpFromHeaders(headers: Headers): string | null {
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp && net.isIP(realIp)) return realIp;
+  const forwarded = headers.get("x-forwarded-for");
+  if (forwarded) {
+    const last = forwarded.split(",").at(-1)?.trim();
+    if (last && net.isIP(last)) return last;
+  }
+  return null;
+}
+
+function windowStart(): Date {
+  return new Date(Date.now() - LOCKOUT_WINDOW_MINUTES * 60 * 1000);
+}
+
+// Locked when EITHER budget is spent. The retry hint is derived from the
+// oldest failure still inside the window — once it ages out, the count drops
+// back below the limit and the lock lifts on its own. No unlock job needed.
+export async function checkLoginLockout(email: string, ip: string | null): Promise<LockoutState> {
+  const since = windowStart();
+
+  let query = db
+    .selectFrom("adminLoginAttempt")
+    .select(["email", "ip", "createdAt"])
+    .where("createdAt", ">", since);
+
+  query = ip
+    ? query.where((eb) => eb.or([eb("email", "=", email), eb("ip", "=", ip)]))
+    : query.where("email", "=", email);
+
+  const attempts = await query.execute();
+  if (attempts.length === 0) return { locked: false };
+
+  const emailAttempts = attempts.filter((attempt) => attempt.email === email);
+  const ipAttempts = ip ? attempts.filter((attempt) => attempt.ip === ip) : [];
+
+  const breached =
+    emailAttempts.length >= MAX_EMAIL_FAILURES
+      ? emailAttempts
+      : ipAttempts.length >= MAX_IP_FAILURES
+        ? ipAttempts
+        : null;
+  if (!breached) return { locked: false };
+
+  const oldest = breached.reduce(
+    (min, attempt) => Math.min(min, new Date(attempt.createdAt).getTime()),
+    Number.POSITIVE_INFINITY,
+  );
+  const unlocksAt = oldest + LOCKOUT_WINDOW_MINUTES * 60 * 1000;
+  return { locked: true, retryAfterSeconds: Math.max(1, Math.ceil((unlocksAt - Date.now()) / 1000)) };
+}
+
+export async function recordFailedLogin(email: string, ip: string | null): Promise<void> {
+  await db
+    .insertInto("adminLoginAttempt")
+    .values({ id: uuidv7(), email, ip })
+    .execute();
+}
+
+// A successful sign-in clears that email's failures so a legitimate admin who
+// fumbled a few codes doesn't stay one typo away from a lockout. IP-scoped
+// rows from other emails are left alone — those are somebody else's spray.
+export async function clearLoginFailures(email: string): Promise<void> {
+  await db.deleteFrom("adminLoginAttempt").where("email", "=", email).execute();
+}
+
+// Opportunistic cleanup of rows past the window (same on-demand pattern as
+// pruneExpiredAdminSessions — this app has no cron).
+export async function pruneLoginAttempts(): Promise<void> {
+  await db.deleteFrom("adminLoginAttempt").where("createdAt", "<", windowStart()).execute();
+}
+
+// ---------------------------------------------------------------------------
+// Recovery codes
+// ---------------------------------------------------------------------------
+// Mandatory 2FA without a break-glass path just moves the lockout risk from
+// "someone guesses the password" to "the founder drops their phone". Ten
+// single-use codes, shown once at enrollment.
+
+const RECOVERY_CODE_COUNT = 10;
+const RECOVERY_CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"; // no look-alikes
+
+// SHA-256 rather than scrypt: these are server-generated 50-bit random
+// strings, so the slow-KDF rationale (making low-entropy human passwords
+// expensive to crack offline) doesn't apply, and a plain digest keeps the
+// lookup a single indexed query instead of a scan-and-compare over ten rows.
+export function hashRecoveryCode(code: string): string {
+  return createHash("sha256").update(normalizeRecoveryCode(code)).digest("hex");
+}
+
+function normalizeRecoveryCode(code: string): string {
+  return code.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function randomRecoveryCode(): string {
+  const bytes = randomBytes(10);
+  const body = Array.from(bytes, (byte) => RECOVERY_CODE_ALPHABET[byte % RECOVERY_CODE_ALPHABET.length]).join("");
+  return `${body.slice(0, 5)}-${body.slice(5)}`;
+}
+
+export function generateRecoveryCodes(): string[] {
+  return Array.from({ length: RECOVERY_CODE_COUNT }, randomRecoveryCode);
+}
+
+export function recoveryCodeRows(adminUserId: string, codes: string[]) {
+  return codes.map((code) => ({
+    id: uuidv7(),
+    adminUserId,
+    codeHash: hashRecoveryCode(code),
+  }));
+}
+
+// Spends one unused code, atomically — the `usedAt is null` predicate lives
+// in the UPDATE's own WHERE clause, so two concurrent uses of the same code
+// can't both succeed (the loser matches zero rows).
+export async function consumeRecoveryCode(adminUserId: string, code: string): Promise<boolean> {
+  const normalized = normalizeRecoveryCode(code);
+  if (normalized.length === 0) return false;
+
+  const spent = await db
+    .updateTable("adminRecoveryCode")
+    .set({ usedAt: new Date() })
+    .where("adminUserId", "=", adminUserId)
+    .where("codeHash", "=", hashRecoveryCode(normalized))
+    .where("usedAt", "is", null)
+    .returning("id")
+    .executeTakeFirst();
+
+  return Boolean(spent);
+}
+
+export async function countUnusedRecoveryCodes(adminUserId: string): Promise<number> {
+  const row = await db
+    .selectFrom("adminRecoveryCode")
+    .select(({ fn }) => fn.countAll<string>().as("count"))
+    .where("adminUserId", "=", adminUserId)
+    .where("usedAt", "is", null)
+    .executeTakeFirst();
+  return Number(row?.count ?? 0);
 }

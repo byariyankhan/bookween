@@ -421,7 +421,49 @@ export interface AdminUserTable {
   id: string;
   email: string;
   passwordHash: string;
+  // TOTP second factor (0053). Nullable only to survive an admin claimed
+  // between the 0052 and 0053 deploys — null means "not enrolled", and
+  // admin-auth.ts refuses a full session for such an account, routing it to
+  // enrollment instead. Every account created since 0053 has a secret.
+  totpSecret: string | null;
+  // Highest TOTP step already spent, so a code can't be replayed inside its
+  // own validity window. bigint in Postgres; pg returns it as a string.
+  totpLastStep: ColumnType<string | null, string | number | null, string | number | null>;
   createdAt: GeneratedTimestamp;
+}
+
+// Single-use break-glass codes shown once at enrollment (0053). SHA-256, not
+// scrypt — see the migration for why a plain digest is right for a
+// server-generated high-entropy secret.
+export interface AdminRecoveryCodeTable {
+  id: string;
+  adminUserId: string;
+  codeHash: string;
+  usedAt: Timestamp | null;
+  createdAt: GeneratedTimestamp;
+}
+
+// Failed dashboard logins, feeding the rolling lockout window (0053).
+// Recorded against the submitted email whether or not it exists, so the
+// lockout can't be used to probe which admin emails are real.
+export interface AdminLoginAttemptTable {
+  id: string;
+  email: string;
+  ip: string | null;
+  createdAt: GeneratedTimestamp;
+}
+
+// Pending TOTP enrollment (0053) — holds the generated secret until the
+// admin proves they scanned it, so abandoning the QR screen never leaves a
+// half-configured account. adminUserId null = first-run claim.
+export interface AdminSetupTable {
+  token: string;
+  adminUserId: string | null;
+  email: string;
+  passwordHash: string;
+  totpSecret: string;
+  createdAt: GeneratedTimestamp;
+  expiresAt: Timestamp;
 }
 
 export interface AdminSessionTable {
@@ -435,6 +477,9 @@ export interface Database {
   user: UserTable;
   adminUser: AdminUserTable;
   adminSession: AdminSessionTable;
+  adminRecoveryCode: AdminRecoveryCodeTable;
+  adminLoginAttempt: AdminLoginAttemptTable;
+  adminSetup: AdminSetupTable;
   session: SessionTable;
   account: AccountTable;
   verification: VerificationTable;

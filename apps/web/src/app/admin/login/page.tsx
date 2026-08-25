@@ -26,7 +26,7 @@ export default async function AdminLoginPage() {
         <p className="mt-1 text-sm text-text-muted">
           {mode === "setup"
             ? "First-time setup — create the admin account for this dashboard."
-            : "Sign in with your dashboard credentials."}
+            : "Sign in with your dashboard credentials and authenticator code."}
         </p>
         <AdminLoginForm mode={mode} />
       </div>
