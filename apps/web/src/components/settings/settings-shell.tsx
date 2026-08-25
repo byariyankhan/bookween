@@ -4,9 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Navbar } from "@/components/navigation/navbar";
 import { useMountedSession } from "@/lib/use-mounted-session";
-import { MobileSettingsDetail } from "./mobile-settings-detail";
-import { MobileSettingsPage } from "./mobile-settings-page";
-import { SettingsSidebar } from "./settings-sidebar";
+import { SettingsDetail } from "./settings-detail";
+import { SettingsHub } from "./settings-hub";
 
 export function SettingsShell({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -27,7 +26,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const mobileDetailTitle = pathname === "/settings/profile" ? "Edit Profile" : "Account";
+  const detailTitle = pathname === "/settings/profile" ? "Edit Profile" : "Account";
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -35,18 +34,14 @@ export function SettingsShell({ children }: { children: ReactNode }) {
         <Navbar />
       </div>
       {pathname === "/settings" ? (
-        <MobileSettingsPage
+        <SettingsHub
           name={session.user.name}
           email={session.user.email}
           image={session.user.image}
         />
       ) : (
-        <MobileSettingsDetail title={mobileDetailTitle}>{children}</MobileSettingsDetail>
+        <SettingsDetail title={detailTitle}>{children}</SettingsDetail>
       )}
-      <div className="hidden px-10 py-10 md:flex">
-        <SettingsSidebar />
-        <main className="ml-[60px] w-full max-w-[944px] flex-1">{children}</main>
-      </div>
     </div>
   );
 }
