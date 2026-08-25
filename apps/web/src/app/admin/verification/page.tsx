@@ -6,6 +6,7 @@ import { VerificationRequestActions } from "@/components/admin/verification-requ
 import { ShieldCheckIcon } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId, formatShortDate } from "@/lib/feed-format";
+import { publicProfileUrl } from "@/lib/public-site";
 import { getInitials } from "@/lib/user-display";
 import { requireAdminPage } from "@/server/admin-auth";
 import {
@@ -132,9 +133,9 @@ export default async function AdminVerificationQueuePage({
                   <p className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
                     <span className="truncate text-[15px] font-semibold text-text">
                       {application.applicantCode ? (
-                        <Link href={`/id/${application.applicantCode}`} className="hover:text-accent">
+                        <a href={publicProfileUrl(application.applicantCode)} target="_blank" rel="noreferrer" className="hover:text-accent">
                           {application.applicantName}
-                        </Link>
+                        </a>
                       ) : (
                         application.applicantName
                       )}

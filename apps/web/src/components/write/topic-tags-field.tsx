@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_TOPIC_TAGS, primaryLabel, topicLabel, topicsForPrimary } from "@/lib/taxonomy";
+import { MAX_TOPIC_TAGS } from "@/lib/taxonomy";
+import { useTaxonomy } from "@/lib/use-taxonomy";
 
 // The article's canonical TOPIC TAGS (up to MAX_TOPIC_TAGS) — the
 // fine-grained slugs personalization matches against reader interests.
@@ -18,8 +19,12 @@ export function TopicTagsField({
   topicTags: string[];
   onTopicTagsChange: (topicTags: string[]) => void;
 }) {
+  const { categories, topics } = useTaxonomy();
   const [isOpen, setIsOpen] = useState(false);
-  const options = topicsForPrimary(primaryCategory);
+  const options = primaryCategory
+    ? topics.filter((tag) => tag.primary === primaryCategory)
+    : [];
+  const labelOf = (slug: string) => topics.find((tag) => tag.slug === slug)?.label ?? slug;
 
   function toggle(slug: string) {
     if (topicTags.includes(slug)) {
@@ -43,7 +48,7 @@ export function TopicTagsField({
             title="Remove topic"
             className="inline-flex items-center gap-1.5 rounded-pill bg-accent/[0.12] px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent/20"
           >
-            {topicLabel(slug)}
+            {labelOf(slug)}
             <span aria-hidden="true">&times;</span>
           </button>
         ))}
@@ -73,7 +78,8 @@ export function TopicTagsField({
                 ) : (
                   <>
                     <p className="border-b border-border px-3 pb-2 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-                      {primaryLabel(primaryCategory)} topics
+                      {categories.find((c) => c.slug === primaryCategory)?.label ?? primaryCategory}{" "}
+                      topics
                     </p>
                     <ul role="listbox" aria-multiselectable="true" className="max-h-64 overflow-y-auto p-1.5">
                       {options.map((tag) => {

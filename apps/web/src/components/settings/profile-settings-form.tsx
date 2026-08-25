@@ -5,7 +5,8 @@ import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
-import { MAX_PROFILE_INTERESTS, READING_INTEREST_OPTIONS } from "@/lib/reading-interests";
+import { MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
+import { useTaxonomy } from "@/lib/use-taxonomy";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
 function sameInterests(a: string[], b: string[]) {
@@ -24,6 +25,7 @@ function splitName(name: string) {
 }
 
 export function ProfileSettingsForm() {
+  const { categories: interestOptions } = useTaxonomy();
   const { data: session, isPending } = useMountedSession();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -290,7 +292,7 @@ export function ProfileSettingsForm() {
           </span>
         </div>
         <div className="flex flex-wrap gap-2" aria-label="Reading interests">
-          {READING_INTEREST_OPTIONS.map((option) => {
+          {interestOptions.map((option) => {
             const topic = option.slug;
             const isSelected = interests.includes(topic);
             const isDisabled = !isSelected && interests.length >= MAX_PROFILE_INTERESTS;

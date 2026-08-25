@@ -3,7 +3,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { isLanguageId } from "@/lib/languages";
-import { isPrimarySlug, LEGACY_CATEGORY_TO_PRIMARY, primaryLabel } from "@/lib/taxonomy";
+import { resolveActivePrimary } from "@/server/taxonomy";
 import { slugify } from "@/lib/slugify";
 import { excerptFrom } from "@/lib/tiptap-content";
 
@@ -98,12 +98,14 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     );
   }
 
-  // The canonical taxonomy's primary category (a pre-taxonomy draft may
-  // only carry the old categoryTags label — derived, not rejected).
-  const primary =
-    post.primaryCategory ??
-    (post.categoryTags[0] ? (LEGACY_CATEGORY_TO_PRIMARY[post.categoryTags[0]] ?? null) : null);
-  if (!primary || !isPrimarySlug(primary)) {
+  // The canonical taxonomy's primary category, validated fresh against the
+  // LIVE contentCategory table (a pre-taxonomy draft may only carry the
+  // old categoryTags label — derived, not rejected; a category the founder
+  // deactivated stops publishing new posts immediately).
+  const resolvedPrimary = await resolveActivePrimary(
+    post.primaryCategory ?? post.categoryTags[0] ?? null,
+  );
+  if (!resolvedPrimary) {
     return NextResponse.json({ error: "Choose a category before publishing" }, { status: 400 });
   }
 
@@ -122,8 +124,8 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     .set({
       slug,
       excerpt: excerptFrom(post.content),
-      primaryCategory: primary,
-      categoryTags: [primaryLabel(primary)!],
+      primaryCategory: resolvedPrimary.slug,
+      categoryTags: [resolvedPrimary.label],
       visibility,
       publishedAt: post.publishedAt ?? new Date(),
       updatedAt: new Date(),

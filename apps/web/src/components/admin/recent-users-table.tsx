@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatShortDate } from "@/lib/feed-format";
+import { publicProfileUrl } from "@/lib/public-site";
 import type { RecentUser } from "@/server/admin-overview";
 
 // Figma 386:173. Real accounts, newest first. "Type" is the platform's actual
@@ -34,9 +35,9 @@ export function RecentUsersTable({ users }: { users: RecentUser[] }) {
                 <tr key={user.id} className="border-b border-admin-border last:border-0">
                   <td className="max-w-0 truncate py-3.5 pr-4 text-[13px] font-semibold leading-[18px] text-text">
                     {user.code ? (
-                      <Link href={`/id/${user.code}`} className="hover:text-accent">
+                      <a href={publicProfileUrl(user.code)} target="_blank" rel="noreferrer" className="hover:text-accent">
                         {user.name}
-                      </Link>
+                      </a>
                     ) : (
                       user.name
                     )}

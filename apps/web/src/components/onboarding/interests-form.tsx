@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookIcon } from "@/components/ui/icons";
 import { OnboardingDesktopShell } from "./onboarding-desktop-shell";
-import { MAX_PROFILE_INTERESTS, READING_INTEREST_OPTIONS as topics } from "@/lib/reading-interests";
+import { MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
+import { useTaxonomy } from "@/lib/use-taxonomy";
 
 export function InterestsForm() {
+  const { categories: topics } = useTaxonomy();
   const router = useRouter();
   // Start empty — a new user picks their OWN interests. Pre-selecting a
   // fixed set (previously Fiction/Poetry/Philosophy/Psychology) put topics

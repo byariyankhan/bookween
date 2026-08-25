@@ -2,13 +2,8 @@ import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { emptyTiptapDoc } from "@/lib/tiptap-content";
-import {
-  isPrimarySlug,
-  isTopicOfPrimary,
-  LEGACY_CATEGORY_TO_PRIMARY,
-  MAX_TOPIC_TAGS,
-  primaryLabel,
-} from "@/lib/taxonomy";
+import { MAX_TOPIC_TAGS } from "@/lib/taxonomy";
+import { filterActiveTopicsOf, resolveActivePrimary } from "@/server/taxonomy";
 
 const MAX_TAGS = 5;
 
@@ -60,32 +55,27 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
   const { title, subtitle, content, categoryTags, topicTags, keywords, coverImageUrl, coverImageCredit, language } =
     body as Record<string, unknown>;
 
-  // Canonical taxonomy (src/lib/taxonomy.ts): the primary category arrives
-  // as categoryTags[0] — a slug from the current editor, or a display label
-  // from an older client — normalized to a primary slug either way. Topic
-  // tags must be canonical topic slugs; unknown values are dropped, never
-  // stored. categoryTags is written as a [primary label] mirror so older
-  // display surfaces keep working.
-  const rawPrimary = asStringArray(categoryTags, MAX_TAGS)[0] ?? null;
-  const primarySlug = rawPrimary
-    ? isPrimarySlug(rawPrimary)
-      ? rawPrimary
-      : (LEGACY_CATEGORY_TO_PRIMARY[rawPrimary] ?? null)
-    : null;
-  // Topics must belong to the chosen primary (founder rule) — anything
+  // Canonical taxonomy — DB-backed since 0055 (server/taxonomy.ts): the
+  // primary category arrives as categoryTags[0] — a slug from the current
+  // editor, or a display label from an older client — resolved against the
+  // LIVE contentCategory table (active rows only, so a category the
+  // founder just deactivated stops validating without a deploy). Topic
+  // tags must be active topics OF that primary (founder rule) — anything
   // else is dropped server-side, so no client can attach off-category
-  // topics to game matching.
-  const topicSlugs = [
-    ...new Set(
-      asStringArray(topicTags, MAX_TOPIC_TAGS).filter((slug) => isTopicOfPrimary(slug, primarySlug)),
-    ),
-  ];
+  // topics to game matching. categoryTags is written as a [primary label]
+  // mirror so older display surfaces keep working.
+  const rawPrimary = asStringArray(categoryTags, MAX_TAGS)[0] ?? null;
+  const resolvedPrimary = await resolveActivePrimary(rawPrimary);
+  const primarySlug = resolvedPrimary?.slug ?? null;
+  const topicSlugs = primarySlug
+    ? [...new Set(await filterActiveTopicsOf(primarySlug, asStringArray(topicTags, MAX_TOPIC_TAGS)))]
+    : [];
 
   const values = {
     title: typeof title === "string" ? title.slice(0, 300) : "",
     subtitle: typeof subtitle === "string" && subtitle.trim() !== "" ? subtitle.slice(0, 500) : null,
     content: content ?? emptyTiptapDoc(),
-    categoryTags: primarySlug ? [primaryLabel(primarySlug)!] : [],
+    categoryTags: resolvedPrimary ? [resolvedPrimary.label] : [],
     primaryCategory: primarySlug,
     topicTags: topicSlugs,
     keywords: asStringArray(keywords, MAX_TAGS),

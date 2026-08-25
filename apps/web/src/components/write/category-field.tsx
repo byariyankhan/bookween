@@ -2,15 +2,19 @@
 
 import { useState } from "react";
 import { ChevronRightIcon } from "@/components/ui/icons";
-import { LEGACY_CATEGORY_TO_PRIMARY, PRIMARY_CATEGORIES, primaryLabel } from "@/lib/taxonomy";
+import { LEGACY_CATEGORY_TO_PRIMARY } from "@/lib/taxonomy";
+import { useTaxonomy } from "@/lib/use-taxonomy";
 
 // The article's one PRIMARY CATEGORY — a broad slug from the canonical
-// taxonomy (src/lib/taxonomy.ts). The value handed around is the SLUG;
-// the label is display-only. Older drafts may hand this component a
-// display label ("Technology") — normalized on read.
+// taxonomy, now founder-editable in the DB (/admin/categories) and read
+// live via useTaxonomy(). The value handed around is the SLUG; the label
+// is display-only. Older drafts may hand this component a display label
+// ("Technology") — normalized on read. A slug the picker no longer offers
+// (e.g. one the founder just deactivated) still shows as selected via its
+// raw slug, and the server decides what publish accepts.
 export function normalizeCategoryValue(value: string | null): string | null {
   if (!value) return null;
-  if (PRIMARY_CATEGORIES.some((c) => c.slug === value)) return value;
+  if (/^[a-z0-9-]+$/.test(value)) return value;
   return LEGACY_CATEGORY_TO_PRIMARY[value] ?? null;
 }
 
@@ -21,9 +25,12 @@ export function CategoryField({
   category: string | null;
   onCategoryChange: (category: string) => void;
 }) {
+  const { categories } = useTaxonomy();
   const [isOpen, setIsOpen] = useState(false);
   const selectedSlug = normalizeCategoryValue(category);
-  const selectedLabel = primaryLabel(selectedSlug);
+  const selectedLabel = selectedSlug
+    ? (categories.find((option) => option.slug === selectedSlug)?.label ?? selectedSlug)
+    : null;
 
   return (
     <div>
@@ -54,7 +61,7 @@ export function CategoryField({
               role="listbox"
               className="absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-48 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"
             >
-              {PRIMARY_CATEGORIES.map((option) => (
+              {categories.map((option) => (
                 <li key={option.slug}>
                   <button
                     type="button"

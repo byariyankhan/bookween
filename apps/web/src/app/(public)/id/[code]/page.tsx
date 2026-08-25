@@ -9,6 +9,7 @@ import { estimateReadMinutesRaw } from "@/lib/feed-format";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
 import { getVerificationCategory } from "@/server/verification-categories";
@@ -174,6 +175,12 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   // article-view ping that creates its `postRead` row lands.
   const isOwnProfile = session?.user.id === profile.id;
   const readingStats = await getReadingActivityStats(profile.id);
+  // Interests render with their LIVE labels (founder-editable taxonomy,
+  // 0055); code-level labels are the fallback for slugs the DB dropped.
+  const taxonomyLabels = await getTaxonomyLabelMap();
+  const liveInterestLabels = profile.interests.map(
+    (slug: string) => taxonomyLabels.get(slug) ?? slug,
+  );
   const friendStatus = await getFriendStatus(session?.user.id, profile.id);
 
   // The Reader→Writer role branching: a staff-approved verification (the
@@ -227,7 +234,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           location={profile.location}
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
-          interests={profile.interests}
+          interests={liveInterestLabels}
           isOwnProfile={isOwnProfile}
           friendStatus={friendStatus}
           readingStats={readingStats}
@@ -262,7 +269,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           location={profile.location}
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
-          interests={profile.interests}
+          interests={liveInterestLabels}
           friendStatus={friendStatus}
           readingStats={readingStats}
         />

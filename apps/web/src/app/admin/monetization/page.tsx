@@ -15,6 +15,7 @@ import {
   MONETIZATION_MIN_QUALIFIED_VIEWS,
 } from "@/lib/earnings";
 import { colorForId, formatShortDate } from "@/lib/feed-format";
+import { publicProfileUrl } from "@/lib/public-site";
 import { getInitials } from "@/lib/user-display";
 import { requireAdminPage } from "@/server/admin-auth";
 import {
@@ -169,9 +170,9 @@ export default async function AdminMonetizationQueuePage({
                       <span className="min-w-0">
                         <span className="block truncate text-[13px] font-semibold text-text">
                           {application.applicantCode ? (
-                            <Link href={`/id/${application.applicantCode}`} className="hover:text-accent">
+                            <a href={publicProfileUrl(application.applicantCode)} target="_blank" rel="noreferrer" className="hover:text-accent">
                               {application.applicantName}
-                            </Link>
+                            </a>
                           ) : (
                             application.applicantName
                           )}

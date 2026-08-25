@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import type { PostPreview } from "@/lib/types";
 import { articleMatchTags } from "@/lib/taxonomy";
+import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { db } from "@/server/db/client";
 import {
   CANDIDATE_POOL_SIZE,
@@ -224,7 +225,8 @@ export async function getHomeFeed(
     explorationRows.map((row) => row.id),
   );
 
-  page = ranked.map(toPostPreview);
+  const rankedLabels = await getTaxonomyLabelMap();
+  page = ranked.map((row) => toPostPreview(row, rankedLabels));
   }
   if (page.length >= limit) return page;
 
@@ -268,5 +270,6 @@ export async function getHomeFeed(
     .limit(limit - page.length)
     .execute();
 
-  return [...page, ...backfill.map(toPostPreview)];
+  const backfillLabels = await getTaxonomyLabelMap();
+  return [...page, ...backfill.map((row) => toPostPreview(row, backfillLabels))];
 }

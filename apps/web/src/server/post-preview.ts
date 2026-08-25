@@ -3,6 +3,7 @@ import type { PostPreview } from "@/lib/types";
 import { colorForId, estimateReadMinutes, formatShortDate } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { primaryLabel } from "@/lib/taxonomy";
+import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { db } from "@/server/db/client";
 import { ANON_LANGUAGE_BOOST, ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
 import type { Database } from "@/server/db/schema";
@@ -78,7 +79,11 @@ export function commentCountExpr(eb: ExpressionBuilder<Database, "post">) {
     .as("commentCount");
 }
 
-export function toPostPreview(row: PostPreviewRow): PostPreview {
+// labelMap: the LIVE DB taxonomy labels (server/taxonomy.ts) — pass it so
+// a founder-renamed category shows its new name on cards immediately; the
+// code-level primaryLabel and the save-time categoryTags mirror are the
+// fallbacks for slugs the DB no longer knows.
+export function toPostPreview(row: PostPreviewRow, labelMap?: Map<string, string>): PostPreview {
   return {
     // The real post id, not the slug — `ArticleCard` links to `/p/{id}`,
     // which resolves either one (see the [id] route), and bookmark removal
@@ -86,7 +91,11 @@ export function toPostPreview(row: PostPreviewRow): PostPreview {
     id: row.id,
     thumbnailUrl: row.coverImageUrl,
     visibility: row.visibility,
-    topic: primaryLabel(row.primaryCategory) ?? row.categoryTags[0] ?? "Article",
+    topic:
+      (row.primaryCategory ? labelMap?.get(row.primaryCategory) : undefined) ??
+      primaryLabel(row.primaryCategory) ??
+      row.categoryTags[0] ??
+      "Article",
     title: row.title,
     excerpt: row.excerpt ?? row.subtitle ?? "",
     author: {
@@ -150,7 +159,8 @@ export async function getRecentPublishedPosts(
     .limit(limit)
     .execute();
 
-  return rows.map(toPostPreview);
+  const labelMap = await getTaxonomyLabelMap();
+  return rows.map((row) => toPostPreview(row, labelMap));
 }
 
 export async function getBookmarkedPosts(
@@ -196,7 +206,8 @@ export async function getSuggestedPosts(
   }
   const rows = await query.orderBy("post.publishedAt", "desc").limit(limit).execute();
 
-  return rows.map(toPostPreview);
+  const labelMap = await getTaxonomyLabelMap();
+  return rows.map((row) => toPostPreview(row, labelMap));
 }
 
 // The Following feed: recent published posts by the writers this user
@@ -218,7 +229,8 @@ export async function getFollowedWritersPosts(
     .limit(limit)
     .execute();
 
-  return rows.map(toPostPreview);
+  const labelMap = await getTaxonomyLabelMap();
+  return rows.map((row) => toPostPreview(row, labelMap));
 }
 
 export async function getPublishedPostsByAuthor(authorId: string): Promise<PostPreview[]> {
@@ -232,5 +244,6 @@ export async function getPublishedPostsByAuthor(authorId: string): Promise<PostP
     .orderBy("post.publishedAt", "desc")
     .execute();
 
-  return rows.map(toPostPreview);
+  const labelMap = await getTaxonomyLabelMap();
+  return rows.map((row) => toPostPreview(row, labelMap));
 }

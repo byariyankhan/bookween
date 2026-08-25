@@ -156,6 +156,29 @@ export interface FriendRequestTable {
 // The DB-managed verification-category system — see
 // 0042_verification_categories.ts. Categories are rows staff edit from
 // /admin/verification/categories, not a hard-coded list; `slug` is the
+// The CONTENT taxonomy — 0055_content_taxonomy.ts moved the founder's 14
+// primary categories + topic tags from lib/taxonomy.ts into these two
+// tables so the dashboard can add/edit/re-parent/delete them without a
+// deploy. Slugs are permanent identities (post.primaryCategory,
+// post.topicTags, profile.interests all store slugs); labels are the
+// editable part. lib/taxonomy.ts keeps only display fallbacks + legacy
+// maps.
+export interface ContentCategoryTable {
+  slug: string;
+  label: string;
+  sortOrder: Generated<number>;
+  isActive: Generated<boolean>;
+  createdAt: GeneratedTimestamp;
+}
+
+export interface ContentTopicTable {
+  slug: string;
+  label: string;
+  primary: string;
+  isActive: Generated<boolean>;
+  createdAt: GeneratedTimestamp;
+}
+
 // stable identity `profile.verifiedCategory` and
 // `verificationApplication.category` store. Badge icons are the one part
 // that lives in code (verification-badges.tsx), keyed by slug.
@@ -486,6 +509,8 @@ export interface Database {
   userBlock: UserBlockTable;
   friendRequest: FriendRequestTable;
   verificationCategory: VerificationCategoryTable;
+  contentCategory: ContentCategoryTable;
+  contentTopic: ContentTopicTable;
   verificationApplication: VerificationApplicationTable;
   monetizationApplication: MonetizationApplicationTable;
   verificationDocument: VerificationDocumentTable;

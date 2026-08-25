@@ -5,11 +5,8 @@ import { db } from "@/server/db/client";
 // +12%), but this project's standing rule is that an honest zero beats a
 // plausible-looking fake, so the cards render whatever the database actually
 // holds, including small or flat numbers on a young platform.
-//
-// The one exception is deliberate and marked as such: subscriptions and paid
-// memberships have no backend at all yet (no plans table, no subscribers, no
-// payment provider), so those two cards report `launched: false` and the UI
-// renders an explicit not-live state instead of inventing a funnel.
+// (The frame's Subscription/Membership analytics cards were removed
+// outright on the founder's order — no billing backend exists.)
 
 const WINDOW_DAYS = 30;
 
@@ -42,9 +39,6 @@ export type AdminOverview = {
   activeAuthors: OverviewStat;
   publishedArticles: OverviewStat;
   recentUsers: RecentUser[];
-  // No subscription/membership backend exists yet — see the module note.
-  subscriptions: { launched: false };
-  memberships: { launched: false };
 };
 
 function windowBounds() {
@@ -163,7 +157,5 @@ export async function getAdminOverview(): Promise<AdminOverview> {
       joinedAt: new Date(row.createdAt),
       status: row.status,
     })),
-    subscriptions: { launched: false },
-    memberships: { launched: false },
   };
 }

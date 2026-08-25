@@ -6,6 +6,7 @@ import { UsersFilters } from "@/components/admin/users-filters";
 import { UserStatusActions } from "@/components/admin/user-status-actions";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId, formatShortDate } from "@/lib/feed-format";
+import { publicProfileUrl } from "@/lib/public-site";
 import { isOnline } from "@/lib/presence";
 import { getInitials } from "@/lib/user-display";
 import { requireAdminPage } from "@/server/admin-auth";
@@ -108,9 +109,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                       />
                       <span className="min-w-0 truncate text-[13px] font-semibold text-text">
                         {user.code ? (
-                          <Link href={`/id/${user.code}`} className="hover:text-accent">
+                          <a href={publicProfileUrl(user.code)} target="_blank" rel="noreferrer" className="hover:text-accent">
                             {user.name}
-                          </Link>
+                          </a>
                         ) : (
                           user.name
                         )}

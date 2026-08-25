@@ -20,7 +20,7 @@ import { extractImageUrls, extractPlainText, tiptapExtensions } from "@/lib/tipt
 import { ArticleSettingsSidebar } from "./article-settings-sidebar";
 import { CategoryField } from "./category-field";
 import { TopicTagsField } from "./topic-tags-field";
-import { isTopicOfPrimary } from "@/lib/taxonomy";
+import { useTaxonomy } from "@/lib/use-taxonomy";
 import { normalizeCategoryValue } from "./category-field";
 import { CoverImageField } from "./cover-image-field";
 import { EditorToolbar } from "./editor-toolbar";
@@ -55,6 +55,7 @@ export function ArticleEditor({
   canPublishMembersOnly?: boolean;
 }) {
   const router = useRouter();
+  const taxonomy = useTaxonomy();
   const [title, setTitle] = useState(initial.title);
   // Subtitle is no longer writer-editable (the input was removed by design)
   // but existing posts' subtitles still round-trip through autosave.
@@ -380,7 +381,11 @@ export function ArticleEditor({
                 setCategoryTags([next]);
                 // Topics belong to the category — switching primaries drops
                 // any picked topic that no longer fits (server re-enforces).
-                setTopicTags((current) => current.filter((slug) => isTopicOfPrimary(slug, next)));
+                setTopicTags((current) =>
+                  current.filter((slug) =>
+                    taxonomy.topics.some((tag) => tag.slug === slug && tag.primary === next),
+                  ),
+                );
                 scheduleSave();
               }}
             />

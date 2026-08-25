@@ -5,7 +5,8 @@ import {
   MEMBERSHIP_MIN_USD_CENTS,
 } from "@/lib/currency";
 import { isLanguageId, LANGUAGES } from "@/lib/languages";
-import { isReadingInterest, MAX_PROFILE_INTERESTS, normalizeInterest } from "@/lib/reading-interests";
+import { MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
+import { normalizeInterests } from "@/server/taxonomy";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 
@@ -89,21 +90,24 @@ export async function PATCH(request: Request) {
   }
 
   if (body.interests !== undefined) {
-    if (
-      !Array.isArray(body.interests) ||
-      body.interests.length > MAX_PROFILE_INTERESTS ||
-      !body.interests.every((value): value is string => typeof value === "string" && isReadingInterest(value))
-    ) {
+    const requested =
+      Array.isArray(body.interests) &&
+      body.interests.length <= MAX_PROFILE_INTERESTS &&
+      body.interests.every((value): value is string => typeof value === "string")
+        ? (body.interests as string[])
+        : null;
+    // Validated against the LIVE taxonomy (contentCategory, 0055) — a
+    // category the founder deactivates stops being pickable immediately.
+    // Canonical primary SLUGS are what's stored; display labels or topic
+    // slugs from older clients are normalized, never stored raw.
+    const normalized = requested ? await normalizeInterests(requested) : null;
+    if (!normalized) {
       return NextResponse.json(
-        { error: `Interests must be up to ${MAX_PROFILE_INTERESTS} known topics.` },
+        { error: `Interests must be up to ${MAX_PROFILE_INTERESTS} known categories.` },
         { status: 400 },
       );
     }
-    // Store canonical topic SLUGS (taxonomy.ts) — display labels from an
-    // in-flight older client are normalized, never stored raw.
-    updates.interests = [
-      ...new Set(body.interests.map((value) => normalizeInterest(value)!).filter(Boolean)),
-    ];
+    updates.interests = normalized;
   }
 
   if (body.languages !== undefined) {

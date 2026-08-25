@@ -6,6 +6,7 @@ import { ApplicationDecisionCard } from "@/components/admin/application-decision
 import { ArrowLeftIcon, FileTextIcon, ImageIcon, LinkIcon } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId, formatShortDate } from "@/lib/feed-format";
+import { publicProfileUrl } from "@/lib/public-site";
 import { getInitials } from "@/lib/user-display";
 import { requireAdminPage } from "@/server/admin-auth";
 import { getApplicationDetail } from "@/server/verification-admin";
@@ -103,9 +104,9 @@ export default async function AdminVerificationDetailPage({
                 <div className="min-w-0">
                   <p className="truncate text-xl font-bold text-text">
                     {application.applicantCode ? (
-                      <Link href={`/id/${application.applicantCode}`} className="hover:text-accent">
+                      <a href={publicProfileUrl(application.applicantCode)} target="_blank" rel="noreferrer" className="hover:text-accent">
                         {application.applicantName}
-                      </Link>
+                      </a>
                     ) : (
                       application.applicantName
                     )}

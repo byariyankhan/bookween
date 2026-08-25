@@ -42,6 +42,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Overview", icon: GridIcon, exact: true },
   { href: "/admin/verification", label: "Verification Requests", icon: ShieldCheckIcon },
   { href: "/admin/verification/categories", label: "Verification Categories", icon: PencilIcon },
+  { href: "/admin/categories", label: "Categories", icon: FileTextIcon },
   { href: "/admin/monetization", label: "Monetization Requests", icon: MonetizationIcon },
   { href: "/admin/reports", label: "Reported Content", icon: FlagIcon },
   { href: "/admin/tickets", label: "Problem Reports", icon: NoticeIcon },
