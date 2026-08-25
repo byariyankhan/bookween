@@ -355,7 +355,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           formCopy.subtitle
         ) : (
           <>
-            <span className="lg:hidden">Log in to continue reading and writing.</span>
+            <span className="lg:hidden">Return to your personalized library and articles.</span>
             <span className="hidden lg:inline">{formCopy.subtitle}</span>
           </>
         )}

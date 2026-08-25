@@ -24,7 +24,7 @@ export default async function VerifyEmailPage() {
 
   return (
     <main className="min-h-screen bg-[#050912] text-text lg:grid lg:grid-cols-2">
-      <AuthBrandPanel className="hidden lg:block" />
+      <AuthBrandPanel className="hidden lg:block" mode="verify" />
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden rounded-[32px] bg-canvas px-6 py-14 lg:rounded-none lg:border-l lg:border-border">
         <div className="relative z-10 w-full">
           <EmailOtpForm email={session.user.email} />
