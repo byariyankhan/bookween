@@ -58,6 +58,11 @@ jobs:
             grep -n "ADMIN_HOST_ONLY" /opt/bookween/docker-compose.yml || echo "(not present)"
             echo "=== ADMIN_HOST_ONLY inside the running web container:"
             cd /opt/bookween && docker compose exec -T web sh -c "env | grep ADMIN_HOST_ONLY" || echo "(not set in container)"
+            echo "=== BETTER_AUTH env vars in container (names only; URL value is public):"
+            docker compose exec -T web sh -c "env | grep -oE \"^BETTER_AUTH_[A-Z_]*\"" || echo "(none set in container)"
+            docker compose exec -T web sh -c "env | grep \"^BETTER_AUTH_URL=\"" || echo "(BETTER_AUTH_URL not in container)"
+            echo "=== Set-Cookie domain on a fresh sign-in attempt (bad creds still show cookie behavior on sign-up route? use get-session set-cookie instead):"
+            curl -sS -D - -o /dev/null https://bookween.com/api/auth/get-session | grep -i "set-cookie" || echo "(no set-cookie on get-session — expected)"
             echo "=== nginx sites-enabled:"
             ls -la /etc/nginx/sites-enabled/ || true
             echo "=== nginx server_name lines (sites-available — sites-enabled are symlinks grep -r skips):"
