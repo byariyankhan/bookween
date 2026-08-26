@@ -14,6 +14,7 @@ import {
   OpenBookIcon,
   PencilIcon,
   ShieldCheckIcon,
+  UserPlusIcon,
   UsersIcon,
 } from "@/components/ui/icons";
 import { AdminLogoutButton } from "@/components/admin/admin-logout-button";
@@ -34,21 +35,22 @@ function initialsFromEmail(email: string): string {
 
 type NavItem = { href: string; label: string; icon: typeof GridIcon; exact?: boolean };
 
-// Only routes that actually exist are linked. The frame also draws Articles
-// and Audit Log; those screens have no implementation yet (the verification
-// audit trail is stored but has no page), so linking them would ship two
-// dead nav rows. They arrive with their own design passes.
+// Only routes that actually exist are linked — and with Articles and
+// Team & Access (2026-08-26), every nav item the dashboard design called
+// for now has a real screen behind it.
 const NAV_ITEMS: NavItem[] = [
   { href: "/admin", label: "Overview", icon: GridIcon, exact: true },
   { href: "/admin/verification", label: "Verification Requests", icon: ShieldCheckIcon },
   { href: "/admin/verification/categories", label: "Verification Categories", icon: PencilIcon },
   { href: "/admin/categories", label: "Categories", icon: FileTextIcon },
+  { href: "/admin/articles", label: "Articles", icon: OpenBookIcon },
   { href: "/admin/monetization", label: "Monetization Requests", icon: MonetizationIcon },
   { href: "/admin/reports", label: "Reported Content", icon: FlagIcon },
   { href: "/admin/tickets", label: "Problem Reports", icon: NoticeIcon },
   { href: "/admin/feature-requests", label: "Feature Requests", icon: LightbulbIcon },
   { href: "/admin/feed", label: "Feed Quality", icon: ClockIcon },
   { href: "/admin/users", label: "Users", icon: UsersIcon },
+  { href: "/admin/team", label: "Team & Access", icon: UserPlusIcon },
   { href: "/admin/audit", label: "Audit Log", icon: FileTextIcon },
   { href: "/admin/settings", label: "Settings", icon: GearIcon },
 ];
