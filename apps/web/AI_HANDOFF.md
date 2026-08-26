@@ -4,6 +4,20 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-26 - Claude - The backups bucket switchover is done: db dumps and identity documents no longer share a bucket
+
+The founder created `bookween-db-backups` (no public access) and a token scoped to that bucket alone, and added `R2_BACKUP_BUCKET` / `R2_BACKUP_ACCESS_KEY_ID` / `R2_BACKUP_SECRET_ACCESS_KEY` as repo secrets — keys entered GitHub's own form, never chat, so nothing here ever saw them.
+
+Two runs, both verified from their logs rather than their green check:
+- **apply-backups (#25)**: wrote the trio into `/opt/bookween/.env`, took a fresh backup straight into the dedicated bucket, and proved it restorable — `live users: 12 | restored users: 12 | restored tables: 41`, scratch database dropped. `docker-compose.yml` still does not forward these keys, so the **backup credentials never enter the web container**.
+- **migrate-backups-bucket (#26 → #27)**: copied all six existing files, verified every one by hash, deleted the originals, and left the shared bucket holding **only the four verification documents**. The new bucket now has all eight (six migrated + tonight's pair).
+
+**A guard that fired on the wrong thing, and the fix.** Run #26 copied and hash-matched all six files and then failed anyway: `rclone check` is two-way by default, and apply-backups had already written that night's backup to the destination — a file the source does not have counts as a "difference". Nothing was deleted (the guard behaved exactly as designed: no delete unless verification passes), but the reported reason was wrong. `--one-way` states the real requirement — every original exists in the new bucket and matches byte-for-byte — while saying nothing about files the destination has beyond them. An original that fails to copy still fails the run and still blocks the delete. **Lesson: a safety check that can fail for a reason unrelated to safety will eventually be ignored; assert the property you actually need, in the direction you actually need it.**
+
+Note for whoever looks at the Cloudflare dashboard right after a run: R2's per-bucket object/size counters lag by a while, so a bucket that just received files can still read `--`. `rclone ls` through the workflow is the live answer.
+
+Everything else about backups is unchanged and still true: nightly at 03:00 Dhaka, a pre-migration dump on every deploy, 14-day local / 35-day offsite retention. The remaining honest gap is unchanged too — **no alerting**: a broken nightly cron shows up in `diagnose` or the log, and nothing pages anyone.
+
 ## 2026-08-26 - Claude - "Is anything quietly waiting on the founder?" — asked as a check, not a guess
 
 Founder's rule, stated plainly: set everything up so it fully works NOW, and make any later change optional ("এখন এরকম ভাবে সেটাপ কর যেন সব কাজ করে, পরবর্তী তে কি চেইঞ্জ না করলেও"). My earlier framing of the backups bucket ("everything's ready, just add the keys") was wrong and is retracted here: **backups are live and proven today** (run #22: nightly cron installed, pre-deploy dumps accumulating, offsite copies uploading, `restore test passed`), they simply land in the shared `bookween-verification-docs` bucket under `db-backups/`. The dedicated bucket changes WHICH private bucket they land in — tidiness, not function. `R2_BACKUP_*` and `migrate-backups-bucket` can be ignored forever with nothing breaking.
