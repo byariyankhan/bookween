@@ -1,3 +1,4 @@
+import { publicArticleUrl } from "@/lib/public-site";
 import { db } from "@/server/db/client";
 
 export type ReportStatus = "open" | "resolved" | "dismissed";
@@ -18,7 +19,10 @@ export type AdminReportListItem = {
   reporterImage: string | null;
   // Where staff can actually look at the reported thing: the article's
   // real URL, or for a comment its article's URL (comments have no page of
-  // their own) — null when the target has since been deleted.
+  // their own) — null when the target has since been deleted. ABSOLUTE
+  // public-site URLs (lib/public-site.ts): the dashboard runs on its own
+  // host, where a relative /article/... link resolves against
+  // dashboard.bookween.com and dead-ends (founder report).
   targetHref: string | null;
   targetLabel: string;
   // A longer look at the reported thing for the detail drawer (Figma
@@ -92,7 +96,7 @@ export async function listReports(
       return {
         ...row,
         createdAt: new Date(row.createdAt),
-        targetHref: article ? `/article/${article.slug}` : null,
+        targetHref: article ? publicArticleUrl(article.slug) : null,
         targetLabel: article ? article.title : "(article deleted)",
         targetExcerpt: article
           ? [article.title, article.excerpt].filter(Boolean).join(" — ").slice(0, 500)
@@ -103,7 +107,7 @@ export async function listReports(
     return {
       ...row,
       createdAt: new Date(row.createdAt),
-      targetHref: comment ? `/article/${comment.postSlug}#comments` : null,
+      targetHref: comment ? publicArticleUrl(comment.postSlug, { comments: true }) : null,
       targetLabel: comment ? `Comment: "${comment.body.slice(0, 80)}"` : "(comment deleted)",
       targetExcerpt: comment ? comment.body.slice(0, 500) : "(comment deleted)",
     };

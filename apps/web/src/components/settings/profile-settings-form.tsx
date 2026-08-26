@@ -5,16 +5,7 @@ import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
-import { MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
-import { useTaxonomy } from "@/lib/use-taxonomy";
 import { useMountedSession } from "@/lib/use-mounted-session";
-
-function sameInterests(a: string[], b: string[]) {
-  if (a.length !== b.length) return false;
-  const sortedA = [...a].sort();
-  const sortedB = [...b].sort();
-  return sortedA.every((value, index) => value === sortedB[index]);
-}
 
 function splitName(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -25,7 +16,6 @@ function splitName(name: string) {
 }
 
 export function ProfileSettingsForm() {
-  const { categories: interestOptions } = useTaxonomy();
   const { data: session, isPending } = useMountedSession();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -35,8 +25,6 @@ export function ProfileSettingsForm() {
   const [initialAbout, setInitialAbout] = useState("");
   const [location, setLocation] = useState("");
   const [initialLocation, setInitialLocation] = useState("");
-  const [interests, setInterests] = useState<string[]>([]);
-  const [initialInterests, setInitialInterests] = useState<string[]>([]);
   const [initialName, setInitialName] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -64,7 +52,6 @@ export function ProfileSettingsForm() {
               bio?: string;
               about?: string;
               location?: string;
-              interests?: string[];
             }>,
         )
         .then((profile) => {
@@ -77,9 +64,6 @@ export function ProfileSettingsForm() {
           const loadedLocation = profile.location ?? "";
           setLocation(loadedLocation);
           setInitialLocation(loadedLocation);
-          const loadedInterests = profile.interests ?? [];
-          setInterests(loadedInterests);
-          setInitialInterests(loadedInterests);
         });
     }
 
@@ -99,16 +83,7 @@ export function ProfileSettingsForm() {
     (currentName !== initialName.trim() ||
       bio.trim() !== initialBio ||
       about.trim() !== initialAbout ||
-      location.trim() !== initialLocation ||
-      !sameInterests(interests, initialInterests));
-
-  function toggleInterest(topic: string) {
-    setInterests((current) => {
-      if (current.includes(topic)) return current.filter((value) => value !== topic);
-      if (current.length >= MAX_PROFILE_INTERESTS) return current;
-      return [...current, topic];
-    });
-  }
+      location.trim() !== initialLocation);
 
   async function handleSave() {
     if (!isDirty) return;
@@ -117,7 +92,7 @@ export function ProfileSettingsForm() {
     const profileResponse = await fetch("/api/user/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bio, about, location, interests }),
+      body: JSON.stringify({ bio, about, location }),
     });
     setIsSaving(false);
 
@@ -133,7 +108,6 @@ export function ProfileSettingsForm() {
     setInitialAbout(about.trim());
     setLocation(location.trim());
     setInitialLocation(location.trim());
-    setInitialInterests(interests);
     showToast("Profile updated");
   }
 
@@ -282,38 +256,6 @@ export function ProfileSettingsForm() {
           className="resize-y rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
         />
         <span className="text-right text-[11px] text-text-muted">{about.length}/3000</span>
-      </div>
-
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between">
-          <span className="text-[13px] text-text-muted">Reading Interests</span>
-          <span className="text-[11px] text-text-muted">
-            {interests.length}/{MAX_PROFILE_INTERESTS}
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-2" aria-label="Reading interests">
-          {interestOptions.map((option) => {
-            const topic = option.slug;
-            const isSelected = interests.includes(topic);
-            const isDisabled = !isSelected && interests.length >= MAX_PROFILE_INTERESTS;
-            return (
-              <button
-                key={topic}
-                type="button"
-                aria-pressed={isSelected}
-                disabled={isDisabled}
-                onClick={() => toggleInterest(topic)}
-                className={`h-8 rounded-pill border px-3 text-[12px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 ${
-                  isSelected
-                    ? "border-accent bg-accent text-accent-contrast"
-                    : "border-[#1E2837] bg-message-input text-body hover:border-text-muted/60"
-                }`}
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       <div className="flex justify-end">

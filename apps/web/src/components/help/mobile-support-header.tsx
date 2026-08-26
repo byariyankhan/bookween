@@ -3,7 +3,16 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 
-export function MobileSupportHeader({ title }: { title: string }) {
+export function MobileSupportHeader({
+  title,
+  fallbackHref = "/help",
+}: {
+  title: string;
+  // Where back lands when there's no history to return to — the support
+  // pages' original /help default; other simple pages (e.g. /reports)
+  // pass their own sensible home.
+  fallbackHref?: string;
+}) {
   const router = useRouter();
 
   function goBack() {
@@ -11,7 +20,7 @@ export function MobileSupportHeader({ title }: { title: string }) {
       router.back();
       return;
     }
-    router.push("/help");
+    router.push(fallbackHref);
   }
 
   return (

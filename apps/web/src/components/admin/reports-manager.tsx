@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -207,13 +206,17 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
               {selected.targetExcerpt}
             </p>
             {selected.targetHref && (
-              <Link
+              // Plain anchor, not next/link — this is an absolute URL onto
+              // the public site (the dashboard runs on its own host), same
+              // convention as the admin user-name profile links.
+              <a
                 href={selected.targetHref}
                 target="_blank"
+                rel="noreferrer"
                 className="mt-2 inline-block text-[12px] font-semibold text-accent hover:text-accent-hover"
               >
                 Open the reported {selected.targetType} →
-              </Link>
+              </a>
             )}
           </section>
 

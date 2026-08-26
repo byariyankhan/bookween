@@ -40,10 +40,13 @@ export function notificationHref(notification: NotificationItem) {
     notification.type === "report_dismissed" ||
     notification.type === "content_removed"
   ) {
-    // Report/moderation outcomes: link to the article when it still exists
-    // (a dismissed report, or a removed comment whose article remains) —
-    // removed articles have nowhere to go, so those land on home.
-    return notification.targetArticle ? `/p/${notification.targetArticle.id}` : "/";
+    // Report/moderation outcomes open /reports — the notification row can
+    // only fit a truncated line, and that page tells the full story: every
+    // report the person filed with its status and outcome, plus any
+    // moderation actions on their own content. (An earlier cut sent these
+    // to the article or home, which read as a broken link when the article
+    // was the thing that got removed — founder report.)
+    return "/reports";
   }
 
   if (

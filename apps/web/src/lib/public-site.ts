@@ -9,3 +9,10 @@ export const PUBLIC_SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "http://local
 export function publicProfileUrl(code: string): string {
   return `${PUBLIC_SITE_URL}/id/${code}`;
 }
+
+// Slugs can be real Bengali text (see slugify.ts), so the path segment is
+// percent-encoded — a raw non-ASCII href works in most browsers but not in
+// every context a moderation link gets pasted into.
+export function publicArticleUrl(slug: string, options?: { comments?: boolean }): string {
+  return `${PUBLIC_SITE_URL}/article/${encodeURIComponent(slug)}${options?.comments ? "#comments" : ""}`;
+}
