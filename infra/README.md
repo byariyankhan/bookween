@@ -51,6 +51,18 @@ nginx -t && systemctl reload nginx
 `nginx -t` and `docker compose config -q` before the reload are the whole
 safety net — never skip them.
 
+## One generated file is deliberately not tracked
+
+`/etc/nginx/conf.d/cloudflare-real-ip.conf` is written by `vps-ops` mode
+`apply-cloudflare-real-ip` from Cloudflare's own published address ranges.
+It is not in git because its contents legitimately change upstream, and a
+tracked copy would report drift every time Cloudflare adds a range.
+`diagnose` reports whether it is present and how many ranges it trusts.
+
+It matters because the domain is proxied: without it nginx sees a
+Cloudflare edge server as the client, and every per-IP rate limit counts
+the whole internet as a handful of callers.
+
 ## Certbot owns some of these lines
 
 Every line marked `# managed by Certbot` was written by certbot, not by
