@@ -754,9 +754,22 @@ jobs:
           fi
           echo "the first ${ok} were served and the rest refused — the limit holds in production"
 
+          echo "(note: two limiters sit on this path. Better-Auth ships its own — in-memory,"
+          echo " on by default in production only, 100 per 10s here — so it refuses before ours does."
+          echo " Its counter resets on every deploy and its windows are seconds long; ours is the"
+          echo " durable, long-window one. That is why fewer than 120 are served.)"
+
           echo "=== 2. what a refused caller is actually told (a 429 with no Retry-After is a dead end):"
-          curl -sS -D - -o /dev/null https://bookween.com/api/auth/get-session \
-            | grep -iE "^HTTP/|^retry-after|^x-ratelimit" || echo "(no headers captured)"
+          hdrs=$(curl -sS -D - -o /dev/null https://bookween.com/api/auth/get-session)
+          printf "%s" "$hdrs" | grep -iE "^HTTP/|^retry-after|^x-ratelimit" || echo "(no headers captured)"
+          # X-RateLimit-Limit is ours alone — Better-Auth's 429 carries only
+          # X-Retry-After. Without this the test would pass on the framework's
+          # limiter while ours was broken.
+          printf "%s" "$hdrs" | grep -qi "^x-ratelimit-limit" || {
+            echo "PROBLEM: this 429 carries no X-RateLimit-Limit, so it came from Better-Auth,"
+            echo "not from our limiter — which proves nothing about the site-wide limits."
+            exit 1
+          }
 
           echo "=== 3. the counters those requests wrote, and their TTLs"
           echo "(a key with ttl -1 would never expire and would block that identity forever):"
