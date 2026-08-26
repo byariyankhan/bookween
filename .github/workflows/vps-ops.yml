@@ -1031,79 +1031,70 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
           set -uo pipefail
-          cd /opt/bookween
+          # Fired from HERE, not from the VPS, and that is the whole point now
+          # that the domain is proxied. The VPS resolves bookween.com to the
+          # origin and never touches the proxy, so a run there proves nothing
+          # about the path a real reader takes. This runner uses public DNS,
+          # so it arrives through Cloudflare exactly as a visitor does.
+          ME=$(curl -sS --max-time 20 https://api.ipify.org)
+          echo "=== fired from this runner, through the proxy, as a real visitor would be"
 
-          # The password comes from the web container's own REDIS_URL, not from
-          # .env: that is by definition the credential the app authenticates
-          # with, and reading .env got WRONGPASS. Never echoed, never on a
-          # command line — redis-cli takes it through REDISCLI_AUTH.
-          RPW=$(docker compose exec -T web sh -c 'printf "%s" "${REDIS_URL:-}"' </dev/null | tr -d "\r" | sed -nE "s|^redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
-          rcli() { docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli "$@" </dev/null | tr -d "\r"; }
-
-          echo "=== 0. what this IP had already spent of its budget before the test"
-          echo "(without this, a partly-used window looks like the limiter allowing fewer requests than it should):"
-          for k in $(rcli --scan --pattern "rl:auth-other:*" | head -3); do
-            echo "$k  count=$(rcli get "$k")  ttl=$(rcli ttl "$k")s"
-          done
-
-          echo "=== 1. 130 requests to /api/auth/get-session, against a budget of 120 per minute per IP"
+          echo "=== 130 requests to /api/auth/get-session, against a budget of 120 per minute per IP"
           echo "(a person reading the site never approaches this; a script reaches it in seconds)"
           codes=""
           for i in $(seq 1 130); do
-            c=$(curl -sS -o /dev/null -w "%{http_code}" https://bookween.com/api/auth/get-session || echo "000")
+            c=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 https://bookween.com/api/auth/get-session || echo "000")
             codes="$codes $c"
           done
           ok=$(printf "%s" "$codes" | tr " " "\n" | grep -c "^200$" || true)
           limited=$(printf "%s" "$codes" | tr " " "\n" | grep -c "^429$" || true)
-          other=$(printf "%s" "$codes" | tr " " "\n" | grep -vE "^(200|429|)$" | wc -l || true)
-          echo "200: $ok   429: $limited   other: $other"
-          echo "first five: $(printf "%s" "$codes" | tr " " "\n" | grep -v "^$" | head -5 | tr "\n" " ")"
-          echo "last five:  $(printf "%s" "$codes" | tr " " "\n" | grep -v "^$" | tail -5 | tr "\n" " ")"
+          echo "200: $ok   429: $limited"
           if [ "$limited" -eq 0 ]; then
-            echo "PROBLEM: nothing was limited. Either REDIS_URL is missing from the web container"
-            echo "(so each container counted alone) or the limiter is not wired into this route."
+            echo "PROBLEM: nothing was limited."
             exit 1
           fi
-          echo "the first ${ok} were served and the rest refused — the limit holds in production"
+          echo "(fewer than 120 served is expected: Better-Auth ships its own in-memory"
+          echo " limiter, on by default in production, and it refuses before ours does)"
 
-          echo "(note: two limiters sit on this path. Better-Auth ships its own — in-memory,"
-          echo " on by default in production only, 100 per 10s here — so it refuses before ours does."
-          echo " Its counter resets on every deploy and its windows are seconds long; ours is the"
-          echo " durable, long-window one. That is why fewer than 120 are served.)"
-
-          echo "=== 2. what a refused caller is actually told (a 429 with no Retry-After is a dead end):"
-          hdrs=$(curl -sS -D - -o /dev/null https://bookween.com/api/auth/get-session)
-          printf "%s" "$hdrs" | grep -iE "^HTTP/|^retry-after|^x-ratelimit" || echo "(no headers captured)"
+          echo "=== what a refused caller is told (a 429 with no Retry-After is a dead end):"
+          hdrs=$(curl -sS -D - -o /dev/null --max-time 30 https://bookween.com/api/auth/get-session)
+          printf "%s" "$hdrs" | grep -iE "^HTTP/|^retry-after|^x-ratelimit|^server:" || echo "(no headers captured)"
           # X-RateLimit-Limit is ours alone — Better-Auth's 429 carries only
-          # X-Retry-After. Without this the test would pass on the framework's
+          # X-Retry-After. Without this the test could pass on the framework's
           # limiter while ours was broken.
           printf "%s" "$hdrs" | grep -qi "^x-ratelimit-limit" || {
-            echo "PROBLEM: this 429 carries no X-RateLimit-Limit, so it came from Better-Auth,"
-            echo "not from our limiter — which proves nothing about the site-wide limits."
+            echo "PROBLEM: this 429 did not come from our limiter."
             exit 1
           }
 
-          echo "=== 3. the counters those requests wrote, and their TTLs"
-          echo "(a key with ttl -1 would never expire and would block that identity forever):"
-          keys=$(rcli --scan --pattern "rl:*" | head -5 || true)
-          if [ -z "$keys" ]; then
-            echo "PROBLEM: the requests above were limited, but Redis holds no rl:* key —"
-            echo "the limiter is counting in-process, which resets on every deploy."
+          echo "=== who did the app actually count those requests as?"
+          echo "(proxied, nginx would report a Cloudflare edge address unless the real-IP"
+          echo " config is in place — and then every visitor on earth shares one bucket)"
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' > keys.txt <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+          RPW=$(docker compose exec -T web sh -c "printf %s \"\${REDIS_URL:-}\"" </dev/null | tr -d "\r" | sed -nE "s|^redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
+          rcli() { docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli "$@" </dev/null | tr -d "\r"; }
+          for k in $(rcli --scan --pattern "rl:auth-other:*" | head -5); do
+            echo "$k count=$(rcli get "$k") ttl=$(rcli ttl "$k")s"
+          done
+          REMOTE
+          sed "s/$ME/THIS-RUNNER/g" keys.txt
+          if grep -q "rl:auth-other:ip:$ME:" keys.txt; then
+            echo "counted as this runner itself — the real visitor address survives the proxy"
+          else
+            echo "PROBLEM: no counter for this runner. nginx is reporting someone else as the"
+            echo "client, so per-IP limits are pooling unrelated visitors together."
             exit 1
           fi
-          for k in $keys; do
-            echo "$k  count=$(rcli get "$k")  ttl=$(rcli ttl "$k")s"
-          done
 
-          echo "=== 4. the block is temporary, not permanent: waiting out the window"
+          echo "=== the block is temporary, not permanent: waiting out the window"
           sleep 62
-          after=$(curl -sS -o /dev/null -w "%{http_code}" https://bookween.com/api/auth/get-session)
+          after=$(curl -sS -o /dev/null --max-time 30 -w "%{http_code}" https://bookween.com/api/auth/get-session)
           echo "after the window: $after"
           [ "$after" = "200" ] || { echo "PROBLEM: still refused after the window elapsed"; exit 1; }
-          echo "rate limiting verified end to end in production"
-          REMOTE
+          echo "rate limiting verified end to end, through the proxy, in production"
 
       # Ground-truth check of the NEW separate dashboard auth (0052): the
       # dashboard host redirects anonymous visitors to its own /admin/login,
