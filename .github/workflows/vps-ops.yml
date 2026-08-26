@@ -64,12 +64,18 @@ on:
           - dump-infra
           - check-infra-drift
           - media-report
+          - migrate-media-domain
           - apply-cloudflare-real-ip
           - clear-monetization
           - apply-backups
           - disk-report
           - cleanup-docker
           - migrate-backups-bucket
+      media_domain:
+        description: "migrate-media-domain only: the custom media domain, e.g. https://media.bookween.com"
+        required: false
+        default: "https://media.bookween.com"
+        type: string
 
 jobs:
   ops:
@@ -799,6 +805,113 @@ jobs:
           echo "=== what nginx now trusts:"
           grep -c "^set_real_ip_from" "$target"
           grep "^real_ip_header" "$target"
+          REMOTE
+
+      # Moves media off the bucket's r2.dev development URL and onto the
+      # custom domain. Cloudflare is explicit that r2.dev is not a production
+      # endpoint: a variable rate limit that answers 429, throttled
+      # bandwidth, no caching and no WAF.
+      #
+      # Every uploaded file's ABSOLUTE url is stored in the database, so this
+      # is a data migration and not an environment variable. Both URLs serve
+      # the same bucket throughout, so there is no moment when an image 404s.
+      #
+      # Order matters and is deliberate: prove the new domain actually serves
+      # a real existing object FIRST, take a dump SECOND, and only then
+      # change anything. A migration that starts before it has checked is how
+      # you end up with every image on the site pointing at a domain that
+      # does not answer.
+      - name: Migrate media to the custom domain
+        if: ${{ inputs.mode == 'migrate-media-domain' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          MEDIA_DOMAIN: ${{ inputs.media_domain }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" "MEDIA_DOMAIN='$MEDIA_DOMAIN' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/bookween
+
+          NEW="${MEDIA_DOMAIN%/}"
+          case "$NEW" in
+            https://*) ;;
+            *) echo "refusing: the media domain must be an https URL"; exit 1 ;;
+          esac
+
+          OLD=$(grep -E "^R2_PUBLIC_URL=" /opt/bookween/.env | head -1 | cut -d= -f2- | tr -d "\r")
+          OLD="${OLD%/}"
+          if [ -z "$OLD" ]; then echo "refusing: R2_PUBLIC_URL is not set"; exit 1; fi
+          echo "=== moving media from $OLD to $NEW"
+          if [ "$OLD" = "$NEW" ]; then echo "already on that domain, nothing to do"; exit 0; fi
+
+          psql() { docker compose exec -T postgres psql -U bookween -d bookween "$@" </dev/null; }
+
+          echo "=== 1. does the new domain actually serve a real object we already have?"
+          SAMPLE=$(psql -t -A -c "select \"coverImageUrl\" from post where \"coverImageUrl\" like '${OLD}/%' union all select image from \"user\" where image like '${OLD}/%' limit 1" | head -1 | tr -d "\r")
+          if [ -z "$SAMPLE" ]; then
+            echo "no stored object to test with — checking the domain answers at all instead"
+            code=$(curl -sS -o /dev/null -m 30 -w "%{http_code}" "$NEW/" || echo 000)
+            echo "  $NEW/ -> $code"
+          else
+            CANDIDATE="${NEW}${SAMPLE#${OLD}}"
+            old_len=$(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{size_download}" "$SAMPLE" || echo "000 0")
+            new_len=$(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{size_download}" "$CANDIDATE" || echo "000 0")
+            echo "  existing URL -> $old_len"
+            echo "  new domain   -> $new_len"
+            if [ "${new_len%% *}" != "200" ]; then
+              echo "REFUSING: the new domain does not serve an object the old one does."
+              echo "Nothing has been changed."
+              exit 1
+            fi
+            if [ "${old_len##* }" != "${new_len##* }" ]; then
+              echo "REFUSING: both answered but with different sizes — that is not the same bucket."
+              exit 1
+            fi
+            echo "  same object, same size, served from both — safe to proceed"
+          fi
+
+          echo "=== 2. a fresh dump before touching any data"
+          mkdir -p /opt/bookween/backups
+          dump="/opt/bookween/backups/pre-media-domain-$(date -u +%Y%m%d-%H%M%S).dump"
+          docker compose exec -T postgres pg_dump -U bookween -d bookween -Fc </dev/null > "$dump"
+          if [ ! -s "$dump" ]; then echo "refusing: the dump is empty"; exit 1; fi
+          echo "  $(du -h "$dump" | cut -f1) written to $dump"
+
+          echo "=== 3. counts before"
+          psql -c "select 'user.image' as location, count(*) from \"user\" where image like '${OLD}/%'
+                   union all select 'post.coverImageUrl', count(*) from post where \"coverImageUrl\" like '${OLD}/%'
+                   union all select 'post.content', count(*) from post where content::text like '%${OLD}/%'
+                   union all select 'writerService.coverImageUrl', count(*) from \"writerService\" where \"coverImageUrl\" like '${OLD}/%'"
+
+          echo "=== 4. rewriting every stored URL, in ONE transaction"
+          psql -v ON_ERROR_STOP=1 -c "begin;
+            update \"user\" set image = replace(image, '${OLD}/', '${NEW}/') where image like '${OLD}/%';
+            update post set \"coverImageUrl\" = replace(\"coverImageUrl\", '${OLD}/', '${NEW}/') where \"coverImageUrl\" like '${OLD}/%';
+            update post set content = replace(content::text, '${OLD}/', '${NEW}/')::jsonb where content::text like '%${OLD}/%';
+            update \"writerService\" set \"coverImageUrl\" = replace(\"coverImageUrl\", '${OLD}/', '${NEW}/') where \"coverImageUrl\" like '${OLD}/%';
+          commit;"
+
+          echo "=== 5. point new uploads at the new domain too"
+          cp /opt/bookween/.env "/opt/bookween/.env.bak-$(date -u +%Y%m%d%H%M%S)"
+          sed -i "s|^R2_PUBLIC_URL=.*|R2_PUBLIC_URL=${NEW}|" /opt/bookween/.env
+          grep "^R2_PUBLIC_URL=" /opt/bookween/.env
+          docker compose up -d web
+          echo "  web container recreated with the new value"
+
+          echo "=== 6. counts after (every one of these should now be zero)"
+          psql -c "select 'user.image' as location, count(*) from \"user\" where image like '${OLD}/%'
+                   union all select 'post.coverImageUrl', count(*) from post where \"coverImageUrl\" like '${OLD}/%'
+                   union all select 'post.content', count(*) from post where content::text like '%${OLD}/%'
+                   union all select 'writerService.coverImageUrl', count(*) from \"writerService\" where \"coverImageUrl\" like '${OLD}/%'"
+
+          echo "=== 7. a rewritten URL, fetched for real"
+          CHECK=$(psql -t -A -c "select \"coverImageUrl\" from post where \"coverImageUrl\" like '${NEW}/%' union all select image from \"user\" where image like '${NEW}/%' limit 1" | head -1 | tr -d "\r")
+          if [ -n "$CHECK" ]; then
+            echo "  $(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{size_download} bytes" "$CHECK")"
+          else
+            echo "  (nothing stored to re-check)"
+          fi
+          echo "the old r2.dev URL still works and was NOT disabled — anything cached or"
+          echo "already indexed keeps resolving. Turning it off is a Cloudflare-side choice."
           REMOTE
 
       # Media is still served from the bucket's r2.dev development URL.
