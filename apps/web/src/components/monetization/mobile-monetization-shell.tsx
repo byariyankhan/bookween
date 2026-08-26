@@ -55,7 +55,7 @@ export function MobileMonetizationShell({
         {status && <span className="rounded-card bg-accent/[0.12] px-2 py-1 text-[11px] font-medium text-text-muted">{status}</span>}
       </header>
 
-      <div className="mx-auto w-full md:max-w-[800px] md:px-6 md:pb-16 md:pt-28">
+      <div className="mx-auto w-full md:max-w-[800px] md:px-6 md:pb-16 md:pt-10">
         <div className="hidden items-center gap-4 pb-8 md:flex">
           <h1 className="text-[32px] font-bold leading-tight">{title}</h1>
           {status && (

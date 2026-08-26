@@ -76,6 +76,8 @@ jobs:
             certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry" || echo "(certbot listing unavailable)"
             echo "=== dashboard admin accounts (adminUser — the separate identity system; user.role is dropped, 0054):"
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select email, \"createdAt\", (\"totpSecret\" is not null) as enrolled_2fa from \"adminUser\"" || echo "(query failed)"
+            echo "=== monetization applications (who applied, status, monetized flag — no earnings data):"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, a.status, a.\"createdAt\", a.\"reviewedAt\", (p.\"monetizedAt\" is not null) as monetized from \"monetizationApplication\" a join \"user\" u on u.id = a.\"userId\" left join profile p on p.\"userId\" = a.\"userId\" order by a.\"createdAt\"" || echo "(query failed)"
           '
 
       - name: Apply dashboard setup
