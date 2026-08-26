@@ -19,8 +19,10 @@ name: VPS ops
 #   apply-backups     — install the nightly database backup system: writes
 #                       /opt/bookween/backup.sh (pg_dump custom format +
 #                       config snapshot, 14-day local retention, offsite
-#                       copy to the private R2 verification bucket under
-#                       db-backups/ with 35-day retention), a nightly cron
+#                       copy under db-backups/ with 35-day retention to the
+#                       dedicated R2 backups bucket when the R2_BACKUP_*
+#                       repo secrets are set — otherwise the shared
+#                       verification bucket), a nightly cron
 #                       (21:00 UTC = 03:00 Dhaka), runs the first backup
 #                       immediately, and proves it restorable by restoring
 #                       into a scratch database and comparing row counts.
@@ -155,6 +157,27 @@ jobs:
           set -eu
           cd /opt/bookween
 
+          # Dedicated backups-bucket credentials, from repo secrets. They are
+          # interpolated by Actions (which masks them in logs) rather than
+          # committed here, and they land ONLY in /opt/bookween/.env — which
+          # backup.sh reads directly and docker-compose.yml never forwards,
+          # so these keys never enter the web container. Unset secrets leave
+          # the file untouched and backup.sh keeps using the shared bucket.
+          echo "=== 0. backup-bucket credentials:"
+          BK_BUCKET='${{ secrets.R2_BACKUP_BUCKET }}'
+          BK_KEY='${{ secrets.R2_BACKUP_ACCESS_KEY_ID }}'
+          BK_SECRET='${{ secrets.R2_BACKUP_SECRET_ACCESS_KEY }}'
+          if [ -n "$BK_BUCKET" ] && [ -n "$BK_KEY" ] && [ -n "$BK_SECRET" ]; then
+            cp /opt/bookween/.env /opt/bookween/.env.bak.$(date -u +%Y%m%d-%H%M%S)
+            sed -i '/^R2_BACKUP_BUCKET=/d;/^R2_BACKUP_ACCESS_KEY_ID=/d;/^R2_BACKUP_SECRET_ACCESS_KEY=/d' /opt/bookween/.env
+            printf 'R2_BACKUP_BUCKET=%s\nR2_BACKUP_ACCESS_KEY_ID=%s\nR2_BACKUP_SECRET_ACCESS_KEY=%s\n' \
+              "$BK_BUCKET" "$BK_KEY" "$BK_SECRET" >> /opt/bookween/.env
+            chmod 600 /opt/bookween/.env
+            echo "dedicated backup bucket configured: $BK_BUCKET"
+          else
+            echo "(no backup-bucket secrets set — keeping whatever .env already has)"
+          fi
+
           echo "=== 1. rclone (offsite uploader):"
           if ! command -v rclone >/dev/null 2>&1; then
             apt-get update -qq
@@ -180,9 +203,18 @@ jobs:
           ts=$(date -u +%Y%m%d-%H%M%S)
           envval() { grep -E "^$1=" /opt/bookween/.env | head -1 | cut -d= -f2-; }
           ACCOUNT_ID=$(envval R2_ACCOUNT_ID)
-          BUCKET=$(envval R2_VERIFICATION_BUCKET)
-          KEY_ID=$(envval R2_VERIFICATION_ACCESS_KEY_ID)
-          KEY_SECRET=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+          # A dedicated backups bucket when one is configured, otherwise the
+          # shared verification bucket (how this started). Keeping the
+          # fallback means backups never stop during the switchover.
+          BUCKET=$(envval R2_BACKUP_BUCKET)
+          KEY_ID=$(envval R2_BACKUP_ACCESS_KEY_ID)
+          KEY_SECRET=$(envval R2_BACKUP_SECRET_ACCESS_KEY)
+          if [ -z "$BUCKET" ] || [ -z "$KEY_ID" ] || [ -z "$KEY_SECRET" ]; then
+            BUCKET=$(envval R2_VERIFICATION_BUCKET)
+            KEY_ID=$(envval R2_VERIFICATION_ACCESS_KEY_ID)
+            KEY_SECRET=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+            echo "note: no dedicated backup bucket configured — using the verification bucket"
+          fi
           if [ -z "$ACCOUNT_ID" ] || [ -z "$BUCKET" ] || [ -z "$KEY_ID" ] || [ -z "$KEY_SECRET" ]; then
             echo "R2 verification credentials missing from /opt/bookween/.env — refusing to run a local-only backup silently"
             exit 1
@@ -255,11 +287,16 @@ jobs:
           export RCLONE_CONFIG_R2BAK_TYPE=s3
           export RCLONE_CONFIG_R2BAK_PROVIDER=Other
           export RCLONE_CONFIG_R2BAK_REGION=auto
+          LIST_BUCKET=$(envval R2_BACKUP_BUCKET); LIST_KEY=$(envval R2_BACKUP_ACCESS_KEY_ID); LIST_SECRET=$(envval R2_BACKUP_SECRET_ACCESS_KEY)
+          if [ -z "$LIST_BUCKET" ]; then
+            LIST_BUCKET=$(envval R2_VERIFICATION_BUCKET); LIST_KEY=$(envval R2_VERIFICATION_ACCESS_KEY_ID); LIST_SECRET=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+          fi
           export RCLONE_CONFIG_R2BAK_ENDPOINT=https://$(envval R2_ACCOUNT_ID).r2.cloudflarestorage.com
-          export RCLONE_CONFIG_R2BAK_ACCESS_KEY_ID=$(envval R2_VERIFICATION_ACCESS_KEY_ID)
-          export RCLONE_CONFIG_R2BAK_SECRET_ACCESS_KEY=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+          export RCLONE_CONFIG_R2BAK_ACCESS_KEY_ID=$LIST_KEY
+          export RCLONE_CONFIG_R2BAK_SECRET_ACCESS_KEY=$LIST_SECRET
           export RCLONE_CONFIG_R2BAK_NO_CHECK_BUCKET=true
-          rclone ls "r2bak:$(envval R2_VERIFICATION_BUCKET)/db-backups/"
+          echo "bucket in use: $LIST_BUCKET"
+          rclone ls "r2bak:$LIST_BUCKET/db-backups/"
           REMOTE
 
       # Read-only inventory. Run before and after cleanup-docker to see what
