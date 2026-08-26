@@ -10,6 +10,12 @@ name: VPS ops
 #                       nginx server_name, issue its TLS cert, and disable a
 #                       prematurely-set ADMIN_HOST_ONLY flag (backups taken;
 #                       nginx -t / docker compose config gate every change).
+#   clear-monetization — founder-requested reset (2026-08-26): delete every
+#                       monetizationApplication row and null profile.monetizedAt,
+#                       so every writer starts back at the apply page. Prints
+#                       the affected rows before deleting (the log is the
+#                       audit trail). Membership prices are NOT touched —
+#                       flagged in the output if any survive.
 on:
   workflow_dispatch:
     inputs:
@@ -21,6 +27,7 @@ on:
           - diagnose
           - apply-dashboard
           - test-dashboard-auth
+          - clear-monetization
 
 jobs:
   ops:
@@ -78,6 +85,26 @@ jobs:
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select email, \"createdAt\", (\"totpSecret\" is not null) as enrolled_2fa from \"adminUser\"" || echo "(query failed)"
             echo "=== monetization applications (who applied, status, monetized flag — no earnings data):"
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, a.status, a.\"createdAt\", a.\"reviewedAt\", (p.\"monetizedAt\" is not null) as monetized from \"monetizationApplication\" a join \"user\" u on u.id = a.\"userId\" left join profile p on p.\"userId\" = a.\"userId\" order by a.\"createdAt\"" || echo "(query failed)"
+          '
+
+      - name: Clear monetization data
+        if: ${{ inputs.mode == 'clear-monetization' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" '
+            set -eu
+            cd /opt/bookween
+            echo "=== BEFORE — applications to be deleted:"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, a.status, a.\"createdAt\" from \"monetizationApplication\" a join \"user\" u on u.id = a.\"userId\"" </dev/null || echo "(query failed)"
+            echo "=== BEFORE — monetized profiles to be reset:"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, p.\"monetizedAt\" from profile p join \"user\" u on u.id = p.\"userId\" where p.\"monetizedAt\" is not null" </dev/null || echo "(query failed)"
+            echo "=== clearing (one transaction):"
+            docker compose exec -T postgres psql -U bookween -d bookween -c "begin; delete from \"monetizationApplication\"; update profile set \"monetizedAt\" = null where \"monetizedAt\" is not null; commit;" </dev/null
+            echo "=== AFTER — expect 0|0:"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -A -c "select (select count(*) from \"monetizationApplication\") || chr(124) || (select count(*) from profile where \"monetizedAt\" is not null)" </dev/null
+            echo "=== membership prices still set (turning membership ON requires monetization, so these should be reviewed):"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, p.\"membershipPriceUsdCents\" from profile p join \"user\" u on u.id = p.\"userId\" where p.\"membershipPriceUsdCents\" is not null" </dev/null || echo "(none)"
           '
 
       - name: Apply dashboard setup
