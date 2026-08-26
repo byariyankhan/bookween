@@ -70,7 +70,7 @@ jobs:
             cd /opt/bookween
             docker compose build web migrate
             mkdir -p /opt/bookween/backups
-            docker compose exec -T postgres pg_dump -U bookween -d bookween -Fc > /opt/bookween/backups/pre-deploy-$(date -u +%Y%m%d-%H%M%S).dump
+            docker compose exec -T postgres pg_dump -U bookween -d bookween -Fc </dev/null > /opt/bookween/backups/pre-deploy-$(date -u +%Y%m%d-%H%M%S).dump
             ls -t /opt/bookween/backups/pre-deploy-*.dump | tail -n +6 | xargs -r rm
             docker compose run --rm migrate
             docker compose up -d web --force-recreate
