@@ -4,6 +4,93 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-26 - Claude - Media is off r2.dev and on media.bookween.com — and the VPS was found asking a resolver that still had the old DNS zone
+
+The founder connected `media.bookween.com` to the R2 bucket in Cloudflare and
+said to continue. Two things came out of it: the migration itself, and a real
+infrastructure bug the migration's own safety check exposed.
+
+### 1. The migration (`vps-ops` mode `migrate-media-domain`)
+
+Cloudflare is explicit that `*.r2.dev` is a development endpoint: a variable
+rate limit that answers 429, throttled bandwidth, no caching, no WAF. Every
+uploaded file's *absolute* URL is stored in the database, so moving off it is
+a data migration, not an environment variable.
+
+Run [33025003135](https://github.com/byariyankhan/bookween/actions/runs/33025003135),
+in this order, because the order is the safety:
+
+1. Proved the new domain serves an object we already have — same key, HTTP
+   200, and the same `size_download` (53346 bytes) as the r2.dev URL. Refuses
+   outright otherwise, before anything is touched.
+2. Fresh `pg_dump` → `/opt/bookween/backups/pre-media-domain-20260826-235625.dump` (112K).
+3. Counts before: `user.image` 4, `post.coverImageUrl` 9, `post.content` 0,
+   `writerService.coverImageUrl` 2 — 15 stored URLs.
+4. Rewrote all four locations in ONE transaction: `UPDATE 4 / 9 / 0 / 2`, COMMIT.
+5. `R2_PUBLIC_URL=https://media.bookween.com` in `/opt/bookween/.env` (backed
+   up first), web container recreated, so new uploads follow.
+6. Counts after: **0 / 0 / 0 / 0**.
+7. A rewritten URL fetched for real: **200, 53346 bytes** — the same object,
+   byte for byte, through the new domain.
+
+The r2.dev URL was deliberately left enabled: anything already cached or
+indexed keeps resolving. Turning it off is a Cloudflare-side choice, not ours
+to make silently.
+
+The JSONB rewrite (`post.content`, inline article images) was proven on
+seeded sandbox data before this ran — all four locations rewritten, the
+inline image inside the document coming back as valid JSON, NULL columns left
+NULL rather than emptied. Production had 0 inline images, so that path
+rewrote nothing here; it is still correct for the next article that has one.
+
+### 2. What the safety check found: the VPS was resolving through a stale zone
+
+The first attempt refused, correctly: `curl: (6) Could not resolve host:
+media.bookween.com` — from the VPS, while every public resolver answered it
+fine. New mode `dns-report` (read-only) got the exact answer:
+
+- `/etc/resolv.conf` → the systemd-resolved stub. Link `eth0` DNS servers:
+  **153.92.2.6** (Hostinger) first, then 1.1.1.1 and 8.8.4.4.
+- That provider resolver has never heard of `media.bookween.com`, and it
+  handed back the **pre-Cloudflare apex record pointing straight at our own
+  VPS IP**. An NXDOMAIN is an answer, so resolved stopped there and never
+  asked the other two, both of which return the correct Cloudflare records.
+
+So since the nameserver move, the VPS itself had been resolving
+`bookween.com` to the old direct record and bypassing Cloudflare entirely for
+our own domain — invisible until something needed a record created *after*
+the move.
+
+New mode `fix-dns-resolver` replaces `/etc/resolv.conf` with a static file
+(1.1.1.1, 1.0.0.1, 8.8.8.8) and drops `/etc/systemd/resolved.conf.d/99-bookween.conf`
+for anything still talking to the stub. It writes to a temporary name and
+`mv`s it into place, so there is no instant where the host has no resolver;
+it records the undo under `backups/resolv-<stamp>.*` first; and it verifies
+before keeping the change — if the media domain still does not resolve and
+answer, it puts the old configuration back and fails. Getting DNS wrong on a
+remote host means losing the connection you would need to fix it.
+
+Verified after ([33024969758](https://github.com/byariyankhan/bookween/actions/runs/33024969758)):
+`media.bookween.com` → 104.21.73.26 / 172.67.137.248 on the host *and* inside
+the web container; the apex now resolves to Cloudflare instead of our own IP.
+
+netplan is deliberately untouched — the provider link DNS stays as it is and
+nothing reads it any more. No networking restart.
+
+### Also fixed
+
+- `curl` prints its `-w` line even when it fails, so the `|| echo "000 0"`
+  fallback concatenated onto it and the log read `000 0000 0`. Cosmetic; the
+  refusal itself was correct either way.
+
+### Still open
+
+- The old r2.dev public URL is still enabled in Cloudflare. Founder's call
+  whether to disable it — nothing in the database points at it any more.
+- Redis password rotation (it was printed into a workflow log on 2026-08-26).
+- Inline article-body images get descriptive storage keys but still have no
+  alt text; that needs an editor field.
+
 ## 2026-08-26 - Claude - A test suite, a sitemap, email change, the Cloudflare move, and SEO media names
 
 Five asks in one long session. Each is written up below with what it cost and what it found.
