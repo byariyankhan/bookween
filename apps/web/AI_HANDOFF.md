@@ -2,6 +2,18 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-26 - Claude - Desktop navbar search actually searches now; the double clear-cross fixed (committed, NOT deployed — founder is batching changes)
+
+Founder screenshot: the search bar works on mobile but not on PC, and shows TWO crosses. Both root-caused:
+
+**1. The desktop navbar search was never wired to anything.** `SearchBox` was a bare `<input>` — no form, no Enter handler, no navigation, since the day it was built. Typing showed text and Enter did nothing. Mobile "worked" only because mobile users never touch this box: the bottom-nav Search tab goes straight to `/search`, whose own big bar IS wired. Fix: `SearchBox` is now a real `role="search"` form (uncontrolled with internal state unless a page passes value/onChange), with an `onSubmit` prop; `Navbar` submits to `router.push("/search?q=…")` — except when a page has taken the box over as a live filter (`onSearchChange` set, i.e. /bookmarks), where Enter stays a no-op and the live filtering is unchanged (regression-tested).
+
+**2. Two crosses = the browser's own `type="search"` native clear button PLUS the app's custom one.** Every clear affordance in this app is app-rendered, so globals.css now hides `::-webkit-search-cancel-button`/`::-webkit-search-decoration` site-wide — covers all five `type="search"` inputs (navbar, /search, messages, friends, admin header). Also: the /search bar's custom clear was a literal lowercase letter "x" — now the shared `XIcon` glyph.
+
+Validation: tsc/eslint clean; 9-check browser E2E all passing — navbar Enter navigates to `/search?q=…` and the Writers tab shows the real account, empty Enter lands on plain /search, exactly one clear button (the XIcon) which really clears, the hiding rule confirmed present in the served CSS + screenshots show no native cross, and /bookmarks' Enter stays put. Test-suite lesson: `getComputedStyle(el, "::-webkit-search-cancel-button")` reports UA-shadow defaults, not your stylesheet — assert on the served CSS rules / a screenshot instead. Test rows cleaned.
+
+**Deploy note: deliberately NOT pushed to main** — the founder asked to hold deployment and batch upcoming changes. The work is committed and safe on the `claude/project-notes-review-0uuh54` branch; deploying later = push main.
+
 ## 2026-08-26 - Claude - Five desktop upgrades from the updated Figma frames: /following on PC, own-profile editing + share, profile top gap, and the rebuilt desktop write editor
 
 Founder's five-part desktop pass, built against the UPDATED Figma frames he supplied on the same page (file e62qeDd4SXpy30yKws0E5a: `desktop-write-editor` 269:1066, `desktop-following-feed` 269:456, `desktop-writer-profile` 269:1254), fetched via the real Figma MCP design context.

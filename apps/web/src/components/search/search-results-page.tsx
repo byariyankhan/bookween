@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Navbar } from "@/components/navigation/navbar";
-import { SearchIcon } from "@/components/ui/icons";
+import { SearchIcon, XIcon } from "@/components/ui/icons";
 import type {
   SearchArticleResult,
   SearchTagResult,
@@ -134,9 +134,9 @@ function LargeSearchBar({
           type="button"
           aria-label="Clear search"
           onClick={() => onQueryChange("")}
-          className="absolute right-4 top-1/2 -translate-y-1/2 rounded-control px-2 text-lg leading-none text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="absolute right-4 top-1/2 -translate-y-1/2 rounded-control px-2 py-1 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
-          x
+          <XIcon className="size-4" aria-hidden="true" />
         </button>
       )}
     </form>

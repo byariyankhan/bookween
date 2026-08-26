@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { BookmarkFilledIcon, PencilIcon } from "@/components/ui/icons";
 import { MessagesSystem } from "@/components/messages/messages-system";
 import { NotificationsSystem } from "@/components/notifications/notifications-system";
@@ -32,6 +33,7 @@ export function Navbar({
 }: NavbarProps = {}) {
   const isBookmarksActive = activeItem === "bookmarks";
   const { openWrite, isVerifyOpen, closeVerify } = useWriteGate();
+  const router = useRouter();
 
   return (
     <header className="fixed inset-x-0 top-0 z-nav h-14 border-b border-border bg-chrome shadow-[0_1px_4px_rgb(0_0_0/0.3)] md:sticky md:h-nav md:shadow-none">
@@ -58,6 +60,17 @@ export function Navbar({
               placeholder={searchPlaceholder}
               value={searchValue}
               onChange={onSearchChange}
+              // Pages that take the box over as a live filter (e.g.
+              // /bookmarks) keep their own behavior; everywhere else,
+              // Enter runs a real site search.
+              onSubmit={
+                onSearchChange
+                  ? undefined
+                  : (query) =>
+                      router.push(
+                        query ? `/search?q=${encodeURIComponent(query)}` : "/search",
+                      )
+              }
             />
           )}
 
