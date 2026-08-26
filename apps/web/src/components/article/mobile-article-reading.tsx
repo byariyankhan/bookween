@@ -18,6 +18,7 @@ export function MobileArticleReading({
   shareUrl,
   footer,
   membersOnly = false,
+  ownerMenu = null,
 }: {
   post: {
     id: string;
@@ -41,6 +42,9 @@ export function MobileArticleReading({
   initiallyBookmarked: boolean;
   shareUrl: string;
   footer: ReactNode;
+  // The author's Edit/Change cover/Delete menu — rendered only when the
+  // page passes it (i.e. the viewer IS the author).
+  ownerMenu?: ReactNode;
 }) {
   const author = (
     <>
@@ -96,12 +100,15 @@ export function MobileArticleReading({
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </Link>
-        <MobileArticleToolbar
-          postId={post.id}
-          initiallyBookmarked={initiallyBookmarked}
-          shareUrl={shareUrl}
-          shareTitle={post.title}
-        />
+        <div className="flex items-center gap-3">
+          <MobileArticleToolbar
+            postId={post.id}
+            initiallyBookmarked={initiallyBookmarked}
+            shareUrl={shareUrl}
+            shareTitle={post.title}
+          />
+          {ownerMenu}
+        </div>
       </header>
 
       <article className="px-4 pb-6 pt-7">

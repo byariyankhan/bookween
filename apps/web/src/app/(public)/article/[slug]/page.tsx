@@ -7,6 +7,7 @@ import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembersOnlyArticle } from "@/components/article/members-only-article";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { WriterBadge } from "@/components/verification/writer-badge";
+import { ArticleOwnerMenu } from "@/components/article/article-owner-menu";
 import { MobileArticleReading } from "@/components/article/mobile-article-reading";
 import { ReadingPaywallPopup } from "@/components/article/reading-paywall-popup";
 import { RelatedArticles } from "@/components/article/related-articles";
@@ -355,6 +356,7 @@ export default async function ArticleRoute({
         initiallyFollowing={isFollowing}
         initiallyBookmarked={isBookmarked}
         shareUrl={shareUrl}
+        ownerMenu={isAuthor ? <ArticleOwnerMenu postId={post.id} /> : null}
         footer={
           <>
             <div className="px-4">
@@ -437,6 +439,7 @@ export default async function ArticleRoute({
                   {publishedDate ? ` · ${publishedDate}` : ""} · {estimateReadMinutes(post.content)} min read
                 </p>
               </div>
+              {isAuthor && <ArticleOwnerMenu postId={post.id} />}
             </div>
 
             {post.coverImageUrl && (

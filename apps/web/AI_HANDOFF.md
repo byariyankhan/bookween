@@ -2,6 +2,16 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-26 - Claude - The author's Edit/Change-cover/Delete menu now lives on the article page itself
+
+Founder report from reading their own live article: "we added the post edit option — why is it missing?" The kebab menu (Edit → the real editor, Change cover, Delete) genuinely existed ONLY on the profile page's own article cards — the article reading page, where an author most naturally notices a typo, offered no way in at all.
+
+- **`article-owner-menu.tsx` (new, small)**: wraps the existing shared `PostManageMenu` (one menu, one behavior — the profile cards' component untouched) with page-appropriate aftermath: a changed cover `router.refresh()`es the page; a deleted article routes home (its page no longer exists).
+- **`/article/[slug]`**: renders it for the author only (`isAuthor`, the same server-computed check the members-lock already uses) — desktop at the right end of the byline row (frame 519:4's byline layout, the menu takes the free right edge), mobile in the sticky header's toolbar next to Save/Share (`MobileArticleReading` gained an optional `ownerMenu` slot).
+- Edit lands in `/write/{id}` with everything loaded; re-publishing keeps slug/date (long-established behavior). Delete uses the designed confirmation sheet and the full cascade from content-removal.ts.
+
+Validation: tsc/eslint/full build clean. 10-check browser E2E: author sees exactly one visible kebab on desktop (menu shows all three actions; Edit href is the real editor and clicking it loads the actual title into the editor), cover PATCH ownership works, mobile kebab renders in the header, a different signed-in user and anonymous HTML both carry NO menu, and the UI delete flow (kebab → Delete → "Delete Permanently") really deleted the row and landed home. Screenshots reviewed; all test rows cleaned.
+
 ## 2026-08-25 - Claude - New /reports page (report-outcome notifications open it), admin drawer's article link fixed for the dashboard host, interests picker removed from /settings/profile
 
 Three founder reports in one round, right after the report-actions system shipped:
