@@ -67,9 +67,14 @@ jobs:
       # was evicting them. A first attempt used `--filter until=48h` and
       # freed only 8GB: at this deploy rate almost all of the cache is
       # younger than any sane time window, so the bound has to be on SIZE.
-      # 10GB keeps recent layers warm while making growth impossible.
+      # 10GB keeps recent layers warm while making growth impossible — a
+      # measured full cold build regenerates ~6.8GB, so the cap holds about
+      # one build's worth of warm cache.
       # (--keep-storage is the Engine flag, --max-used-space its buildx
-      # rename; the time filter is the last-resort fallback.)
+      # rename. The last-resort fallback drops ALL unused cache rather than
+      # a time filter: if neither size flag exists on this Docker version
+      # there is no size-capping option left, and bounded-but-cold beats
+      # the unbounded growth that filled the disk in the first place.)
       #
       # Fast rollback to a kept release:
       #   docker tag <repo>:deploy-<sha> <repo>:latest
@@ -119,7 +124,7 @@ jobs:
               docker image prune -f
               docker builder prune -af --keep-storage 10GB \
                 || docker builder prune -af --max-used-space 10GB \
-                || docker builder prune -af --filter until=24h
+                || docker builder prune -af
               echo "rollback images kept:"
               docker images --format "{{.CreatedAt}}|{{.Repository}}:{{.Tag}}" | grep ":deploy-" | sort -r
               df -h / | tail -1
