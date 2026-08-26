@@ -4,6 +4,44 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-26 - Claude - The three infrastructure gaps: config in git, a gate before deploy, and what the media domain actually costs
+
+Founder asked to close the infra list from the previous entry. Two are closed and proven; the third has a hard external dependency and is now measured rather than guessed at.
+
+### 1. The compose file and nginx blocks are in git (`infra/`)
+
+They existed on one disk and nowhere else — the two files that decide how the site is actually served, unrecoverable if that disk went. `infra/docker-compose.yml`, `infra/nginx/bookween`, `infra/nginx/bookween-dashboard`, plus a README naming where each lives and how to apply one.
+
+**No secrets, and that is verified rather than asserted.** The live compose file writes the database and Redis passwords out inside `DATABASE_URL` and `REDIS_URL`; the copy in git spells them `${PG_PASS}` / `${REDIS_PASS}`, the same variables postgres and redis are already started with. Getting them into git needed reading them off the VPS first, which is exactly how a secret ends up in a log — so `dump-infra` redacts before printing: credentials inside URLs, the value of any password/secret/key/token line, and `--requirepass`. **Its sed uses `#` as the delimiter because the alternation is full of pipes; with `|` the whole expression becomes a syntax error that prints nothing and reads exactly like "no secrets found".** I hit that, and only caught it because the test asserted on a file with known secrets in it rather than on the absence of output.
+
+**A file in git that has quietly diverged from the running one is worse than no file, because it invites you to trust it.** So `check-infra-drift` compares them — and compares the compose files **after interpolation**, which is the only comparison that means anything here: a raw diff would flag those templated credential lines on every run forever, and a check that always fails is a check nobody reads. Trailing newlines are normalised on both sides for the same reason (certbot leaves the live files without one, git insists on one). Both behaviours were tested before shipping: a simulated no-trailing-newline file compares equal, and a one-character content change is still caught.
+
+First real run: **all three identical**, including the compose file after interpolation — which is also the proof that `${PG_PASS}`/`${REDIS_PASS}` resolve to precisely the live credentials, rather than my assuming it.
+
+Applying stays deliberate and manual (documented in `infra/README.md`): an nginx or compose change can take the site down and does not belong in the automatic push-to-deploy path. `nginx -t` and `docker compose config -q` before the reload are the whole safety net. Note for future drift: every line marked `# managed by Certbot` was written by certbot, and renewal can rewrite them — that is legitimate drift, and the repo copy should be updated to match rather than the old one pushed back.
+
+### 2. A gate between a push and production (`checks` job in deploy.yml)
+
+Nothing stood between them. A mistake TypeScript would catch reached the VPS, and the first thing to notice was `docker compose build` failing there — after the checkout had already been reset to the broken commit.
+
+`checks` runs `pnpm install --frozen-lockfile`, `next typegen`, `tsc --noEmit` and `eslint .`, and `deploy` now `needs:` it. Deliberately the **same toolchain the real image is built with** (node:22 + corepack, from the repo root) — a gate running a different pnpm or Node than production builds with is a gate that can lie. It holds no secrets and never touches the VPS, which is why using `actions/checkout` and `actions/setup-node` here does not contradict this repo's standing rule of keeping third-party actions away from the deploy path (that key is root on production; this job cannot reach it).
+
+It also **refuses a lockfile tracked under `apps/`**. That exact file shadowed the root one once, went stale, and broke the Docker build with `ERR_PNPM_OUTDATED_LOCKFILE`. `.gitignore` covers it; this catches a force-add.
+
+**It deliberately does not run `next build`.** The VPS already builds before it swaps the running container, so a build failure there costs a failed deploy and nothing else — the old container keeps serving. Repeating a three-minute build in CI would slow every deploy to catch what is already caught safely. Honest naming, too: there is **no test suite** in this project (every E2E pass to date has been an ad-hoc script run in the sandbox), so this is a typecheck-and-lint gate, not a test gate. A real suite is still worth having.
+
+Verified on its first real deploy: `checks` passed, then `deploy` ran.
+
+### 3. Media custom domain — measured, and blocked on one founder decision
+
+Media is still served from the bucket's `pub-….r2.dev` URL. Cloudflare's own documentation is explicit that this endpoint is **not for production**: a variable rate limit that answers `429` once exceeded, throttled bandwidth, no caching, and no WAF or access rules. A custom domain fixes all of it.
+
+**The blocker is real and not mine to remove:** an R2 custom domain requires the domain to be a zone in the same Cloudflare account. The partial (CNAME) setup that avoids moving nameservers is a **Business-plan feature**, so on a free account the path is a full setup — moving bookween.com's nameservers from Hostinger to Cloudflare, which is free but affects every record including mail, and is the founder's decision.
+
+**What was not obvious, and is the actual cost:** every uploaded file's **absolute** URL is stored in the database, so changing the domain is a data migration, not an environment variable. New `media-report` (read-only) counts exactly what it touches. Today, in real production: **`user.image` 4, `post.coverImageUrl` 9, `writerService.coverImageUrl` 2, inline images inside `post.content` 0** — fifteen rows. That number only grows, which is the argument for deciding sooner rather than later.
+
+**The rewrite itself is deliberately not built.** An untested transaction that edits every image URL in production is not something to leave lying around; it gets written and tested when there is a real domain to point at. The sequencing is in the report's own output: change `R2_PUBLIC_URL` (new uploads follow immediately), rewrite the four locations in one transaction after a fresh dump, and leave the r2.dev URL working throughout — both resolve to the same bucket, so no image ever 404s mid-change.
+
 ## 2026-08-26 - Claude - Site-wide rate limiting: the whole app had exactly one limit, on the dashboard login
 
 Founder's pick for the next most important thing. A repo-wide check found only one throughput limit written by this project: the dashboard's Postgres-backed login lockout (0053). Comments, publishing, drafts, image upload, messages, conversations, follows, reactions, profile updates and search had **nothing** — each could be driven as fast as a script could manage. That is not theoretical: signup at full speed is free account farming, OTP resend at full speed spends real money and floods a stranger's inbox, and image upload at full speed is a way to fill the disk with someone else's bytes.
