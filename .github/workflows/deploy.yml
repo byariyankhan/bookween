@@ -59,13 +59,17 @@ jobs:
       # actually possible. Now the live image is tagged <repo>:deploy-<sha>
       # right after it starts serving, the newest 3 such tags are kept, and
       # everything older (plus dangling images, stopped containers, and
-      # unused build cache older than 48h) is removed on every deploy.
+      # unused build cache over a 10GB cap) is removed on every deploy.
       #
-      # The 48h cache window is the measured fix, not a guess: an audit on
-      # 2026-08-26 found 77GB of build cache (74GB of it unused) against
-      # 2GB of images on a 96GB disk that was 80% full — every deploy adds
-      # layers and nothing was ever evicting them. 48h keeps same-week
-      # deploys building warm while capping unbounded growth.
+      # The cache cap is measured, not guessed: an audit on 2026-08-26
+      # found 77GB of build cache (74GB unused) against 2GB of images on a
+      # 96GB disk that was 80% full — every deploy adds layers and nothing
+      # was evicting them. A first attempt used `--filter until=48h` and
+      # freed only 8GB: at this deploy rate almost all of the cache is
+      # younger than any sane time window, so the bound has to be on SIZE.
+      # 10GB keeps recent layers warm while making growth impossible.
+      # (--keep-storage is the Engine flag, --max-used-space its buildx
+      # rename; the time filter is the last-resort fallback.)
       #
       # Fast rollback to a kept release:
       #   docker tag <repo>:deploy-<sha> <repo>:latest
@@ -113,7 +117,9 @@ jobs:
                 | xargs -r -n1 docker rmi
               docker container prune -f
               docker image prune -f
-              docker builder prune -af --filter until=48h
+              docker builder prune -af --keep-storage 10GB \
+                || docker builder prune -af --max-used-space 10GB \
+                || docker builder prune -af --filter until=24h
               echo "rollback images kept:"
               docker images --format "{{.CreatedAt}}|{{.Repository}}:{{.Tag}}" | grep ":deploy-" | sort -r
               df -h / | tail -1
