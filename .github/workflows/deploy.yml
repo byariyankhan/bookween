@@ -52,6 +52,31 @@ jobs:
       # dump aborts the deploy BEFORE migrate touches anything — a deploy
       # that can't take its safety backup shouldn't be migrating. Nightly
       # offsite backups are separate (vps-ops.yml, mode apply-backups).
+      #
+      # The trailing block is image retention. Each build overwrites the
+      # compose image tag, so before this every superseded release became an
+      # unidentifiable dangling image: disk filled up AND no rollback was
+      # actually possible. Now the live image is tagged <repo>:deploy-<sha>
+      # right after it starts serving, the newest 3 such tags are kept, and
+      # everything older (plus dangling images, stopped containers, and
+      # unused build cache older than 48h) is removed on every deploy.
+      #
+      # The 48h cache window is the measured fix, not a guess: an audit on
+      # 2026-08-26 found 77GB of build cache (74GB of it unused) against
+      # 2GB of images on a 96GB disk that was 80% full — every deploy adds
+      # layers and nothing was ever evicting them. 48h keeps same-week
+      # deploys building warm while capping unbounded growth.
+      #
+      # Fast rollback to a kept release:
+      #   docker tag <repo>:deploy-<sha> <repo>:latest
+      #   docker compose up -d web --force-recreate
+      # (Full rollback beyond the 3 kept images is a git checkout + rebuild;
+      # note a rollback does NOT undo migrations — restore a pre-deploy dump
+      # from /opt/bookween/backups if the schema changed.)
+      #
+      # The whole block runs in a `set +e` subshell ending in `|| true`, and
+      # only AFTER the new container is up: housekeeping must never fail a
+      # deploy or take the site down.
       # This is here because a run has already failed once on what turned
       # out to be a transient SSH/network hiccup between the runner and the
       # VPS, not a real script bug (confirmed by re-running the identical
@@ -74,6 +99,26 @@ jobs:
             ls -t /opt/bookween/backups/pre-deploy-*.dump | tail -n +6 | xargs -r rm
             docker compose run --rm migrate
             docker compose up -d web --force-recreate
+            (
+              set +e
+              sha=$(git -C /opt/bookween/src rev-parse --short HEAD)
+              cid=$(docker compose ps -q web)
+              imgid=$(docker inspect -f "{{.Image}}" "$cid")
+              repo=$(docker inspect -f "{{index .RepoTags 0}}" "$imgid" | cut -d: -f1)
+              [ -n "$repo" ] || repo=bookween-web
+              docker tag "$imgid" "$repo:deploy-$sha"
+              echo "tagged this release as $repo:deploy-$sha"
+              docker images --format "{{.CreatedAt}}|{{.Repository}}:{{.Tag}}" \
+                | grep ":deploy-" | sort -r | tail -n +4 | cut -d"|" -f2 \
+                | xargs -r -n1 docker rmi
+              docker container prune -f
+              docker image prune -f
+              docker builder prune -af --filter until=48h
+              echo "rollback images kept:"
+              docker images --format "{{.CreatedAt}}|{{.Repository}}:{{.Tag}}" | grep ":deploy-" | sort -r
+              df -h / | tail -1
+              docker system df | head -5
+            ) || true
           '; do
             if [ "$attempt" -ge "$max_attempts" ]; then
               echo "Deploy failed after $max_attempts attempts"

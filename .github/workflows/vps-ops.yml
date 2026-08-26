@@ -30,14 +30,16 @@ name: VPS ops
 #                       build leftovers, build cache, /opt/bookween contents,
 #                       backup sizes, apt/journal. Changes nothing — run it
 #                       before AND after cleanup-docker to see the delta.
-#   cleanup-docker    — reclaim disk from old Docker builds. Tags the LIVE
-#                       web image first (so retention has an anchor), then
-#                       removes: stopped containers, dangling/untagged
-#                       images (every superseded build), deploy-tagged
-#                       images beyond the newest 3, and build cache unused
-#                       for 7+ days. NEVER touches volumes (the database),
-#                       images in use by running containers, the migrate
-#                       image, or anything under /opt/bookween/backups.
+#   cleanup-docker    — reclaim disk. Tags the LIVE web image first (so
+#                       retention has an anchor), then removes: stopped
+#                       containers, dangling images, deploy-tagged images
+#                       beyond the newest 3, ALL unused build cache (the
+#                       measured 74GB — cache is never needed to run or roll
+#                       back a kept image), the pre-git-era src.*/deploy-tar
+#                       leftovers, and apt/journal cache. NEVER touches
+#                       volumes (the database), images in use by a running
+#                       container, the migrate image, /opt/bookween/src,
+#                       .env, docker-compose.yml, or backups/.
 on:
   workflow_dispatch:
     inputs:
@@ -362,8 +364,29 @@ jobs:
           echo "kept:"
           docker images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | grep ':deploy-' | sort -r || echo "(none)"
 
-          echo "=== build cache unused for 7+ days:"
-          docker builder prune -f --filter until=168h || docker builder prune -f || true
+          # The actual disk hog, measured: 77GB of build cache against 4
+          # images totalling 2GB and ZERO dangling images. Cache is pure
+          # build-speed optimisation — a kept release image is complete and
+          # needs none of it to run or to be rolled back to — so all unused
+          # cache goes here. Only the next build pays (cold, slower once).
+          echo "=== ALL unused build cache (the 74GB):"
+          docker builder prune -af
+
+          # Leftovers from the pre-git tar-deploy era (August 24, see
+          # AI_HANDOFF) — superseded source copies and deploy tarballs that
+          # nothing reads. Explicit maxdepth-1 name patterns, printed before
+          # removal: never src itself, never backups/, never .env,
+          # docker-compose.yml or backup.sh.
+          echo "=== stale pre-git deployment leftovers:"
+          find /opt/bookween -maxdepth 1 \( -name "src.*" -o -name "bookween-deploy-*.tar" \) \
+            -exec du -sh {} \; -exec rm -rf {} +
+          echo "remaining in /opt/bookween:"
+          ls -1 /opt/bookween
+
+          # System caches — not Bookween's, but free and safe at 80% full.
+          echo "=== apt cache + journal (system hygiene):"
+          apt-get clean
+          journalctl --vacuum-size=50M 2>&1 | tail -2 || true
 
           echo "=== AFTER:"
           df -h / | tail -1
