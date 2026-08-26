@@ -137,14 +137,24 @@ jobs:
             tail -6 /var/log/bookween-backup.log 2>/dev/null || echo "(no backup log yet)"
             echo "=== email delivery (Resend): what address does production send FROM?"
             grep "^EMAIL_FROM=" /opt/bookween/.env || echo "(EMAIL_FROM not set — falls back to the Resend sandbox address onboarding@resend.dev, which can only deliver to the Resend account owner)"
-            echo "=== email delivery (Resend): sending domains and their verification status (key never printed):"
+            echo "=== email delivery (Resend): API key present, and is it send-only?"
             RK=$(grep -E "^RESEND_API_KEY=" /opt/bookween/.env | head -1 | cut -d= -f2- || true)
             if [ -n "${RK:-}" ]; then
-              curl -sS -H "Authorization: Bearer $RK" https://api.resend.com/domains | head -c 2000
+              curl -sS -H "Authorization: Bearer $RK" https://api.resend.com/domains | head -c 600
               echo
+              echo "(a restricted_api_key answer above is GOOD — the production key can only send, not read or manage the account)"
             else
               echo "(no RESEND_API_KEY in .env — verification/reset emails would only be logged, never sent)"
             fi
+            echo "=== email delivery: DNS proof that bookween.com is a real Resend sending domain"
+            echo "(Resend refuses to send from a domain whose DKIM/SPF records it cannot see, so these answers ARE the verification state):"
+            for rec in resend._domainkey.bookween.com send.bookween.com; do
+              echo "--- TXT $rec"
+              dig +short TXT "$rec" 2>/dev/null | head -c 300 || echo "(dig unavailable)"
+              echo
+            done
+            echo "--- MX send.bookween.com (Resend bounce handling):"
+            dig +short MX send.bookween.com 2>/dev/null || echo "(dig unavailable)"
           '
 
       - name: Clear monetization data
