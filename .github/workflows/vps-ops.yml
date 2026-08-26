@@ -61,6 +61,7 @@ on:
           - apply-dashboard
           - test-dashboard-auth
           - test-rate-limits
+          - dump-infra
           - clear-monetization
           - apply-backups
           - disk-report
@@ -702,6 +703,56 @@ jobs:
             echo "=== resulting server_name lines:"
             grep -rn "server_name" /etc/nginx/sites-enabled/ || true
           '
+
+      # The two files that define how production is actually wired —
+      # docker-compose.yml and the nginx server blocks — have only ever
+      # existed on the VPS. Losing that disk would mean rebuilding both from
+      # memory. This prints them so they can be committed.
+      #
+      # Read-only, and it redacts before printing: credentials embedded in
+      # URLs (redis://user:pass@host) and the value of any line whose key
+      # looks like a password/secret/key/token. Today's diagnose run put a
+      # live Redis password into a workflow log by printing a whole value —
+      # that is the mistake this filter exists to prevent. It also lists what
+      # it redacted, so nothing silently disappears from the copy in git.
+      - name: Dump infrastructure config
+        if: ${{ inputs.mode == 'dump-infra' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -uo pipefail
+
+          # Delimiter is # rather than | — the alternation below is full of
+          # pipes, and using | for both silently turns the whole expression
+          # into a sed syntax error that prints nothing and looks like
+          # "no secrets found".
+          redact() {
+            sed -E \
+              -e 's#://[^:@/[:space:]]*:[^@[:space:]]*@#://REDACTED@#g' \
+              -e 's#^([[:space:]]*[A-Za-z0-9_]*([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn])[A-Za-z0-9_]*[:=])[[:space:]]*[^$[:space:]].*#\1 REDACTED#' \
+              -e 's#(--requirepass|--pass)[[:space:]]+[^$[:space:]][^[:space:]]*#\1 REDACTED#g'
+          }
+
+          for f in /opt/bookween/docker-compose.yml /etc/nginx/sites-available/bookween /etc/nginx/sites-available/bookween-dashboard; do
+            echo "########## $f"
+            if [ ! -f "$f" ]; then
+              echo "(missing)"
+              continue
+            fi
+            echo "# sha256: $(sha256sum "$f" | cut -d" " -f1)   lines: $(wc -l < "$f")"
+            echo "# lines redacted below: $(redact < "$f" | grep -c "REDACTED" || true)"
+            redact < "$f"
+            echo "########## end $f"
+          done
+
+          echo "########## nginx main config: is anything non-stock in it?"
+          echo "(the site blocks above are what we author; nginx.conf itself should be the distro default)"
+          dpkg-query -W -f='${Status}\n' nginx-common 2>/dev/null || true
+          md5sum /etc/nginx/nginx.conf
+          echo "########## enabled sites (symlink targets):"
+          ls -la /etc/nginx/sites-enabled/
+          REMOTE
 
       # Proof, from production itself, that the site-wide limiter is real and
       # is counting in Redis rather than silently degrading to per-process

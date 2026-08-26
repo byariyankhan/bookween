@@ -5,7 +5,64 @@ on:
     branches: [main]
 
 jobs:
+  # Nothing stood between a push and production before this. A typo that
+  # only TypeScript would catch reached the VPS, and the first thing that
+  # noticed was `docker compose build` failing there — after the deploy had
+  # already reset the VPS's checkout to the broken commit.
+  #
+  # This job holds no secrets and never touches the VPS. It is deliberately
+  # the same toolchain the real image is built with (node:22 + corepack, run
+  # from the repo root) — a gate that passes on a different pnpm or Node
+  # than production builds with is a gate that can lie.
+  #
+  # It deliberately does NOT run `next build`. The VPS already builds before
+  # it swaps the running container, so a build failure there costs a failed
+  # deploy and nothing else — the old container keeps serving. Repeating a
+  # three-minute build here would slow every deploy to catch what is already
+  # caught safely.
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable corepack (same as the Dockerfile's base stage)
+        run: corepack enable
+
+      # A second lockfile under apps/ shadows the real one and has already
+      # broken a production build once: pnpm run from apps/web wrote there
+      # instead, the root lockfile silently went stale, and the Docker build
+      # died on ERR_PNPM_OUTDATED_LOCKFILE. .gitignore covers it now; this
+      # catches anyone who force-adds one anyway.
+      - name: Refuse a shadowing lockfile
+        run: |
+          if git ls-files --error-unmatch "apps/*/pnpm-lock.yaml" >/dev/null 2>&1; then
+            echo "A lockfile is tracked under apps/ — it shadows the root one and will break the build."
+            git ls-files "apps/*/pnpm-lock.yaml"
+            exit 1
+          fi
+          echo "only the root lockfile is tracked"
+
+      # --frozen-lockfile is the check, not just the install: it fails when
+      # the lockfile and package.json have drifted, which is exactly the
+      # state that breaks the Docker build.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate route types
+        run: pnpm --filter web exec next typegen
+
+      - name: Typecheck
+        run: pnpm --filter web exec tsc --noEmit
+
+      - name: Lint
+        run: pnpm --filter web exec eslint .
+
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       # ssh-keyscan has already failed a run outright (exit code 1, no
