@@ -27,6 +27,11 @@ name: VPS ops
 #                       immediately, and proves it restorable by restoring
 #                       into a scratch database and comparing row counts.
 #                       Idempotent — re-running refreshes script + cron.
+#   migrate-backups-bucket — move existing backups out of the shared
+#                       verification bucket into the dedicated one: copy,
+#                       verify every file by hash, and only then delete the
+#                       originals. Refuses to run until R2_BACKUP_* is
+#                       configured, and never deletes if the check fails.
 #   disk-report       — read-only: what is actually consuming the VPS disk.
 #                       Docker images (with which ones are live), dangling
 #                       build leftovers, build cache, /opt/bookween contents,
@@ -57,6 +62,7 @@ on:
           - apply-backups
           - disk-report
           - cleanup-docker
+          - migrate-backups-bucket
 
 jobs:
   ops:
@@ -297,6 +303,76 @@ jobs:
           export RCLONE_CONFIG_R2BAK_NO_CHECK_BUCKET=true
           echo "bucket in use: $LIST_BUCKET"
           rclone ls "r2bak:$LIST_BUCKET/db-backups/"
+          REMOTE
+
+      # The second half of the bucket switchover, kept separate from
+      # apply-backups so moving existing files is always a deliberate act:
+      # copy every backup out of the old shared bucket, VERIFY the copies by
+      # hash, and only then delete the originals. Refuses to run until a
+      # dedicated bucket is actually configured, and refuses to delete
+      # anything if the verification fails.
+      - name: Migrate backups to the dedicated bucket
+        if: ${{ inputs.mode == 'migrate-backups-bucket' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          envval() { grep -E "^$1=" /opt/bookween/.env | head -1 | cut -d= -f2-; }
+          ACCOUNT_ID=$(envval R2_ACCOUNT_ID)
+          NEW_BUCKET=$(envval R2_BACKUP_BUCKET)
+          NEW_KEY=$(envval R2_BACKUP_ACCESS_KEY_ID)
+          NEW_SECRET=$(envval R2_BACKUP_SECRET_ACCESS_KEY)
+          OLD_BUCKET=$(envval R2_VERIFICATION_BUCKET)
+          OLD_KEY=$(envval R2_VERIFICATION_ACCESS_KEY_ID)
+          OLD_SECRET=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+
+          if [ -z "$NEW_BUCKET" ] || [ -z "$NEW_KEY" ] || [ -z "$NEW_SECRET" ]; then
+            echo "No dedicated backup bucket configured yet."
+            echo "Add the R2_BACKUP_* repo secrets and run apply-backups first."
+            exit 1
+          fi
+          if [ "$NEW_BUCKET" = "$OLD_BUCKET" ]; then
+            echo "Both names resolve to $NEW_BUCKET — nothing to migrate."
+            exit 1
+          fi
+          echo "migrating db-backups/: $OLD_BUCKET -> $NEW_BUCKET"
+
+          for r in R2OLD R2NEW; do
+            eval "export RCLONE_CONFIG_${r}_TYPE=s3"
+            eval "export RCLONE_CONFIG_${r}_PROVIDER=Other"
+            eval "export RCLONE_CONFIG_${r}_REGION=auto"
+            eval "export RCLONE_CONFIG_${r}_ENDPOINT=https://$ACCOUNT_ID.r2.cloudflarestorage.com"
+            eval "export RCLONE_CONFIG_${r}_NO_CHECK_BUCKET=true"
+          done
+          export RCLONE_CONFIG_R2OLD_ACCESS_KEY_ID=$OLD_KEY
+          export RCLONE_CONFIG_R2OLD_SECRET_ACCESS_KEY=$OLD_SECRET
+          export RCLONE_CONFIG_R2NEW_ACCESS_KEY_ID=$NEW_KEY
+          export RCLONE_CONFIG_R2NEW_SECRET_ACCESS_KEY=$NEW_SECRET
+
+          echo "=== before — old bucket:"
+          rclone ls "r2old:$OLD_BUCKET/db-backups/" || true
+          if [ -z "$(rclone ls "r2old:$OLD_BUCKET/db-backups/" 2>/dev/null)" ]; then
+            echo "old bucket already has no backups — nothing to move"
+            exit 0
+          fi
+
+          echo "=== copying:"
+          rclone copy "r2old:$OLD_BUCKET/db-backups/" "r2new:$NEW_BUCKET/db-backups/" --progress=false -v
+
+          echo "=== verifying every copy by hash (nothing is deleted unless this passes):"
+          rclone check "r2old:$OLD_BUCKET/db-backups/" "r2new:$NEW_BUCKET/db-backups/"
+
+          echo "=== copies verified — removing the originals from the shared bucket:"
+          rclone delete "r2old:$OLD_BUCKET/db-backups/"
+          rclone rmdir "r2old:$OLD_BUCKET/db-backups/" 2>/dev/null || true
+
+          echo "=== after — old bucket (expect empty):"
+          rclone ls "r2old:$OLD_BUCKET/db-backups/" || echo "(empty)"
+          echo "=== after — new bucket:"
+          rclone ls "r2new:$NEW_BUCKET/db-backups/"
+          echo "=== the shared bucket now holds only what it is meant to:"
+          rclone ls "r2old:$OLD_BUCKET/" | head -20
           REMOTE
 
       # Read-only inventory. Run before and after cleanup-docker to see what
