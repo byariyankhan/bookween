@@ -10,11 +10,17 @@ export function DeleteArticleSheet({
   error,
   onCancel,
   onDelete,
+  heading = "Delete Article?",
+  description = "This action cannot be undone. Your article, along with its comments and engagement data, will be permanently removed.",
 }: {
   isDeleting: boolean;
   error: string | null;
   onCancel: () => void;
   onDelete: () => Promise<void>;
+  // The drafts page reuses this exact designed confirmation with copy that
+  // fits an unpublished draft (no comments/engagement to warn about).
+  heading?: string;
+  description?: string;
 }) {
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -51,12 +57,9 @@ export function DeleteArticleSheet({
             <TrashIcon className="size-6" aria-hidden="true" />
           </span>
           <h2 id="delete-article-title" className="mt-8 text-[21px] font-bold leading-7 text-text md:mt-5 md:text-[22px]">
-            Delete Article?
+            {heading}
           </h2>
-          <p className="mt-3 text-sm leading-5 text-text-muted">
-            This action cannot be undone. Your article, along with its comments and engagement data,
-            will be permanently removed.
-          </p>
+          <p className="mt-3 text-sm leading-5 text-text-muted">{description}</p>
           {error && (
             <p role="alert" className="mt-3 text-xs text-error">
               {error}

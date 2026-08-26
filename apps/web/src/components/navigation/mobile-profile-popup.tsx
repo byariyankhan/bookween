@@ -69,7 +69,7 @@ export function MobileProfilePopup({
           <MenuLink href="/friends" icon={<UsersIcon />} onClick={onClose}>
             Friends
           </MenuLink>
-          <MenuLink href="/write" icon={<PencilIcon />} onClick={onClose}>
+          <MenuLink href="/drafts" icon={<PencilIcon />} onClick={onClose}>
             My Drafts
           </MenuLink>
           <MenuLink href="/monetization" icon={<MonetizationIcon />} onClick={onClose}>

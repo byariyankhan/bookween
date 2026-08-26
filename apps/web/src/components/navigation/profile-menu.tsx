@@ -180,7 +180,7 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
               <DropdownLink href="/friends" icon={<UsersIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Friends
               </DropdownLink>
-              <DropdownLink href="/write" icon={<PencilIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+              <DropdownLink href="/drafts" icon={<PencilIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 My Drafts
               </DropdownLink>
               <DropdownLink href="/monetization" icon={<MonetizationIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
