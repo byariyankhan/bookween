@@ -7,6 +7,7 @@ import {
   MAX_WRITER_SERVICES,
   normalizeServiceUrl,
 } from "@/lib/writer-services";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 // Create one service/book/portfolio card on the caller's own writer
 // profile. Writer-gated the same way as draft/publish: verifiedCategory
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.writerItem, session.user.id);
+  if (limited) return limited;
 
   const profile = await db
     .selectFrom("profile")

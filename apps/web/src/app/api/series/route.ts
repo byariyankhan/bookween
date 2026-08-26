@@ -3,6 +3,7 @@ import { uuidv7 } from "uuidv7";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { MAX_SERIES_PER_WRITER, MAX_SERIES_TITLE_LENGTH } from "@/server/series";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 // Create a new series for the caller — the editor's "New series" flow.
 // Writer-gated the same way as draft/publish (fresh verifiedCategory read).
@@ -11,6 +12,9 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.writerItem, session.user.id);
+  if (limited) return limited;
 
   const profile = await db
     .selectFrom("profile")

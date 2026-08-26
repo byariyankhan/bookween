@@ -1,5 +1,4 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import net from "node:net";
 import { headers as nextHeaders } from "next/headers";
 import { uuidv7 } from "uuidv7";
 import { db } from "@/server/db/client";
@@ -140,21 +139,11 @@ const MAX_IP_FAILURES = 20;
 
 export type LockoutState = { locked: false } | { locked: true; retryAfterSeconds: number };
 
-// The caller's real IP. Nginx overwrites `X-Real-IP` from the socket address
-// in production, so it can't be spoofed there; the X-Forwarded-For fallback
-// takes the LAST entry (the one our proxy appended), never the
-// client-editable first one. Same rule as src/server/crawler-verify.ts, kept
-// local so admin auth doesn't pull in that module's DNS machinery.
-export function clientIpFromHeaders(headers: Headers): string | null {
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp && net.isIP(realIp)) return realIp;
-  const forwarded = headers.get("x-forwarded-for");
-  if (forwarded) {
-    const last = forwarded.split(",").at(-1)?.trim();
-    if (last && net.isIP(last)) return last;
-  }
-  return null;
-}
+// Re-exported so the many admin routes that already import it from here keep
+// working. The implementation moved to lib/client-ip.ts when the site-wide
+// rate limiter needed the same rule: two copies of "which header can a client
+// forge" is exactly the kind of duplication that drifts into a bypass.
+export { clientIpFromHeaders } from "@/lib/client-ip";
 
 function windowStart(): Date {
   return new Date(Date.now() - LOCKOUT_WINDOW_MINUTES * 60 * 1000);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { createNotification } from "@/server/notifications";
 import { db } from "@/server/db/client";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 type ReactionValue = "like" | "dislike";
 
@@ -24,6 +25,9 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.reaction, session.user.id);
+  if (limited) return limited;
 
   const { id: postId } = await params;
   const body = await request.json().catch(() => null);

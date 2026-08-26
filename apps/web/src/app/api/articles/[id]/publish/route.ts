@@ -6,6 +6,7 @@ import { isLanguageId } from "@/lib/languages";
 import { resolveActivePrimary } from "@/server/taxonomy";
 import { slugify } from "@/lib/slugify";
 import { excerptFrom } from "@/lib/tiptap-content";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 // Appends -2, -3, ... until a free slug is found. Sequential, not random —
 // publishing volume is low enough that a handful of extra SELECTs per
@@ -35,6 +36,9 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.publish, session.user.id);
+  if (limited) return limited;
 
   const { id } = await params;
   const post = await db

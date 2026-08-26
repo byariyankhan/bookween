@@ -3,12 +3,16 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { createNotification } from "@/server/notifications";
 import { isBlockedEitherWay } from "@/server/blocks";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 export async function POST(request: Request, { params }: RouteContext<"/api/follow/[userId]">) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.relationship, session.user.id);
+  if (limited) return limited;
 
   const { userId } = await params;
   if (userId === session.user.id) {

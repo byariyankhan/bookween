@@ -4,6 +4,7 @@ import { db } from "@/server/db/client";
 import { getFriendStatus } from "@/server/friends";
 import { createNotification } from "@/server/notifications";
 import { isBlockedEitherWay } from "@/server/blocks";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 // One endpoint handles both "send a new request" and "accept an incoming
 // one" — the client always POSTs regardless of which action the button is
@@ -18,6 +19,9 @@ export async function POST(request: Request, { params }: RouteContext<"/api/frie
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.relationship, session.user.id);
+  if (limited) return limited;
 
   const { userId } = await params;
   if (userId === session.user.id) {

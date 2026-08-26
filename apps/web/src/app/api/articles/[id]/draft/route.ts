@@ -4,6 +4,7 @@ import { db } from "@/server/db/client";
 import { emptyTiptapDoc } from "@/lib/tiptap-content";
 import { MAX_TOPIC_TAGS } from "@/lib/taxonomy";
 import { filterActiveTopicsOf, resolveActivePrimary } from "@/server/taxonomy";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 const MAX_TAGS = 5;
 
@@ -20,6 +21,9 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.draftSave, session.user.id);
+  if (limited) return limited;
 
   // Founder's rule: only verified writers write — enforced at the API, not
   // just the editor UI, so a direct request can't create/edit drafts from

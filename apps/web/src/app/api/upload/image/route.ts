@@ -5,6 +5,7 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 const MAX_WIDTH = 1600;
 
@@ -22,6 +23,9 @@ export async function POST(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.upload, session.user.id);
+  if (limited) return limited;
 
   // Article images are a writer-only surface (editor cover/body images,
   // change-cover on own posts) — same verified-writer rule as the draft

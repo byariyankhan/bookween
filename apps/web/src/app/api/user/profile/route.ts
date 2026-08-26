@@ -9,6 +9,7 @@ import { MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
 import { normalizeInterests } from "@/server/taxonomy";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 async function getSession(request: Request) {
   return auth.api.getSession({ headers: request.headers });
@@ -49,6 +50,9 @@ export async function PATCH(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.profileUpdate, session.user.id);
+  if (limited) return limited;
 
   const body = (await request.json()) as {
     bio?: unknown;

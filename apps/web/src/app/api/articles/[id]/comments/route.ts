@@ -5,12 +5,16 @@ import { getInitials } from "@/lib/user-display";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { createNotification } from "@/server/notifications";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 export async function POST(request: Request, { params }: RouteContext<"/api/articles/[id]/comments">) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.comment, session.user.id);
+  if (limited) return limited;
 
   const { id: postId } = await params;
   const body = await request.json().catch(() => null);

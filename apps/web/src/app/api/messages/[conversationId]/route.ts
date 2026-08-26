@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { getMessagesForConversation, sendMessageToConversation } from "@/server/messages";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 export async function GET(
   request: Request,
@@ -27,6 +28,9 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.message, session.user.id);
+  if (limited) return limited;
   const { conversationId } = await params;
   const body = (await request.json().catch(() => ({}))) as { text?: unknown };
   const text = typeof body?.text === "string" ? body.text.trim() : "";

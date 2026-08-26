@@ -11,3 +11,12 @@ dev-server.err.log
 # Downloaded installers / large binaries, not project source.
 PSD/
 
+
+# A second lockfile under apps/web silently shadows the root one for any pnpm
+# command run from that directory, and the two then drift — which has already
+# broken a production build once (ERR_PNPM_OUTDATED_LOCKFILE). The root
+# pnpm-lock.yaml is the only lockfile this workspace has.
+apps/*/pnpm-lock.yaml
+
+# Redis writes its snapshot into whatever directory it was started from.
+dump.rdb

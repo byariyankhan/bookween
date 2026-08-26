@@ -2,12 +2,16 @@ import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { createNotification } from "@/server/notifications";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 export async function POST(request: Request, { params }: RouteContext<"/api/comments/[id]/like">) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.reaction, session.user.id);
+  if (limited) return limited;
 
   const { id } = await params;
   const comment = await db
