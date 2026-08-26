@@ -166,13 +166,21 @@ jobs:
             fi
             echo "=== email delivery: DNS proof that bookween.com is a real Resend sending domain"
             echo "(Resend refuses to send from a domain whose DKIM/SPF records it cannot see, so these answers ARE the verification state):"
+  # Asked of a public resolver, not the VPS's own. After the nameserver
+            # move to Cloudflare the VPS resolver still had the old delegation
+            # cached, so a local lookup would have reported the PREVIOUS provider's
+            # records — the most reassuring possible answer, and the wrong one.
             for rec in resend._domainkey.bookween.com send.bookween.com; do
               echo "--- TXT $rec"
-              dig +short TXT "$rec" 2>/dev/null | head -c 300 || echo "(dig unavailable)"
+              dig +short TXT "$rec" @1.1.1.1 2>/dev/null | head -c 300 || echo "(dig unavailable)"
               echo
             done
             echo "--- MX send.bookween.com (Resend bounce handling):"
-            dig +short MX send.bookween.com 2>/dev/null || echo "(dig unavailable)"
+            dig +short MX send.bookween.com @1.1.1.1 2>/dev/null || echo "(dig unavailable)"
+            echo "--- the site's own A record, and the mail-related records that had to survive the move:"
+            dig +short A bookween.com @1.1.1.1 2>/dev/null | head -3 || true
+            dig +short TXT bookween.com @1.1.1.1 2>/dev/null | head -5 || true
+            dig +short MX bookween.com @1.1.1.1 2>/dev/null | head -5 || echo "(no apex MX)"
           '
 
       - name: Clear monetization data
