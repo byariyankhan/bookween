@@ -81,7 +81,14 @@ export async function generateMetadata({
   const post = await getPublishedPost(slug);
 
   if (!post) {
-    return { title: "Article not found" };
+    // A route-level loading.tsx flushes the shell before the page runs, so
+    // notFound() here can swap the UI but can no longer change the status —
+    // this answers 200 with a not-found body, a soft 404. The skeleton is a
+    // designed feature and worth keeping, so the SEO harm is removed at the
+    // other end instead: tell crawlers not to index it. (Proven, not
+    // assumed: removing loading.tsx restores a real 404, and putting
+    // notFound() in this function does not.)
+    return { title: "Article not found", robots: { index: false, follow: false } };
   }
 
   const displayTitle = truncateForMetadata(post.title);

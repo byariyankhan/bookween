@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,7 @@ export function GET(request: Request) {
 
   const body = isDashboardHost
     ? "User-agent: *\nDisallow: /\n"
-    : "User-agent: *\nAllow: /\nDisallow: /api/\n";
+    : `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${PUBLIC_SITE_URL}/sitemap.xml\n`;
 
   return new NextResponse(body, {
     headers: { "Content-Type": "text/plain; charset=utf-8" },

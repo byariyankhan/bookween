@@ -114,7 +114,10 @@ export async function generateMetadata({
   const profile = await getProfile(code);
 
   if (!profile) {
-    return { title: "Profile not found" };
+    // Same soft-404 as /article/[slug]: this route has a loading.tsx, whose
+    // shell is flushed before notFound() runs. Keep the skeleton, keep the
+    // page out of the index.
+    return { title: "Profile not found", robots: { index: false, follow: false } };
   }
 
   const description = profile.bio || `${profile.name} on bookween`;
