@@ -60,6 +60,7 @@ on:
           - diagnose
           - apply-dashboard
           - test-dashboard-auth
+          - test-rate-limits
           - clear-monetization
           - apply-backups
           - disk-report
@@ -135,11 +136,13 @@ jobs:
             ls -lt /opt/bookween/backups/ 2>/dev/null | head -10 || echo "(no backups directory)"
             echo "=== backups: last log lines:"
             tail -6 /var/log/bookween-backup.log 2>/dev/null || echo "(no backup log yet)"
-            echo "=== rate limiting: does REDIS_URL actually reach the web container?"
-            echo "(the limiter counts in Redis when this is set, and per-process — weaker, resets on deploy — when it is not):"
-            docker compose exec -T web sh -c "env | grep \"^REDIS_URL=\"" </dev/null || echo "(REDIS_URL NOT in the container — add it to docker-compose.yml web environment)"
-            echo "=== rate limiting: live counter keys (proof the limiter is using Redis):"
-            docker compose exec -T redis redis-cli --scan --pattern "rl:*" </dev/null | head -10 || echo "(no keys yet, or redis unreachable)"
+            echo "=== rate limiting: does REDIS_URL reach the web container?"
+            echo "(presence only — the value carries the Redis password, and a workflow log is not the place for it."
+            echo " Set: counters are shared in Redis and survive deploys. Unset: the limiter counts per-process, which is weaker and resets on every deploy.)"
+            docker compose exec -T web sh -c 'test -n "$REDIS_URL" && echo "REDIS_URL is set" || echo "REDIS_URL NOT set — add it to docker-compose.yml web environment"' </dev/null || echo "(could not read the web container environment)"
+            echo "=== rate limiting: live counter keys (proof the limiter is using Redis, not counting in-process):"
+            RPW=$(grep -E "^REDIS_URL=" /opt/bookween/.env 2>/dev/null | head -1 | sed -nE "s|^REDIS_URL=redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
+            docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli --scan --pattern "rl:*" </dev/null | head -10 || echo "(no keys yet, or redis unreachable)"
             echo "=== email delivery (Resend): what address does production send FROM?"
             grep "^EMAIL_FROM=" /opt/bookween/.env || echo "(EMAIL_FROM not set — falls back to the Resend sandbox address onboarding@resend.dev, which can only deliver to the Resend account owner)"
             echo "=== email delivery (Resend): API key present, and is it send-only?"
@@ -699,6 +702,71 @@ jobs:
             echo "=== resulting server_name lines:"
             grep -rn "server_name" /etc/nginx/sites-enabled/ || true
           '
+
+      # Proof, from production itself, that the site-wide limiter is real and
+      # is counting in Redis rather than silently degrading to per-process
+      # counting. Deliberately its own mode, not part of diagnose: it sends
+      # real requests and writes real counters.
+      #
+      # /api/auth/get-session is the right target — it is the cheapest
+      # rate-limited endpoint (an anonymous session read touches no user data),
+      # it carries the most generous budget on the site (120/min per IP), and
+      # the only IP it can throttle is the VPS's own, for at most one window.
+      - name: Test site-wide rate limiting
+        if: ${{ inputs.mode == 'test-rate-limits' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+
+          echo "=== 1. 130 requests to /api/auth/get-session, against a budget of 120 per minute per IP"
+          echo "(a person reading the site never approaches this; a script reaches it in seconds)"
+          codes=""
+          for i in $(seq 1 130); do
+            c=$(curl -sS -o /dev/null -w "%{http_code}" https://bookween.com/api/auth/get-session || echo "000")
+            codes="$codes $c"
+          done
+          ok=$(printf "%s" "$codes" | tr " " "\n" | grep -c "^200$" || true)
+          limited=$(printf "%s" "$codes" | tr " " "\n" | grep -c "^429$" || true)
+          other=$(printf "%s" "$codes" | tr " " "\n" | grep -vE "^(200|429|)$" | wc -l || true)
+          echo "200: $ok   429: $limited   other: $other"
+          echo "first five: $(printf "%s" "$codes" | tr " " "\n" | grep -v "^$" | head -5 | tr "\n" " ")"
+          echo "last five:  $(printf "%s" "$codes" | tr " " "\n" | grep -v "^$" | tail -5 | tr "\n" " ")"
+          if [ "$limited" -eq 0 ]; then
+            echo "PROBLEM: nothing was limited. Either REDIS_URL is missing from the web container"
+            echo "(so each container counted alone) or the limiter is not wired into this route."
+            exit 1
+          fi
+          echo "the first ${ok} were served and the rest refused — the limit holds in production"
+
+          echo "=== 2. what a refused caller is actually told (a 429 with no Retry-After is a dead end):"
+          curl -sS -D - -o /dev/null https://bookween.com/api/auth/get-session \
+            | grep -iE "^HTTP/|^retry-after|^x-ratelimit" || echo "(no headers captured)"
+
+          echo "=== 3. the counters those requests wrote, and their TTLs"
+          echo "(a key with ttl -1 would never expire and would block that identity forever):"
+          RPW=$(grep -E "^REDIS_URL=" /opt/bookween/.env 2>/dev/null | head -1 | sed -nE "s|^REDIS_URL=redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
+          keys=$(docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli --scan --pattern "rl:*" </dev/null | head -5 || true)
+          if [ -z "$keys" ]; then
+            echo "PROBLEM: the requests above were limited, but Redis holds no rl:* key —"
+            echo "the limiter is counting in-process, which resets on every deploy."
+            exit 1
+          fi
+          for k in $keys; do
+            ttl=$(docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli ttl "$k" </dev/null | tr -d "\r")
+            val=$(docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli get "$k" </dev/null | tr -d "\r")
+            echo "$k  count=$val  ttl=${ttl}s"
+          done
+
+          echo "=== 4. the block is temporary, not permanent: waiting out the window"
+          sleep 62
+          after=$(curl -sS -o /dev/null -w "%{http_code}" https://bookween.com/api/auth/get-session)
+          echo "after the window: $after"
+          [ "$after" = "200" ] || { echo "PROBLEM: still refused after the window elapsed"; exit 1; }
+          echo "rate limiting verified end to end in production"
+          REMOTE
 
       # Ground-truth check of the NEW separate dashboard auth (0052): the
       # dashboard host redirects anonymous visitors to its own /admin/login,
