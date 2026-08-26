@@ -18,6 +18,11 @@ name: VPS ops
 #                       the affected rows before deleting (the log is the
 #                       audit trail). Membership prices are NOT touched —
 #                       flagged in the output if any survive.
+#   dns-report        — read-only: what resolver the VPS is using and whether
+#                       it can resolve the media domain, next to what the
+#                       public resolvers answer. Added because the media
+#                       migration refused when the VPS could not resolve
+#                       media.bookween.com that every public resolver knows.
 #   apply-backups     — install the nightly database backup system: writes
 #                       /opt/bookween/backup.sh (pg_dump custom format +
 #                       config snapshot, 14-day local retention, offsite
@@ -65,6 +70,7 @@ on:
           - check-infra-drift
           - media-report
           - migrate-media-domain
+          - dns-report
           - apply-cloudflare-real-ip
           - clear-monetization
           - apply-backups
@@ -807,6 +813,51 @@ jobs:
           grep "^real_ip_header" "$target"
           REMOTE
 
+      # The migration refused because the VPS itself could not resolve
+      # media.bookween.com, while every public resolver answers it fine. That
+      # is a host problem, not a DNS problem, and it would silently break any
+      # server-side fetch of our own media too. This reports the VPS resolver
+      # state before anything about it is changed.
+      - name: DNS resolver report
+        if: ${{ inputs.mode == 'dns-report' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          MEDIA_DOMAIN: ${{ inputs.media_domain }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" "MEDIA_DOMAIN='$MEDIA_DOMAIN' bash -s" <<'REMOTE'
+          set -uo pipefail
+          HOSTNAME_TO_TEST=$(echo "$MEDIA_DOMAIN" | sed -e "s|^https\?://||" -e "s|/.*$||")
+
+          echo "=== /etc/resolv.conf"
+          cat /etc/resolv.conf
+          echo
+          echo "=== is it a systemd-resolved stub?"
+          if [ -L /etc/resolv.conf ]; then echo "symlink -> $(readlink -f /etc/resolv.conf)"; else echo "a real file, not a symlink"; fi
+          systemctl is-active systemd-resolved 2>/dev/null || echo "systemd-resolved not active"
+          resolvectl status 2>/dev/null | head -30 || echo "resolvectl unavailable"
+          echo
+          echo "=== resolving $HOSTNAME_TO_TEST with the system resolver"
+          getent ahostsv4 "$HOSTNAME_TO_TEST" || echo "  FAILED — the system resolver cannot resolve it"
+          echo
+          echo "=== resolving it against public resolvers directly"
+          for r in 1.1.1.1 8.8.8.8; do
+            echo "--- @$r"
+            if command -v dig >/dev/null 2>&1; then
+              dig +short A "$HOSTNAME_TO_TEST" "@$r"
+            elif command -v nslookup >/dev/null 2>&1; then
+              nslookup "$HOSTNAME_TO_TEST" "$r" | tail -6
+            else
+              echo "  neither dig nor nslookup installed"
+            fi
+          done
+          echo
+          echo "=== the apex, for comparison"
+          getent ahostsv4 bookween.com || echo "  FAILED"
+          echo
+          echo "=== can the VPS fetch the media domain at all?"
+          curl -sS -o /dev/null -m 20 -w "  https://$HOSTNAME_TO_TEST/ -> %{http_code}\n" "https://$HOSTNAME_TO_TEST/" || echo "  curl failed"
+          REMOTE
+
       # Moves media off the bucket's r2.dev development URL and onto the
       # custom domain. Cloudflare is explicit that r2.dev is not a production
       # endpoint: a variable rate limit that answers 429, throttled
@@ -853,8 +904,10 @@ jobs:
             echo "  $NEW/ -> $code"
           else
             CANDIDATE="${NEW}${SAMPLE#${OLD}}"
-            old_len=$(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{size_download}" "$SAMPLE" || echo "000 0")
-            new_len=$(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{size_download}" "$CANDIDATE" || echo "000 0")
+            old_len=$(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{size_download}" "$SAMPLE" || true)
+            old_len="${old_len:-000 0}"
+            new_len=$(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{size_download}" "$CANDIDATE" || true)
+            new_len="${new_len:-000 0}"
             echo "  existing URL -> $old_len"
             echo "  new domain   -> $new_len"
             if [ "${new_len%% *}" != "200" ]; then
