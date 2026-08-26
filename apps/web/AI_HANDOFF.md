@@ -2,6 +2,20 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-26 - Claude - Database backups exist now: nightly offsite + pre-migration snapshot on every deploy + a proven restore
+
+Until this pass production had ZERO backups — the VPS's Postgres disk was the only copy of every user, article, and follow on Bookween, and every push ran migrations against it with no safety net. Two mechanisms, both operated through the existing workflows (the sandbox has no direct VPS access — vps-ops.yml is the hands):
+
+**1. Pre-migration snapshot on EVERY deploy (deploy.yml):** between `docker compose build` and `docker compose run migrate`, the deploy now takes a custom-format `pg_dump` into `/opt/bookween/backups/pre-deploy-{utc-ts}.dump` (last 5 kept). Under the script's `set -e`, a failed dump aborts the deploy BEFORE migrate touches anything — a deploy that can't take its safety backup doesn't migrate. Read-only, so the existing whole-script retry stays safe.
+
+**2. Nightly offsite backup (vps-ops.yml, new mode `apply-backups` — idempotent, re-run to refresh):** installs `/opt/bookween/backup.sh` + `/etc/cron.d/bookween-backup` (21:00 UTC = 03:00 Dhaka). Each run: `pg_dump -Fc` + a config tarball (docker-compose.yml, .env, nginx sites-available — the three files NOT in git whose loss would make a VPS rebuild painful), kept 14 days locally, uploaded via rclone (apt-installed by the mode; env-var-style on-the-fly S3 remote, `no_check_bucket` since the token can't create buckets) to the **private R2 verification bucket** under `db-backups/` with 35-day offsite retention. Reusing that bucket is deliberate: its credentials are already on the VPS, it has no public access of any kind, and the DB dump's own contents (all user data, password hashes, admin TOTP secrets) are the crown jewels anyway — a dedicated `bookween-db-backups` bucket + its own scoped token is the clean follow-up, and switching is one variable in backup.sh once the founder creates it. Script details: flock against overlap, explicit PATH for cron, refuses to run local-only if the R2 creds vanish from .env (a silently-local "backup" would be worse than a loud failure), `-s` check against empty dumps.
+
+**Restore proven, not assumed:** the apply-backups mode's own run restores the just-taken dump into a scratch `bookween_restore_test` database (`pg_restore --no-owner` over stdin), compares live-vs-restored `"user"` counts and total table count, fails the workflow on mismatch, then drops the scratch DB. `diagnose` mode now also prints backup freshness (cron file, newest local files, last log lines) so "are backups still running" is a one-click check any time.
+
+Known honest gaps, flagged: no failure ALERTING (a broken nightly cron only shows in the log/diagnose — no email/notification infra exists to page anyone); R2 media images are NOT re-backed-up (Cloudflare's own durability is the store; a bucket-level accidental-deletion guard would be a Cloudflare-side setting); and the offsite copy shares the verification bucket per above.
+
+Validation: both workflow YAMLs parse; the exact remote script AND the backup.sh it writes were extracted through the same indent-stripping YAML would do and `bash -n` clean; then the real run on the real VPS (see the workflow logs of the apply-backups dispatch this session) — first backup taken, uploaded, listed offsite, and the restore test passed against production data.
+
 ## 2026-08-26 - Claude - Dashboard isolation pass: never crawled, never in GA, hardened headers (founder: "dashbord আলাদা করার সময়… সিকিউর কর")
 
 The dashboard was already on its own host + auth system (0052/0053, ADMIN_HOST_ONLY=1); what remained was the visibility/tracking surface. Three things closed, all app-level:

@@ -41,8 +41,17 @@ jobs:
       # this job just tells it to catch up and rebuild.
       #
       # Retries the whole script up to 3 times on failure — every step in it
-      # (git reset --hard, docker build, migrate, up --force-recreate) is
+      # (git reset --hard, docker build, the read-only pre-migration pg_dump,
+      # migrate, up --force-recreate) is
       # safe to re-run from scratch, so a retry can't leave things half-done.
+      #
+      # The pg_dump between build and migrate is the pre-migration safety
+      # net: every deploy runs migrations automatically, so every deploy
+      # first snapshots the database it is about to migrate (custom-format
+      # dump, last 5 kept in /opt/bookween/backups). Under `set -e` a failed
+      # dump aborts the deploy BEFORE migrate touches anything — a deploy
+      # that can't take its safety backup shouldn't be migrating. Nightly
+      # offsite backups are separate (vps-ops.yml, mode apply-backups).
       # This is here because a run has already failed once on what turned
       # out to be a transient SSH/network hiccup between the runner and the
       # VPS, not a real script bug (confirmed by re-running the identical
@@ -60,6 +69,9 @@ jobs:
             git reset --hard origin/main
             cd /opt/bookween
             docker compose build web migrate
+            mkdir -p /opt/bookween/backups
+            docker compose exec -T postgres pg_dump -U bookween -d bookween -Fc > /opt/bookween/backups/pre-deploy-$(date -u +%Y%m%d-%H%M%S).dump
+            ls -t /opt/bookween/backups/pre-deploy-*.dump | tail -n +6 | xargs -r rm
             docker compose run --rm migrate
             docker compose up -d web --force-recreate
           '; do

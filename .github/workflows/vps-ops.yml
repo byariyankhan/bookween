@@ -16,6 +16,15 @@ name: VPS ops
 #                       the affected rows before deleting (the log is the
 #                       audit trail). Membership prices are NOT touched —
 #                       flagged in the output if any survive.
+#   apply-backups     — install the nightly database backup system: writes
+#                       /opt/bookween/backup.sh (pg_dump custom format +
+#                       config snapshot, 14-day local retention, offsite
+#                       copy to the private R2 verification bucket under
+#                       db-backups/ with 35-day retention), a nightly cron
+#                       (21:00 UTC = 03:00 Dhaka), runs the first backup
+#                       immediately, and proves it restorable by restoring
+#                       into a scratch database and comparing row counts.
+#                       Idempotent — re-running refreshes script + cron.
 on:
   workflow_dispatch:
     inputs:
@@ -28,6 +37,7 @@ on:
           - apply-dashboard
           - test-dashboard-auth
           - clear-monetization
+          - apply-backups
 
 jobs:
   ops:
@@ -85,6 +95,12 @@ jobs:
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select email, \"createdAt\", (\"totpSecret\" is not null) as enrolled_2fa from \"adminUser\"" || echo "(query failed)"
             echo "=== monetization applications (who applied, status, monetized flag — no earnings data):"
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, a.status, a.\"createdAt\", a.\"reviewedAt\", (p.\"monetizedAt\" is not null) as monetized from \"monetizationApplication\" a join \"user\" u on u.id = a.\"userId\" left join profile p on p.\"userId\" = a.\"userId\" order by a.\"createdAt\"" || echo "(query failed)"
+            echo "=== backups: nightly cron installed?"
+            cat /etc/cron.d/bookween-backup 2>/dev/null || echo "(no backup cron — run apply-backups)"
+            echo "=== backups: local files, newest first (db-* nightly, pre-deploy-* per-deploy):"
+            ls -lt /opt/bookween/backups/ 2>/dev/null | head -10 || echo "(no backups directory)"
+            echo "=== backups: last log lines:"
+            tail -6 /var/log/bookween-backup.log 2>/dev/null || echo "(no backup log yet)"
           '
 
       - name: Clear monetization data
@@ -106,6 +122,120 @@ jobs:
             echo "=== membership prices still set (turning membership ON requires monetization, so these should be reviewed):"
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, p.\"membershipPriceUsdCents\" from profile p join \"user\" u on u.id = p.\"userId\" where p.\"membershipPriceUsdCents\" is not null" </dev/null || echo "(none)"
           '
+
+      # Installs the nightly backup system and proves the very first backup
+      # is actually restorable before trusting it. Offsite storage reuses the
+      # private R2 verification bucket (its credentials are already on the
+      # VPS and it has NO public access of any kind) under a db-backups/
+      # prefix — a dedicated backups bucket + its own scoped token is the
+      # clean follow-up, and switching is a one-variable change in backup.sh.
+      - name: Apply backup system
+        if: ${{ inputs.mode == 'apply-backups' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd /opt/bookween
+
+          echo "=== 1. rclone (offsite uploader):"
+          if ! command -v rclone >/dev/null 2>&1; then
+            apt-get update -qq
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -qq rclone
+          fi
+          rclone --version | head -1
+
+          echo "=== 2. install /opt/bookween/backup.sh:"
+          mkdir -p /opt/bookween/backups
+          cat > /opt/bookween/backup.sh <<'EOS'
+          #!/bin/bash
+          # Nightly Bookween backup — installed by vps-ops.yml (apply-backups).
+          # pg_dump (custom format, restorable with pg_restore) + a config
+          # snapshot (docker-compose.yml, .env, nginx sites-available — none
+          # of which are version-controlled), kept 14 days locally and 35
+          # days offsite in the private R2 verification bucket (db-backups/).
+          set -euo pipefail
+          export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          cd /opt/bookween
+          exec 9>/var/lock/bookween-backup.lock
+          flock -n 9 || { echo "another backup is already running"; exit 1; }
+
+          ts=$(date -u +%Y%m%d-%H%M%S)
+          envval() { grep -E "^$1=" /opt/bookween/.env | head -1 | cut -d= -f2-; }
+          ACCOUNT_ID=$(envval R2_ACCOUNT_ID)
+          BUCKET=$(envval R2_VERIFICATION_BUCKET)
+          KEY_ID=$(envval R2_VERIFICATION_ACCESS_KEY_ID)
+          KEY_SECRET=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+          if [ -z "$ACCOUNT_ID" ] || [ -z "$BUCKET" ] || [ -z "$KEY_ID" ] || [ -z "$KEY_SECRET" ]; then
+            echo "R2 verification credentials missing from /opt/bookween/.env — refusing to run a local-only backup silently"
+            exit 1
+          fi
+
+          db_file=/opt/bookween/backups/db-$ts.dump
+          docker compose exec -T postgres pg_dump -U bookween -d bookween -Fc > "$db_file"
+          [ -s "$db_file" ] || { echo "pg_dump produced an empty file"; exit 1; }
+
+          cfg_file=/opt/bookween/backups/configs-$ts.tar.gz
+          tar czf "$cfg_file" -C / opt/bookween/docker-compose.yml opt/bookween/.env etc/nginx/sites-available
+
+          export RCLONE_CONFIG_R2BAK_TYPE=s3
+          export RCLONE_CONFIG_R2BAK_PROVIDER=Other
+          export RCLONE_CONFIG_R2BAK_REGION=auto
+          export RCLONE_CONFIG_R2BAK_ENDPOINT=https://$ACCOUNT_ID.r2.cloudflarestorage.com
+          export RCLONE_CONFIG_R2BAK_ACCESS_KEY_ID=$KEY_ID
+          export RCLONE_CONFIG_R2BAK_SECRET_ACCESS_KEY=$KEY_SECRET
+          export RCLONE_CONFIG_R2BAK_NO_CHECK_BUCKET=true
+          rclone copyto "$db_file" "r2bak:$BUCKET/db-backups/$(basename "$db_file")"
+          rclone copyto "$cfg_file" "r2bak:$BUCKET/db-backups/$(basename "$cfg_file")"
+
+          find /opt/bookween/backups -maxdepth 1 -name "db-*.dump" -mtime +14 -delete
+          find /opt/bookween/backups -maxdepth 1 -name "configs-*.tar.gz" -mtime +14 -delete
+          rclone delete "r2bak:$BUCKET/db-backups/" --min-age 35d
+
+          echo "backup ok $ts: $(du -h "$db_file" | cut -f1) db, $(du -h "$cfg_file" | cut -f1) configs"
+          EOS
+          chmod 700 /opt/bookween/backup.sh
+          head -3 /opt/bookween/backup.sh
+
+          echo "=== 3. nightly cron (21:00 UTC = 03:00 Dhaka):"
+          printf '0 21 * * * root /opt/bookween/backup.sh >> /var/log/bookween-backup.log 2>&1\n' > /etc/cron.d/bookween-backup
+          chmod 644 /etc/cron.d/bookween-backup
+          cat /etc/cron.d/bookween-backup
+
+          echo "=== 4. first backup, right now:"
+          /opt/bookween/backup.sh
+
+          echo "=== 5. restore test into a scratch database:"
+          latest=$(ls -t /opt/bookween/backups/db-*.dump | head -1)
+          echo "restoring: $latest"
+          docker compose exec -T postgres psql -U bookween -d bookween -c "drop database if exists bookween_restore_test" </dev/null
+          docker compose exec -T postgres psql -U bookween -d bookween -c "create database bookween_restore_test" </dev/null
+          docker compose exec -T postgres pg_restore -U bookween -d bookween_restore_test --no-owner < "$latest"
+          live_users=$(docker compose exec -T postgres psql -U bookween -d bookween -tAc 'select count(*) from "user"' </dev/null)
+          restored_users=$(docker compose exec -T postgres psql -U bookween -d bookween_restore_test -tAc 'select count(*) from "user"' </dev/null)
+          restored_tables=$(docker compose exec -T postgres psql -U bookween -d bookween_restore_test -tAc "select count(*) from information_schema.tables where table_schema='public'" </dev/null)
+          echo "live users: $live_users | restored users: $restored_users | restored tables: $restored_tables"
+          if [ "$live_users" != "$restored_users" ]; then
+            echo "RESTORE TEST FAILED: user counts differ"
+            exit 1
+          fi
+          docker compose exec -T postgres psql -U bookween -d bookween -c "drop database bookween_restore_test" </dev/null
+          echo "restore test passed; scratch database dropped"
+
+          echo "=== 6. local backups now:"
+          ls -la /opt/bookween/backups/
+
+          echo "=== 7. offsite listing (db-backups/ in the private bucket):"
+          envval() { grep -E "^$1=" /opt/bookween/.env | head -1 | cut -d= -f2-; }
+          export RCLONE_CONFIG_R2BAK_TYPE=s3
+          export RCLONE_CONFIG_R2BAK_PROVIDER=Other
+          export RCLONE_CONFIG_R2BAK_REGION=auto
+          export RCLONE_CONFIG_R2BAK_ENDPOINT=https://$(envval R2_ACCOUNT_ID).r2.cloudflarestorage.com
+          export RCLONE_CONFIG_R2BAK_ACCESS_KEY_ID=$(envval R2_VERIFICATION_ACCESS_KEY_ID)
+          export RCLONE_CONFIG_R2BAK_SECRET_ACCESS_KEY=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+          export RCLONE_CONFIG_R2BAK_NO_CHECK_BUCKET=true
+          rclone ls "r2bak:$(envval R2_VERIFICATION_BUCKET)/db-backups/"
+          REMOTE
 
       - name: Apply dashboard setup
         if: ${{ inputs.mode == 'apply-dashboard' }}
