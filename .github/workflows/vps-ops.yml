@@ -63,6 +63,7 @@ on:
           - test-rate-limits
           - dump-infra
           - check-infra-drift
+          - media-report
           - clear-monetization
           - apply-backups
           - disk-report
@@ -704,6 +705,66 @@ jobs:
             echo "=== resulting server_name lines:"
             grep -rn "server_name" /etc/nginx/sites-enabled/ || true
           '
+
+      # Media is still served from the bucket's r2.dev development URL.
+      # Cloudflare is explicit that this endpoint is not for production: it
+      # carries a variable rate limit that returns 429 once you exceed it,
+      # throttles bandwidth, and cannot be cached or put behind WAF rules.
+      # Moving to a custom domain needs bookween.com to be a zone on the same
+      # Cloudflare account, which is the founder's decision to make.
+      #
+      # This is the read-only half: it measures exactly what such a move
+      # would have to rewrite. Every uploaded file's ABSOLUTE url is stored
+      # in the database, so changing the domain is a data migration, not an
+      # environment variable — and the number of rows is the difference
+      # between a one-click change and a careful one. Nothing is written
+      # here; the rewrite itself stays unbuilt until there is a real domain
+      # to test it against.
+      - name: Media domain report
+        if: ${{ inputs.mode == 'media-report' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+
+          echo "=== what the app currently serves media from (a public URL, not a secret):"
+          grep "^R2_PUBLIC_URL=" /opt/bookween/.env || echo "(R2_PUBLIC_URL not set — uploads would be refused outright)"
+
+          echo "=== does a media subdomain exist yet?"
+          dig +short media.bookween.com 2>/dev/null | head -3 || true
+          echo "(empty above means no record yet — expected until the move is made)"
+
+          echo "=== stored absolute URLs that a domain change would have to rewrite:"
+          docker compose exec -T postgres psql -U bookween -d bookween -c "
+            select 'user.image' as location,
+                   count(*) filter (where image like '%.r2.dev/%') as on_r2_dev,
+                   count(*) filter (where image is not null) as total_set
+              from \"user\"
+            union all
+            select 'post.coverImageUrl',
+                   count(*) filter (where \"coverImageUrl\" like '%.r2.dev/%'),
+                   count(*) filter (where \"coverImageUrl\" is not null)
+              from post
+            union all
+            select 'post.content (inline images)',
+                   count(*) filter (where content::text like '%.r2.dev/%'),
+                   count(*)
+              from post
+            union all
+            select 'writerService.coverImageUrl',
+                   count(*) filter (where \"coverImageUrl\" like '%.r2.dev/%'),
+                   count(*) filter (where \"coverImageUrl\" is not null)
+              from \"writerService\";
+          " </dev/null || echo "(query failed)"
+
+          echo "=== what the switch would involve, for when the domain exists:"
+          echo "1. point R2_PUBLIC_URL at the new domain in /opt/bookween/.env (new uploads follow immediately)"
+          echo "2. rewrite the four locations above in ONE transaction, after a fresh pg_dump"
+          echo "3. leave the r2.dev URL working during the change — both resolve to the same bucket,"
+          echo "   so there is no window where an image 404s"
+          REMOTE
 
       # A config file in git that has quietly diverged from the running one
       # is worse than no file at all, because it invites you to trust it.
