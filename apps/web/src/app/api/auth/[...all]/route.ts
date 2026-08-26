@@ -1,32 +1,14 @@
 import { toNextJsHandler } from "better-auth/next-js";
 import { auth } from "@/server/auth";
-import { enforceRateLimit, RATE_LIMITS, type RateLimitPolicy } from "@/server/rate-limit";
+import { policyForPath } from "@/server/auth-rate-policy";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 const handlers = toNextJsHandler(auth);
 
-// Better-Auth owns every credential endpoint behind this one catch-all, so
-// this is the single place where signup, sign-in, OTP sending and password
-// reset can be throttled at all. Before this they had no limit whatsoever: a
-// script could create accounts, guess passwords, or make us send verification
-// mail as fast as the network allowed.
-//
-// The policy is chosen from the PATH only. The body is deliberately never
-// read here — consuming the request stream would leave Better-Auth with an
-// empty body, and the path already says which operation this is.
-function policyForPath(pathname: string): RateLimitPolicy {
-  const path = pathname.toLowerCase();
-  if (path.includes("/sign-up")) return RATE_LIMITS.signUp;
-  if (path.includes("/sign-in")) return RATE_LIMITS.signIn;
-  // Both the plugin's OTP sender and the core verification-mail resend: each
-  // call is a real charge and lands in whatever inbox the caller names.
-  if (path.includes("send-verification-otp") || path.includes("send-verification-email")) {
-    return RATE_LIMITS.emailCode;
-  }
-  if (path.includes("forget-password") || path.includes("forgot-password")) {
-    return RATE_LIMITS.passwordReset;
-  }
-  return RATE_LIMITS.authOther;
-}
+// The path-to-policy mapping lives in @/server/auth-rate-policy rather than
+// here: a route file may only export route handlers, so exporting it from
+// this module — which is what makes it testable — fails the build's type
+// check outright.
 
 // Counted per IP, never per session: the requests worth limiting here are the
 // ones made by someone who does not have an account yet (or is trying to get

@@ -77,3 +77,84 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string) {
     console.log(`[email:password-reset] to=${email} url=${resetUrl}`);
   }
 }
+
+// Step one of an email change: sent to the address currently on the
+// account, not to the new one. Whoever holds the account's existing inbox
+// has to approve the move — otherwise a stolen session could quietly walk
+// the account over to an address its owner cannot reach.
+export async function sendEmailChangeConfirmation(
+  currentEmail: string,
+  newEmail: string,
+  confirmUrl: string,
+) {
+  if (!resend) {
+    console.log(`[email:change-confirm] to=${currentEmail} new=${newEmail} url=${confirmUrl}`);
+    return;
+  }
+
+  try {
+    const { error } = await resend.emails.send({
+      from: FROM,
+      to: currentEmail,
+      subject: "Confirm your bookween email change",
+      html: `
+        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+          <h2 style="color: #0F6B57;">Confirm your email change</h2>
+          <p>Someone asked to change the email on this bookween account to <strong>${newEmail}</strong>.</p>
+          <p><a href="${confirmUrl}" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0F6B57; color: #EDEEE9; text-decoration: none;">Confirm the change</a></p>
+          <p style="color: #7A8A8F; font-size: 13px;">We'll then send one more link to the new address to prove it is reachable — the change only takes effect after both.</p>
+          <p style="color: #7A8A8F; font-size: 13px;">If this wasn't you, do not click the link. Your address stays as it is, and it is worth changing your password.</p>
+        </div>
+      `,
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") {
+      throw error;
+    }
+
+    const message = error instanceof Error ? error.message : "Unknown delivery error";
+    console.warn(`[email:change-confirm] delivery unavailable: ${message}`);
+    console.log(`[email:change-confirm] to=${currentEmail} new=${newEmail} url=${confirmUrl}`);
+  }
+}
+
+// Step two: sent to the NEW address once the current one approved the
+// change. Clicking it is what actually moves the account.
+export async function sendNewEmailVerification(newEmail: string, verifyUrl: string) {
+  if (!resend) {
+    console.log(`[email:change-verify] to=${newEmail} url=${verifyUrl}`);
+    return;
+  }
+
+  try {
+    const { error } = await resend.emails.send({
+      from: FROM,
+      to: newEmail,
+      subject: "Verify your new bookween email",
+      html: `
+        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+          <h2 style="color: #0F6B57;">Verify your new email</h2>
+          <p>Confirm this address to finish moving your bookween account to it.</p>
+          <p><a href="${verifyUrl}" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0F6B57; color: #EDEEE9; text-decoration: none;">Verify this address</a></p>
+          <p style="color: #7A8A8F; font-size: 13px;">If you didn't ask for this, you can ignore it — nothing changes until this link is used.</p>
+        </div>
+      `,
+    });
+
+    if (error) {
+      throw new Error(error.message);
+    }
+  } catch (error) {
+    if (process.env.NODE_ENV === "production") {
+      throw error;
+    }
+
+    const message = error instanceof Error ? error.message : "Unknown delivery error";
+    console.warn(`[email:change-verify] delivery unavailable: ${message}`);
+    console.log(`[email:change-verify] to=${newEmail} url=${verifyUrl}`);
+  }
+}

@@ -1,9 +1,14 @@
 import { betterAuth } from "better-auth";
 import { emailOTP } from "better-auth/plugins";
 import { uuidv7 } from "uuidv7";
-import { canonicalizeEmail } from "@/lib/email";
 import { db } from "./db/client";
-import { sendPasswordResetEmail, sendVerificationCodeEmail } from "./email";
+import { findCanonicalEmailCollision, wouldShareAnInbox } from "./email-identity";
+import {
+  sendEmailChangeConfirmation,
+  sendNewEmailVerification,
+  sendPasswordResetEmail,
+  sendVerificationCodeEmail,
+} from "./email";
 import { createProfileForUser } from "./profile-code";
 
 export const auth = betterAuth({
@@ -28,6 +33,20 @@ export const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, url }) {
       await sendPasswordResetEmail(user.email, url);
+    },
+  },
+  // Step TWO of an email change delivers through here: once the current
+  // address has approved the move, Better-Auth sends a verification link to
+  // the NEW address, and using that link is what actually updates the
+  // account.
+  //
+  // `sendOnSignUp` is deliberately left off. Signup verification is the
+  // emailOTP plugin's six-digit code (see the plugin config below); adding a
+  // second, link-based verification email to signup would be two emails for
+  // one step.
+  emailVerification: {
+    async sendVerificationEmail({ user, url }) {
+      await sendNewEmailVerification(user.email, url);
     },
   },
   user: {
@@ -57,6 +76,31 @@ export const auth = betterAuth({
         await deleteAllUserData(user.id);
       },
     },
+    // Changing the email on an account, in two steps across BOTH inboxes: a
+    // confirmation link to the address currently on the account, and only
+    // then a verification link to the new one. The old inbox authorises the
+    // move; the new inbox proves it is reachable. Neither alone is enough,
+    // which is what stops a stolen session walking an account over to an
+    // address its owner cannot read, and stops anyone parking an account on
+    // an address they do not own.
+    changeEmail: {
+      enabled: true,
+      async sendChangeEmailConfirmation({ user, newEmail, url }) {
+        // The one-inbox-one-account rule has to hold here too. Better-Auth
+        // checks only for an EXACT existing address, so without this the
+        // Gmail dots/plus trick that signup refuses would simply work by
+        // changing the address afterwards instead.
+        //
+        // On a collision this does not send, and the endpoint still answers
+        // success — the same thing Better-Auth does for an exactly-taken
+        // address, so this cannot be used to ask the site whether a given
+        // person has an account here. The update hook below is the hard
+        // guarantee; this is what keeps a dead link out of the inbox.
+        if (await wouldShareAnInbox(newEmail)) return;
+
+        await sendEmailChangeConfirmation(user.email, newEmail, url);
+      },
+    },
     // One real inbox, one account. Better-Auth's own unique-email check
     // already catches an exact (case-insensitive) repeat, but not the
     // Gmail dots/plus-addressing trick (`t.e.st+2@gmail.com` is a different
@@ -69,9 +113,7 @@ export const auth = betterAuth({
       const email = typeof user.email === "string" ? user.email : null;
       if (!email) return;
 
-      const canonical = canonicalizeEmail(email);
-      const existing = await db.selectFrom("user").select(["email", "emailVerified"]).execute();
-      const collision = existing.find((row) => canonicalizeEmail(row.email) === canonical);
+      const collision = await findCanonicalEmailCollision(email);
 
       if (collision) {
         // Email verification is mandatory now (see proxy.ts) — an
@@ -115,6 +157,25 @@ export const auth = betterAuth({
       },
     },
     user: {
+      update: {
+        // The unbypassable half of the rule above. validateUserInfo never
+        // runs for an update (its actions are create-user / link-account /
+        // sign-in only), and the write that actually moves an address
+        // happens later, when the new inbox's link is used — far from the
+        // request that asked for it. This is the last point every one of
+        // those paths passes through.
+        //
+        // It deliberately does NOT try to identify the current user from
+        // the hook context: asking for a session id there returned
+        // undefined on the very path that matters, and the account's own
+        // row then looked like a collision with itself — which blocked
+        // ordinary email verification outright. wouldShareAnInbox compares
+        // addresses instead, so it needs no context at all.
+        async before(user) {
+          if (typeof user.email !== "string") return;
+          if (await wouldShareAnInbox(user.email)) return false;
+        },
+      },
       create: {
         // There's no username/@handle concept, and never will be one the
         // user picks themselves — every new user just needs a row in

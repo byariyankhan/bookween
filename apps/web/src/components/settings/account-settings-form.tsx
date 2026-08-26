@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Toast, useToast } from "@/components/ui/toast";
 import { authClient } from "@/lib/auth-client";
+import { useMountedSession } from "@/lib/use-mounted-session";
 
 // Real account security settings (replaces the old "Coming soon."
 // placeholder): password change and full account deletion, both through
@@ -13,6 +14,11 @@ import { authClient } from "@/lib/auth-client";
 export function AccountSettingsForm() {
   const router = useRouter();
   const { toast, showToast } = useToast();
+  const { data: session } = useMountedSession();
+
+  const [newEmail, setNewEmail] = useState("");
+  const [isChangingEmail, setIsChangingEmail] = useState(false);
+  const [emailRequestSent, setEmailRequestSent] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -26,6 +32,32 @@ export function AccountSettingsForm() {
 
   const canChangePassword =
     currentPassword.length > 0 && newPassword.length >= 8 && newPassword === confirmPassword;
+
+  const currentEmail = session?.user.email ?? "";
+  const canChangeEmail =
+    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(newEmail) &&
+    newEmail.trim().toLowerCase() !== currentEmail.toLowerCase();
+
+  async function handleChangeEmail(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canChangeEmail || isChangingEmail) return;
+    setIsChangingEmail(true);
+    const { error } = await authClient.changeEmail({
+      newEmail: newEmail.trim(),
+      // Where the final link lands once the new address is verified.
+      callbackURL: "/settings/account",
+    });
+    setIsChangingEmail(false);
+    if (error) {
+      showToast(error.message ?? "Couldn't start the email change — try again.");
+      return;
+    }
+    // Deliberately the same message whatever happened. The request succeeds
+    // even when the address already belongs to someone, so that this form
+    // cannot be used to ask the site who has an account here.
+    setEmailRequestSent(true);
+    setNewEmail("");
+  }
 
   async function handleChangePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -66,6 +98,57 @@ export function AccountSettingsForm() {
 
   return (
     <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-6 rounded-card bg-input px-7 py-8">
+        <div>
+          <h1 className="text-lg font-semibold text-text">Change Email</h1>
+          <p className="mt-1 text-[13px] leading-5 text-text-muted">
+            {currentEmail ? (
+              <>
+                Your account currently uses <span className="text-text">{currentEmail}</span>. We
+                send a confirmation link there first, then a second link to the new address — the
+                change only takes effect once both are used.
+              </>
+            ) : (
+              "We send a confirmation link to your current address first, then a second link to the new one — the change only takes effect once both are used."
+            )}
+          </p>
+          <div className="mt-4 h-px bg-[#1E2837]" />
+        </div>
+
+        <form onSubmit={handleChangeEmail} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="new-email" className="text-[13px] text-text-muted">
+              New email address
+            </label>
+            <input
+              id="new-email"
+              type="email"
+              autoComplete="email"
+              value={newEmail}
+              onChange={(event) => {
+                setNewEmail(event.target.value);
+                setEmailRequestSent(false);
+              }}
+              className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+            />
+          </div>
+          {emailRequestSent && (
+            <p className="text-xs text-text-muted">
+              If the address can be used, a confirmation link is on its way to {currentEmail || "your current address"}.
+            </p>
+          )}
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={!canChangeEmail || isChangingEmail}
+              className="rounded-[8px] bg-accent px-5 py-2.5 text-[13px] font-semibold text-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isChangingEmail ? "Sending…" : "Send Confirmation"}
+            </button>
+          </div>
+        </form>
+      </div>
+
       <div className="flex flex-col gap-6 rounded-card bg-input px-7 py-8">
         <div>
           <h1 className="text-lg font-semibold text-text">Change Password</h1>
