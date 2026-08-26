@@ -1,0 +1,134 @@
+name: Backup watchdog
+
+# The alert that backup.sh cannot raise.
+#
+# backup.sh emails ALERT_EMAIL when a backup FAILS. It can say nothing at
+# all about the worse case: the backup never ran — cron removed, the daemon
+# dead, the VPS down, the disk full before the script even started. Silence
+# from a machine is indistinguishable from success unless something OUTSIDE
+# that machine is counting.
+#
+# So this runs on GitHub's schedule, not the VPS's, and asks one question:
+# is there a nightly dump from the last 26 hours, locally AND offsite? If
+# not, it emails through the VPS's own Resend key and fails the job.
+#
+# Failing the job matters: the owner already receives GitHub's
+# "Run failed: ..." mail (confirmed 2026-08-26), so even a VPS too broken
+# to send anything still produces a message — the SSH step fails and GitHub
+# reports it. Two independent paths, neither depending on the thing it
+# watches.
+#
+# 26 hours, not 24: the nightly cron fires at 21:00 UTC and this checks at
+# 22:30 UTC, so a healthy dump is ~1.5h old here. 26h tolerates one late or
+# slow run without crying wolf, while still catching a night that was
+# skipped entirely.
+
+on:
+  schedule:
+    # 22:30 UTC = 04:30 Dhaka — 90 minutes after the nightly backup.
+    # (GitHub disables scheduled workflows after 60 days without repository
+    # activity. If this repo ever goes quiet that long, re-enable it.)
+    - cron: "30 22 * * *"
+  workflow_dispatch:
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          mkdir -p ~/.ssh
+          echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          max_attempts=5
+          attempt=1
+          delay=5
+          until ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan_err; do
+            cat /tmp/keyscan_err >&2
+            if [ "$attempt" -ge "$max_attempts" ]; then
+              echo "ssh-keyscan failed after $max_attempts attempts"
+              exit 1
+            fi
+            echo "ssh-keyscan attempt $attempt failed, retrying in ${delay}s..."
+            attempt=$((attempt + 1))
+            sleep "$delay"
+            delay=$((delay * 2))
+          done
+
+      - name: Is last night's backup actually there?
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+          envval() { grep -E "^$1=" /opt/bookween/.env | head -1 | cut -d= -f2- || true; }
+
+          MAX_AGE_H=26
+          problems=""
+
+          newest=$(ls -t /opt/bookween/backups/db-*.dump 2>/dev/null | head -1)
+          if [ -z "$newest" ]; then
+            problems="No nightly dump exists at all in /opt/bookween/backups."
+            echo "LOCAL: none found"
+          else
+            age_h=$(( ( $(date -u +%s) - $(stat -c %Y "$newest") ) / 3600 ))
+            echo "LOCAL: $(basename "$newest") is ${age_h}h old ($(du -h "$newest" | cut -f1))"
+            if [ "$age_h" -gt "$MAX_AGE_H" ]; then
+              problems="Newest local dump is ${age_h}h old (limit ${MAX_AGE_H}h): $(basename "$newest")"
+            elif [ ! -s "$newest" ]; then
+              problems="Newest local dump exists but is empty: $(basename "$newest")"
+            fi
+          fi
+
+          # Offsite too — a dump that only exists on the same disk as the
+          # database is not a backup against losing that disk.
+          BUCKET=$(envval R2_BACKUP_BUCKET); KEY=$(envval R2_BACKUP_ACCESS_KEY_ID); SECRET=$(envval R2_BACKUP_SECRET_ACCESS_KEY)
+          if [ -z "$BUCKET" ]; then
+            BUCKET=$(envval R2_VERIFICATION_BUCKET); KEY=$(envval R2_VERIFICATION_ACCESS_KEY_ID); SECRET=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
+          fi
+          if [ -n "$newest" ] && [ -n "$BUCKET" ] && command -v rclone >/dev/null 2>&1; then
+            export RCLONE_CONFIG_R2BAK_TYPE=s3
+            export RCLONE_CONFIG_R2BAK_PROVIDER=Other
+            export RCLONE_CONFIG_R2BAK_REGION=auto
+            export RCLONE_CONFIG_R2BAK_ENDPOINT=https://$(envval R2_ACCOUNT_ID).r2.cloudflarestorage.com
+            export RCLONE_CONFIG_R2BAK_ACCESS_KEY_ID=$KEY
+            export RCLONE_CONFIG_R2BAK_SECRET_ACCESS_KEY=$SECRET
+            export RCLONE_CONFIG_R2BAK_NO_CHECK_BUCKET=true
+            if rclone ls "r2bak:$BUCKET/db-backups/" 2>/dev/null | grep -q "$(basename "$newest")"; then
+              echo "OFFSITE: $(basename "$newest") present"
+            else
+              echo "OFFSITE: $(basename "$newest") MISSING"
+              problems="${problems:+$problems
+
+          }The newest dump is not in the offsite bucket: $(basename "$newest")"
+            fi
+          fi
+
+          if [ -z "$problems" ]; then
+            echo "backup watchdog: healthy"
+            exit 0
+          fi
+
+          echo "backup watchdog: PROBLEM"
+          /opt/bookween/alert.sh "Bookween backups need attention" \
+            "The backup watchdog found a problem at $(date -u +'%Y-%m-%d %H:%M UTC'):
+
+          $problems
+
+          Recent backup log:
+          $(tail -n 15 /var/log/bookween-backup.log 2>/dev/null || echo '(no log — the nightly job may never have run)')
+
+          Cron file:
+          $(cat /etc/cron.d/bookween-backup 2>/dev/null || echo '(missing — this alone would stop every nightly backup)')
+
+          Run the vps-ops workflow in mode apply-backups to reinstall the job." || true
+
+          # Fail the job as well: the owner receives GitHub's run-failure
+          # mail, so this still reaches a human even if Resend is the thing
+          # that is broken.
+          exit 1
+          REMOTE

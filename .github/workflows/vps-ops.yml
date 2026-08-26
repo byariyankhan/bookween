@@ -213,12 +213,59 @@ jobs:
             echo "(no backup-bucket secrets set — keeping whatever .env already has)"
           fi
 
+          # Where a failed backup shouts. Kept in .env rather than in this
+          # file so it can be changed without a commit; the ALERT_EMAIL repo
+          # secret overrides it. The default is the address that already
+          # authors every commit in this repository, so writing it here
+          # discloses nothing that git log does not.
+          echo "=== 0b. alert recipient:"
+          AL='${{ secrets.ALERT_EMAIL }}'
+          [ -n "$AL" ] || AL=byariyankhan@gmail.com
+          sed -i '/^ALERT_EMAIL=/d' /opt/bookween/.env
+          printf 'ALERT_EMAIL=%s\n' "$AL" >> /opt/bookween/.env
+          chmod 600 /opt/bookween/.env
+          grep '^ALERT_EMAIL=' /opt/bookween/.env
+
           echo "=== 1. rclone (offsite uploader):"
           if ! command -v rclone >/dev/null 2>&1; then
             apt-get update -qq
             DEBIAN_FRONTEND=noninteractive apt-get install -y -qq rclone
           fi
           rclone --version | head -1
+
+          echo "=== 1b. install /opt/bookween/alert.sh (the one place that sends):"
+          cat > /opt/bookween/alert.sh <<'EOA'
+          #!/bin/bash
+          # Sends one operational alert to ALERT_EMAIL through Resend, using
+          # the same verified bookween.com sender the app already uses. That
+          # key is send-only, so the worst this file can do is send an email.
+          # Usage: alert.sh "subject" "body"
+          # Always exits 0 — an alert that fails must never also break the
+          # thing that was trying to report a problem.
+          set -uo pipefail
+          export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          subject="${1:-Bookween alert}"; body="${2:-(no detail)}"
+          envval() { grep -E "^$1=" /opt/bookween/.env | head -1 | cut -d= -f2- || true; }
+          to=$(envval ALERT_EMAIL); key=$(envval RESEND_API_KEY); from=$(envval EMAIL_FROM)
+          if [ -z "$to" ] || [ -z "$key" ] || [ -z "$from" ]; then
+            echo "ALERT NOT SENT (ALERT_EMAIL / RESEND_API_KEY / EMAIL_FROM missing from .env): $subject"
+            exit 0
+          fi
+          # JSON-escape: backslashes first, then quotes and tabs, then fold
+          # newlines. Log tails contain all four, and an unescaped one would
+          # make the request invalid exactly when it matters most.
+          esc() { sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/\t/\\t/g' | awk '{ printf "%s\\n", $0 }'; }
+          esc1() { printf '%s' "$1" | esc | sed 's/\\n$//'; }
+          curl -sS -o /tmp/alert-response.json -w '%{http_code}' -X POST https://api.resend.com/emails \
+            -H "Authorization: Bearer $key" \
+            -H "Content-Type: application/json" \
+            -d "{\"from\":\"$(esc1 "$from")\",\"to\":[\"$to\"],\"subject\":\"$(esc1 "$subject")\",\"text\":\"$(printf '%s' "$body" | esc)\"}" \
+            || { echo "alert request failed to send"; exit 0; }
+          echo " <- Resend response for: $subject"
+          head -c 300 /tmp/alert-response.json; echo
+          exit 0
+          EOA
+          chmod 700 /opt/bookween/alert.sh
 
           echo "=== 2. install /opt/bookween/backup.sh:"
           mkdir -p /opt/bookween/backups
@@ -229,14 +276,56 @@ jobs:
           # snapshot (docker-compose.yml, .env, nginx sites-available — none
           # of which are version-controlled), kept 14 days locally and 35
           # days offsite in the private R2 verification bucket (db-backups/).
-          set -euo pipefail
+          # -E so the failure trap below is inherited by functions and
+          # subshells too; without it a failure inside one exits silently.
+          set -Eeuo pipefail
           export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
           cd /opt/bookween
-          exec 9>/var/lock/bookween-backup.lock
-          flock -n 9 || { echo "another backup is already running"; exit 1; }
 
           ts=$(date -u +%Y%m%d-%H%M%S)
           envval() { grep -E "^$1=" /opt/bookween/.env | head -1 | cut -d= -f2- || true; }  # || true: a miss is a valid answer (empty), but grep exits 1 — under set -euo pipefail that would kill the caller outright
+
+          # --- alerting -------------------------------------------------
+          # A backup nobody watches is a backup nobody has. Sending lives in
+          # /opt/bookween/alert.sh so this script and the watchdog workflow
+          # cannot drift apart. Success stays silent on purpose: a nightly
+          # "it worked" mail trains you to ignore the one that says it did not.
+          alert() { /opt/bookween/alert.sh "$1" "$2" || echo "alert delivery itself failed"; }
+          # EXIT rather than ERR: this also catches the explicit `exit 1`
+          # paths below (empty dump, missing credentials, lock held), which
+          # an ERR trap would miss entirely.
+          on_exit() {
+            local rc=$?
+            [ "$rc" -eq 0 ] && return 0
+            alert "Bookween backup FAILED on $(hostname)" \
+              "The nightly backup exited with code $rc at $(date -u +'%Y-%m-%d %H:%M UTC').
+
+          Last command: ${BASH_COMMAND:-unknown}
+
+          Recent log:
+          $(tail -n 25 /var/log/bookween-backup.log 2>/dev/null || echo '(no log)')
+
+          Check it with the vps-ops workflow, mode: diagnose."
+            return 0
+          }
+          trap on_exit EXIT
+
+          # Proves the whole alert path — key, sender, recipient, delivery —
+          # without waiting for something to break. apply-backups runs it
+          # once at install; it can be re-run by hand any time.
+          if [ "${1:-}" = "--test-alert" ]; then
+            alert "Bookween backup alerts are live" \
+              "This is a test from $(hostname) at $(date -u +'%Y-%m-%d %H:%M UTC').
+
+          If this reached you, a real backup failure will reach you too.
+          You will hear nothing on the nights everything works."
+            echo "test alert sent to $(envval ALERT_EMAIL)"
+            exit 0
+          fi
+          # --------------------------------------------------------------
+
+          exec 9>/var/lock/bookween-backup.lock
+          flock -n 9 || { echo "another backup is already running"; exit 1; }
           ACCOUNT_ID=$(envval R2_ACCOUNT_ID)
           # A dedicated backups bucket when one is configured, otherwise the
           # shared verification bucket (how this started). Keeping the
@@ -296,6 +385,9 @@ jobs:
           # heredoc as their stdin (belt and braces with the same fix inside
           # backup.sh itself).
           /opt/bookween/backup.sh </dev/null
+
+          echo "=== 4b. prove the alert path (one test email):"
+          /opt/bookween/backup.sh --test-alert </dev/null
 
           echo "=== 5. restore test into a scratch database:"
           latest=$(ls -t /opt/bookween/backups/db-*.dump | head -1)
