@@ -4,6 +4,64 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-26 - Claude - A test suite, a sitemap, email change, the Cloudflare move, and SEO media names
+
+Five asks in one long session. Each is written up below with what it cost and what it found.
+
+### 1. A real test suite (vitest, 99 tests)
+
+There was none. Every check to date was an ad-hoc script run by hand against the sandbox — it cannot gate a deploy and it disappears when the session ends.
+
+**Unit tests only, no database and no network**, so `pnpm test` runs in about a second and belongs in front of every deploy (it is now a step in the `checks` job). Coverage was chosen from **this repo's own history** rather than by chasing a percentage — every case is a bug that actually happened here: the Bengali title that slugged to nothing and published to `/article/untitled`; the **last**-entry X-Forwarded-For rule every per-IP limit rests on (taking the first entry is a one-header bypass); the members-only teaser, where the assertion is that later text does not appear in the teaser **at all** — a curtain over text already in the response is not a paywall; email canonicalisation, including that it does not merge two genuinely different Gmail users; magic-byte file sniffing; and the limiter's in-process fallback, its per-identity and per-policy isolation, and the fact that its 429 carries a usable `Retry-After`.
+
+One test failed first and **the test was what was wrong**: `excerptFrom` trims before appending the ellipsis, so the result is 20 characters, not 21. The assertion now pins the real contract.
+
+**The gate then caught something on its first real run, and the catch was worth having.** pnpm refused the lockfile: vitest 4 pulls in `rolldown`, and `rolldown@1.2.6` plus fifteen platform binaries had been published that same morning — inside the registry's minimum-release-age window. A package published hours ago is exactly the shape a compromised release takes. Relaxing the policy to land a test framework would be backwards, so the runner moved to **vitest 3**, which builds on rollup and needs none of them. Worth knowing: the local pnpm does not enforce that rule, so it passed here and failed there — which is the whole argument for the gate.
+
+### 2. sitemap.xml
+
+The site had none; robots.txt honestly named none, because none existed.
+
+A **route handler**, not the `app/sitemap.ts` convention, for the same reason robots.txt is one: that convention cannot see the request Host, and the dashboard must publish no sitemap at all (it 404s there). Inclusion is decided by whether a URL serves real content — published articles only, **members-only articles included** (verified crawlers already get the full text with the paywall declared in the page's JSON-LD), profiles with a badge or at least one published article (an empty reader profile is a real page but a thin one), series that actually have an episode, and the static pages read from the same registry the policy routes are generated from, so a new policy cannot be forgotten here. `lastmod` is omitted rather than invented where there is no real timestamp.
+
+Verified against a seeded database covering every rule: **23 URLs, all returning 200**, including a percent-encoded Bengali slug, with the draft, the empty reader and the empty series correctly absent, and the XML parsed to confirm it is well formed with no duplicates.
+
+**Found while checking that:** `/article/[slug]` and `/id/[code]` answer **200** for content that does not exist — a soft 404. Both have a route-level `loading.tsx` whose shell is flushed before the page runs, so `notFound()` can swap the UI but no longer set the status. Proven rather than guessed: removing `loading.tsx` restores a real 404, and moving `notFound()` into `generateMetadata` does not. The skeletons are a designed feature worth keeping, so the harm is removed at the other end — those two responses are now explicitly `noindex`, while a real article carries no robots meta at all. **The status is still 200; that is the accepted half of the trade.**
+
+### 3. Email change, in two steps across both inboxes
+
+Settings → Account said nothing about the email on the account, because there was no way to change it.
+
+A confirmation link goes to the address **currently on the account**; only once that is used does a verification link go to the **new** one; only once that is used does the address move. The old inbox authorises, the new inbox proves it is reachable, and **neither alone is enough** — which is what stops a stolen session walking an account over to an address its owner cannot read, and stops anyone parking an account on an address they do not own.
+
+The harder half was that **"one real inbox, one account" had to hold here too**. Signup enforces it; nothing else did. `validateUserInfo` only runs for `create-user` / `link-account` / `sign-in`, never for an update, and the change-email route's own duplicate check is an exact address match — so the Gmail dots/plus trick signup refuses would simply have worked by editing the address afterwards. Two places now: no confirmation is sent for an address that already reaches an existing account (while the endpoint still answers success, matching what Better-Auth does for an exactly-taken address, so this cannot be used to ask the site who has an account here), and a `user.update.before` hook refuses the write itself — the only point every path passes through, including the one where the change lands long after the request that asked for it.
+
+**That hook first shipped comparing user ids and broke ordinary signup verification with a 500.** The OTP path writes the account's own email back, the hook context had no session id, and the account's own row looked like a collision with itself. It compares addresses now and needs no context. Found by running the flow, not by reading it.
+
+Verified end to end against a real database, including the backstop the hard way: an account holding an **already-valid** verification link for a free address, with someone else claiming that inbox in between, was still refused. `/change-email` also moved off the browsing budget onto the send-an-email one, and that path-to-policy mapping is now its own module with tests — a Next route file may only export handlers, which is what forced the split.
+
+### 4. The Cloudflare move, and what it quietly broke
+
+The founder moved the nameservers to Cloudflare. The delegation had landed (the registrar answers `*.ns.cloudflare.com`); only the **VPS's own resolver still had the old one cached**, which mattered more than it sounds: `diagnose` was reading the Resend DKIM/SPF/MX records through that cache, so it would have reported the **previous provider's** records — the most reassuring possible answer, and the wrong one. Those checks now query a public resolver. Verified afterwards: DKIM, SPF and the bounce MX all survived the migration.
+
+**The apex is proxied**, which quietly degraded the rate limiting shipped hours earlier. nginx no longer talks to the visitor, it talks to an edge server, and the site blocks set `X-Real-IP` from that connection — so every per-IP limit was counting the whole internet as a handful of callers: real readers throttling each other while an attacker gained the allowance of everyone combined. New mode `apply-cloudflare-real-ip` writes an http-level snippet trusting Cloudflare's published ranges and reading `CF-Connecting-IP`; restricting it to those ranges is what makes it safe, since anyone hitting the origin directly cannot then forge a client address. It refuses to write if the fetched list is not all CIDRs or is an implausible length, and runs `nginx -t` before reloading.
+
+**The test had to move too.** It fired from the VPS, which resolves to the origin and never touches the proxy — it was proving the limits work on a path no visitor uses. It now runs from the GitHub runner over public DNS and then reads the counter key back, asserting it carries the **runner's own address**. It also bursts 200 requests in parallel rather than trickling: through the proxy each request takes about a third of a second, so 130 sequential ones spanned 44 seconds, crossed the window boundary, and never reached the ceiling. Real run: 100 served, 100 refused, `retry-after: 25`, `x-ratelimit-limit: 120`, `server: cloudflare`, and the counters showing **distinct real visitor addresses** — `103.217.111.135`, `103.217.111.129` — being counted separately again.
+
+### 5. SEO media names and real alt text
+
+Every upload was stored as a bare uuid under a folder keyed by the uploader. Keys are now `{folder}/{entityId}/{name}-{role}-{date}-{suffix}.webp`, built server-side; the uploader's filename is ignored entirely. The readable part uses the site's existing slugify, so a Bengali article keeps a Bengali filename instead of degrading to `cover`. The entity id rules out collisions between two things; the random suffix rules them out within one thing — both are needed, since two articles can share a title and one article can have two covers in a day.
+
+**Names are a snapshot at upload time and are never rewritten** when a title changes: renaming stored objects would break every URL already indexed, shared or cached, for nothing a reader would notice.
+
+Two things this needed underneath. Ids arrive from the client, so they are shape-checked before becoming a path segment, and a row already existing under that id must belong to the caller — with "no row yet" allowed, because the editor mints an article id before its first autosave, and services now mint their id client-side for the same reason (the cover is uploaded before the row exists). And keys can hold any script, so each path segment is percent-encoded into the public URL and decoded back out; **those two must stay exact inverses**, because the delete path recovers a key from a stored URL and a mismatch there fails silently, leaving objects behind forever. Round-tripped in tests for Latin, Bengali and pre-existing plain keys.
+
+**Alt text is derived at render** from the entity's current name or title rather than stored beside the file — stored alt goes stale the moment someone edits a title, and unlike the key there is no reason for it to be frozen. Avatars take an override so a list row, where the name is already written beside the picture, stays silent rather than being read twice. Browser-verified on the article cover, the profile photo and a service image.
+
+**Series is untouched by design** — it still borrows its newest published article's cover and gained no upload of its own.
+
+Known gap, stated: inline images inside an article body get a descriptive key but **no alt text**, because there is nowhere for a writer to type one. That needs an editor field, not a default.
+
 ## 2026-08-26 - Claude - The three infrastructure gaps: config in git, a gate before deploy, and what the media domain actually costs
 
 Founder asked to close the infra list from the previous entry. Two are closed and proven; the third has a hard external dependency and is now measured rather than guessed at.
