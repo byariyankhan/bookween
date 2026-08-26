@@ -1,0 +1,42 @@
+# Admin dashboard subdomain — same Next.js app, host-routed in the app
+# itself (src/proxy.ts). Created ahead of DNS; once the founder adds the
+# dashboard A record in Hostinger, run:
+#   certbot --nginx -d dashboard.bookween.com
+# and then set ADMIN_HOST_ONLY=1 in /opt/bookween/.env +
+# docker-compose.yml to retire bookween.com/admin.
+server {
+    server_name dashboard.bookween.com;
+
+    client_max_body_size 6m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
+    listen 443 ssl; # managed by Certbot
+    ssl_certificate /etc/letsencrypt/live/dashboard.bookween.com/fullchain.pem; # managed by Certbot
+    ssl_certificate_key /etc/letsencrypt/live/dashboard.bookween.com/privkey.pem; # managed by Certbot
+    include /etc/letsencrypt/options-ssl-nginx.conf; # managed by Certbot
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem; # managed by Certbot
+
+}
+
+server {
+    if ($host = dashboard.bookween.com) {
+        return 301 https://$host$request_uri;
+    } # managed by Certbot
+
+
+    listen 80;
+    server_name dashboard.bookween.com;
+    return 404; # managed by Certbot
+
+
+}

@@ -62,6 +62,7 @@ on:
           - test-dashboard-auth
           - test-rate-limits
           - dump-infra
+          - check-infra-drift
           - clear-monetization
           - apply-backups
           - disk-report
@@ -703,6 +704,84 @@ jobs:
             echo "=== resulting server_name lines:"
             grep -rn "server_name" /etc/nginx/sites-enabled/ || true
           '
+
+      # A config file in git that has quietly diverged from the running one
+      # is worse than no file at all, because it invites you to trust it.
+      # This compares the repo's infra/ copies against what is actually
+      # live, and is read-only.
+      #
+      # The compose files are compared AFTER interpolation, which is the
+      # only comparison that means anything here: the repo copy spells the
+      # database and Redis credentials as ${PG_PASS} / ${REDIS_PASS} while
+      # the live file writes them out, so a raw diff would report a
+      # difference forever and be ignored forever. Any diff that does get
+      # printed goes through the same redaction as dump-infra.
+      - name: Check infrastructure drift
+        if: ${{ inputs.mode == 'check-infra-drift' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+          drift=0
+
+          redact() {
+            sed -E \
+              -e 's#://[^:@/[:space:]]*:[^@[:space:]]*@#://REDACTED@#g' \
+              -e 's#^([[:space:]]*[A-Za-z0-9_"]*([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]|[Ss][Ee][Cc][Rr][Ee][Tt]|[Kk][Ee][Yy]|[Tt][Oo][Kk][Ee][Nn])[A-Za-z0-9_"]*[:=])[[:space:]]*[^$[:space:]].*#\1 REDACTED#' \
+              -e 's#(--requirepass|--pass)[[:space:]]+[^$[:space:]][^[:space:]]*#\1 REDACTED#g'
+          }
+
+          echo "=== the VPS checkout this comparison reads from:"
+          git -C /opt/bookween/src log -1 --format="%h %s" || { echo "(no checkout at /opt/bookween/src)"; exit 1; }
+
+          echo "=== docker-compose.yml (compared after interpolation, so templated credentials count as equal):"
+          # --env-file is explicit on both sides: without it the repo copy's
+          # ${PG_PASS}/${REDIS_PASS} could interpolate to empty while the live
+          # file's written-out values do not, and the check would report drift
+          # that is not there. stderr is kept out of the comparison so a
+          # warning on one side cannot masquerade as a difference.
+          cfg() { docker compose -f "$1" --project-directory /opt/bookween --env-file /opt/bookween/.env config 2>/dev/null; }
+          live=$(cfg /opt/bookween/docker-compose.yml) || { echo "live compose file failed to parse"; exit 1; }
+          repo=$(cfg /opt/bookween/src/infra/docker-compose.yml) || { echo "repo compose file failed to parse"; exit 1; }
+          if [ "$live" = "$repo" ]; then
+            echo "identical"
+          else
+            drift=1
+            echo "DIFFERS (live < , repo > ):"
+            diff <(printf "%s\n" "$live" | redact) <(printf "%s\n" "$repo" | redact) || true
+          fi
+
+          for pair in "/etc/nginx/sites-available/bookween:/opt/bookween/src/infra/nginx/bookween" \
+                      "/etc/nginx/sites-available/bookween-dashboard:/opt/bookween/src/infra/nginx/bookween-dashboard"; do
+            l="${pair%%:*}"; r="${pair##*:}"
+            echo "=== $l"
+            if [ ! -f "$r" ]; then echo "MISSING in repo: $r"; drift=1; continue; fi
+            # Trailing newlines are normalised on both sides: certbot leaves
+            # the live files without one, git insists on one, and that alone
+            # would report drift on every single run.
+            if [ "$(printf "%s\n" "$(cat "$l")")" = "$(printf "%s\n" "$(cat "$r")")" ]; then
+              echo "identical"
+            else
+              drift=1
+              echo "DIFFERS (live < , repo > ):"
+              diff <(printf "%s\n" "$(cat "$l")" | redact) <(printf "%s\n" "$(cat "$r")" | redact) || true
+            fi
+          done
+
+          echo "=== enabled sites still point at the tracked files:"
+          ls -la /etc/nginx/sites-enabled/
+
+          if [ "$drift" -ne 0 ]; then
+            echo
+            echo "Infrastructure drift found. Decide which side is right —"
+            echo "certbot renewals legitimately rewrite the lines it marks — then"
+            echo "update the repo copy, or apply the repo copy per infra/README.md."
+            exit 1
+          fi
+          echo "no drift: the copies in git are what is running"
+          REMOTE
 
       # The two files that define how production is actually wired —
       # docker-compose.yml and the nginx server blocks — have only ever
