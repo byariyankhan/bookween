@@ -188,6 +188,9 @@ export interface VerificationCategoryTable {
   publicLabel: string;
   meaning: string;
   criteria: string;
+  // Admin override for the writer profile's Services-tab label (0058);
+  // null = the automatic Books/Portfolio/Services mapping.
+  servicesLabel: string | null;
   isActive: Generated<boolean>;
   applicationsOpen: Generated<boolean>;
   sortOrder: Generated<number>;
@@ -287,6 +290,9 @@ export interface PostTable {
   language: string | null;
   coverImageUrl: string | null;
   coverImageCredit: string | null;
+  // Optional series membership (0057) — one series per post, chosen (or
+  // created) in the editor. Points at `series.id`, no FK.
+  seriesId: string | null;
   // Members-only publishing (0038): "members" posts' content is withheld
   // server-side from everyone but the author (no membership-purchase
   // system exists yet to unlock it for paying readers).
@@ -510,11 +516,21 @@ export interface WriterServiceTable {
   createdAt: GeneratedTimestamp;
 }
 
+// Article series (0057) — playlist-style collections of one writer's
+// posts. post.seriesId points here.
+export interface SeriesTable {
+  id: string;
+  userId: string;
+  title: string;
+  createdAt: GeneratedTimestamp;
+}
+
 export interface Database {
   user: UserTable;
   adminUser: AdminUserTable;
   adminSession: AdminSessionTable;
   writerService: WriterServiceTable;
+  series: SeriesTable;
   adminRecoveryCode: AdminRecoveryCodeTable;
   adminLoginAttempt: AdminLoginAttemptTable;
   adminSetup: AdminSetupTable;

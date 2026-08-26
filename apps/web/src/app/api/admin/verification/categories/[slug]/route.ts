@@ -27,7 +27,7 @@ export async function PATCH(
   const { slug } = await params;
   const body = (await request.json()) as Record<string, unknown>;
 
-  const updates: Record<string, string | boolean | number> = {};
+  const updates: Record<string, string | boolean | number | null> = {};
 
   for (const field of ["name", "publicLabel", "meaning", "criteria"] as const) {
     if (body[field] === undefined) continue;
@@ -39,6 +39,22 @@ export async function PATCH(
       );
     }
     updates[field] = value;
+  }
+
+  // Per-category override for the writer profile's Services-tab label
+  // (0058) — empty string clears it back to the automatic mapping.
+  if (body.servicesLabel !== undefined) {
+    if (typeof body.servicesLabel !== "string") {
+      return NextResponse.json({ error: "servicesLabel must be a string." }, { status: 400 });
+    }
+    const label = body.servicesLabel.trim();
+    if (label.length > 30) {
+      return NextResponse.json(
+        { error: "servicesLabel must be at most 30 characters." },
+        { status: 400 },
+      );
+    }
+    updates.servicesLabel = label === "" ? null : label;
   }
 
   for (const field of ["isActive", "applicationsOpen"] as const) {

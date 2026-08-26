@@ -6,6 +6,9 @@ export type VerificationCategory = {
   publicLabel: string;
   meaning: string;
   criteria: string;
+  // Admin override for the writer profile's Services-tab label (0058);
+  // null = the automatic Books/Portfolio/Services mapping.
+  servicesLabel: string | null;
   isActive: boolean;
   applicationsOpen: boolean;
   sortOrder: number;
@@ -71,6 +74,7 @@ export async function listVerificationCategoriesForAdmin(): Promise<AdminVerific
     publicLabel: row.publicLabel,
     meaning: row.meaning,
     criteria: row.criteria,
+    servicesLabel: row.servicesLabel,
     isActive: row.isActive,
     applicationsOpen: row.applicationsOpen,
     sortOrder: row.sortOrder,

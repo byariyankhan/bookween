@@ -52,8 +52,22 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { title, subtitle, content, categoryTags, topicTags, keywords, coverImageUrl, coverImageCredit, language } =
+  const { title, subtitle, content, categoryTags, topicTags, keywords, coverImageUrl, coverImageCredit, language, seriesId } =
     body as Record<string, unknown>;
+
+  // Optional series membership (0057) — the id must be one of the CALLER's
+  // own series, re-checked per save, so no client can attach a post to
+  // another writer's series. Anything unknown/foreign saves as null.
+  let resolvedSeriesId: string | null = null;
+  if (typeof seriesId === "string" && /^[0-9a-f-]{36}$/i.test(seriesId)) {
+    const ownSeries = await db
+      .selectFrom("series")
+      .select("id")
+      .where("id", "=", seriesId)
+      .where("userId", "=", session.user.id)
+      .executeTakeFirst();
+    resolvedSeriesId = ownSeries?.id ?? null;
+  }
 
   // Canonical taxonomy — DB-backed since 0055 (server/taxonomy.ts): the
   // primary category arrives as categoryTags[0] — a slug from the current
@@ -85,6 +99,7 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
         ? coverImageCredit.trim().slice(0, 240)
         : null,
     language: typeof language === "string" && language.trim() !== "" ? language.trim() : null,
+    seriesId: resolvedSeriesId,
   };
 
   // Atomic upsert, not a select-then-branch — the editor can fire overlapping

@@ -26,6 +26,7 @@ import { CoverImageField } from "./cover-image-field";
 import { EditorToolbar } from "./editor-toolbar";
 import { KeywordsField } from "./keywords-field";
 import { LanguageField, normalizeLanguageValue } from "./language-field";
+import { SeriesField, type SeriesPickerOption } from "./series-field";
 
 export type InitialArticleState = {
   title: string;
@@ -37,6 +38,7 @@ export type InitialArticleState = {
   language: string | null;
   coverImageUrl: string | null;
   coverImageCredit: string | null;
+  seriesId: string | null;
   visibility: "public" | "members";
 };
 
@@ -49,10 +51,13 @@ export function ArticleEditor({
   // set) — only then does Publish offer the Members Only option. The
   // publish API independently re-checks this server-side either way.
   canPublishMembersOnly = false,
+  seriesOptions: initialSeriesOptions = [],
 }: {
   postId: string;
   initial: InitialArticleState;
   canPublishMembersOnly?: boolean;
+  // The writer's existing series for the optional picker (server-fetched).
+  seriesOptions?: SeriesPickerOption[];
 }) {
   const router = useRouter();
   const taxonomy = useTaxonomy();
@@ -66,6 +71,8 @@ export function ArticleEditor({
   const [language, setLanguage] = useState(normalizeLanguageValue(initial.language));
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
   const [coverImageCredit, setCoverImageCredit] = useState(initial.coverImageCredit);
+  const [seriesId, setSeriesId] = useState(initial.seriesId);
+  const [seriesOptions, setSeriesOptions] = useState(initialSeriesOptions);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
   // Computed directly from the initial content prop rather than synced from
   // the live Tiptap editor via an effect — `useEditor`'s `immediatelyRender:
@@ -92,10 +99,10 @@ export function ArticleEditor({
   // Fields the debounced/manual save reads at fire time, kept current after
   // every render so a save triggered from a stale closure (the timer, a
   // keyboard shortcut) still sends the latest values.
-  const latest = useRef({ title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit });
+  const latest = useRef({ title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, seriesId });
   useEffect(() => {
-    latest.current = { title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit };
-  }, [title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit]);
+    latest.current = { title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, seriesId };
+  }, [title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, seriesId]);
 
   // The title field auto-grows to fit wrapped text (see the textarea below)
   // instead of scrolling off-screen — recalculated on every value change,
@@ -177,6 +184,7 @@ export function ArticleEditor({
         language: latest.current.language,
         coverImageUrl: latest.current.coverImageUrl,
         coverImageCredit: latest.current.coverImageCredit,
+        seriesId: latest.current.seriesId,
       }),
     }).catch(() => {});
     setSaveStatus("saved");
@@ -403,6 +411,15 @@ export function ArticleEditor({
                 setLanguage(next);
                 scheduleSave();
               }}
+            />
+            <SeriesField
+              seriesId={seriesId}
+              options={seriesOptions}
+              onChange={(next) => {
+                setSeriesId(next);
+                scheduleSave();
+              }}
+              onOptionsChange={setSeriesOptions}
             />
             {/* Topics aren't in the frame's metadata block, but they're what
                 the Reach Engine matches against reader interests — dropping

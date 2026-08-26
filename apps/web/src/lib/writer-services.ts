@@ -31,10 +31,14 @@ export function servicesTabLabel(categorySlug: string): string {
   return "Services";
 }
 
-export function addServiceLabel(categorySlug: string): string {
-  if (BOOKS_CATEGORIES.has(categorySlug)) return "Add Book";
-  if (PORTFOLIO_CATEGORIES.has(categorySlug)) return "Add Portfolio Item";
-  return "Add Service";
+// The add-button copy follows the RESOLVED tab label (auto mapping or the
+// admin's per-category override from the dashboard) — a custom label gets
+// the neutral "Add Item".
+export function addServiceLabel(tabLabel: string): string {
+  if (tabLabel === "Books") return "Add Book";
+  if (tabLabel === "Portfolio") return "Add Portfolio Item";
+  if (tabLabel === "Services") return "Add Service";
+  return "Add Item";
 }
 
 // Only real web destinations — anything else (javascript:, data:, a bare

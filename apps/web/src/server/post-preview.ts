@@ -233,6 +233,23 @@ export async function getFollowedWritersPosts(
   return rows.map((row) => toPostPreview(row, labelMap));
 }
 
+// A series' published episodes, oldest first — a playlist reads in the
+// order the writer published it (0057).
+export async function getPublishedPostsInSeries(seriesId: string): Promise<PostPreview[]> {
+  const rows = await db
+    .selectFrom("post")
+    .innerJoin("user", "user.id", "post.authorId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
+    .where("post.seriesId", "=", seriesId)
+    .where("post.publishedAt", "is not", null)
+    .orderBy("post.publishedAt", "asc")
+    .execute();
+
+  const labelMap = await getTaxonomyLabelMap();
+  return rows.map((row) => toPostPreview(row, labelMap));
+}
+
 export async function getPublishedPostsByAuthor(authorId: string): Promise<PostPreview[]> {
   const rows = await db
     .selectFrom("post")

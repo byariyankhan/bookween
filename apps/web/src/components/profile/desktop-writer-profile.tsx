@@ -13,8 +13,10 @@ import { Navbar } from "@/components/navigation/navbar";
 import { ArrowLeftIcon, CrownIcon, MapPinIcon, ShareNodesIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { WriterSeriesTab } from "@/components/profile/writer-series-tab";
 import { WriterServicesTab } from "@/components/profile/writer-services-tab";
-import { servicesTabLabel, type WriterServiceItem } from "@/lib/writer-services";
+import type { WriterServiceItem } from "@/lib/writer-services";
+import type { SeriesSummary } from "@/server/series";
 import { formatUsdCents } from "@/lib/currency";
 import type { PostPreview } from "@/lib/types";
 
@@ -52,6 +54,8 @@ export function DesktopWriterProfile({
   badge,
   posts,
   services,
+  servicesLabel,
+  seriesList,
 }: {
   userId: string;
   name: string;
@@ -70,6 +74,9 @@ export function DesktopWriterProfile({
   badge: { slug: string; label: string; meaning: string };
   posts: PostPreview[];
   services: WriterServiceItem[];
+  // Resolved Services-tab label (auto mapping or admin override).
+  servicesLabel: string;
+  seriesList: SeriesSummary[];
 }) {
   const [activeTab, setActiveTab] = useState<Tab>("Articles");
   const [showMembershipSettings, setShowMembershipSettings] = useState(false);
@@ -265,14 +272,14 @@ export function DesktopWriterProfile({
         <nav className="mt-1 flex items-center gap-4" aria-label="Profile sections">
           {tabs.map((tab) => (
             <button
-              key={tab === "Services" ? servicesTabLabel(badge.slug) : tab}
+              key={tab === "Services" ? servicesLabel : tab}
               type="button"
               onClick={() => setActiveTab(tab)}
               className={`flex flex-col gap-2 text-sm focus-visible:ring-2 focus-visible:ring-accent ${
                 activeTab === tab ? "font-bold text-text" : "font-semibold text-text-muted"
               }`}
             >
-              {tab === "Services" ? servicesTabLabel(badge.slug) : tab}
+              {tab === "Services" ? servicesLabel : tab}
               <span
                 className={`h-0.5 w-10 rounded ${activeTab === tab ? "bg-accent" : "bg-transparent"}`}
                 aria-hidden="true"
@@ -288,10 +295,10 @@ export function DesktopWriterProfile({
             <p className="py-12 text-center text-sm text-text-muted">No articles published yet.</p>
           ))}
         {activeTab === "Series" && (
-          <p className="py-12 text-center text-sm text-text-muted">Series aren&apos;t available yet.</p>
+          <WriterSeriesTab series={seriesList} isOwnProfile={isOwnProfile} />
         )}
         {activeTab === "Services" && (
-          <WriterServicesTab items={services} isOwnProfile={isOwnProfile} categorySlug={badge.slug} />
+          <WriterServicesTab items={services} isOwnProfile={isOwnProfile} tabLabel={servicesLabel} />
         )}
         {activeTab === "About" && (
           <div className="max-w-[640px] py-2">

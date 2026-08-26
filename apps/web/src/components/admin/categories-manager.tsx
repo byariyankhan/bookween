@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CategoryBadgeIcon } from "@/components/verification/verification-badges";
 import { CheckIcon } from "@/components/ui/icons";
+import { servicesTabLabel } from "@/lib/writer-services";
 
 export type AdminCategoryRow = {
   slug: string;
@@ -11,6 +12,7 @@ export type AdminCategoryRow = {
   publicLabel: string;
   meaning: string;
   criteria: string;
+  servicesLabel: string | null;
   isActive: boolean;
   applicationsOpen: boolean;
   verifiedCount: number;
@@ -29,7 +31,7 @@ export function CategoriesManager({ categories }: { categories: AdminCategoryRow
   const router = useRouter();
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-  const [draft, setDraft] = useState({ name: "", publicLabel: "", meaning: "", criteria: "" });
+  const [draft, setDraft] = useState({ name: "", publicLabel: "", meaning: "", criteria: "", servicesLabel: "" });
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,6 +48,7 @@ export function CategoriesManager({ categories }: { categories: AdminCategoryRow
       publicLabel: category.publicLabel,
       meaning: category.meaning,
       criteria: category.criteria,
+      servicesLabel: category.servicesLabel ?? "",
     });
   }
 
@@ -192,6 +195,10 @@ export function CategoriesManager({ categories }: { categories: AdminCategoryRow
               <CategoryBadgeIcon slug={selected.slug} className="size-6" aria-hidden="true" />
             </span>
             <p className="text-[15px] font-bold text-text">{selected.publicLabel}</p>
+            <p className="text-[11px] text-text-muted">
+              Services tab: {selected.servicesLabel?.trim() || servicesTabLabel(selected.slug)}
+              {selected.servicesLabel?.trim() ? " (custom)" : " (auto)"}
+            </p>
           </div>
 
           {error && <p className="text-[13px] text-admin-danger">{error}</p>}
@@ -222,6 +229,19 @@ export function CategoriesManager({ categories }: { categories: AdminCategoryRow
                   onChange={(event) => setDraft((c) => ({ ...c, meaning: event.target.value }))}
                   className="drawer-input resize-y"
                 />
+              </DrawerField>
+              <DrawerField label="Profile Services-tab label (blank = automatic)">
+                <input
+                  value={draft.servicesLabel}
+                  maxLength={30}
+                  placeholder={`Auto: ${servicesTabLabel(selected.slug)}`}
+                  onChange={(event) => setDraft((c) => ({ ...c, servicesLabel: event.target.value }))}
+                  className="drawer-input"
+                />
+                <p className="mt-1 text-[11px] text-text-muted">
+                  What this badge&apos;s writer profiles call their offerings tab (books, portfolio,
+                  services...). Leave blank to use the automatic label.
+                </p>
               </DrawerField>
               <DrawerField label="Verification criteria (shown to applicants; one per line)">
                 <textarea

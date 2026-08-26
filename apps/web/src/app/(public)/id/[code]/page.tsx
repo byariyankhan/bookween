@@ -14,6 +14,8 @@ import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
 import { getVerificationCategory } from "@/server/verification-categories";
 import { getServicesForUser } from "@/server/writer-services";
+import { getSeriesSummariesForUser } from "@/server/series";
+import { servicesTabLabel } from "@/lib/writer-services";
 
 // `/id/{code}` is the real-profile URL — there's no @handle/username
 // concept and never will be one the user picks themselves; `code` is
@@ -205,8 +207,15 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   };
 
   // The writer's curated Books/Portfolio/Services items (0056) — the tab's
-  // outbound cards, shared by both breakpoints' writer layouts.
+  // outbound cards, shared by both breakpoints' writer layouts. The tab
+  // label is the automatic badge mapping unless the admin renamed it for
+  // this category from the dashboard (0058).
   const services = isWriter ? await getServicesForUser(profile.id) : [];
+  const servicesLabel =
+    categoryRow?.servicesLabel?.trim() || servicesTabLabel(badge.slug);
+
+  // The writer's article series for the Series tab (0057).
+  const seriesList = isWriter ? await getSeriesSummariesForUser(profile.id) : [];
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -229,6 +238,8 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           badge={badge}
           posts={posts}
           services={services}
+          servicesLabel={servicesLabel}
+          seriesList={seriesList}
         />
       ) : (
         <MobileReaderProfile
@@ -265,6 +276,8 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           badge={badge}
           posts={posts}
           services={services}
+          servicesLabel={servicesLabel}
+          seriesList={seriesList}
         />
       ) : (
         <DesktopReaderProfile

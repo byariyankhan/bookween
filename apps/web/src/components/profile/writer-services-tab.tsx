@@ -9,7 +9,6 @@ import {
   addServiceLabel,
   MAX_SERVICE_TITLE_LENGTH,
   MAX_WRITER_SERVICES,
-  servicesTabLabel,
   type WriterServiceItem,
 } from "@/lib/writer-services";
 
@@ -21,18 +20,19 @@ import {
 export function WriterServicesTab({
   items: initialItems,
   isOwnProfile,
-  categorySlug,
+  tabLabel,
 }: {
   items: WriterServiceItem[];
   isOwnProfile: boolean;
-  categorySlug: string;
+  // The resolved tab label — the automatic Books/Portfolio/Services
+  // mapping, or the admin's per-category override from the dashboard.
+  tabLabel: string;
 }) {
   const [items, setItems] = useState(initialItems);
   const [showAddSheet, setShowAddSheet] = useState(false);
   const { toast, showToast } = useToast();
 
-  const tabLabel = servicesTabLabel(categorySlug);
-  const addLabel = addServiceLabel(categorySlug);
+  const addLabel = addServiceLabel(tabLabel);
 
   async function removeItem(item: WriterServiceItem) {
     if (!window.confirm(`Remove "${item.title}" from your profile?`)) return;

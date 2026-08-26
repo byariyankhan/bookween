@@ -4,6 +4,7 @@ import { ArticleEditor, type InitialArticleState } from "@/components/write/arti
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { emptyTiptapDoc } from "@/lib/tiptap-content";
+import { getSeriesOptionsForUser } from "@/server/series";
 
 export default async function WriteEditorRoute({
   params,
@@ -44,6 +45,9 @@ export default async function WriteEditorRoute({
 
   const canPublishMembersOnly = profile.membershipPriceUsdCents != null;
 
+  // The writer's existing series for the editor's optional picker (0057).
+  const seriesOptions = await getSeriesOptionsForUser(session.user.id);
+
   const initial: InitialArticleState = post
     ? {
         title: post.title,
@@ -55,6 +59,7 @@ export default async function WriteEditorRoute({
         language: post.language,
         coverImageUrl: post.coverImageUrl,
         coverImageCredit: post.coverImageCredit,
+        seriesId: post.seriesId,
         visibility: post.visibility,
       }
     : {
@@ -67,10 +72,16 @@ export default async function WriteEditorRoute({
         language: null,
         coverImageUrl: null,
         coverImageCredit: null,
+        seriesId: null,
         visibility: "public",
       };
 
   return (
-    <ArticleEditor postId={id} initial={initial} canPublishMembersOnly={canPublishMembersOnly} />
+    <ArticleEditor
+      postId={id}
+      initial={initial}
+      canPublishMembersOnly={canPublishMembersOnly}
+      seriesOptions={seriesOptions}
+    />
   );
 }
