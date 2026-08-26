@@ -2,6 +2,25 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-26 - Claude - VPS disk: 69GB reclaimed, and releases are now identifiable so "keep the last 3" finally means something
+
+Founder asked to clean up old deployment images/artifacts and keep the latest 3 versions for rollback. Measuring first (new read-only `disk-report` mode) changed the whole shape of the job — **the premise didn't hold**:
+
+- **Old images weren't the problem.** 4 images totalling 2.1GB and **zero dangling** — there was no accumulation of superseded images to delete.
+- **Build cache was.** 650 records, **77.08GB (74.02GB unused)** on a 96GB disk that was **80% full (76G used, 21G free)**. Every deploy adds layers and nothing had ever evicted them.
+- **There was also no rollback capability at all to protect.** Each build overwrites the compose image tag, so every superseded release was an unidentifiable untagged image. "Keep 3 versions" was meaningless until releases got names — so that had to be built, not just preserved.
+- Plus ~124MB of pre-git-era leftovers (`src.pre-git-restore-backup`, `src.incoming*`, `src.pre-20260824-0133`, two `bookween-deploy-*.tar`) from the August-24 tar-deploy days.
+
+**What shipped:**
+- **`disk-report`** (read-only) — images with the live ones marked, dangling count, build cache, /opt/bookween sizes, backups, volumes. Run before/after any cleanup instead of estimating.
+- **`cleanup-docker`** — tags the live image first (retention anchor), then stopped containers, dangling images, deploy-tags beyond 3, ALL unused build cache, the stale src.*/tar leftovers, apt+journal. Explicitly never: `--volumes` (the database), in-use images, the migrate image, `/opt/bookween/src`, `.env`, `docker-compose.yml`, `backups/`.
+- **Deploy-time retention (deploy.yml)** — after the new container is serving, the live image is tagged `<repo>:deploy-<sha>`, the newest 3 such tags are kept, older ones plus dangling images, stopped containers and over-cap build cache are removed. Whole block is a `set +e` subshell ending in `|| true`, placed after `up -d`: housekeeping can never fail a deploy or take the site down. Rollback is now real: `docker tag <repo>:deploy-<sha> <repo>:latest && docker compose up -d web --force-recreate` (documented in the workflow; note it does NOT undo migrations — restore a pre-deploy dump if the schema moved).
+- **Cache bound is on SIZE, not age** — first attempt used `--filter until=48h` and freed only 8.17GB of the 74GB, because at this deploy rate almost all cache is younger than any sane window. Now `--keep-storage 10GB` (with the buildx `--max-used-space` rename and a time filter as fallbacks). Lesson for future me: time filters cannot bound a cache that is rewritten many times a day.
+
+**Verified results (real runs, not estimates):** disk **76G → 6.8G used, 80% → 8%, 21G → 90G free (~69GB reclaimed)**; build cache 77.08GB/650 records → **3.01GB/31 records with 0B reclaimable**; /opt/bookween 152M → 33M; images unchanged at 2.1GB; `bookween-web:deploy-4ed47cf` present as the first rollback anchor. Untouched exactly as intended: both volumes (257.5MB), backups (7 files, 572K), all three containers up, bookween.com 200 and dashboard 307→/admin/verification checked at the end of the cleanup run itself.
+
+Known gaps, flagged: no disk-usage ALERTING (nothing pages anyone if it fills again — `disk-report` is a manual check; the per-deploy log now prints `df -h` and `docker system df` so a deploy log shows it too), and the first build after a full cache prune is cold and slower — expected, one-off.
+
 ## 2026-08-26 - Claude - Database backups exist now: nightly offsite + pre-migration snapshot on every deploy + a proven restore
 
 Until this pass production had ZERO backups — the VPS's Postgres disk was the only copy of every user, article, and follow on Bookween, and every push ran migrations against it with no safety net. Two mechanisms, both operated through the existing workflows (the sandbox has no direct VPS access — vps-ops.yml is the hands):
