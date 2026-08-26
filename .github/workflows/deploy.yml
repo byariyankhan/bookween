@@ -151,15 +151,27 @@ jobs:
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
-          max_attempts=3
+          max_attempts=4
           attempt=1
-          until ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 -o ServerAliveInterval=30 root@"$VPS_HOST" '
+          delay=20
+          until ssh -i ~/.ssh/deploy_key -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 root@"$VPS_HOST" '
             set -e
             cd /opt/bookween/src
             git fetch origin main
             git reset --hard origin/main
             cd /opt/bookween
-            docker compose build web migrate
+            # Built one at a time on purpose. `build web migrate` runs both
+            # concurrently, and both are the same Dockerfile: web goes
+            # through `builder` to reach `runner`, and migrate IS `builder`.
+            # So that command ran two full Next.js builds — compile,
+            # TypeScript, 88 static pages, twice — side by side on a small
+            # VPS, and deploy ff0735c is what it cost: the box stopped
+            # answering SSH mid-build and the job failed after the work had
+            # actually succeeded. Sequentially, the second build is a cache
+            # hit on layers the first just produced, so this is cheaper as
+            # well as calmer.
+            docker compose build web
+            docker compose build migrate
             mkdir -p /opt/bookween/backups
             docker compose exec -T postgres pg_dump -U bookween -d bookween -Fc </dev/null > /opt/bookween/backups/pre-deploy-$(date -u +%Y%m%d-%H%M%S).dump
             ls -t /opt/bookween/backups/pre-deploy-*.dump | tail -n +6 | xargs -r rm
@@ -192,7 +204,16 @@ jobs:
               echo "Deploy failed after $max_attempts attempts"
               exit 1
             fi
-            echo "Deploy attempt $attempt failed, retrying in 15s..."
+            # Backoff, not a flat 15s. When ff0735c's build made the VPS
+            # stop answering, all three attempts landed inside the same
+            # two-minute window and every one of them timed out. 20/40/80s
+            # rides that out instead of spending the budget in 45 seconds.
+            # ServerAliveCountMax is raised for the same reason: a busy box
+            # that is slow to answer keepalives is not a dead one, and
+            # dropping the session mid-deploy is what turned a successful
+            # deploy into a failed job.
+            echo "Deploy attempt $attempt failed, retrying in ${delay}s..."
             attempt=$((attempt + 1))
-            sleep 15
+            sleep "$delay"
+            delay=$((delay * 2))
           done
