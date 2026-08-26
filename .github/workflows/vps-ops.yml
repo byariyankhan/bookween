@@ -141,7 +141,7 @@ jobs:
             echo " Set: counters are shared in Redis and survive deploys. Unset: the limiter counts per-process, which is weaker and resets on every deploy.)"
             docker compose exec -T web sh -c 'test -n "$REDIS_URL" && echo "REDIS_URL is set" || echo "REDIS_URL NOT set — add it to docker-compose.yml web environment"' </dev/null || echo "(could not read the web container environment)"
             echo "=== rate limiting: live counter keys (proof the limiter is using Redis, not counting in-process):"
-            RPW=$(grep -E "^REDIS_URL=" /opt/bookween/.env 2>/dev/null | head -1 | sed -nE "s|^REDIS_URL=redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
+            RPW=$(docker compose exec -T web sh -c 'printf "%s" "${REDIS_URL:-}"' </dev/null | tr -d "\r" | sed -nE "s|^redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
             docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli --scan --pattern "rl:*" </dev/null | head -10 || echo "(no keys yet, or redis unreachable)"
             echo "=== email delivery (Resend): what address does production send FROM?"
             grep "^EMAIL_FROM=" /opt/bookween/.env || echo "(EMAIL_FROM not set — falls back to the Resend sandbox address onboarding@resend.dev, which can only deliver to the Resend account owner)"
@@ -721,6 +721,19 @@ jobs:
           set -uo pipefail
           cd /opt/bookween
 
+          # The password comes from the web container's own REDIS_URL, not from
+          # .env: that is by definition the credential the app authenticates
+          # with, and reading .env got WRONGPASS. Never echoed, never on a
+          # command line — redis-cli takes it through REDISCLI_AUTH.
+          RPW=$(docker compose exec -T web sh -c 'printf "%s" "${REDIS_URL:-}"' </dev/null | tr -d "\r" | sed -nE "s|^redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
+          rcli() { docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli "$@" </dev/null | tr -d "\r"; }
+
+          echo "=== 0. what this IP had already spent of its budget before the test"
+          echo "(without this, a partly-used window looks like the limiter allowing fewer requests than it should):"
+          for k in $(rcli --scan --pattern "rl:auth-other:*" | head -3); do
+            echo "$k  count=$(rcli get "$k")  ttl=$(rcli ttl "$k")s"
+          done
+
           echo "=== 1. 130 requests to /api/auth/get-session, against a budget of 120 per minute per IP"
           echo "(a person reading the site never approaches this; a script reaches it in seconds)"
           codes=""
@@ -747,17 +760,14 @@ jobs:
 
           echo "=== 3. the counters those requests wrote, and their TTLs"
           echo "(a key with ttl -1 would never expire and would block that identity forever):"
-          RPW=$(grep -E "^REDIS_URL=" /opt/bookween/.env 2>/dev/null | head -1 | sed -nE "s|^REDIS_URL=redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
-          keys=$(docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli --scan --pattern "rl:*" </dev/null | head -5 || true)
+          keys=$(rcli --scan --pattern "rl:*" | head -5 || true)
           if [ -z "$keys" ]; then
             echo "PROBLEM: the requests above were limited, but Redis holds no rl:* key —"
             echo "the limiter is counting in-process, which resets on every deploy."
             exit 1
           fi
           for k in $keys; do
-            ttl=$(docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli ttl "$k" </dev/null | tr -d "\r")
-            val=$(docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli get "$k" </dev/null | tr -d "\r")
-            echo "$k  count=$val  ttl=${ttl}s"
+            echo "$k  count=$(rcli get "$k")  ttl=$(rcli ttl "$k")s"
           done
 
           echo "=== 4. the block is temporary, not permanent: waiting out the window"
