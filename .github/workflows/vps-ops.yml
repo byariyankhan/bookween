@@ -740,7 +740,15 @@ jobs:
           grep "^R2_PUBLIC_URL=" /opt/bookween/.env || echo "(R2_PUBLIC_URL not set — uploads would be refused outright)"
 
           echo "=== who answers for bookween.com now (the R2 custom domain needs the zone on Cloudflare):"
+          echo "--- this VPS's own resolver (can be a cached answer):"
           dig +short NS bookween.com 2>/dev/null | head -5 || true
+          for r in 1.1.1.1 8.8.8.8; do
+            echo "--- as $r sees it:"
+            dig +short NS bookween.com "@$r" 2>/dev/null | head -5 || echo "(query failed)"
+          done
+          echo "--- the delegation at the registrar, straight from the parent zone:"
+          dig +noall +authority NS bookween.com @a.gtld-servers.net 2>/dev/null | head -6 || echo "(query failed)"
+          echo "(*.ns.cloudflare.com means the move has landed; dns-parking.com is Hostinger)"
 
           echo "=== does the apex still resolve to this VPS, or to a proxy in front of it?"
           echo "(this is not cosmetic: if the record is PROXIED, nginx sees the proxy as the client and"
