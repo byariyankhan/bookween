@@ -389,8 +389,17 @@ jobs:
           echo "=== copying:"
           rclone copy "r2old:$OLD_BUCKET/db-backups/" "r2new:$NEW_BUCKET/db-backups/" --progress=false -v
 
+          # --one-way: assert every OLD file exists and matches in the new
+          # bucket, and say nothing about files the new bucket has beyond
+          # them. Without it the check fails the moment the nightly backup
+          # has already written a fresh file to the destination (it has —
+          # apply-backups runs first), reporting "differences" for files
+          # that were never supposed to be in the source. The safety
+          # property that matters is unchanged: an original that did not
+          # copy byte-for-byte still fails the run and still blocks the
+          # delete below.
           echo "=== verifying every copy by hash (nothing is deleted unless this passes):"
-          rclone check "r2old:$OLD_BUCKET/db-backups/" "r2new:$NEW_BUCKET/db-backups/"
+          rclone check --one-way "r2old:$OLD_BUCKET/db-backups/" "r2new:$NEW_BUCKET/db-backups/"
 
           echo "=== copies verified — removing the originals from the shared bucket:"
           rclone delete "r2old:$OLD_BUCKET/db-backups/"
