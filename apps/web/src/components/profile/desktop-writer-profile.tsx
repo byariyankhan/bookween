@@ -7,9 +7,11 @@ import { MembershipBlockedSheet } from "@/components/profile/membership-blocked-
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
+import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { FeedGrid } from "@/components/feed/feed-grid";
 import { Navbar } from "@/components/navigation/navbar";
 import { ArrowLeftIcon, CrownIcon, MapPinIcon, ShareNodesIcon } from "@/components/ui/icons";
+import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { formatUsdCents } from "@/lib/currency";
 import type { PostPreview } from "@/lib/types";
@@ -68,14 +70,15 @@ export function DesktopWriterProfile({
   const [activeTab, setActiveTab] = useState<Tab>("Articles");
   const [showMembershipSettings, setShowMembershipSettings] = useState(false);
   const [showMembershipBlocked, setShowMembershipBlocked] = useState(false);
+  const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
+  const { toast, showToast } = useToast();
 
+  // Desktop share is copy-the-link with visible feedback — the OS share
+  // sheet is a mobile pattern, and the old silent clipboard fallback gave
+  // no sign anything happened (founder report).
   async function shareProfile() {
-    const url = window.location.href;
-    if (navigator.share) {
-      await navigator.share({ title: name, text: `${name} on Bookween`, url });
-      return;
-    }
-    await navigator.clipboard?.writeText(url);
+    await navigator.clipboard?.writeText(window.location.href);
+    showToast("Profile link copied");
   }
 
   const showMembershipCard = isOwnProfile || membershipPriceUsdCents != null;
@@ -83,7 +86,7 @@ export function DesktopWriterProfile({
   return (
     <div className="hidden min-h-screen bg-canvas text-text md:block">
       <Navbar />
-      <main className="mx-auto flex w-full max-w-[900px] flex-col gap-3 px-6 pb-20 pt-28">
+      <main className="mx-auto flex w-full max-w-[900px] flex-col gap-3 px-6 pb-20 pt-4">
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -104,13 +107,34 @@ export function DesktopWriterProfile({
         </div>
 
         <div className="flex items-center gap-6">
-          <UserAvatar
-            name={name}
-            image={image}
-            className="size-[120px] shrink-0 border-4 border-surface text-[40px]"
-            isOnline={isOnline}
-            indicatorSize="profile"
-          />
+          {/* Owner tap-to-edit, same convention as the mobile profile (no
+              separate Edit Profile button — founder's rule): photo, bio,
+              and location each open the shared field sheet, which centers
+              as a modal at this breakpoint. */}
+          {isOwnProfile ? (
+            <button
+              type="button"
+              aria-label="Update or remove profile photo"
+              onClick={() => setEditingField("photo")}
+              className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <UserAvatar
+                name={name}
+                image={image}
+                className="size-[120px] border-4 border-surface text-[40px]"
+                isOnline={isOnline}
+                indicatorSize="profile"
+              />
+            </button>
+          ) : (
+            <UserAvatar
+              name={name}
+              image={image}
+              className="size-[120px] shrink-0 border-4 border-surface text-[40px]"
+              isOnline={isOnline}
+              indicatorSize="profile"
+            />
+          )}
           {/* Articles | Followers only — how many people a writer follows
               is private (founder's rule; the mobile writer profile made
               the same cut). */}
@@ -148,11 +172,23 @@ export function DesktopWriterProfile({
         </div>
 
         <div className="flex items-center gap-3">
-          {location && (
-            <span className="flex items-center gap-1.5 text-[13px] text-text-muted">
+          {isOwnProfile ? (
+            <button
+              type="button"
+              aria-label="Edit or remove location"
+              onClick={() => setEditingField("location")}
+              className="flex items-center gap-1.5 text-[13px] text-text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+            >
               <MapPinIcon className="size-4" aria-hidden="true" />
-              {location}
-            </span>
+              {location || <span className="italic">Add location</span>}
+            </button>
+          ) : (
+            location && (
+              <span className="flex items-center gap-1.5 text-[13px] text-text-muted">
+                <MapPinIcon className="size-4" aria-hidden="true" />
+                {location}
+              </span>
+            )
           )}
           <span
             className={`flex items-center gap-1.5 rounded-pill px-2.5 py-1 text-xs font-semibold ${
@@ -167,7 +203,18 @@ export function DesktopWriterProfile({
           </span>
         </div>
 
-        {bio && <p className="max-w-[640px] text-sm leading-relaxed text-body">{bio}</p>}
+        {isOwnProfile ? (
+          <button
+            type="button"
+            aria-label="Edit or remove bio"
+            onClick={() => setEditingField("bio")}
+            className="block max-w-[640px] text-left text-sm leading-relaxed text-body focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {bio || <span className="italic text-text-muted">Add a bio</span>}
+          </button>
+        ) : (
+          bio && <p className="max-w-[640px] text-sm leading-relaxed text-body">{bio}</p>
+        )}
 
         {showMembershipCard && (
           <button
@@ -266,6 +313,17 @@ export function DesktopWriterProfile({
       {showMembershipBlocked && (
         <MembershipBlockedSheet onClose={() => setShowMembershipBlocked(false)} />
       )}
+      {editingField && (
+        <ProfileFieldSheet
+          field={editingField}
+          name={name}
+          image={image}
+          initialBio={bio}
+          initialLocation={location}
+          onClose={() => setEditingField(null)}
+        />
+      )}
+      <Toast message={toast} />
     </div>
   );
 }

@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { FriendButton } from "@/components/profile/friend-button";
 import { MessageButton } from "@/components/profile/message-button";
+import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { Navbar } from "@/components/navigation/navbar";
 import {
   ArrowLeftIcon,
@@ -11,6 +13,7 @@ import {
   OpenBookIcon,
   ShareNodesIcon,
 } from "@/components/ui/icons";
+import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { interestLabel } from "@/lib/reading-interests";
 import type { FriendStatus } from "@/server/friends";
@@ -32,6 +35,7 @@ export function DesktopReaderProfile({
   activityText,
   isOnline,
   interests,
+  isOwnProfile,
   friendStatus,
   readingStats,
 }: {
@@ -44,6 +48,7 @@ export function DesktopReaderProfile({
   activityText: string;
   isOnline: boolean;
   interests: string[];
+  isOwnProfile: boolean;
   friendStatus: FriendStatus;
   readingStats: {
     thisMonth: { articlesRead: number; avgMinutes: number };
@@ -51,13 +56,15 @@ export function DesktopReaderProfile({
     readingDaysThisMonth: number;
   };
 }) {
+  const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
+  const { toast, showToast } = useToast();
+
+  // Desktop share is copy-the-link with visible feedback — the OS share
+  // sheet is a mobile pattern, and the old silent clipboard fallback gave
+  // no sign anything happened (founder report).
   async function shareProfile() {
-    const url = window.location.href;
-    if (navigator.share) {
-      await navigator.share({ title: name, text: `${name} on Bookween`, url });
-      return;
-    }
-    await navigator.clipboard?.writeText(url);
+    await navigator.clipboard?.writeText(window.location.href);
+    showToast("Profile link copied");
   }
 
   const statGroups = [
@@ -68,7 +75,7 @@ export function DesktopReaderProfile({
   return (
     <div className="hidden min-h-screen bg-canvas text-text md:block">
       <Navbar />
-      <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-6 pb-20 pt-28">
+      <main className="mx-auto flex w-full max-w-[1100px] flex-col gap-6 px-6 pb-20 pt-4">
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -89,21 +96,53 @@ export function DesktopReaderProfile({
 
         <div className="flex items-center justify-between gap-8">
           <div className="flex min-w-0 flex-1 items-center gap-4">
-            <UserAvatar
-              name={name}
-              image={image}
-              className="size-40 shrink-0 border-4 border-surface text-5xl"
-              isOnline={isOnline}
-              indicatorSize="profile"
-            />
+            {/* Owner tap-to-edit, same convention as the mobile profile:
+                photo, bio, and location open the shared field sheet, which
+                centers as a modal at this breakpoint. */}
+            {isOwnProfile ? (
+              <button
+                type="button"
+                aria-label="Update or remove profile photo"
+                onClick={() => setEditingField("photo")}
+                className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <UserAvatar
+                  name={name}
+                  image={image}
+                  className="size-40 border-4 border-surface text-5xl"
+                  isOnline={isOnline}
+                  indicatorSize="profile"
+                />
+              </button>
+            ) : (
+              <UserAvatar
+                name={name}
+                image={image}
+                className="size-40 shrink-0 border-4 border-surface text-5xl"
+                isOnline={isOnline}
+                indicatorSize="profile"
+              />
+            )}
             <div className="flex min-w-0 flex-1 flex-col gap-2.5">
               <h1 className="text-4xl font-bold leading-tight">{name}</h1>
               <div className="flex items-center gap-3">
-                {location && (
-                  <span className="flex items-center gap-1.5 text-sm text-text-muted">
+                {isOwnProfile ? (
+                  <button
+                    type="button"
+                    aria-label="Edit or remove location"
+                    onClick={() => setEditingField("location")}
+                    className="flex items-center gap-1.5 text-sm text-text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                  >
                     <MapPinIcon className="size-4" aria-hidden="true" />
-                    {location}
-                  </span>
+                    {location || <span className="italic">Add location</span>}
+                  </button>
+                ) : (
+                  location && (
+                    <span className="flex items-center gap-1.5 text-sm text-text-muted">
+                      <MapPinIcon className="size-4" aria-hidden="true" />
+                      {location}
+                    </span>
+                  )
                 )}
                 <span
                   className={`flex items-center gap-2 rounded-pill px-3 py-1.5 text-[13px] font-semibold ${
@@ -117,7 +156,18 @@ export function DesktopReaderProfile({
                   {activityText}
                 </span>
               </div>
-              {bio && <p className="max-w-[560px] text-base leading-[1.6] text-body">{bio}</p>}
+              {isOwnProfile ? (
+                <button
+                  type="button"
+                  aria-label="Edit or remove bio"
+                  onClick={() => setEditingField("bio")}
+                  className="block max-w-[560px] text-left text-base leading-[1.6] text-body focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {bio || <span className="italic text-text-muted">Add a bio</span>}
+                </button>
+              ) : (
+                bio && <p className="max-w-[560px] text-base leading-[1.6] text-body">{bio}</p>
+              )}
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-4 py-3">
@@ -194,6 +244,17 @@ export function DesktopReaderProfile({
           </div>
         </section>
       </main>
+      {editingField && (
+        <ProfileFieldSheet
+          field={editingField}
+          name={name}
+          image={image}
+          initialBio={bio}
+          initialLocation={location}
+          onClose={() => setEditingField(null)}
+        />
+      )}
+      <Toast message={toast} />
     </div>
   );
 }

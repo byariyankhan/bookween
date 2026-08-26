@@ -10,9 +10,21 @@ export function Sidebar() {
 
   return (
     <aside className="w-[270px] shrink-0 bg-transparent px-4 pt-4">
-      <div className="flex h-10 items-center px-3">
+      {/* The heading links to /following (the desktop-following-feed
+          frame's "Following →" header) — the desktop entry point to the
+          following feed, which mobile reaches from its bottom nav. */}
+      <Link
+        href="/following"
+        className="group flex h-10 items-center justify-between rounded-control px-3 transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+      >
         <h2 className="text-base font-semibold text-text">Writers you follow</h2>
-      </div>
+        <span
+          aria-hidden="true"
+          className="text-text-muted transition-colors group-hover:text-text"
+        >
+          →
+        </span>
+      </Link>
 
       {writers.length === 0 ? (
         <p className="px-3 py-2 text-[13px] text-text-muted">

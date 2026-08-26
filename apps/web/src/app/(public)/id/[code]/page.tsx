@@ -270,6 +270,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
           interests={liveInterestLabels}
+          isOwnProfile={isOwnProfile}
           friendStatus={friendStatus}
           readingStats={readingStats}
         />

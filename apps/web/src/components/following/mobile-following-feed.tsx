@@ -57,10 +57,10 @@ export function MobileFollowingFeed() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-canvas text-text">
+    <div className="min-h-screen bg-canvas text-text md:hidden">
       <Navbar />
 
-      <main className="min-h-screen pb-20 md:hidden">
+      <main className="min-h-screen pb-20">
         <section aria-labelledby="following-title" className="pt-3">
           <h1
             id="following-title"

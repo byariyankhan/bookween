@@ -1,6 +1,6 @@
 "use client";
 
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import { useRouter } from "next/navigation";
 import {
   useCallback,
@@ -10,14 +10,14 @@ import {
   type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import { Navbar } from "@/components/navigation/navbar";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
 import { Toast, useToast } from "@/components/ui/toast";
-import { ArrowLeftIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ImageIcon, LinkIcon } from "@/components/ui/icons";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { extractImageUrls, extractPlainText, tiptapExtensions } from "@/lib/tiptap-content";
-import { ArticleSettingsSidebar } from "./article-settings-sidebar";
 import { CategoryField } from "./category-field";
 import { TopicTagsField } from "./topic-tags-field";
 import { useTaxonomy } from "@/lib/use-taxonomy";
@@ -290,10 +290,6 @@ export function ArticleEditor({
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
-      <div className="hidden md:block">
-        <Navbar hideMobileBottomNav />
-      </div>
-
       <header className="flex h-14 items-center border-b border-border px-4 md:hidden">
         <div className="flex items-center gap-0 text-lg font-semibold text-text">
           <AnimatedBookLogo className="!mr-1 !h-8 !w-10" />
@@ -301,20 +297,34 @@ export function ArticleEditor({
         </div>
       </header>
 
-      <div className="hidden h-14 items-center justify-between px-4 sm:px-6 md:flex md:px-10">
-        <div className="flex items-center gap-2 text-[13px] text-text-muted">
-          <span>Draft</span>
-          <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
-          <span>{statusLabel}</span>
-        </div>
-        <button
-          type="button"
-          onClick={onPublishClick}
-          disabled={isPublishing}
-          className="btn-primary rounded-[18px] px-5 py-2 text-sm font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
+      {/* Desktop editor chrome per the desktop-write-editor frame
+          (269:1066): a minimal 72px bar — the brand (a link home, the
+          writer's way out) and, on the right, the live save-status pill and
+          Publish. The full site navbar deliberately doesn't render here;
+          the frame gives the editor its own focused chrome. */}
+      <div className="hidden h-[72px] items-center justify-between border-b border-border px-10 md:flex">
+        <Link
+          href="/"
+          className="flex items-center gap-0 text-xl font-bold text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
-          {isPublishing ? "Publishing…" : "Publish"}
-        </button>
+          <AnimatedBookLogo className="!mr-1 !h-9 !w-11" />
+          <span>Bookween</span>
+        </Link>
+        <div className="flex items-center gap-3">
+          <span className="flex items-center gap-2 rounded-pill border border-border bg-message-input px-3 py-2 text-sm font-medium text-text-muted">
+            <span>Draft</span>
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
+            <span>{statusLabel}</span>
+          </span>
+          <button
+            type="button"
+            onClick={onPublishClick}
+            disabled={isPublishing}
+            className="btn-primary rounded-pill px-6 py-2 text-sm font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isPublishing ? "Publishing…" : "Publish"}
+          </button>
+        </div>
       </div>
 
       <div className="flex h-12 items-center justify-between border-b border-border px-5 md:hidden">
@@ -341,11 +351,8 @@ export function ArticleEditor({
         </button>
       </div>
 
-      <div className="flex flex-col gap-6 pb-20 pt-6 md:flex-row md:justify-center md:gap-10 md:pb-0 md:pt-4">
-        <div className="w-full max-w-[720px] px-5 sm:px-6 md:px-10">
-          <div className="hidden md:block">
-            <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
-          </div>
+      <div className="flex flex-col pb-20 pt-6 md:items-center md:pb-12 md:pt-12">
+        <div className="w-full px-5 sm:px-6 md:max-w-[848px] md:px-6">
           <input
             ref={imageInputRef}
             type="file"
@@ -364,7 +371,7 @@ export function ArticleEditor({
             onKeyDown={handleTitleKeyDown}
             placeholder="Title"
             rows={1}
-            className="w-full resize-none overflow-hidden break-words bg-transparent text-[24px] font-bold leading-7 text-text outline-none placeholder:text-text/30 md:text-[26px] md:leading-tight"
+            className="w-full resize-none overflow-hidden break-words bg-transparent text-[24px] font-bold leading-7 text-text outline-none placeholder:text-text/30 md:text-[44px] md:leading-[56px]"
           />
           <p
             className={`mt-1 hidden text-right text-[11px] md:block ${
@@ -373,8 +380,9 @@ export function ArticleEditor({
           >
             {titleLength}/{MAX_TITLE_LENGTH} characters (minimum {MIN_TITLE_LENGTH})
           </p>
+          <hr className="mt-2 hidden border-border md:block" />
 
-          <div className="mt-3 flex flex-wrap gap-6 md:mt-4">
+          <div className="mt-3 flex flex-wrap gap-6 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5">
             <CategoryField
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
@@ -389,14 +397,6 @@ export function ArticleEditor({
                 scheduleSave();
               }}
             />
-            <TopicTagsField
-              primaryCategory={normalizeCategoryValue(categoryTags[0] ?? null)}
-              topicTags={topicTags}
-              onTopicTagsChange={(next) => {
-                setTopicTags(next);
-                scheduleSave();
-              }}
-            />
             <LanguageField
               language={language}
               onLanguageChange={(next) => {
@@ -404,19 +404,32 @@ export function ArticleEditor({
                 scheduleSave();
               }}
             />
+            {/* Topics aren't in the frame's metadata block, but they're what
+                the Reach Engine matches against reader interests — dropping
+                the picker would silently untag every new desktop article.
+                Deliberate addition, full-width like Keywords. */}
+            <div className="md:col-span-2">
+              <TopicTagsField
+                primaryCategory={normalizeCategoryValue(categoryTags[0] ?? null)}
+                topicTags={topicTags}
+                onTopicTagsChange={(next) => {
+                  setTopicTags(next);
+                  scheduleSave();
+                }}
+              />
+            </div>
+            <div className="md:col-span-2">
+              <KeywordsField
+                keywords={keywords}
+                onKeywordsChange={(next) => {
+                  setKeywords(next);
+                  scheduleSave();
+                }}
+              />
+            </div>
           </div>
 
-          <div className="mt-4 md:hidden">
-            <KeywordsField
-              keywords={keywords}
-              onKeywordsChange={(next) => {
-                setKeywords(next);
-                scheduleSave();
-              }}
-            />
-          </div>
-
-          <div className="mt-5 md:hidden">
+          <div className="mt-5 md:mt-6">
             <CoverImageField
               coverImageUrl={coverImageUrl}
               coverImageCredit={coverImageCredit}
@@ -433,7 +446,10 @@ export function ArticleEditor({
             />
           </div>
 
-          <div className="relative mt-6">
+          <p className="mt-6 hidden text-xs font-semibold uppercase tracking-wide text-text-muted md:block">
+            Body
+          </p>
+          <div className="relative mt-6 md:mt-3">
             {isBodyEmpty && (
               <span
                 aria-hidden="true"
@@ -444,26 +460,11 @@ export function ArticleEditor({
             )}
             <EditorContent editor={editor} />
           </div>
-        </div>
 
-        <ArticleSettingsSidebar
-          coverImageUrl={coverImageUrl}
-          coverImageCredit={coverImageCredit}
-          onCoverImageChange={(url) => {
-            setCoverImageUrl(url);
-            if (!url) setCoverImageCredit(null);
-            scheduleSave();
-          }}
-          onCoverImageCreditChange={(credit) => {
-            setCoverImageCredit(credit);
-            scheduleSave();
-          }}
-          keywords={keywords}
-          onKeywordsChange={(next) => {
-            setKeywords(next);
-            scheduleSave();
-          }}
-        />
+          <div className="sticky bottom-4 z-10 mt-8 hidden md:block">
+            <DesktopEditorDock editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
+          </div>
+        </div>
       </div>
       <div className="md:hidden">
         <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
@@ -512,6 +513,80 @@ export function ArticleEditor({
       )}
 
       <Toast message={toast} />
+    </div>
+  );
+}
+
+// The frame's docked desktop toolbar (269:1081): five boxed controls
+// (H1 H2 B I U), then quote/bullet/code as text glyphs, then Add Image and
+// Add Link — separated groups, floating at the bottom of the editor column.
+// Deliberately the frame's trimmed set: strikethrough, ordered list, and
+// horizontal rule left the desktop toolbar with this redesign (markdown
+// shortcuts and existing content keep working); mobile keeps the full
+// EditorToolbar. Text labels follow the project's established toolbar
+// language (EditorToolbar) — the frame's lucide glyphs map 1:1.
+function DockButton({
+  label,
+  ariaLabel,
+  isActive,
+  boxed = false,
+  onClick,
+}: {
+  label: ReactNode;
+  ariaLabel: string;
+  isActive?: boolean;
+  boxed?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={ariaLabel}
+      aria-pressed={isActive}
+      onClick={onClick}
+      className={
+        boxed
+          ? `flex size-9 items-center justify-center rounded-[10px] border text-sm font-semibold transition-colors ${
+              isActive
+                ? "border-accent bg-accent/10 text-accent"
+                : "border-border bg-surface text-text hover:border-text-muted/40"
+            }`
+          : `flex size-9 items-center justify-center rounded-[8px] text-sm font-medium transition-colors ${
+              isActive ? "bg-accent/10 text-accent" : "text-text hover:bg-surface"
+            }`
+      }
+    >
+      {label}
+    </button>
+  );
+}
+
+function DesktopEditorDock({ editor, onInsertImage }: { editor: Editor; onInsertImage: () => void }) {
+  function setLink() {
+    const previousUrl = (editor.getAttributes("link").href as string | undefined) ?? "";
+    const url = window.prompt("Link URL", previousUrl || "https://");
+    if (url === null) return;
+    if (url.trim() === "") {
+      editor.chain().focus().extendMarkRange("link").unsetLink().run();
+      return;
+    }
+    editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
+  }
+
+  return (
+    <div className="flex w-full items-center gap-3 rounded-[12px] border border-border bg-message-input p-3 shadow-[0_10px_28px_rgb(0_0_0/0.35)]">
+      <DockButton boxed label="H1" ariaLabel="Heading 1" isActive={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} />
+      <DockButton boxed label="H2" ariaLabel="Heading 2" isActive={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} />
+      <DockButton boxed label={<span className="font-bold">B</span>} ariaLabel="Bold" isActive={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()} />
+      <DockButton boxed label={<span className="italic">I</span>} ariaLabel="Italic" isActive={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()} />
+      <DockButton boxed label={<span className="underline">U</span>} ariaLabel="Underline" isActive={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()} />
+      <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+      <DockButton label="❝" ariaLabel="Blockquote" isActive={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()} />
+      <DockButton label="•" ariaLabel="Bullet list" isActive={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()} />
+      <DockButton label="<>" ariaLabel="Code block" isActive={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()} />
+      <span aria-hidden="true" className="h-5 w-px shrink-0 bg-border" />
+      <DockButton label={<ImageIcon className="size-[18px]" aria-hidden="true" />} ariaLabel="Insert image" onClick={onInsertImage} />
+      <DockButton label={<LinkIcon className="size-[18px]" aria-hidden="true" />} ariaLabel="Insert link" isActive={editor.isActive("link")} onClick={setLink} />
     </div>
   );
 }
