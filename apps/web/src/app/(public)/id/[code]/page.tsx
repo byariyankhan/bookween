@@ -13,6 +13,7 @@ import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
 import { getVerificationCategory } from "@/server/verification-categories";
+import { getServicesForUser } from "@/server/writer-services";
 
 // `/id/{code}` is the real-profile URL — there's no @handle/username
 // concept and never will be one the user picks themselves; `code` is
@@ -203,6 +204,10 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
       "Bookween has reviewed this publisher's professional background. Verification is not an endorsement of any individual article or opinion.",
   };
 
+  // The writer's curated Books/Portfolio/Services items (0056) — the tab's
+  // outbound cards, shared by both breakpoints' writer layouts.
+  const services = isWriter ? await getServicesForUser(profile.id) : [];
+
   return (
     <div className="min-h-screen bg-canvas">
       {isWriter ? (
@@ -223,6 +228,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           isMonetized={profile.monetizedAt != null}
           badge={badge}
           posts={posts}
+          services={services}
         />
       ) : (
         <MobileReaderProfile
@@ -258,6 +264,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           isMonetized={profile.monetizedAt != null}
           badge={badge}
           posts={posts}
+          services={services}
         />
       ) : (
         <DesktopReaderProfile

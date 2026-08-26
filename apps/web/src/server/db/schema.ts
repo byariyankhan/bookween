@@ -497,10 +497,24 @@ export interface AdminSessionTable {
   expiresAt: Timestamp;
 }
 
+// A writer's curated outbound service/book/portfolio card on their
+// profile's third tab (0056_writer_services.ts). `url` is the external
+// destination opened in a new tab; the tab's display label comes from the
+// writer's verifiedCategory (lib/writer-services.ts), not stored here.
+export interface WriterServiceTable {
+  id: string;
+  userId: string;
+  title: string;
+  url: string;
+  coverImageUrl: string | null;
+  createdAt: GeneratedTimestamp;
+}
+
 export interface Database {
   user: UserTable;
   adminUser: AdminUserTable;
   adminSession: AdminSessionTable;
+  writerService: WriterServiceTable;
   adminRecoveryCode: AdminRecoveryCodeTable;
   adminLoginAttempt: AdminLoginAttemptTable;
   adminSetup: AdminSetupTable;

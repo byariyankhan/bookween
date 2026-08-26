@@ -19,6 +19,8 @@ import {
   ShareNodesIcon,
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { WriterServicesTab } from "@/components/profile/writer-services-tab";
+import { servicesTabLabel, type WriterServiceItem } from "@/lib/writer-services";
 import { formatUsdCents } from "@/lib/currency";
 import type { PostPreview } from "@/lib/types";
 
@@ -67,6 +69,7 @@ export function MobileWriterProfile({
   isMonetized,
   badge,
   posts,
+  services,
 }: {
   userId: string;
   name: string;
@@ -94,6 +97,7 @@ export function MobileWriterProfile({
   // DB-managed category row.
   badge: { slug: string; label: string; meaning: string };
   posts: PostPreview[];
+  services: WriterServiceItem[];
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<WriterProfileTab>("Articles");
@@ -312,7 +316,7 @@ export function MobileWriterProfile({
             const isActive = tab === activeTab;
             return (
               <button
-                key={tab}
+                key={tab === "Services" ? servicesTabLabel(badge.slug) : tab}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
@@ -320,7 +324,7 @@ export function MobileWriterProfile({
                 className="flex flex-1 flex-col items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <span className={`text-sm ${isActive ? "font-bold text-accent" : "font-semibold text-text-muted"}`}>
-                  {tab}
+                  {tab === "Services" ? servicesTabLabel(badge.slug) : tab}
                 </span>
                 <span
                   className={`h-0.5 w-6 rounded-full ${isActive ? "bg-accent" : "bg-transparent"}`}
@@ -378,9 +382,7 @@ export function MobileWriterProfile({
           )}
 
           {activeTab === "Services" && (
-            <p className="py-10 text-center text-sm text-text-muted">
-              Services aren&apos;t available yet.
-            </p>
+            <WriterServicesTab items={services} isOwnProfile={isOwnProfile} categorySlug={badge.slug} />
           )}
 
           {activeTab === "About" && (

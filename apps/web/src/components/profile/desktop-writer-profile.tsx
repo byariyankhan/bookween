@@ -13,6 +13,8 @@ import { Navbar } from "@/components/navigation/navbar";
 import { ArrowLeftIcon, CrownIcon, MapPinIcon, ShareNodesIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
+import { WriterServicesTab } from "@/components/profile/writer-services-tab";
+import { servicesTabLabel, type WriterServiceItem } from "@/lib/writer-services";
 import { formatUsdCents } from "@/lib/currency";
 import type { PostPreview } from "@/lib/types";
 
@@ -49,6 +51,7 @@ export function DesktopWriterProfile({
   isMonetized,
   badge,
   posts,
+  services,
 }: {
   userId: string;
   name: string;
@@ -66,6 +69,7 @@ export function DesktopWriterProfile({
   isMonetized: boolean;
   badge: { slug: string; label: string; meaning: string };
   posts: PostPreview[];
+  services: WriterServiceItem[];
 }) {
   const [activeTab, setActiveTab] = useState<Tab>("Articles");
   const [showMembershipSettings, setShowMembershipSettings] = useState(false);
@@ -261,14 +265,14 @@ export function DesktopWriterProfile({
         <nav className="mt-1 flex items-center gap-4" aria-label="Profile sections">
           {tabs.map((tab) => (
             <button
-              key={tab}
+              key={tab === "Services" ? servicesTabLabel(badge.slug) : tab}
               type="button"
               onClick={() => setActiveTab(tab)}
               className={`flex flex-col gap-2 text-sm focus-visible:ring-2 focus-visible:ring-accent ${
                 activeTab === tab ? "font-bold text-text" : "font-semibold text-text-muted"
               }`}
             >
-              {tab}
+              {tab === "Services" ? servicesTabLabel(badge.slug) : tab}
               <span
                 className={`h-0.5 w-10 rounded ${activeTab === tab ? "bg-accent" : "bg-transparent"}`}
                 aria-hidden="true"
@@ -287,7 +291,7 @@ export function DesktopWriterProfile({
           <p className="py-12 text-center text-sm text-text-muted">Series aren&apos;t available yet.</p>
         )}
         {activeTab === "Services" && (
-          <p className="py-12 text-center text-sm text-text-muted">Services aren&apos;t available yet.</p>
+          <WriterServicesTab items={services} isOwnProfile={isOwnProfile} categorySlug={badge.slug} />
         )}
         {activeTab === "About" && (
           <div className="max-w-[640px] py-2">
