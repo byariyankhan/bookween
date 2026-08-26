@@ -29,10 +29,19 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-type QueueFilter = MonetizationApplicationStatus | "all";
+// The founder's 2026-08-26 queue model: a pending application lives in
+// "Applied" while the writer is still growing toward the thresholds, and
+// MOVES to "Ready for Review" automatically the instant both live numbers
+// are met — no stored state, the split IS the live meetsThresholds
+// computation, so a writer crossing the line appears here on the next page
+// load with nothing to click. Approve sends the row to Approved, Reject to
+// Rejected. "pending" survives as a legacy URL param (old links) and shows
+// the Applied view.
+type QueueFilter = "all" | "applied" | "ready" | "approved" | "rejected";
 const TABS: { status: QueueFilter; label: string }[] = [
   { status: "all", label: "All" },
-  { status: "pending", label: "Pending" },
+  { status: "applied", label: "Applied" },
+  { status: "ready", label: "Ready for Review" },
   { status: "approved", label: "Approved" },
   { status: "rejected", label: "Rejected" },
 ];
@@ -47,15 +56,15 @@ const STATUS_BADGE: Record<MonetizationApplicationStatus, { label: string; class
   rejected: { label: "Rejected", className: "bg-admin-danger/12 text-admin-danger" },
 };
 
-// The monetization review queue, redesigned to Figma 478:6 "03 —
-// Monetization Requests": stat cards, All/Pending/Approved/Rejected pill
-// tabs, and the requests table with inline Approve/Reject. The frame draws
-// this as a WITHDRAWAL ledger (dollar amounts, bKash/bank columns) — no
-// payout backend exists, so the table carries what the real decision needs
+// The monetization review queue: stat cards, All/Applied/Ready-for-Review/
+// Approved/Rejected pill tabs (the founder's 2026-08-26 model — see the
+// QueueFilter comment above), and the requests table with inline
+// Approve/Reject. The layout descends from Figma 478:6, which drew this as
+// a WITHDRAWAL ledger (dollar amounts, bKash/bank columns) — no payout
+// backend exists, so the table carries what the real decision needs
 // instead: each applicant's LIVE follower/qualified-view numbers against
-// the thresholds, and the money card states plainly that payouts aren't
-// live. When a real earnings/payout system ships, that card and an Amount
-// column take real values.
+// the thresholds. When a real earnings/payout system ships, an Amount
+// column takes real values.
 export default async function AdminMonetizationQueuePage({
   searchParams,
 }: PageProps<"/admin/monetization">) {
@@ -66,19 +75,33 @@ export default async function AdminMonetizationQueuePage({
   const statusParam = getParam(params.status);
   const status: QueueFilter = TABS.some((tab) => tab.status === statusParam)
     ? (statusParam as QueueFilter)
-    : "pending";
+    : "applied";
 
-  // The queue is tiny, so fetching pending alongside the active tab keeps
-  // the stat cards honest (pending + ready counts) without a second code
-  // path. When the pending tab is active it's one fetch, reused.
-  const pending = await listMonetizationApplications("pending");
-  const applications =
-    status === "pending" ? pending : await listMonetizationApplications(status);
-  const everything =
-    status === "all" ? applications : await listMonetizationApplications("all");
-
+  // The queue is tiny, so one "all" fetch powers every tab and stat card —
+  // the Applied/Ready split is filtered from the same live rows, so the two
+  // lists and their counts can never disagree with each other.
+  const everything = await listMonetizationApplications("all");
+  const pending = everything.filter((a) => a.status === "pending");
+  const applied = pending.filter((a) => !a.meetsThresholds);
+  const ready = pending.filter((a) => a.meetsThresholds);
   const approvedCount = everything.filter((a) => a.status === "approved").length;
-  const readyCount = pending.filter((a) => a.meetsThresholds).length;
+
+  const applications =
+    status === "all"
+      ? everything
+      : status === "applied"
+        ? applied
+        : status === "ready"
+          ? ready
+          : everything.filter((a) => a.status === status);
+
+  const tabCounts: Record<QueueFilter, number> = {
+    all: everything.length,
+    applied: applied.length,
+    ready: ready.length,
+    approved: approvedCount,
+    rejected: everything.filter((a) => a.status === "rejected").length,
+  };
 
   return (
     <>
@@ -88,9 +111,23 @@ export default async function AdminMonetizationQueuePage({
           <StatCard
             label="Total Applications"
             value={everything.length.toLocaleString("en-US")}
-            trend={`${pending.length} awaiting review`}
+            trend={`${pending.length} in the pipeline`}
             trendClass={pending.length > 0 ? "text-admin-warning" : "text-admin-positive"}
             icon={<FileTextIcon className="size-[18px]" />}
+          />
+          <StatCard
+            label="Applied"
+            value={applied.length.toLocaleString("en-US")}
+            trend="Growing toward the thresholds"
+            trendClass="text-text-muted"
+            icon={<ClockIcon className="size-[18px]" />}
+          />
+          <StatCard
+            label="Ready for Review"
+            value={ready.length.toLocaleString("en-US")}
+            trend={ready.length === 0 ? "Nobody waiting on you" : "Criteria complete — decide"}
+            trendClass={ready.length === 0 ? "text-admin-positive" : "text-accent"}
+            icon={<MonetizationIcon className="size-[18px]" />}
           />
           <StatCard
             label="Monetized Writers"
@@ -98,24 +135,6 @@ export default async function AdminMonetizationQueuePage({
             trend="Approved so far"
             trendClass="text-text-muted"
             icon={<ShieldCheckIcon className="size-[18px]" />}
-          />
-          <StatCard
-            label="Pending Requests"
-            value={pending.length.toLocaleString("en-US")}
-            trend={
-              pending.length === 0
-                ? "All caught up"
-                : `${readyCount} meet${readyCount === 1 ? "s" : ""} the thresholds`
-            }
-            trendClass={pending.length === 0 ? "text-admin-positive" : "text-accent"}
-            icon={<ClockIcon className="size-[18px]" />}
-          />
-          <StatCard
-            label="Withdrawal Payouts"
-            value="—"
-            trend="Not live yet — no payout backend"
-            trendClass="text-text-muted"
-            icon={<MonetizationIcon className="size-[18px]" />}
           />
         </div>
 
@@ -131,6 +150,13 @@ export default async function AdminMonetizationQueuePage({
               }`}
             >
               {tab.label}
+              <span
+                className={`ml-1.5 text-[11px] ${
+                  tab.status === status ? "text-accent-contrast/80" : "text-text-muted"
+                }`}
+              >
+                {tabCounts[tab.status]}
+              </span>
             </Link>
           ))}
         </nav>
@@ -152,7 +178,12 @@ export default async function AdminMonetizationQueuePage({
               {applications.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-5 py-10 text-center text-[13px] text-text-muted">
-                    No {status === "all" ? "" : `${status} `}applications.
+                    {status === "applied" && "No applications building toward the thresholds."}
+                    {status === "ready" &&
+                      "No writer has completed the criteria yet — applications move here automatically the moment both thresholds are met."}
+                    {status === "approved" && "No approved applications."}
+                    {status === "rejected" && "No rejected applications."}
+                    {status === "all" && "No applications."}
                   </td>
                 </tr>
               )}
@@ -255,8 +286,11 @@ export default async function AdminMonetizationQueuePage({
         <p className="text-xs text-text-muted">
           Thresholds: {MONETIZATION_MIN_FOLLOWERS.toLocaleString("en-US")} followers ·{" "}
           {MONETIZATION_MIN_QUALIFIED_VIEWS.toLocaleString("en-US")} qualified views. Numbers are
-          live at page load — green means the threshold is met. Approval is always this manual
-          decision, never the thresholds alone.
+          live at page load — an application sits in Applied while the writer grows, and moves to
+          Ready for Review automatically the moment both thresholds are met. Approve → Approved,
+          Reject → Rejected; approval is always this manual decision (approving early from Applied
+          is allowed as an override). Withdrawal payouts are not live yet — no payout backend
+          exists.
         </p>
       </div>
     </>
