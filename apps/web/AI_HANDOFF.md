@@ -2,6 +2,12 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-26 - Claude - Books tab renders portrait 2:3 covers; one add affordance instead of two
+
+Two founder reports on the live services tab. (1) "বইয়ের কভার ত 16:9 হবে না" — right: book covers are portrait. The card's cover aspect now follows the resolved tab label in `writer-services-tab.tsx`: **Books → `aspect-[2/3]`** (bookstore convention), Portfolio/Services (and custom admin labels) keep the site's 16:9. The add sheet matches: a centered portrait dropzone and a "Recommended: portrait book cover" hint on Books, the 16:9 box elsewhere. Existing 16:9 uploads on a Books tab simply center-crop into the portrait frame — no data change. (2) The owner saw TWO add buttons (top pill + dashed CTA) — the founder's call: keep one, remove the small one. The pill is gone; the dashed CTA is the single add entry, the item counter keeps its row.
+
+Validation: tsc/eslint/full build clean; 4-check browser E2E (portrait box measured taller-than-wide on Books, 16:9 wider-than-tall on Portfolio for the same item, exactly one visible add affordance, the book hint in the sheet); screenshots reviewed; test rows cleaned. Deployed with the founder's go-ahead (live mode).
+
 ## 2026-08-26 - Claude - Series system (YouTube-playlist-style) + admin rename of the Services-tab label (committed, NOT deployed — same batch)
 
 Two founder asks in one message. **Series** — "ইউটিউব এর প্লে লিস্ট এর মত": while writing, optionally pick an existing series or create a new one; the profile's Series tab becomes real playlist cards. **Services-tab rename** — the admin dashboard's existing Verification Categories screen can now manually rename the tab per badge, on top of the automatic mapping.

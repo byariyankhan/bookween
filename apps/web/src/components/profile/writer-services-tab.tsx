@@ -33,6 +33,9 @@ export function WriterServicesTab({
   const { toast, showToast } = useToast();
 
   const addLabel = addServiceLabel(tabLabel);
+  // Book covers are portrait — the Books tab renders 2:3 cards (bookstore
+  // convention) while Portfolio/Services keep the site's 16:9 thumbnails.
+  const isPortrait = tabLabel === "Books";
 
   async function removeItem(item: WriterServiceItem) {
     if (!window.confirm(`Remove "${item.title}" from your profile?`)) return;
@@ -47,19 +50,9 @@ export function WriterServicesTab({
   return (
     <div>
       {isOwnProfile && (
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <p className="text-xs text-text-muted">
-            {items.length}/{MAX_WRITER_SERVICES} items
-          </p>
-          <button
-            type="button"
-            onClick={() => setShowAddSheet(true)}
-            disabled={items.length >= MAX_WRITER_SERVICES}
-            className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            + {addLabel}
-          </button>
-        </div>
+        <p className="mb-3 text-xs text-text-muted">
+          {items.length}/{MAX_WRITER_SERVICES} items
+        </p>
       )}
 
       {isOwnProfile && items.length < MAX_WRITER_SERVICES && (
@@ -99,10 +92,12 @@ export function WriterServicesTab({
                   <img
                     src={item.coverImageUrl}
                     alt=""
-                    className="aspect-video w-full object-cover"
+                    className={`w-full object-cover ${isPortrait ? "aspect-[2/3]" : "aspect-video"}`}
                   />
                 ) : (
-                  <div className="flex aspect-video w-full items-center justify-center bg-message-input">
+                  <div
+                    className={`flex w-full items-center justify-center bg-message-input ${isPortrait ? "aspect-[2/3]" : "aspect-video"}`}
+                  >
                     <ImageIcon className="size-6 text-text-muted" aria-hidden="true" />
                   </div>
                 )}
@@ -132,6 +127,7 @@ export function WriterServicesTab({
       {showAddSheet && (
         <AddServiceSheet
           addLabel={addLabel}
+          isPortrait={isPortrait}
           onClose={() => setShowAddSheet(false)}
           onAdded={(item) => {
             setItems((current) => [...current, item]);
@@ -154,10 +150,12 @@ function hostnameOf(url: string): string {
 
 function AddServiceSheet({
   addLabel,
+  isPortrait,
   onClose,
   onAdded,
 }: {
   addLabel: string;
+  isPortrait: boolean;
   onClose: () => void;
   onAdded: (item: WriterServiceItem) => void;
 }) {
@@ -236,7 +234,9 @@ function AddServiceSheet({
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading}
-          className="mt-4 flex aspect-video w-full items-center justify-center overflow-hidden rounded-card border border-dashed border-border bg-message-input text-sm text-text-muted transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+          className={`mt-4 flex items-center justify-center overflow-hidden rounded-card border border-dashed border-border bg-message-input text-sm text-text-muted transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent ${
+            isPortrait ? "mx-auto aspect-[2/3] w-[55%]" : "aspect-video w-full"
+          }`}
         >
           {coverImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
@@ -247,7 +247,7 @@ function AddServiceSheet({
               <span className="text-sm font-semibold text-text">
                 {isUploading ? "Uploading..." : "Upload a cover photo"}
               </span>
-              <span className="text-xs">Recommended: 16:9 ratio</span>
+              <span className="text-xs">{isPortrait ? "Recommended: portrait book cover" : "Recommended: 16:9 ratio"}</span>
             </span>
           )}
         </button>
