@@ -122,10 +122,9 @@ export const auth = betterAuth({
         // name (see profile-code.ts): first+last name plus a small
         // sequential registration number, e.g. "rahathossain01" — not a
         // public handle they chose, just a readable, guaranteed-unique
-        // internal identifier. The site owner's own account is a special
-        // case with no number at all (see FOUNDER_EMAIL in profile-code.ts).
+        // internal identifier.
         async after(user) {
-          await createProfileForUser(user.id, user.name, user.email);
+          await createProfileForUser(user.id, user.name);
         },
       },
     },

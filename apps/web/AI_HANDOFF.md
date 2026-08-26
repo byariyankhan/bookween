@@ -4,6 +4,16 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-26 - Claude - FOUNDER_EMAIL deleted from profile-code.ts (dead code carrying a personal email)
+
+Founder asked whether it was still needed, reasoning that the dashboard is separate now so it can't relate to user accounts. **The reasoning pointed at the wrong thing but the conclusion was right**, and the distinction is worth keeping straight: dashboard access was `user.role='staff'`, dropped entirely in 0054. `FOUNDER_EMAIL` was never about admin — it was a vanity rule giving the owner's account a bare, digit-free profile code (`/id/ariyankhan`) while everyone else gets `{name}{NN}`.
+
+Why it went: `createProfileForUser` runs **only at signup**. The owner's account was created long ago and its `ariyankhan` code lives in the database, so the branch could never fire again for him — it was dead code whose only remaining effect was hardcoding a personal (and now superseded) email in the source. Removing it cannot change any existing profile URL. `createProfileForUser` lost its now-unused `email` parameter; `auth.ts`'s call and comment updated to match.
+
+Kept deliberately: migrations 0020/0026 still carry their own frozen copies of the email (applied history is never edited — they only run on a fresh database), and the owner's account still being outside `profile_number_seq` remains the reason the first ordinary signup is `01` and not `02`. If a bare handle is ever wanted again, that's a one-row database update, not a permanent rule in code.
+
+Validation: tsc/eslint/full build clean; a repo grep confirms no live reference survives (only the explanatory comment). Real sandbox signups: an ordinary account still gets `{name}{NN}`, and — the direct proof — signing up with the exact former founder email now yields `ariyankhan163` instead of a bare code. Test rows cleaned; a pre-existing dev row for that email was parked and restored around the test.
+
 ## 2026-08-26 - Claude - VPS disk: 69GB reclaimed, and releases are now identifiable so "keep the last 3" finally means something
 
 Founder asked to clean up old deployment images/artifacts and keep the latest 3 versions for rollback. Measuring first (new read-only `disk-report` mode) changed the whole shape of the job — **the premise didn't hold**:

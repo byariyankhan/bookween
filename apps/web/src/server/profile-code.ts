@@ -17,26 +17,23 @@ export function baseHandleFromName(name: string): string {
   return base || "user";
 }
 
-// The site owner's own account gets a bare, digit-free code — a deliberate
-// one-off special case, not a bug. Every other real signup gets
-// {name}{number}, where the number is that account's own small, sequential
-// registration rank starting at 01 (0020_profile_number_scheme.ts), NOT
-// counting the owner's account at all — the owner's row never consumes a
-// slot in `profile_number_seq`, so the very next real signup after them is
-// "01", not "02".
-export const FOUNDER_EMAIL = "ariyanfiles@gmail.com";
-
-export async function createProfileForUser(
-  userId: string,
-  name: string,
-  email: string,
-): Promise<string> {
+// Every signup gets {name}{number}, where the number is that account's own
+// small, sequential registration rank starting at 01
+// (0020_profile_number_scheme.ts).
+//
+// There used to be a FOUNDER_EMAIL special case here giving the owner's
+// account a bare, digit-free code. It was removed on 2026-08-26: this
+// function only ever runs at signup, the owner's account was created long
+// ago, and its `ariyankhan` code is stored in the database — so the branch
+// could never fire again and only kept a personal email hardcoded in the
+// source. The owner's existing bare code is unaffected, and it stays the
+// reason the first ordinary signup is "01" rather than "02" (that account
+// never consumed a slot in profile_number_seq). Migrations 0020/0026 still
+// carry their own frozen copies of the email; applied history is never
+// edited. If a bare handle is ever wanted for some account again, that is
+// a one-row database update, not a permanent rule in code.
+export async function createProfileForUser(userId: string, name: string): Promise<string> {
   const base = baseHandleFromName(name);
-
-  if (email.trim().toLowerCase() === FOUNDER_EMAIL) {
-    await db.insertInto("profile").values({ userId, code: base }).execute();
-    return base;
-  }
 
   const { rows } = await sql<{ n: string }>`select nextval('profile_number_seq')::text as n`.execute(
     db,
