@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { GoogleAnalytics } from "@next/third-parties/google";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
-import { GaPageviewTracker } from "@/components/analytics/ga-pageview-tracker";
+import { AnalyticsGate } from "@/components/analytics/analytics-gate";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import "./globals.css";
 
@@ -74,10 +73,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${inter.variable} ${notoSansBengali.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <PresenceHeartbeat />
-        <GaPageviewTracker />
+        {/* GA loads on the public site only — never on /admin (dashboard
+            traffic must not show up in Analytics; see AnalyticsGate). */}
+        <AnalyticsGate gaId={GA_MEASUREMENT_ID} />
         {children}
       </body>
-      <GoogleAnalytics gaId={GA_MEASUREMENT_ID} />
     </html>
   );
 }

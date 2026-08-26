@@ -1,7 +1,16 @@
+import type { Metadata } from "next";
 import { AdminSidebar } from "@/components/admin/admin-sidebar";
 import { requireAdminPage } from "@/server/admin-auth";
 
 export const dynamic = "force-dynamic";
+
+// Segment-wide noindex: every /admin page inherits this, so a new admin
+// screen can't be forgotten (proxy.ts additionally stamps X-Robots-Tag on
+// every /admin response, and the dashboard host's robots.txt disallows all
+// crawling — three independent layers, same rule as the auth gating).
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 // Shared chrome for every /admin route: the persistent left rail from the
 // dashboard design, plus the scrolling main canvas beside it.

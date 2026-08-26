@@ -34,6 +34,45 @@ const EXEMPT_PATHS = new Set([
 // by EXEMPT_PATHS, which never redirects).
 const GUEST_ONLY_PATHS = new Set(["/login", "/signup", "/forgot-password"]);
 
+// Every response for the admin dashboard — page, redirect, or stealth 404 —
+// carries these, so the answer never depends on which branch produced it:
+// - X-Robots-Tag: the dashboard must never be indexed by search engines,
+//   whatever host or path variant a crawler arrives on (robots.txt on the
+//   dashboard host additionally refuses crawling outright — see
+//   src/app/robots.txt/route.ts).
+// - Cache-Control no-store: moderation data must never land in a shared or
+//   browser cache; a logout must leave nothing re-viewable via Back.
+// - frame-ancestors / X-Frame-Options: no site may embed the dashboard in an
+//   iframe (clickjacking an admin's session).
+// - Referrer-Policy: admin pages link out to public bookween.com profiles and
+//   articles in new tabs — the dashboard's URLs must not leak in referrers.
+// - HSTS: next.config.ts's site-wide baseline already sends it on every
+//   rendered page (includeSubDomains covers the dashboard host), but those
+//   config headers do NOT apply to responses the middleware terminates
+//   itself (redirects, the stealth 404s) — so the same value is set here
+//   too, keeping every dashboard response pinned. Same string as the
+//   config's on purpose: a middleware-set header REPLACES the config one on
+//   rendered pages, so a weaker value here would silently downgrade it.
+//
+// X-Frame-Options DENY and Referrer-Policy no-referrer deliberately override
+// the site-wide SAMEORIGIN / strict-origin-when-cross-origin baseline — the
+// dashboard warrants the strictest setting of both.
+function hardenAdminResponse(response: NextResponse, isDashboardHost: boolean): NextResponse {
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  response.headers.set("Cache-Control", "no-store");
+  response.headers.set("X-Frame-Options", "DENY");
+  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  if (isDashboardHost) {
+    response.headers.set(
+      "Strict-Transport-Security",
+      "max-age=63072000; includeSubDomains; preload",
+    );
+  }
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -64,7 +103,10 @@ export async function proxy(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
   const isDashboardHost = host.split(":")[0].startsWith("dashboard.");
   if (isDashboardHost && !request.nextUrl.pathname.startsWith("/admin")) {
-    return NextResponse.redirect(new URL("/admin/verification", request.url));
+    return hardenAdminResponse(
+      NextResponse.redirect(new URL("/admin/verification", request.url)),
+      isDashboardHost,
+    );
   }
 
   if (request.nextUrl.pathname.startsWith("/admin")) {
@@ -73,12 +115,12 @@ export async function proxy(request: NextRequest) {
     // — same anonymous-looking 404, even for admins. Until then both
     // hosts work, so flipping the env var is the whole cutover.
     if (!isDashboardHost && process.env.ADMIN_HOST_ONLY === "1") {
-      return new NextResponse("Not found", { status: 404 });
+      return hardenAdminResponse(new NextResponse("Not found", { status: 404 }), isDashboardHost);
     }
     // The dashboard's own login page — the one /admin path that must be
     // reachable WITHOUT an admin session (it's where you get one).
     if (request.nextUrl.pathname === "/admin/login") {
-      return NextResponse.next();
+      return hardenAdminResponse(NextResponse.next(), isDashboardHost);
     }
     const admin = await requireAdminSession(request);
     if (!admin.ok) {
@@ -86,11 +128,14 @@ export async function proxy(request: NextRequest) {
       // sent to the dashboard's login; on the main domain the stealth 404
       // stands — the admin area shouldn't be discoverable there.
       if (isDashboardHost) {
-        return NextResponse.redirect(new URL("/admin/login", request.url));
+        return hardenAdminResponse(
+          NextResponse.redirect(new URL("/admin/login", request.url)),
+          isDashboardHost,
+        );
       }
-      return new NextResponse("Not found", { status: 404 });
+      return hardenAdminResponse(new NextResponse("Not found", { status: 404 }), isDashboardHost);
     }
-    return NextResponse.next();
+    return hardenAdminResponse(NextResponse.next(), isDashboardHost);
   }
 
   const session = await auth.api.getSession({ headers: request.headers });
