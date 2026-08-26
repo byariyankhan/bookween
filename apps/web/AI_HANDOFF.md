@@ -2,6 +2,17 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
+## 2026-08-26 - Claude - Monetization flow reversed to apply-first (founder's clarified model) — SUPERSEDES the 2026-08-25 thresholds-first rule
+
+The founder spelled out the intended flow, reversing the earlier "Apply exists only at the thresholds" correction: **a writer applies ONCE, any time** — the apply page (mobile-monetization-apply frame) is what every un-applied writer sees from the settings/menu entry, with an always-active Apply button. Applying moves them PERMANENTLY to the progress page (mobile-monetization-progress frame: "Under Review / Application Submitted" card + live Followers and Qualified-Views bars + Stay Tuned) — they never see the apply page again while pending. **There is no second apply at the thresholds**: the pending application sits in the dashboard's Monetization Requests queue from day one, and the queue's existing live Ready/Below badge flips to "Ready for review" automatically the moment both thresholds are met — that IS the "auto surfaces for review" mechanism, no new admin code needed.
+
+- `POST /api/monetization/apply`: the `isMonetizationEligible` 403 gate is REMOVED (writer gate, idempotency, one-pending-per-user, and re-apply-after-rejection all unchanged).
+- Apply page (both breakpoints): the Apply button is unconditional; the "Track My Progress" CTA is gone entirely; info copy now says applications enter the review queue and are reviewed once thresholds are met.
+- Progress page rewritten pending-only: building/ready states and the page's own Apply handler deleted; a writer with NO application is redirected back to /apply (Apply lives only there now); approved/non-writer → /monetization as before. Frame's "Article Views" stays "Qualified Views" (standing correction).
+- Routing map now: writer no-application → apply page (from /monetization, /apply, and /progress alike); pending → progress page (from all three); approved → earnings page (from all three); reader → non-writer popup.
+
+Validation: tsc/eslint/full build clean; **13-check E2E, all passing**: reader apply still 403; a 0-follower writer's menu entry lands on apply with an active button; the real click creates the pending row and lands on the frame-matching progress screen (Under Review + real 0/1,000 and 0/400,000 bars, no apply button); /apply and /monetization both bounce a pending writer to /progress; a no-application writer hitting /progress bounces to /apply; the pending row is what the admin queue lists; approved lands on earnings. Screenshots reviewed; test rows cleaned.
+
 ## 2026-08-26 - Claude - Desktop monetization-apply per frame 517:141; apply-page routing re-proven; vps-ops can now show who applied
 
 Founder report: after applying, the settings→Monetization click showed the APPLY page. Investigated fully rather than assumed:

@@ -5,18 +5,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckIcon, MonetizationIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
-import {
-  isEligibleSummary,
-  useMonetizationStatus,
-  useMonetizationSummary,
-} from "./use-monetization-summary";
+import { useMonetizationStatus, useMonetizationSummary } from "./use-monetization-summary";
 
-// Step 1 of the founder's monetization flow: the writer sees the real
-// criteria, and — founder's correction after live testing — Apply exists
-// ONLY once both thresholds are met (the API refuses otherwise; below
-// them the primary action is Track My Progress instead). A writer with a
-// pending application can't come back here at all — they're routed to
-// the progress screen. Already-monetized writers and non-writers never
+// Step 1 of the founder's monetization flow (2026-08-26 revision): the
+// writer sees the real criteria with their live numbers and can Apply
+// RIGHT AWAY — no threshold gate. Applying once moves them permanently
+// to the progress screen (they can never come back here while pending);
+// the admin queue then surfaces their application automatically when the
+// thresholds are met. Already-monetized writers and non-writers never
 // land here either (routed by /monetization); this page self-corrects if
 // reached directly, and renders nothing until the status is known so no
 // wrong screen flashes mid-redirect.
@@ -33,7 +29,6 @@ export function MobileMonetizationApplyPage() {
     else if (status.applicationStatus === "pending") router.replace("/monetization/progress");
   }, [router, status]);
 
-  const isEligible = summary !== null && isEligibleSummary(summary);
   const shouldRender =
     status !== null &&
     status.isWriter &&
@@ -75,7 +70,7 @@ export function MobileMonetizationApplyPage() {
     return <MobileMonetizationShell backHref="/" className="pb-24">{null}</MobileMonetizationShell>;
   }
 
-  const applyButton = isEligible ? (
+  const applyButton = (
     <button
       type="button"
       disabled={isApplying}
@@ -84,13 +79,6 @@ export function MobileMonetizationApplyPage() {
     >
       {isApplying ? "Submitting…" : "Apply for Monetization"}
     </button>
-  ) : (
-    <Link
-      href="/monetization/progress"
-      className="flex h-11 items-center justify-center rounded-pill bg-accent px-6 text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover"
-    >
-      Track My Progress
-    </Link>
   );
 
   return (
@@ -150,8 +138,8 @@ export function MobileMonetizationApplyPage() {
           <div className="flex min-w-0 gap-3">
             <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
             <p className="text-xs leading-4 text-text-muted">
-              These numbers are your real, live stats. Apply unlocks once both thresholds are met —
-              then our team reviews and approves your application manually.
+              These numbers are your real, live stats. Apply now — your application enters the
+              review queue, and our team reviews it manually once both thresholds are met.
             </p>
           </div>
           <div className="shrink-0">{applyButton}</div>
@@ -209,8 +197,8 @@ export function MobileMonetizationApplyPage() {
         <div className="mt-6 flex gap-3 rounded-card border border-border bg-surface px-3 py-3 text-left">
           <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
           <p className="text-xs leading-4 text-text-muted">
-            These numbers are your real, live stats. Apply unlocks once both thresholds are met —
-            then our team reviews and approves your application manually.
+            These numbers are your real, live stats. Apply now — your application enters the
+            review queue, and our team reviews it manually once both thresholds are met.
           </p>
         </div>
 
@@ -228,23 +216,14 @@ export function MobileMonetizationApplyPage() {
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 md:hidden">
         {error && <p className="pb-2 text-center text-xs text-error">{error}</p>}
-        {isEligible ? (
-          <button
-            type="button"
-            disabled={isApplying}
-            onClick={() => void handleApply()}
-            className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isApplying ? "Submitting…" : "Apply for Monetization"}
-          </button>
-        ) : (
-          <Link
-            href="/monetization/progress"
-            className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover"
-          >
-            Track My Progress
-          </Link>
-        )}
+        <button
+          type="button"
+          disabled={isApplying}
+          onClick={() => void handleApply()}
+          className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isApplying ? "Submitting…" : "Apply for Monetization"}
+        </button>
       </div>
     </MobileMonetizationShell>
   );
