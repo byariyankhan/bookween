@@ -5,6 +5,7 @@
     "dev": "pnpm --filter web dev",
     "build": "pnpm --filter web build",
     "lint": "pnpm --filter web lint",
-    "db:tunnel": "ssh -N -L 5432:127.0.0.1:5432 -L 6379:127.0.0.1:6379 bookween-vps"
+    "db:tunnel": "ssh -N -L 5432:127.0.0.1:5432 -L 6379:127.0.0.1:6379 bookween-vps",
+    "test": "pnpm --filter web test"
   }
 }

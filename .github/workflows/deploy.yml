@@ -70,6 +70,15 @@ jobs:
       - name: Lint
         run: pnpm --filter web exec eslint .
 
+      # Unit tests only, and fast enough (about a second) that gating every
+      # deploy on them costs nothing. They cover the modules where this
+      # project has actually had bugs — Bengali slugs, the last-entry
+      # X-Forwarded-For rule every per-IP limit depends on, the paywall
+      # teaser, email canonicalisation, magic-byte file sniffing. Nothing
+      # here touches a database or the network.
+      - name: Test
+        run: pnpm --filter web test
+
   deploy:
     needs: checks
     runs-on: ubuntu-latest
