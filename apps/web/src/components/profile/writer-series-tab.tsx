@@ -59,7 +59,7 @@ export function WriterSeriesTab({
               <div className="relative">
                 {item.coverImageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-                  <img src={item.coverImageUrl} alt="" className="aspect-video w-full object-cover" />
+                  <img src={item.coverImageUrl} alt={`Cover image from the latest article in ${item.title}`} className="aspect-video w-full object-cover" />
                 ) : (
                   <div className="flex aspect-video w-full items-center justify-center bg-message-input">
                     <OpenBookIcon className="size-6 text-text-muted" aria-hidden="true" />

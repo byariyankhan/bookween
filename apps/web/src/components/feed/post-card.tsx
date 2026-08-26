@@ -209,6 +209,7 @@ export function ArticleCard({
         {showManageActions && (
           <div className="absolute right-3 top-3 z-30">
             <PostManageMenu
+              articleTitle={post.title}
               postId={post.id}
               onDeleted={() => onDelete?.(post.id)}
               onCoverImageChange={(url) => onCoverImageChange?.(post.id, url)}

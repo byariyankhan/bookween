@@ -11,9 +11,15 @@ export function CoverImageField({
   onCoverImageChange,
   onCoverImageCreditChange,
   size = "sidebar",
+  articleId,
+  title,
 }: {
   coverImageUrl: string | null;
   coverImageCredit: string | null;
+  // Passed to the upload so the stored object can be named after the
+  // article rather than after whatever the uploader's file was called.
+  articleId: string;
+  title: string;
   onCoverImageChange: (url: string | null) => void;
   onCoverImageCreditChange: (credit: string | null) => void;
   // "sidebar" matches the desktop settings panel's fixed small box;
@@ -35,6 +41,9 @@ export function CoverImageField({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("kind", "cover");
+      formData.append("articleId", articleId);
+      formData.append("title", title);
       const response = await fetch("/api/upload/image", { method: "POST", body: formData });
       const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
       if (response.ok && body.url) {

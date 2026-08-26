@@ -9,11 +9,12 @@ import { PostManageMenu } from "@/components/feed/post-manage-menu";
 // PostManageMenu — one menu, one behavior — with page-appropriate
 // aftermath: a changed cover re-renders this page, a deleted article can't
 // be read anymore so you land back home.
-export function ArticleOwnerMenu({ postId }: { postId: string }) {
+export function ArticleOwnerMenu({ postId, articleTitle }: { postId: string; articleTitle?: string }) {
   const router = useRouter();
   return (
     <PostManageMenu
       postId={postId}
+      articleTitle={articleTitle}
       onDeleted={() => router.push("/")}
       onCoverImageChange={() => router.refresh()}
     />

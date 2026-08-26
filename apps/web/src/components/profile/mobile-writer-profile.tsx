@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { articleCoverAlt } from "@/lib/media-keys";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
@@ -357,7 +358,7 @@ export function MobileWriterProfile({
                         // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
                         <img
                           src={post.thumbnailUrl}
-                          alt=""
+                          alt={articleCoverAlt(post.title)}
                           className="h-[180px] w-full rounded-[12px] object-cover"
                         />
                       ) : (

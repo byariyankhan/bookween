@@ -1,3 +1,4 @@
+import { profileImageAlt } from "@/lib/media-keys";
 import type { AvatarColor } from "@/lib/types";
 import { colorClass } from "./avatar";
 import { getInitials } from "@/lib/user-display";
@@ -10,6 +11,7 @@ export function UserAvatar({
   isOnline = false,
   indicatorSize = "default",
   className = "",
+  alt,
 }: {
   name: string;
   image?: string | null;
@@ -23,6 +25,10 @@ export function UserAvatar({
   indicatorSize?: "default" | "profile";
   color?: AvatarColor;
   className?: string;
+  // Defaults to naming the person. Pass "" where the name is already
+  // written right beside the avatar, so a screen reader does not read it
+  // twice — in a list row the picture is decoration, on a profile it is not.
+  alt?: string;
 }) {
   const base =
     "flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-text";
@@ -31,7 +37,7 @@ export function UserAvatar({
   const avatar = image ? (
     <span className={`${base} ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL, not a next/image-managed asset */}
-      <img src={image} alt="" className="size-full object-cover" />
+      <img src={image} alt={alt ?? profileImageAlt(name)} className="size-full object-cover" />
     </span>
   ) : (
     <span className={`${base} ${fallbackBg} ${className}`}>

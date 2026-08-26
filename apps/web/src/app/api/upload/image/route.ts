@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
-import { uuidv7 } from "uuidv7";
+import { mediaStorageKey, shortMediaSuffix, type MediaRole } from "@/lib/media-keys";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -8,6 +8,11 @@ import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage"
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 const MAX_WIDTH = 1600;
+
+// Ids arrive from the client, so they are checked for shape before being
+// used as a path segment — a key is a filesystem-ish path and has no
+// business containing whatever a caller feels like sending.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Cover images / inline article images — unlike the avatar route, this
 // preserves aspect ratio (no crop) and only caps the width, since these
@@ -74,7 +79,55 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Couldn't process that image" }, { status: 400 });
   }
 
-  const key = `articles/${session.user.id}/${uuidv7()}.webp`;
+  // Where this image belongs, so the key can say what it is. The client
+  // sends it; the ownership checks below are what make that safe.
+  const kind = String(formData.get("kind") ?? "");
+  const articleId = String(formData.get("articleId") ?? "");
+  const serviceId = String(formData.get("serviceId") ?? "");
+  const title = String(formData.get("title") ?? "");
+  const suffix = shortMediaSuffix();
+
+  let key: string;
+  if (kind === "service" && UUID.test(serviceId)) {
+    // A service row is created after its image, so the id is minted by the
+    // client and passed to both calls. Nothing exists to own yet — but if a
+    // row DOES exist under that id it must be the caller's, or one writer
+    // could file uploads under another writer's item.
+    const existing = await db
+      .selectFrom("writerService")
+      .select("userId")
+      .where("id", "=", serviceId)
+      .executeTakeFirst();
+    if (existing && existing.userId !== session.user.id) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    key = mediaStorageKey({ folder: "services", entityId: serviceId, title, role: "service", suffix });
+  } else if (UUID.test(articleId)) {
+    const existing = await db
+      .selectFrom("post")
+      .select("authorId")
+      .where("id", "=", articleId)
+      .executeTakeFirst();
+    // Same rule, same reason. A brand-new draft has no row yet — the editor
+    // mints its id before the first autosave — so "no row" is allowed and
+    // only a row belonging to someone else is refused.
+    if (existing && existing.authorId !== session.user.id) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
+    const role: MediaRole = kind === "cover" ? "cover" : "image";
+    key = mediaStorageKey({ folder: "articles", entityId: articleId, title, role, suffix });
+  } else {
+    // No usable context — still better than the uploader's filename, and
+    // still collision-free, just less descriptive.
+    key = mediaStorageKey({
+      folder: "articles",
+      entityId: session.user.id,
+      title,
+      role: "image",
+      suffix,
+    });
+  }
+
   const url = await uploadPublicObject(key, outputBuffer, "image/webp");
 
   return NextResponse.json({ url });

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { articleCoverAlt } from "@/lib/media-keys";
 import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembersOnlyArticle } from "@/components/article/members-only-article";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
@@ -363,7 +364,7 @@ export default async function ArticleRoute({
         initiallyFollowing={isFollowing}
         initiallyBookmarked={isBookmarked}
         shareUrl={shareUrl}
-        ownerMenu={isAuthor ? <ArticleOwnerMenu postId={post.id} /> : null}
+        ownerMenu={isAuthor ? <ArticleOwnerMenu postId={post.id} articleTitle={post.title} /> : null}
         footer={
           <>
             <div className="px-4">
@@ -446,7 +447,7 @@ export default async function ArticleRoute({
                   {publishedDate ? ` · ${publishedDate}` : ""} · {estimateReadMinutes(post.content)} min read
                 </p>
               </div>
-              {isAuthor && <ArticleOwnerMenu postId={post.id} />}
+              {isAuthor && <ArticleOwnerMenu postId={post.id} articleTitle={post.title} />}
             </div>
 
             {post.coverImageUrl && (
@@ -455,7 +456,7 @@ export default async function ArticleRoute({
                   {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
                   <img
                     src={post.coverImageUrl}
-                    alt=""
+                    alt={articleCoverAlt(post.title)}
                     className="h-[380px] w-full rounded-2xl object-cover"
                   />
                   {post.visibility === "members" && (

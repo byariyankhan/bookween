@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { articleCoverAlt } from "@/lib/media-keys";
 import type { ReactNode } from "react";
 import { ArrowLeftIcon, EyeIcon } from "@/components/ui/icons";
 import { FollowButton } from "@/components/profile/follow-button";
@@ -124,7 +125,7 @@ export function MobileArticleReading({
               {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
               <img
                 src={post.coverImageUrl}
-                alt=""
+                alt={articleCoverAlt(post.title)}
                 className="aspect-[1.78] w-full rounded-card object-cover"
               />
               {membersOnly && (

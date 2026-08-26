@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import sharp from "sharp";
-import { uuidv7 } from "uuidv7";
+import { mediaStorageKey, shortMediaSuffix } from "@/lib/media-keys";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { auth } from "@/server/auth";
 import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage";
@@ -54,7 +54,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Couldn't process that image" }, { status: 400 });
   }
 
-  const key = `avatars/${session.user.id}/${uuidv7()}.webp`;
+  // Named from the account's own name, under the account's own folder. The
+  // uploader's filename is ignored entirely — it is attacker-controlled and
+  // usually meaningless.
+  const key = mediaStorageKey({
+    folder: "profiles",
+    entityId: session.user.id,
+    title: session.user.name,
+    role: "profile",
+    suffix: shortMediaSuffix(),
+  });
   const url = await uploadPublicObject(key, outputBuffer, "image/webp");
 
   return NextResponse.json({ url });

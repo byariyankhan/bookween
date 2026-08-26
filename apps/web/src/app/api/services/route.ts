@@ -9,6 +9,8 @@ import {
 } from "@/lib/writer-services";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Create one service/book/portfolio card on the caller's own writer
 // profile. Writer-gated the same way as draft/publish: verifiedCategory
 // re-read fresh from the DB per request, never trusted from the client.
@@ -71,9 +73,16 @@ export async function POST(request: Request) {
     );
   }
 
+  // The client may supply the id, because the cover image is uploaded before
+  // this row exists and its storage key has to sit under this item's folder.
+  // Only a well-formed uuid is accepted, and the insert still fails on a
+  // duplicate, so a caller cannot claim an id that is already in use.
+  const requestedId = typeof record.id === "string" ? record.id : "";
+  const id = UUID.test(requestedId) ? requestedId : uuidv7();
+
   const item = await db
     .insertInto("writerService")
-    .values({ id: uuidv7(), userId: session.user.id, title, url, coverImageUrl })
+    .values({ id, userId: session.user.id, title, url, coverImageUrl })
     .returning(["id", "title", "url", "coverImageUrl"])
     .executeTakeFirstOrThrow();
 

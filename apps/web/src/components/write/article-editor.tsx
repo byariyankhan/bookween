@@ -150,6 +150,9 @@ export function ArticleEditor({
         void (async () => {
           const formData = new FormData();
           formData.append("file", file);
+          formData.append("kind", "article-image");
+          formData.append("articleId", postId);
+          formData.append("title", title);
           const response = await fetch("/api/upload/image", { method: "POST", body: formData });
           const body = (await response.json().catch(() => ({}))) as {
             url?: string;
@@ -269,6 +272,9 @@ export function ArticleEditor({
 
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("kind", "article-image");
+    formData.append("articleId", postId);
+    formData.append("title", title);
     const response = await fetch("/api/upload/image", { method: "POST", body: formData });
     const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
     if (response.ok && body.url) {
@@ -448,6 +454,8 @@ export function ArticleEditor({
 
           <div className="mt-5 md:mt-6">
             <CoverImageField
+              articleId={postId}
+              title={title}
               coverImageUrl={coverImageUrl}
               coverImageCredit={coverImageCredit}
               onCoverImageChange={(url) => {

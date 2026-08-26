@@ -1,5 +1,7 @@
 "use client";
 
+import { uuidv7 } from "uuidv7";
+import { serviceImageAlt } from "@/lib/media-keys";
 import { useRef, useState } from "react";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { Toast, useToast } from "@/components/ui/toast";
@@ -91,7 +93,7 @@ export function WriterServicesTab({
                   // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
                   <img
                     src={item.coverImageUrl}
-                    alt=""
+                    alt={serviceImageAlt(item.title)}
                     className={`w-full object-cover ${isPortrait ? "aspect-[2/3]" : "aspect-video"}`}
                   />
                 ) : (
@@ -159,6 +161,12 @@ function AddServiceSheet({
   onClose: () => void;
   onAdded: (item: WriterServiceItem) => void;
 }) {
+  // The id is minted here rather than by the server, because the cover
+  // image is uploaded BEFORE the row exists and its storage key has to sit
+  // under this item's own folder. The create call below sends the same id;
+  // the upload route refuses it if a row under it already belongs to
+  // someone else.
+  const [itemId] = useState(() => uuidv7());
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
@@ -180,6 +188,9 @@ function AddServiceSheet({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("kind", "service");
+      formData.append("serviceId", itemId);
+      formData.append("title", title);
       const response = await fetch("/api/upload/image", { method: "POST", body: formData });
       const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
       if (response.ok && data.url) {
@@ -199,7 +210,7 @@ function AddServiceSheet({
       const response = await fetch("/api/services", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, url, coverImageUrl }),
+        body: JSON.stringify({ id: itemId, title, url, coverImageUrl }),
       });
       const data = (await response.json().catch(() => ({}))) as {
         item?: WriterServiceItem;

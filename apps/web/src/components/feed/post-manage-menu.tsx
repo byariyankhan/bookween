@@ -15,10 +15,15 @@ import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 // this every click here would also navigate to the article.
 export function PostManageMenu({
   postId,
+  articleTitle,
   onDeleted,
   onCoverImageChange,
 }: {
   postId: string;
+  // Only used to name the stored object when a cover is replaced — the
+  // upload should be called after the article, not after the file the
+  // writer happened to pick.
+  articleTitle?: string;
   onDeleted: () => void;
   onCoverImageChange: (url: string) => void;
 }) {
@@ -48,6 +53,9 @@ export function PostManageMenu({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("kind", "cover");
+      formData.append("articleId", postId);
+      formData.append("title", articleTitle ?? "");
       const uploadResponse = await fetch("/api/upload/image", { method: "POST", body: formData });
       const uploadBody = (await uploadResponse.json().catch(() => ({}))) as {
         url?: string;

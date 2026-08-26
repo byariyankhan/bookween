@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { articleCoverAlt } from "@/lib/media-keys";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/navigation/navbar";
 import { MembersOnlyBadge } from "./members-only-badge";
@@ -103,7 +104,7 @@ export function MembersOnlyArticle({
           {coverImageUrl ? (
             <>
               {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
-              <img src={coverImageUrl} alt="" className="absolute inset-0 size-full object-cover" />
+              <img src={coverImageUrl} alt={articleCoverAlt(title)} className="absolute inset-0 size-full object-cover" />
               <div className="absolute inset-0 bg-canvas/40" />
             </>
           ) : (
