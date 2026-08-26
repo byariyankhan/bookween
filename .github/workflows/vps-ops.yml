@@ -739,9 +739,29 @@ jobs:
           echo "=== what the app currently serves media from (a public URL, not a secret):"
           grep "^R2_PUBLIC_URL=" /opt/bookween/.env || echo "(R2_PUBLIC_URL not set — uploads would be refused outright)"
 
+          echo "=== who answers for bookween.com now (the R2 custom domain needs the zone on Cloudflare):"
+          dig +short NS bookween.com 2>/dev/null | head -5 || true
+
+          echo "=== does the apex still resolve to this VPS, or to a proxy in front of it?"
+          echo "(this is not cosmetic: if the record is PROXIED, nginx sees the proxy as the client and"
+          echo " sets X-Real-IP to the proxy — every visitor would then share one per-IP rate-limit bucket."
+          echo " DNS-only (grey cloud) keeps the real client address.)"
+          apex=$(dig +short A bookween.com 2>/dev/null | head -3)
+          echo "  A bookween.com -> ${apex:-(none)}"
+          mine=$(curl -sS -m 15 https://api.ipify.org 2>/dev/null || true)
+          echo "  this VPS       -> ${mine:-(could not determine)}"
+          if [ -n "$mine" ] && printf "%s" "$apex" | grep -qF "$mine"; then
+            echo "  DNS-only: requests reach nginx directly and X-Real-IP is the real visitor"
+          else
+            echo "  NOT pointing straight at this VPS — if that is a proxy, check what X-Real-IP now contains"
+          fi
+
+          echo "=== what the app would actually count a visitor as right now:"
+          curl -sS -m 20 -o /dev/null -D - https://bookween.com/api/auth/get-session 2>/dev/null | grep -iE "^HTTP/|^cf-|^server:" | head -5 || true
+
           echo "=== does a media subdomain exist yet?"
           dig +short media.bookween.com 2>/dev/null | head -3 || true
-          echo "(empty above means no record yet — expected until the move is made)"
+          echo "(empty above means no record yet)"
 
           echo "=== stored absolute URLs that a domain change would have to rewrite:"
           docker compose exec -T postgres psql -U bookween -d bookween -c "
