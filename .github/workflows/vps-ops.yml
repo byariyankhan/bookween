@@ -18,6 +18,12 @@ name: VPS ops
 #                       the affected rows before deleting (the log is the
 #                       audit trail). Membership prices are NOT touched —
 #                       flagged in the output if any survive.
+#   fix-dns-resolver  — point the host at 1.1.1.1/8.8.8.8 instead of the
+#                       provider resolver that still answers from the
+#                       pre-Cloudflare zone. Verifies the media domain
+#                       resolves and answers before keeping the change, and
+#                       restores the previous resolv.conf if it does not.
+#                       Does not touch netplan or restart networking.
 #   dns-report        — read-only: what resolver the VPS is using and whether
 #                       it can resolve the media domain, next to what the
 #                       public resolvers answer. Added because the media
@@ -71,6 +77,7 @@ on:
           - media-report
           - migrate-media-domain
           - dns-report
+          - fix-dns-resolver
           - apply-cloudflare-real-ip
           - clear-monetization
           - apply-backups
@@ -811,6 +818,111 @@ jobs:
           echo "=== what nginx now trusts:"
           grep -c "^set_real_ip_from" "$target"
           grep "^real_ip_header" "$target"
+          REMOTE
+
+      # dns-report found it: the VPS asks Hostinger's resolver (153.92.2.6)
+      # first, and that resolver still answers from the pre-Cloudflare zone —
+      # it has never heard of media.bookween.com, and it hands back the old
+      # unproxied apex record. systemd-resolved takes its NXDOMAIN as an
+      # answer and never asks 1.1.1.1, which knows the right records.
+      #
+      # This points the host at public resolvers and verifies before it
+      # keeps the change: if the media domain still does not resolve, it puts
+      # the old configuration back and fails, rather than leaving a VPS with
+      # DNS it cannot undo over the same SSH connection it just broke.
+      #
+      # Deliberately does NOT touch netplan or restart networking. The link
+      # DNS from the provider image stays exactly as it is; nothing reads it
+      # any more.
+      - name: Point the VPS at public DNS resolvers
+        if: ${{ inputs.mode == 'fix-dns-resolver' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          MEDIA_DOMAIN: ${{ inputs.media_domain }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" "MEDIA_DOMAIN='$MEDIA_DOMAIN' bash -s" <<'REMOTE'
+          set -uo pipefail
+          TEST_HOST=$(echo "$MEDIA_DOMAIN" | sed -e "s|^https\?://||" -e "s|/.*$||")
+          STAMP=$(date -u +%Y%m%d-%H%M%S)
+          BACKUP="/opt/bookween/backups/resolv-$STAMP"
+          mkdir -p /opt/bookween/backups
+
+          echo "=== before"
+          resolvectl status 2>/dev/null | grep -E "Current DNS Server|DNS Servers" || true
+          getent ahostsv4 "$TEST_HOST" >/dev/null 2>&1 && echo "  $TEST_HOST already resolves" || echo "  $TEST_HOST does NOT resolve"
+
+          echo "=== recording how to undo this"
+          if [ -L /etc/resolv.conf ]; then
+            readlink -f /etc/resolv.conf > "$BACKUP.symlink"
+            echo "  was a symlink to $(cat "$BACKUP.symlink")"
+          else
+            cp /etc/resolv.conf "$BACKUP.file"
+            echo "  was a real file, copied to $BACKUP.file"
+          fi
+
+          restore() {
+            if [ -f "$BACKUP.symlink" ]; then
+              ln -sf "$(cat "$BACKUP.symlink")" /etc/resolv.conf
+            elif [ -f "$BACKUP.file" ]; then
+              cp "$BACKUP.file" /etc/resolv.conf
+            fi
+            echo "  restored the previous /etc/resolv.conf"
+          }
+
+          echo "=== writing the new resolver list"
+          # Cloudflare first (it is where our zone actually lives), Google as
+          # the second opinion. No Hostinger resolver: that is the stale one.
+          cat > /etc/resolv.conf.bookween-new <<CONF
+          # Managed by vps-ops mode fix-dns-resolver ($STAMP).
+          # The provider resolver was removed: it still answers from the
+          # pre-Cloudflare bookween.com zone. Undo files: $BACKUP.*
+          nameserver 1.1.1.1
+          nameserver 1.0.0.1
+          nameserver 8.8.8.8
+          options edns0 trust-ad
+          CONF
+          # mv replaces the symlink itself rather than writing through it,
+          # and never leaves the host without a resolv.conf at any moment.
+          mv -f /etc/resolv.conf.bookween-new /etc/resolv.conf
+          cat /etc/resolv.conf
+
+          echo "=== and keeping systemd-resolved itself sane, for anything still using the stub"
+          mkdir -p /etc/systemd/resolved.conf.d
+          cat > /etc/systemd/resolved.conf.d/99-bookween.conf <<CONF
+          # Managed by vps-ops mode fix-dns-resolver.
+          [Resolve]
+          DNS=1.1.1.1 1.0.0.1
+          FallbackDNS=8.8.8.8 8.8.4.4
+          CONF
+          systemctl restart systemd-resolved 2>/dev/null || true
+          resolvectl flush-caches 2>/dev/null || true
+
+          echo "=== verifying, and undoing everything if this does not hold"
+          ok=1
+          getent ahostsv4 "$TEST_HOST" || { echo "  STILL cannot resolve $TEST_HOST"; ok=0; }
+          code=$(curl -sS -o /dev/null -m 30 -w "%{http_code}" "https://$TEST_HOST/" || true)
+          echo "  https://$TEST_HOST/ -> ${code:-000}"
+          case "${code:-000}" in
+            000) echo "  the media domain does not answer from here"; ok=0 ;;
+          esac
+          if [ "$ok" != "1" ]; then
+            echo "REFUSING to keep this change."
+            restore
+            systemctl restart systemd-resolved 2>/dev/null || true
+            exit 1
+          fi
+
+          echo "=== the apex now, which should be Cloudflare and not the old direct record"
+          getent ahostsv4 bookween.com | awk "{print \$1}" | sort -u
+
+          echo "=== does the running web container resolve it too?"
+          cd /opt/bookween
+          docker compose exec -T web sh -c "getent ahostsv4 $TEST_HOST || echo FAILED" </dev/null | head -3
+
+          echo
+          echo "resolver fixed. Undo, if it is ever needed:"
+          echo "  ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf"
+          echo "  rm /etc/systemd/resolved.conf.d/99-bookween.conf && systemctl restart systemd-resolved"
           REMOTE
 
       # The migration refused because the VPS itself could not resolve
