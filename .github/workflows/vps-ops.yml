@@ -1040,16 +1040,19 @@ jobs:
           ME=$(curl -sS --max-time 20 https://api.ipify.org)
           echo "=== fired from this runner, through the proxy, as a real visitor would be"
 
-          echo "=== 130 requests to /api/auth/get-session, against a budget of 120 per minute per IP"
+          echo "=== 200 requests to /api/auth/get-session, against a budget of 120 per minute per IP"
           echo "(a person reading the site never approaches this; a script reaches it in seconds)"
-          codes=""
-          for i in $(seq 1 130); do
-            c=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 https://bookween.com/api/auth/get-session || echo "000")
-            codes="$codes $c"
-          done
-          ok=$(printf "%s" "$codes" | tr " " "\n" | grep -c "^200$" || true)
-          limited=$(printf "%s" "$codes" | tr " " "\n" | grep -c "^429$" || true)
-          echo "200: $ok   429: $limited"
+          # Sent in parallel deliberately. Serially through the proxy these take
+          # around a third of a second each, so 130 of them spanned 44 seconds
+          # and crossed the fixed window boundary — the count reset halfway and
+          # our limiter never reached its ceiling, leaving only Better-Auth's
+          # much tighter 10-second rule to refuse anything. A burst is also what
+          # the limit actually exists to stop.
+          seq 1 200 | xargs -P 16 -I {} curl -sS -o /dev/null -w "%{http_code}\n" --max-time 30 \
+            https://bookween.com/api/auth/get-session > codes.txt 2>/dev/null || true
+          ok=$(grep -c "^200$" codes.txt || true)
+          limited=$(grep -c "^429$" codes.txt || true)
+          echo "200: $ok   429: $limited   (of $(grep -c . codes.txt) sent)"
           if [ "$limited" -eq 0 ]; then
             echo "PROBLEM: nothing was limited."
             exit 1
