@@ -25,6 +25,19 @@ name: VPS ops
 #                       immediately, and proves it restorable by restoring
 #                       into a scratch database and comparing row counts.
 #                       Idempotent — re-running refreshes script + cron.
+#   disk-report       — read-only: what is actually consuming the VPS disk.
+#                       Docker images (with which ones are live), dangling
+#                       build leftovers, build cache, /opt/bookween contents,
+#                       backup sizes, apt/journal. Changes nothing — run it
+#                       before AND after cleanup-docker to see the delta.
+#   cleanup-docker    — reclaim disk from old Docker builds. Tags the LIVE
+#                       web image first (so retention has an anchor), then
+#                       removes: stopped containers, dangling/untagged
+#                       images (every superseded build), deploy-tagged
+#                       images beyond the newest 3, and build cache unused
+#                       for 7+ days. NEVER touches volumes (the database),
+#                       images in use by running containers, the migrate
+#                       image, or anything under /opt/bookween/backups.
 on:
   workflow_dispatch:
     inputs:
@@ -38,6 +51,8 @@ on:
           - test-dashboard-auth
           - clear-monetization
           - apply-backups
+          - disk-report
+          - cleanup-docker
 
 jobs:
   ops:
@@ -243,6 +258,121 @@ jobs:
           export RCLONE_CONFIG_R2BAK_SECRET_ACCESS_KEY=$(envval R2_VERIFICATION_SECRET_ACCESS_KEY)
           export RCLONE_CONFIG_R2BAK_NO_CHECK_BUCKET=true
           rclone ls "r2bak:$(envval R2_VERIFICATION_BUCKET)/db-backups/"
+          REMOTE
+
+      # Read-only inventory. Run before and after cleanup-docker to see what
+      # was actually reclaimed, rather than trusting an estimate.
+      - name: Disk report
+        if: ${{ inputs.mode == 'disk-report' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -u
+          cd /opt/bookween
+
+          echo "=== 1. filesystem:"
+          df -h / | tail -2
+
+          echo "=== 2. docker totals (RECLAIMABLE is what cleanup can free):"
+          docker system df
+
+          echo "=== 3. images, newest first (IN-USE = a running container needs it):"
+          live_ids=$(docker ps -q | xargs -r docker inspect -f '{{.Image}}' | sort -u)
+          docker images --format '{{.ID}}\t{{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}' \
+            | sort -t"$(printf '\t')" -k4 -r | while IFS=$(printf '\t') read -r id ref size created; do
+              full=$(docker inspect -f '{{.Id}}' "$id" 2>/dev/null || echo "")
+              mark="  "
+              case "$live_ids" in *"$full"*) mark="LIVE" ;; esac
+              printf '%s  %-46s %10s  %s\n' "$mark" "$ref" "$size" "$created"
+            done
+
+          echo "=== 4. dangling images (superseded builds — nothing references these):"
+          docker images -f dangling=true --format '{{.ID}} {{.Size}} {{.CreatedAt}}' | head -40
+          echo "dangling count: $(docker images -f dangling=true -q | wc -l)"
+
+          echo "=== 5. containers (stopped ones are pure waste):"
+          docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}'
+
+          echo "=== 6. volumes (NEVER touched by cleanup — this is the database):"
+          docker volume ls
+
+          echo "=== 7. /opt/bookween contents:"
+          du -sh /opt/bookween 2>/dev/null
+          du -sh /opt/bookween/* 2>/dev/null | sort -rh | head -20
+
+          echo "=== 8. backups (kept — not cleanup targets):"
+          du -sh /opt/bookween/backups 2>/dev/null
+          ls -1 /opt/bookween/backups 2>/dev/null | wc -l | sed 's/^/backup files: /'
+
+          echo "=== 9. deploy-tagged rollback images (retention keeps the newest 3):"
+          docker images --format '{{.Repository}}:{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}' \
+            | grep ':deploy-' || echo "(none yet — tagging starts with the next deploy)"
+
+          echo "=== 10. system caches (informational):"
+          du -sh /var/cache/apt /var/log/journal 2>/dev/null
+          REMOTE
+
+      # Reclaims disk from superseded Docker builds. Deliberately conservative:
+      # `docker image prune` WITHOUT -a (so it only removes untagged/dangling
+      # images — never the postgres, redis or migrate images, which have tags
+      # but no permanently-running container), no `--volumes` anywhere (that
+      # flag is what would destroy the database), and nothing under
+      # /opt/bookween/backups is touched.
+      - name: Cleanup docker artifacts
+        if: ${{ inputs.mode == 'cleanup-docker' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd /opt/bookween
+
+          echo "=== BEFORE:"
+          df -h / | tail -1
+          docker system df
+
+          # Anchor the currently-live build before pruning: it is the one
+          # image whose identity is still known (everything already dangling
+          # is an unidentifiable superseded build — its code lives in git and
+          # is rebuildable, so it is not worth guessing at).
+          echo "=== tagging the live web image so retention has a starting point:"
+          cid=$(docker compose ps -q web)
+          if [ -n "$cid" ]; then
+            imgid=$(docker inspect -f '{{.Image}}' "$cid")
+            repo=$(docker inspect -f '{{index .RepoTags 0}}' "$imgid" 2>/dev/null | cut -d: -f1)
+            [ -n "$repo" ] || repo=bookween-web
+            sha=$(git -C /opt/bookween/src rev-parse --short HEAD 2>/dev/null || echo unknown)
+            docker tag "$imgid" "$repo:deploy-$sha"
+            echo "tagged live image as $repo:deploy-$sha"
+          else
+            echo "WARNING: no running web container found — skipping the tag"
+          fi
+
+          echo "=== stopped containers:"
+          docker container prune -f
+
+          echo "=== dangling images (every superseded build):"
+          docker image prune -f
+
+          echo "=== deploy-tagged images beyond the newest 3:"
+          docker images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' \
+            | grep ':deploy-' | sort -r | tail -n +4 | cut -f2 \
+            | while read -r ref; do echo "removing $ref"; docker rmi "$ref" || true; done
+          echo "kept:"
+          docker images --format '{{.CreatedAt}}\t{{.Repository}}:{{.Tag}}' | grep ':deploy-' | sort -r || echo "(none)"
+
+          echo "=== build cache unused for 7+ days:"
+          docker builder prune -f --filter until=168h || docker builder prune -f || true
+
+          echo "=== AFTER:"
+          df -h / | tail -1
+          docker system df
+
+          echo "=== sanity: the site still serves and every service is up:"
+          docker compose ps
+          curl -sS -o /dev/null -w "bookween.com: %{http_code}\n" https://bookween.com/
+          curl -sS -o /dev/null -w "dashboard: %{http_code} -> %{redirect_url}\n" https://dashboard.bookween.com/
           REMOTE
 
       - name: Apply dashboard setup
