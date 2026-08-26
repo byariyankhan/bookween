@@ -76,16 +76,23 @@ jobs:
           mkdir -p ~/.ssh
           echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          max_attempts=3
+          # ssh-keyscan to the VPS is intermittently flaky from GitHub's
+          # runners — it has now taken out three otherwise-fine runs (#4, #8,
+          # #20), each time with the script never starting. 5 attempts with
+          # growing backoff (5s, 10s, 20s, 40s) instead of 3 flat 5s ones.
+          max_attempts=5
           attempt=1
+          delay=5
           until ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan_err; do
             cat /tmp/keyscan_err >&2
             if [ "$attempt" -ge "$max_attempts" ]; then
               echo "ssh-keyscan failed after $max_attempts attempts"
               exit 1
             fi
+            echo "ssh-keyscan attempt $attempt failed, retrying in ${delay}s..."
             attempt=$((attempt + 1))
-            sleep 5
+            sleep "$delay"
+            delay=$((delay * 2))
           done
 
       - name: Diagnose
