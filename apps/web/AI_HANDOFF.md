@@ -4,6 +4,23 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-26 - Claude - Backups get their own R2 bucket (prepared, not yet flipped) — and a self-inflicted bug caught by verifying
+
+Founder noticed backups were landing in `bookween-verification-docs`, next to users' identity documents, and asked whether they should have their own bucket. They should: different retention (35 days vs. permanent), different blast radius, and any future cleanup of one shouldn't be able to touch the other. Everything is built and waiting; the founder flips it when ready (site launches next year — no urgency, this is still self-testing).
+
+**Ready now, nothing to do at flip time but add secrets:**
+- `backup.sh` resolves `R2_BACKUP_BUCKET` / `R2_BACKUP_ACCESS_KEY_ID` / `R2_BACKUP_SECRET_ACCESS_KEY` first and **falls back to the verification bucket**, so backups cannot stop mid-switchover.
+- `apply-backups` writes those three into `/opt/bookween/.env` from repo secrets — interpolated by Actions (masked in logs), never committed, `.env` backed up first and left at mode 600. They reach only `backup.sh`, which reads the file directly; `docker-compose.yml` does not forward them, so **the backup keys never enter the web container**.
+- New **`migrate-backups-bucket`** mode for the second half: copy `db-backups/` out of the shared bucket, `rclone check` every copy by hash, and only then delete the originals. Refuses to run before a dedicated bucket exists, refuses to delete if the check fails, and touches nothing outside the `db-backups/` prefix — the verification documents are never in scope.
+
+**What the founder does when ready:** create the bucket (no public access) + an API token scoped to it alone, then add `R2_BACKUP_BUCKET`, `R2_BACKUP_ACCESS_KEY_ID`, `R2_BACKUP_SECRET_ACCESS_KEY` as GitHub repo secrets; run `apply-backups`, then `migrate-backups-bucket`. (Credentials pasted into chat were treated as burned and told to be rotated — repo secrets are the path, since workflow files are committed.)
+
+**A bug I introduced and caught by running it rather than assuming.** Adding the optional lookups broke the nightly backup: `backup.sh` runs under `set -euo pipefail`, and `envval()`'s `grep` exits 1 for an absent key, which inside a command substitution kills the whole script instantly with **no output at all**. Every key had existed before, so the hazard was invisible until the first optional one. The failing run had already installed the broken script on the VPS — that night's cron would have failed silently. Fixed by ending `envval` in `|| true` (an absent key is a valid empty answer, not a failure), reproduced in isolation to prove the mechanism, and re-run to confirm recovery. **Lesson worth keeping: under `pipefail`, a `grep` that finds nothing is a script-killer, not a blank.**
+
+Also hardened: `ssh-keyscan` in vps-ops now retries 5 times with 5/10/20/40s backoff — three runs (#4, #8, #20) had died in Configure SSH before the requested operation ever started.
+
+Validation: YAML + both extracted shell scripts syntax-clean; the `pipefail` failure reproduced and the fix proven against it; real run #22 shows a fresh dump + config snapshot taken, uploaded, offsite listing correct, `restore test passed; scratch database dropped`, and `bucket in use: bookween-verification-docs` — the fallback behaving exactly as designed while the dedicated bucket waits.
+
 ## 2026-08-26 - Claude - FOUNDER_EMAIL deleted from profile-code.ts (dead code carrying a personal email)
 
 Founder asked whether it was still needed, reasoning that the dashboard is separate now so it can't relate to user accounts. **The reasoning pointed at the wrong thing but the conclusion was right**, and the distinction is worth keeping straight: dashboard access was `user.role='staff'`, dropped entirely in 0054. `FOUNDER_EMAIL` was never about admin — it was a vanity rule giving the owner's account a bare, digit-free profile code (`/id/ariyankhan`) while everyone else gets `{name}{NN}`.
