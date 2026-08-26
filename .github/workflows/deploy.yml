@@ -49,6 +49,15 @@ jobs:
       # --frozen-lockfile is the check, not just the install: it fails when
       # the lockfile and package.json have drifted, which is exactly the
       # state that breaks the Docker build.
+      # vps-ops.yml runs some remote scripts as one single-quoted ssh
+      # argument. A single quote inside it closes the argument early and
+      # the remainder stops being a script — silently, with the step still
+      # green. That has happened; hence a check rather than a comment.
+      - name: Check ssh argument quoting
+        run: |
+          python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+          python3 scripts/check-ssh-quoting.py .github/workflows/*.yml
+
       - name: Install
         run: pnpm install --frozen-lockfile
 

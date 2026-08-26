@@ -142,9 +142,16 @@ jobs:
             echo "=== rate limiting: does REDIS_URL reach the web container?"
             echo "(presence only — the value carries the Redis password, and a workflow log is not the place for it."
             echo " Set: counters are shared in Redis and survive deploys. Unset: the limiter counts per-process, which is weaker and resets on every deploy.)"
-            docker compose exec -T web sh -c 'test -n "$REDIS_URL" && echo "REDIS_URL is set" || echo "REDIS_URL NOT set — add it to docker-compose.yml web environment"' </dev/null || echo "(could not read the web container environment)"
+            # NOTE: this whole diagnose script is ONE single-quoted ssh
+            # argument. A single quote anywhere inside it — in a command or
+            # even in a comment — ends that argument early, and the rest of
+            # the script gets echoed as text instead of run. A sh -c block
+            # written with single quotes here did exactly that, silently,
+            # and the run still reported success. Escaped double quotes
+            # only, and \$ where the container should do the expanding.
+            docker compose exec -T web sh -c "test -n \"\$REDIS_URL\" && echo \"REDIS_URL is set\" || echo \"REDIS_URL NOT set — add it to docker-compose.yml web environment\"" </dev/null || echo "(could not read the web container environment)"
             echo "=== rate limiting: live counter keys (proof the limiter is using Redis, not counting in-process):"
-            RPW=$(docker compose exec -T web sh -c 'printf "%s" "${REDIS_URL:-}"' </dev/null | tr -d "\r" | sed -nE "s|^redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
+            RPW=$(docker compose exec -T web sh -c "printf %s \"\${REDIS_URL:-}\"" </dev/null | tr -d "\r" | sed -nE "s|^redis://[^:@]*:([^@]*)@.*|\\1|p" || true)
             docker compose exec -T -e REDISCLI_AUTH="${RPW:-}" redis redis-cli --scan --pattern "rl:*" </dev/null | head -10 || echo "(no keys yet, or redis unreachable)"
             echo "=== email delivery (Resend): what address does production send FROM?"
             grep "^EMAIL_FROM=" /opt/bookween/.env || echo "(EMAIL_FROM not set — falls back to the Resend sandbox address onboarding@resend.dev, which can only deliver to the Resend account owner)"
