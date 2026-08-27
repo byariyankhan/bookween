@@ -7,9 +7,12 @@ import { formatUsdCents, parseUsdToCents } from "@/lib/currency";
 
 // The writer's own membership control, built from the
 // "membership-settings-popup mobile" Figma frame (453:4): a centered
-// modal card with a monthly-price input, a "No Membership" toggle
-// (on = the membership card doesn't render for readers at all), and
-// Cancel/Save. Prices are in US dollars — the platform's canonical
+// modal card with a monthly-price input, a Membership toggle (ON = readers
+// see the card and can join at that price; OFF = it does not render for
+// readers at all), and Cancel/Save. The frame labelled that toggle "No
+// Membership"; it is positive here, because a negative toggle inverts what
+// the switch position means and a writer with membership ON saw a control
+// that looked switched off. Prices are in US dollars — the platform's canonical
 // currency (src/lib/currency.ts). Deliberately no taka equivalent shown
 // anywhere (founder's call: the site reads international from day one;
 // the BDT conversion belongs only to the future bKash checkout step).
@@ -27,7 +30,12 @@ export function MembershipSettingsSheet({
   const [price, setPrice] = useState(
     initialPriceUsdCents !== null ? formatUsdCents(initialPriceUsdCents).slice(1) : "",
   );
-  const [noMembership, setNoMembership] = useState(initialPriceUsdCents === null);
+  // Tracked as "membership is ON", not "No Membership". The Figma frame
+  // (453:4) labelled it negatively, and a negative toggle inverts what the
+  // switch position means: with a price set, membership on, the control
+  // read as switched OFF. Founder called it — the mark should be on when
+  // the thing is on.
+  const [membershipOn, setMembershipOn] = useState(initialPriceUsdCents !== null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,8 +43,8 @@ export function MembershipSettingsSheet({
 
   async function handleSave() {
     if (isSaving) return;
-    if (!noMembership && (parsedCents === null || parsedCents < 100)) {
-      setError("Set a monthly price of at least $1, or turn on No Membership.");
+    if (membershipOn && (parsedCents === null || parsedCents < 100)) {
+      setError("Set a monthly price of at least $1, or switch membership off.");
       return;
     }
 
@@ -45,7 +53,7 @@ export function MembershipSettingsSheet({
     const response = await fetch("/api/user/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ membershipPriceUsdCents: noMembership ? null : parsedCents }),
+      body: JSON.stringify({ membershipPriceUsdCents: membershipOn ? parsedCents : null }),
     });
     setIsSaving(false);
     if (!response.ok) {
@@ -97,7 +105,7 @@ export function MembershipSettingsSheet({
               onChange={(event) => {
                 const next = event.target.value.replace(/[^0-9.]/g, "").slice(0, 7);
                 setPrice(next);
-                if (next.length > 0) setNoMembership(false);
+                if (next.length > 0) setMembershipOn(true);
                 setError(null);
               }}
               placeholder="0.99"
@@ -114,34 +122,36 @@ export function MembershipSettingsSheet({
 
         <div className="flex items-center gap-3 rounded-[8px] border border-border bg-chrome p-3">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-text">No Membership</p>
+            <p className="text-sm font-bold text-text">Membership</p>
             <p className="mt-1 text-xs leading-[1.4] text-text-muted">
-              Readers won&apos;t see membership option on your profile
+              {membershipOn
+                ? "Readers can join at this price, and you can publish member-only articles"
+                : "Readers won't see a membership option on your profile"}
             </p>
           </div>
           <button
             type="button"
             role="switch"
-            aria-checked={noMembership}
-            aria-label="No membership"
+            aria-checked={membershipOn}
+            aria-label="Membership"
             onClick={() => {
-              setNoMembership((current) => {
+              setMembershipOn((current) => {
                 // Switching membership off clears the price rather than
-                // leaving a number sitting in a field that no longer
-                // applies — the two controls would otherwise disagree on
-                // screen about what Save is going to do.
-                if (!current) setPrice("");
+                // leaving a number in a field that no longer applies — the
+                // two controls would otherwise disagree on screen about
+                // what Save is going to do.
+                if (current) setPrice("");
                 return !current;
               });
               setError(null);
             }}
             className={`relative h-6 w-10 shrink-0 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-              noMembership ? "bg-accent" : "bg-[#3A4050]"
+              membershipOn ? "bg-accent" : "bg-[#3A4050]"
             }`}
           >
             <span
               className={`absolute top-0.5 size-5 rounded-full bg-white transition-[left] ${
-                noMembership ? "left-[18px]" : "left-0.5"
+                membershipOn ? "left-[18px]" : "left-0.5"
               }`}
               aria-hidden="true"
             />

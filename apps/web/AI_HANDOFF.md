@@ -20,9 +20,18 @@ placeholder, above a toggle whose label says what it turns OFF, not that
 turning it off is how you set a price. It reads as "custom pricing isn't
 available here".
 
-Typing in the field now switches the toggle off; the toggle stays as the
-explicit way back to no membership, and turning it on clears the price so the
-two controls can never disagree on screen about what Save will do.
+Typing in the field now switches membership on, and switching it off clears
+the price, so the two controls can never disagree on screen about what Save
+will do.
+
+**And the toggle itself was inverted.** It was labelled "No Membership" (the
+Figma frame's wording), so a writer with a price set — membership ON — saw a
+switch sitting in the OFF position. The founder caught it immediately: the
+mark should be on when the thing is on. It is a positive "Membership" toggle
+now, ON = readers can join, with a description that changes to say which
+state it is in. A negative toggle inverts the meaning of switch position
+against every other switch a user has ever used; worth not shipping one even
+when the design file names it that way.
 
 ### 2. Member-only publishing was invisible unless you already had it
 
