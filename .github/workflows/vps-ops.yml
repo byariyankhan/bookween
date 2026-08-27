@@ -36,6 +36,8 @@ name: VPS ops
 #                       thing — and this section's whole point is that a
 #                       reset is a CODE now, so the check that matters is
 #                       that no page still offers a link.
+#   check-gated-routes — read-only: the signed-in-only routes exist on the
+#                        live site and send a signed-out visitor to /login
 #   check-profile     — read-only: fetch a real profile from the live site
 #                       and assert it serves the rebuilt 04 screens (the
 #                       writer's five tabs, or the reader's interests and
@@ -115,6 +117,7 @@ on:
           - check-onboarding
           - check-article
           - check-profile
+          - check-gated-routes
           - indexnow-ping
           - host-key-report
           - fix-dns-resolver
@@ -151,7 +154,7 @@ jobs:
       # retried and never auto-accepted: a changed host key is either a
       # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
-        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'check-profile' && inputs.mode != 'indexnow-ping' }}
+        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'check-profile' && inputs.mode != 'check-gated-routes' && inputs.mode != 'indexnow-ping' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -1059,6 +1062,62 @@ jobs:
             exit 1
           fi
           echo "onboarding: all checks passed"
+
+      - name: Check the signed-in-only routes
+        if: ${{ inputs.mode == 'check-gated-routes' }}
+        run: |
+          SITE="https://bookween.com"
+          fail=0
+
+          # What a signed-out visitor can prove about a gated page: that the
+          # route is deployed, and that it refuses them. Not that it renders
+          # correctly — that needs a session, and this project does not
+          # create disposable accounts on production to find out.
+          #
+          # It is still worth having. A route that 404s here has not shipped,
+          # and a route that answers 200 has lost its gate — both are
+          # failures a green deploy will not tell you about.
+          check() {
+            path="$1"
+            expected="$2"
+            code=$(curl -sS -o /dev/null -w "%{http_code}" -m 30 "$SITE$path")
+            if [ "$code" = "$expected" ]; then
+              echo "  ok      $path -> $code"
+            else
+              echo "  FAILED  $path -> $code (expected $expected)"
+              fail=1
+            fi
+          }
+
+          echo "=== 08 Memberships"
+          check "/memberships" 307
+          check "/memberships/does-not-exist" 307
+          check "/memberships/does-not-exist/cancel" 307
+
+          echo
+          echo "=== 07 Messaging"
+          check "/messages" 200
+
+          echo
+          echo "=== 06 Series (same gate, deployed in the pass before)"
+          check "/series" 307
+          check "/drafts" 307
+
+          echo
+          echo "=== where a signed-out visitor actually lands"
+          location=$(curl -sS -o /dev/null -w "%{redirect_url}" -m 30 "$SITE/memberships")
+          echo "  /memberships -> $location"
+          case "$location" in
+            *"/login"*) echo "  ok      redirects to login" ;;
+            *) echo "  FAILED  expected a /login redirect"; fail=1 ;;
+          esac
+
+          echo
+          if [ "$fail" -ne 0 ]; then
+            echo "gated routes: FAILED"
+            exit 1
+          fi
+          echo "gated routes: all checks passed"
 
       - name: Check the profile screens
         if: ${{ inputs.mode == 'check-profile' }}
