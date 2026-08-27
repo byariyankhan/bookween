@@ -99,7 +99,11 @@ jobs:
   ops:
     runs-on: ubuntu-latest
     steps:
+      # check-public-assets talks only to the public site, never to the VPS.
+      # It had a run killed by ssh-keyscan flakiness in a step it does not
+      # need, so it does not run this one at all.
       - name: Configure SSH
+        if: ${{ inputs.mode != 'check-public-assets' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
