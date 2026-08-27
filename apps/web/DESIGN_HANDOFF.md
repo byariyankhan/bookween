@@ -269,3 +269,38 @@ The write editor's Category select menu (`category-field.tsx`) list still showed
 ## 2026-08-22 - Codex - Reverted Inline Scrollbar Override
 
 Removed the inline `style={{ scrollbarWidth, scrollbarColor }}` added to the Category dropdown's `<ul>` in the previous entry — per feedback, a per-component inline override defeats the point of a centralized scrollbar design (a future scrollbar color/width change would need to be repeated per-element instead of edited once). The single site-wide rule in `globals.css` (`*` / `*::-webkit-scrollbar-*`) is the one place scrollbar styling should live; every scrollable element, including this dropdown, already inherits it with no per-component code needed.
+
+## 2026-08-27 - Claude - 01 — Authentication built; one asset still needed from the designer
+
+Built the whole "01 — Authentication" section from node 641:2 — log in,
+sign up, verify email, the five password-reset screens, and the two
+code-expired states — on one shared shell (`components/auth/auth-shell.tsx`)
+with shared field/button/OTP primitives beside it. The new palette went in
+as the global colour system, per the founder.
+
+**Needed from the designer, and it is the only thing missing:**
+
+The frames carry a decorative background — two faint book outlines in
+opposite corners, **node 237:73**. It is not in the build. figma.com is
+blocked from the environment this was built in (403 on CONNECT through the
+proxy), so the export could not be fetched, and redrawing a designer's
+artwork by hand produces something that is nearly right, which reads worse
+than nothing at all.
+
+Export it as **SVG**, commit it to `apps/web/public/`, and it goes into
+`AuthShell` as a single absolutely-positioned layer behind the column —
+one place, so it reaches all ten screens at once. Until then the screens
+ship on a plain canvas, which is a correct-looking screen missing a layer,
+not a broken one.
+
+**Two things to know when the next section is drawn:**
+
+- Colour tokens in `globals.css` are now marked `FIGMA` or `derived`. Only
+  auth has been redrawn, so most of the ramp is the old lightness step with
+  the hue removed. When a section gets its retheme, hand over the real
+  values for the surfaces it uses and the derived ones get replaced —
+  please don't let a screen introduce a one-off hex instead.
+- The frames express secondary text as white at 68% / 50% opacity. Those
+  are flattened into `--color-text-secondary` and `--color-text-muted`.
+  Alpha over an unknown parent surface is not the same colour twice, so new
+  screens should name the token rather than a new opacity.
