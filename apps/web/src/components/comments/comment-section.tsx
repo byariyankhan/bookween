@@ -361,7 +361,7 @@ function CommentRow({
   const isEditing = editingCommentId === comment.id;
 
   return (
-    <div className={`${isReply ? "md:ml-12" : ""}`}>
+    <div>
       <div className="group/comment flex items-start gap-3">
         {comment.user.profileHref ? (
           <Link href={comment.user.profileHref} aria-label={`${comment.user.name}'s profile`} className="shrink-0">
@@ -370,7 +370,7 @@ function CommentRow({
               image={comment.user.image}
               initials={comment.user.initials}
               color={comment.user.color}
-              className={isReply ? "size-8 text-xs" : "size-10 text-sm md:size-9"}
+              className={isReply ? "size-8 text-xs" : "size-10 text-sm"}
             />
           </Link>
         ) : (
@@ -379,7 +379,7 @@ function CommentRow({
             image={comment.user.image}
             initials={comment.user.initials}
             color={comment.user.color}
-            className={isReply ? "size-8 text-xs" : "size-10 text-sm md:size-9"}
+            className={isReply ? "size-8 text-xs" : "size-10 text-sm"}
           />
         )}
         <div className="min-w-0 flex-1">
@@ -389,20 +389,21 @@ function CommentRow({
                 {comment.user.profileHref ? (
                   <Link
                     href={comment.user.profileHref}
-                    className="inline-flex items-center gap-1 text-[14px] font-semibold leading-5 text-text hover:underline md:text-[13px]"
+                    className="inline-flex items-center gap-1 text-sm font-bold leading-5 text-text hover:underline"
                   >
                     {comment.user.name}
                     <WriterBadge slug={comment.user.badgeSlug} className="size-3.5" />
                   </Link>
                 ) : (
-                  <p className="inline-flex items-center gap-1 text-[14px] font-semibold leading-5 text-text md:text-[13px]">
+                  <p className="inline-flex items-center gap-1 text-sm font-bold leading-5 text-text">
                     {comment.user.name}
                     <WriterBadge slug={comment.user.badgeSlug} className="size-3.5" />
                   </p>
                 )}
-                <time className="text-[11px] leading-5 text-text-muted">
-                  {comment.timestamp}
-                </time>
+                <span className="flex items-center gap-2 text-xs leading-5 text-text-muted">
+                  <span aria-hidden="true">·</span>
+                  <time>{comment.timestamp}</time>
+                </span>
               </div>
               {isEditing ? (
                 <div className="mt-2 rounded-lg border border-accent bg-message-input p-3">
@@ -449,7 +450,7 @@ function CommentRow({
               <button
                 type="button"
                 aria-pressed={comment.isLiked}
-                className="inline-flex items-center gap-1 text-[11px] font-medium leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                className="inline-flex items-center gap-1 text-xs font-medium leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
                 onClick={() => onLike(comment.id)}
               >
                 <ArticleEngagementIcon
@@ -460,14 +461,14 @@ function CommentRow({
               </button>
               <button
                 type="button"
-                className="text-[11px] font-medium leading-4 text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+                className="text-xs font-semibold leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
                 onClick={() => onReply(threadId)}
               >
                 Reply
               </button>
               <button
                 type="button"
-                className="text-[11px] font-medium leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+                className="text-xs font-medium leading-4 text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
                 onClick={() => onReport(comment.id)}
               >
                 Report
@@ -730,7 +731,7 @@ export function CommentSection({
               />
 
               {comment.replies.length > 0 && (
-                <div className="mt-5 space-y-5 border-l border-border pl-4 md:mt-6 md:space-y-6 md:border-0 md:pl-0">
+                <div className="ml-4 mt-5 space-y-5 border-l-[1.5px] border-surface-hover pl-3 md:mt-6 md:space-y-6">
                   {comment.replies.map((reply) => (
                     <CommentRow
                       key={reply.id}

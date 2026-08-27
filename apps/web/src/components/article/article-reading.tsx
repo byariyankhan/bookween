@@ -50,6 +50,7 @@ export function ArticleReading({
     authorImage: string | null;
     authorCode: string | null;
     authorBadgeSlug?: string | null;
+    authorIsOnline: boolean;
     viewCount: number;
   };
   html: string;
@@ -100,7 +101,7 @@ export function ArticleReading({
       <div className="grid items-start gap-10 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)]">
         <div className="mx-auto w-full min-w-0 md:max-w-[var(--size-article-content)] min-[1180px]:mx-0">
           <article className="px-4 pb-6 pt-7 md:px-0 md:pb-0 md:pt-0">
-            <h1 className="text-[21px] font-bold leading-9 text-text md:text-[32px] md:leading-tight">
+            <h1 className="text-[20px] font-bold leading-9 tracking-[-0.5px] text-text md:text-[32px] md:leading-tight">
               {post.title}
             </h1>
             {/* Subtitle is no longer an editable field, so only posts
@@ -115,6 +116,7 @@ export function ArticleReading({
                 name={post.authorName}
                 image={post.authorImage}
                 color={colorForId(post.authorId)}
+                isOnline={post.authorIsOnline}
                 className="size-10 shrink-0 text-sm"
               />
               <div className="min-w-0 flex-1">
@@ -144,9 +146,9 @@ export function ArticleReading({
                 <p className="mt-0.5 text-xs text-text-muted">
                   <EyeIcon className="mr-1 inline-block size-3 align-[-2px]" aria-hidden="true" />
                   {formatCount(post.viewCount)}
-                  <span className="px-1">-</span>
+                  <span className="px-1">·</span>
                   {publishedDate}
-                  {publishedDate && <span className="px-1">-</span>}
+                  {publishedDate && <span className="px-1">·</span>}
                   {readMinutes} min read
                 </p>
               </div>

@@ -404,7 +404,7 @@ textarea:focus {
 
 .prose-editor h2 {
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700; /* FIGMA 05.01 (234:43) — section headings are bold */
   color: var(--color-text);
   margin-bottom: 16px;
 }

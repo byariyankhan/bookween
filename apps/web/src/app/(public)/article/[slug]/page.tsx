@@ -16,6 +16,7 @@ import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
 import { Navbar } from "@/components/navigation/navbar";
 import { colorForId, estimateReadMinutes } from "@/lib/feed-format";
+import { isOnline } from "@/lib/presence";
 import { slugLookupCandidates } from "@/lib/slugify";
 import { getInitials } from "@/lib/user-display";
 import { teaserFromContent, tiptapExtensions } from "@/lib/tiptap-content";
@@ -50,6 +51,7 @@ async function getPublishedPost(rawSlug: string) {
       "user.id as authorId",
       "user.name as authorName",
       "user.image as authorImage",
+      "user.lastSeenAt as authorLastSeenAt",
       "profile.code as authorCode",
       "profile.membershipPriceUsdCents as authorMembershipPriceUsdCents",
       "profile.verifiedCategory as authorBadgeSlug",
@@ -408,6 +410,10 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
     authorId: post.authorId,
     authorName: post.authorName,
     authorImage: post.authorImage,
+    // 05.01 (235:12) draws the presence dot on the byline avatar:
+    // whether the writer is around right now is part of deciding
+    // whether to follow or message them from the article.
+    authorIsOnline: isOnline(post.authorLastSeenAt),
     authorCode: post.authorCode,
     authorBadgeSlug: post.authorBadgeSlug,
     viewCount: post.viewCount,

@@ -22,9 +22,9 @@ import { NotificationTypeBadge } from "./notification-type-badge";
 
 const tabs = [
   { id: "all", label: "All" },
-  { id: "follow", label: "Follows" },
-  { id: "comment", label: "Comments" },
   { id: "like", label: "Likes" },
+  { id: "comment", label: "Comments" },
+  { id: "follow", label: "Follows" },
 ] as const;
 
 type NotificationTab = (typeof tabs)[number]["id"];
@@ -145,6 +145,28 @@ export function notificationText(notification: NotificationItem) {
   return `liked your article "${notification.targetArticle?.title ?? ""}"`;
 }
 
+// 05.04 sets the quoted subject — the article title, the comment, the
+// excerpt of removed content — in accent semibold against the plain line
+// (244:9). It is the part that says WHICH article this is about, and in a
+// list of eight near-identical sentences it is the only word a reader
+// actually scans for. Derived from the same string notificationText
+// builds, so the two can never describe the event differently.
+function NotificationBody({ notification }: { notification: NotificationItem }) {
+  const text = notificationText(notification);
+  const opening = text.indexOf('"');
+  const closing = text.lastIndexOf('"');
+
+  if (opening === -1 || closing <= opening) return <>{text}</>;
+
+  return (
+    <>
+      {text.slice(0, opening)}
+      <span className="font-semibold text-accent">{text.slice(opening, closing + 1)}</span>
+      {text.slice(closing + 1)}
+    </>
+  );
+}
+
 export function NotificationRow({
   notification,
   isRead,
@@ -157,11 +179,9 @@ export function NotificationRow({
   variant?: "default" | "mobile";
 }) {
   const isUnread = !isRead;
-  const avatarClassName = isUnread
-    ? "size-11 text-sm"
-    : variant === "mobile"
-      ? "size-11 text-sm"
-      : "size-10 text-[13px]";
+  // One size (243:29). It used to grow to 44px while unread and shrink to
+  // 40px once read, so marking a page read visibly resized every avatar.
+  const avatarClassName = "size-10 text-sm";
 
   const avatar = (
     <span className="relative inline-flex shrink-0">
@@ -187,24 +207,27 @@ export function NotificationRow({
   const textBlock = (
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className="inline-flex min-w-0 items-center gap-1 truncate text-[13px] font-semibold leading-5 text-text">
+        <span className="inline-flex min-w-0 items-center gap-1 truncate text-sm font-bold leading-5 text-text">
           <span className="truncate">{notification.fromUser.name}</span>
           <WriterBadge slug={notification.fromUser.badgeSlug} className="size-3.5" />
         </span>
         <span
-          className={`shrink-0 text-[11px] leading-4 ${
+          className={`shrink-0 text-xs leading-4 ${
             isUnread ? "text-accent" : "text-text-muted"
           }`}
         >
           {notification.time}
         </span>
       </span>
+      {/* Wraps rather than truncating: the frame gives the line the full
+          row width, and a Bengali article title is long enough that an
+          ellipsis at 300px cuts it before it has said anything. */}
       <span
-        className={`mt-0.5 block max-w-[300px] truncate text-xs leading-5 ${
+        className={`mt-1 block text-[13px] leading-[18px] ${
           isUnread ? "text-body" : "text-text-muted"
         }`}
       >
-        {notificationText(notification)}
+        <NotificationBody notification={notification} />
       </span>
     </span>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { FilterPill } from "@/components/ui/filter-pill";
 import { useEffect, useMemo, useState } from "react";
 import type { NotificationItem } from "@/lib/fixtures/notifications";
 import { notificationSectionLabels } from "@/lib/fixtures/notifications";
@@ -97,22 +98,13 @@ export function NotificationsPage() {
       </header>
 
       <div>
-        <div className="flex gap-1.5 border-b border-border px-4 py-3">
+        <div className="flex gap-2 border-b border-border px-4 py-3.5">
           {tabs.map((tab) => {
             const isActive = tab.id === activeTab;
             return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`h-7 rounded-pill px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-                  isActive
-                    ? "bg-accent/12 font-semibold text-accent"
-                    : "font-medium text-text-muted hover:text-text"
-                }`}
-              >
+              <FilterPill key={tab.id} isActive={isActive} onClick={() => setActiveTab(tab.id)}>
                 {tab.label}
-              </button>
+              </FilterPill>
             );
           })}
         </div>

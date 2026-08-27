@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
+import { FilterPill } from "@/components/ui/filter-pill";
 import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
 import {
@@ -262,7 +263,7 @@ export function BookmarksPage({
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </button>
-        <h1 className="text-base font-bold text-text">Bookmarks</h1>
+        <h1 className="text-[18px] font-bold text-text">Bookmarks</h1>
         <button
           type="button"
           aria-label="Search bookmarks"
@@ -327,18 +328,13 @@ export function BookmarksPage({
           {folders.map((folder) => {
             const isActive = activeFolderId === folder.id;
             return (
-              <button
+              <FilterPill
                 key={folder.id}
-                type="button"
+                isActive={isActive}
                 onClick={() => handleFolderClick(folder)}
-                className={`h-7 shrink-0 rounded-pill px-3 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent md:h-auto md:px-4 md:py-2 md:text-[13px] ${
-                  isActive
-                    ? "border border-accent/30 bg-accent/15 font-semibold text-text md:border-0 md:bg-accent md:text-accent-contrast"
-                    : "border border-border font-medium text-text-muted md:border-0 md:bg-surface md:hover:bg-surface-hover"
-                }`}
               >
                 {folder.name}
-              </button>
+              </FilterPill>
             );
           })}
         </div>

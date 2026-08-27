@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { BookmarkFilledIcon, BookmarkIcon, ShareIcon } from "@/components/ui/icons";
-import { useMountedSession } from "@/lib/use-mounted-session";
+import { useArticleBookmark } from "@/lib/use-article-bookmark";
 
+// The article's own header bar actions (05.01, 234:16). Save shares one
+// state with the engagement row's Save through useArticleBookmark — the
+// frame draws the same article's saved state twice on one screen, and two
+// private booleans would let them disagree after a single tap.
 export function MobileArticleToolbar({
   postId,
   initiallyBookmarked,
@@ -16,30 +18,7 @@ export function MobileArticleToolbar({
   shareUrl: string;
   shareTitle: string;
 }) {
-  const router = useRouter();
-  const { data: session } = useMountedSession();
-  const [isBookmarked, setIsBookmarked] = useState(initiallyBookmarked);
-  const [isSaving, setIsSaving] = useState(false);
-
-  async function toggleBookmark() {
-    if (isSaving) return;
-    if (!session) {
-      router.push("/login");
-      return;
-    }
-
-    setIsSaving(true);
-    const next = !isBookmarked;
-    const response = next
-      ? await fetch("/api/bookmarks", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ postId }),
-        })
-      : await fetch(`/api/bookmarks/${postId}`, { method: "DELETE" });
-    setIsSaving(false);
-    if (response.ok) setIsBookmarked(next);
-  }
+  const { isBookmarked, isSaving, toggle } = useArticleBookmark(postId, initiallyBookmarked);
 
   async function share() {
     if (navigator.share) {
@@ -55,14 +34,14 @@ export function MobileArticleToolbar({
   }
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-1">
       <button
         type="button"
         aria-label={isBookmarked ? "Remove bookmark" : "Save article"}
         aria-pressed={isBookmarked}
         disabled={isSaving}
-        onClick={() => void toggleBookmark()}
-        className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+        onClick={() => void toggle()}
+        className="flex size-9 items-center justify-center rounded-pill text-text focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
       >
         {isBookmarked ? (
           <BookmarkFilledIcon className="h-5 w-4 text-accent" aria-hidden="true" />
@@ -74,7 +53,7 @@ export function MobileArticleToolbar({
         type="button"
         aria-label="Share article"
         onClick={() => void share()}
-        className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+        className="flex size-9 items-center justify-center rounded-pill text-text focus-visible:ring-2 focus-visible:ring-accent"
       >
         <ShareIcon className="size-5" aria-hidden="true" />
       </button>
