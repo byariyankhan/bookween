@@ -4,6 +4,57 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - The VPS host key is pinned; ssh-keyscan is gone from every deploy path
+
+`ssh-keyscan` killed **six** runs in a single day across deploy and vps-ops —
+twice with the five-attempt exponential backoff that was supposed to fix it,
+once taking two full minutes of retries before giving up while the run a
+minute later connected fine over the same key to the same host. Growing the
+backoff was the wrong patch. None of these workflows should be asking the
+network for a key that does not change.
+
+**`infra/vps-host-key.pub`** now holds the VPS's ed25519 and rsa host keys:
+
+```
+ED25519  SHA256:uxUOCmwVW8N0D7nB7isnGbtr7PH6UlDJZNufXT+ngRs
+RSA      SHA256:nmayV0beRFE2MRabIk7rgA03+MCBrIdAGCEVn/6vUIw
+```
+
+Provenance matters here, so: read from `/etc/ssh/ssh_host_*_key.pub` on the
+host over an authenticated session (new read-only mode **`host-key-report`**),
+cross-checked against `ssh-keyscan` of the same host in the same run — both
+agreed — and the fingerprints recomputed from the committed file before
+anything used it.
+
+The file carries key material only. The host address stays in the `VPS_HOST`
+secret and the two are joined at runtime, so the repo never carries the
+address.
+
+All three workflows that log into the VPS — `deploy.yml`, `vps-ops.yml` and
+`backup-watch.yml` — build `known_hosts` from that file, set
+`StrictHostKeyChecking yes`, and verify once before doing anything. The
+backup watchdog was the easy one to miss and the worst one to leave: when it
+fails, nobody is watching.
+
+**On a mismatch the run fails, immediately, with the reason printed — never
+retried, never auto-accepted** (founder's explicit instruction, and the right
+call). A changed host key is either a rebuilt server or someone in the
+middle; neither is for a workflow to wave through. Updating the pin is a
+manual commit after out-of-band verification. An unreachable host is a
+different thing and is still left to the retry that already exists — the
+mismatch branch is the only fatal one.
+
+Verified: [deploy #169](https://github.com/byariyankhan/bookween/actions/runs/33029714114)
+ran the whole pipeline on the pinned key — build, migrate, container
+recreate, release tagged `deploy-34a18f3`.
+
+### If the key ever has to change
+
+Rebuilt or migrated the server, and the deploy now fails with a mismatch:
+run `vps-ops` mode `host-key-report`, confirm the fingerprints against the
+provider console, then edit `infra/vps-host-key.pub` in a commit. Do not
+"just re-scan" — that is exactly the check being defeated.
+
 ## 2026-08-27 - Claude - Brand assets refreshed, and a 2.4MB "SVG" favicon caught before it cost every visitor
 
 The founder regenerated the favicon set and the OG image and asked for them
