@@ -4,6 +4,97 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - The split mobile/desktop trees are merged; there are none left
+
+The founder's answer to "what should we do next" was *"ওকে সব গুলো ফিক্স
+কর"* — fix all of them. "Them" is the list the section map had just been
+forced to write down: five screens that shipped **two component trees each**,
+both rendered into the HTML with one hidden by CSS.
+
+That is not a styling preference. It means every reader downloads both
+trees, every fix has to be made twice, and — the part that actually bit —
+the two halves drift, because nothing makes them agree.
+
+### What the drift had already cost, screen by screen
+
+- **Profiles (04.01/04.02).** Four files for two profiles. The structured
+  location props and the member-only badge had each been edited in four
+  places earlier the same day. The desktop writer profile also rendered its
+  own grid without the owner's manage menu, so **an author could edit or
+  delete their own article from a phone and not from a laptop.**
+- **Bookmarks (05.04).** The phone's folder pills were **hardcoded** —
+  Reading List, Favorites, Fiction, Non-Fiction, Technology — filtering by
+  a guess at the article's topic. Real folders, the ones the reader
+  actually made, existed only on desktop. So did sorting and Create Folder.
+- **Following (03.03).** The page loaded the posts on the server for the
+  desktop tree, then mounted a second component that fetched the same posts
+  again from `/api/following/feed` on the client. A phone paid for the
+  query twice. That component also carried a "desktop" branch — *"Open this
+  page on mobile"* — inside a `md:hidden` root, so it could never render at
+  any width, and would have been wrong if it had.
+- **Support (`/help`, report a problem, request a feature, about).** These
+  were not two layouts of one page. The phone rendered the real feedback
+  **form**; the laptop rendered a `mailto:` link beside it. **A reader on a
+  desktop could not file a problem report or a feature request through the
+  site at all** — while the endpoint the phone posts to had existed the
+  whole time.
+- **Article reading (05.01).** Both trees rendered `EngagementBar`,
+  `CommentSection`, `ViewTracker` and the paywall — so `id="comments"`
+  existed **twice in one document**, and the engagement bar's "N comments"
+  link scrolled a desktop reader to the hidden mobile copy.
+
+### The merges
+
+One component per screen: `profile/reader-profile.tsx`,
+`profile/writer-profile.tsx`, `bookmarks/bookmarks-page.tsx`,
+`app/(public)/following/page.tsx` + `feed/followed-writers-strip.tsx`,
+`help/support-page.tsx` (+ the shared `help/feedback-form.tsx` and
+`help/faqs.ts`), and `article/article-reading.tsx`. Nine files deleted.
+
+Where the two halves disagreed, the **mobile frame won** — those are the
+screens the founder has actually redrawn, and the desktop trees were mostly
+older. So the article byline now shows the eye icon and the compact view
+count (`1.2K`) at every width, not `1,234 views` on desktop only.
+
+The cover image is the one measurement that changed on purpose: desktop had
+a fixed `h-[380px]` box, mobile a `1.78` aspect ratio. One ratio now — at
+the 720px content column that is ~404px tall, so it reads the same, and it
+cannot letterbox differently as the column moves.
+
+### The one real layout difference, and why it is not a fork
+
+The article's related-articles **rail** cannot exist below 1180px; there is
+no column for it. So below that width the same posts render as the
+expandable See-more list, and above it as the sticky rail. That is one
+breakpoint decision in one file, not two trees — and it fixed the middle
+range, which used to stack a non-sticky rail of four cards under the
+article with no way to see more.
+
+The subtitle stays desktop-only (`hidden md:block`). It is not an editable
+field any more, so only posts written before it was removed have one, and
+the mobile frames have no place for it.
+
+### What this does not include
+
+`article/article-reading-page.tsx` still exists — it is the fixture demo
+behind `/p/on-slow-reading`, not a second article renderer, and it reads
+nothing from the database.
+
+Also noted while reading, not acted on: `?src=profile` is dead — the
+article route stopped reading it when the member-only rebuild landed — but
+`/p/[id]` still forwards it and two comments still describe it as live.
+
+### Verified, and what could not be
+
+`tsc --noEmit`, `eslint .`, 170 tests and `next build` clean on each of the
+five merges. **These are visual rewrites and this environment cannot see a
+rendered page** — no database, no reach to bookween.com. The founder has to
+look at them after the deploy: reader and writer profiles at both widths
+(including the owner's manage menu on his own articles), bookmarks folders
+on a phone, the following feed, the support form on a laptop, and the
+article page — the last is the site's most important screen and the one
+merge with the most to check.
+
 ## 2026-08-27 - Claude - Sections 03 to 05 filed where they belong, and a map to find them
 
 The founder's ask was organisation, not building: these screens exist, put

@@ -53,7 +53,7 @@ from every page. Data: `lib/geo.ts`, `server/geo.ts`, `lib/geo/*.json`.
 |---|---|---|
 | 03.01 Home feed | `/` | `feed/home-feed-grid.tsx` |
 | 03.02 Search | `/search` | `search/search-results-page.tsx` |
-| 03.03 Following feed | `/following` | `feed/mobile-following-feed.tsx` + `feed/feed-grid.tsx` |
+| 03.03 Following feed | `/following` | `app/(public)/following/page.tsx` + `feed/followed-writers-strip.tsx` + `feed/feed-grid.tsx` |
 | 03.04 Series | `/series/[id]` | `feed/feed-grid.tsx` |
 
 The card is `feed/post-card.tsx` — **one card for the whole site** (founder,
@@ -73,15 +73,15 @@ Server: `server/post-preview.ts` (every DB row → card shape),
 
 | Screen | Route | Component |
 |---|---|---|
-| 04.01 Reader profile | `/id/[code]` | `profile/mobile-reader-profile.tsx`, `profile/desktop-reader-profile.tsx` |
-| 04.02 Writer profile | `/id/[code]` | `profile/mobile-writer-profile.tsx`, `profile/desktop-writer-profile.tsx` |
+| 04.01 Reader profile | `/id/[code]` | `profile/reader-profile.tsx` |
+| 04.02 Writer profile | `/id/[code]` | `profile/writer-profile.tsx` |
 | 04.03 Settings hub | `/settings` | `settings/settings-hub.tsx` |
 | 04.04 Edit profile | `/settings/profile` | `settings/profile-settings-form.tsx` |
 | 04.05 Account | `/settings/account` | `settings/account-settings-form.tsx` |
 | — Your own profile | `/me` | redirects to `/id/{your code}` |
 
 Writer tabs: `profile/writer-series-tab.tsx`,
-`profile/writer-services-tab.tsx`, `profile/profile-tabs.tsx`.
+`profile/writer-services-tab.tsx`.
 Tap-to-edit: `profile/profile-field-sheet.tsx`.
 Membership price: `profile/membership-settings-sheet.tsx`.
 
@@ -116,10 +116,10 @@ Server: `server/friends.ts`, `app/api/follow/[userId]`,
 
 | Screen | Route | Component |
 |---|---|---|
-| 05.01 Article | `/article/[slug]` | `article/mobile-article-reading.tsx`, `article/article-reading-page.tsx` |
+| 05.01 Article | `/article/[slug]` | `article/article-reading.tsx` |
 | 05.02 Member-only lock | (state) | `article/membership-paywall.tsx` |
 | 05.03 Comments | (in article) | `comments/comment-section.tsx` |
-| 05.04 Bookmarks | `/bookmarks` | `bookmarks/bookmarks-page.tsx`, `bookmarks/mobile-bookmarks-page.tsx` |
+| 05.04 Bookmarks | `/bookmarks` | `bookmarks/bookmarks-page.tsx` |
 | 05.05 Notifications | `/notifications` | `notifications/notifications-page.tsx` |
 | 05.06 Messages | `/messages`, `/messages/[conversationId]` | `messages/messages-page.tsx` |
 | 05.07 Report content | (sheet) | `article/report-article-sheet.tsx` |
@@ -167,14 +167,10 @@ not a help component).
 
 ## What this map makes obvious
 
-Two things are worth naming rather than leaving to be discovered:
-
-**Four profile files for two profiles.** 04.01 and 04.02 each ship a mobile
-and a desktop tree, both rendered into the HTML with one hidden by CSS. Two
-edits this session had to be made four times — the location props and the
-member badge. `docs/design/RESPONSIVE_RULES.md` calls this out and says such
-pages get merged when they are next being worked on properly; that has not
-happened yet, and it is the largest remaining maintenance cost in the UI.
-
-**Bookmarks is split the same way** (05.04), and the following feed (03.03)
-has a `mobile-` component rendered next to a shared grid.
+**There are no split mobile/desktop trees left.** Profiles (04.01/04.02),
+bookmarks (05.04), the following feed (03.03), the support pages, and the
+article page (05.01) each used to ship two trees with one hidden by CSS —
+every reader downloaded both, and every edit had to be made twice. They are
+one responsive component each now, per `docs/design/RESPONSIVE_RULES.md`. A
+new screen that needs a different layout on phones does it with breakpoint
+classes in one file, never a second `mobile-` component.

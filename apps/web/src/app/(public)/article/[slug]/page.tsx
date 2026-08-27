@@ -1,28 +1,20 @@
 import { generateHTML } from "@tiptap/html";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { languageTagFor, textDirectionFor } from "@/lib/languages";
 import { isRenderableInOgCard } from "@/server/og-fonts";
 import { jsonLdScript } from "@/lib/site-identity";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
-import { articleCoverAlt } from "@/lib/media-keys";
 import { EngagementBar } from "@/components/article/engagement-bar";
-import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { MembershipPaywall } from "@/components/article/membership-paywall";
 import { isMemberOfWriter } from "@/server/membership-access";
-import { WriterBadge } from "@/components/verification/writer-badge";
 import { ArticleOwnerMenu } from "@/components/article/article-owner-menu";
-import { MobileArticleReading } from "@/components/article/mobile-article-reading";
-import { RelatedArticles } from "@/components/article/related-articles";
+import { ArticleReading } from "@/components/article/article-reading";
 import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
-import { FollowButton } from "@/components/relationships/follow-button";
-import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
-import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId, estimateReadMinutes } from "@/lib/feed-format";
 import { slugLookupCandidates } from "@/lib/slugify";
 import { getInitials } from "@/lib/user-display";
@@ -376,8 +368,8 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
     if (prefRow?.state === "restore") feedRestState = "restored";
     else if (readRow) feedRestState = "resting";
   }
-  // 7 fetched: mobile's See-more expands 3 → 7 (RelatedArticles); the
-  // desktop rail keeps showing its usual first 4.
+  // 7 fetched: below 1180px the See-more list expands 3 → 7; the sticky
+  // rail above that keeps showing its usual first 4.
   const suggestedPosts = await getSuggestedPosts(
     post.id,
     7,
@@ -404,12 +396,13 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
     : null;
 
   // Only the declared fields — the raw `post` row also carries `content`,
-  // and a client-component prop is serialized wholesale into the page
-  // payload, which for a locked viewer would hand over the very document
-  // the teaser is protecting.
+  // and anything that reaches a client component is serialized wholesale
+  // into the page payload, which for a locked viewer would hand over the
+  // very document the teaser is protecting.
   const clientPost = {
     id: post.id,
     title: post.title,
+    subtitle: post.subtitle,
     coverImageUrl: post.coverImageUrl,
     coverImageCredit: post.coverImageCredit,
     authorId: post.authorId,
@@ -435,9 +428,11 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
       <div className="hidden md:block">
         <Navbar />
       </div>
-      <MobileArticleReading
+      <ArticleReading
         post={clientPost}
         html={html}
+        isMembersOnly={post.visibility === "members"}
+        membersBadge={membersBadgeVariant}
         paywall={
           isLockedViewer ? (
             <MembershipPaywall
@@ -447,178 +442,33 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
             />
           ) : null
         }
-        membersBadge={membersBadgeVariant}
         publishedDate={publishedDate}
         readMinutes={readMinutes}
         initiallyFollowing={isFollowing}
         initiallyBookmarked={isBookmarked}
         shareUrl={shareUrl}
         ownerMenu={isAuthor ? <ArticleOwnerMenu postId={post.id} articleTitle={post.title} /> : null}
-        footer={
-          <>
-            <div className="px-4">
-              <EngagementBar
-                postId={post.id}
-                initialLikeCount={post.likeCount}
-                initialReaction={reaction}
-                initiallyBookmarked={isBookmarked}
-                commentCount={commentCount}
-                shareUrl={shareUrl}
-                shareTitle={post.title}
-                feedRestState={feedRestState}
-              />
-            </div>
-            <div id="comments">
-              <CommentSection
-                articleId={post.id}
-                initialComments={comments}
-                currentUser={currentUser}
-              />
-            </div>
-            {suggestedPosts.length > 0 && (
-              // pb clears the fixed mobile comment composer bar (~56px +
-              // safe area) so See more / the last card never sit under it.
-              <div className="px-4 pb-24 pt-2">
-                <RelatedArticles posts={suggestedPosts} />
-              </div>
-            )}
-          </>
+        engagement={
+          <EngagementBar
+            postId={post.id}
+            initialLikeCount={post.likeCount}
+            initialReaction={reaction}
+            initiallyBookmarked={isBookmarked}
+            commentCount={commentCount}
+            shareUrl={shareUrl}
+            shareTitle={post.title}
+            feedRestState={feedRestState}
+          />
         }
+        comments={
+          <CommentSection
+            articleId={post.id}
+            initialComments={comments}
+            currentUser={currentUser}
+          />
+        }
+        suggestedPosts={suggestedPosts}
       />
-      <main className="mx-auto hidden max-w-[1200px] px-6 py-12 md:block">
-        <div className="grid items-start gap-10 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)]">
-          <div className="mx-auto w-full min-w-0 max-w-[var(--size-article-content)] min-[1180px]:mx-0">
-            <h1 className="text-[26px] font-bold leading-tight text-text sm:text-[32px]">
-              {post.title}
-            </h1>
-            {post.subtitle && <p className="mt-3 text-xl text-text-muted">{post.subtitle}</p>}
-
-            <div className="mt-4 flex items-center gap-3 border-b border-border py-3">
-              {post.authorCode ? (
-                <Link
-                  href={`/id/${post.authorCode}`}
-                  aria-label={`${post.authorName}'s profile`}
-                  className="shrink-0 rounded-full transition-opacity hover:opacity-80"
-                >
-                  <UserAvatar
-                    name={post.authorName}
-                    image={post.authorImage}
-                    color={colorForId(post.authorId)}
-                    className="size-10 text-sm"
-                  />
-                </Link>
-              ) : (
-                <UserAvatar
-                  name={post.authorName}
-                  image={post.authorImage}
-                  color={colorForId(post.authorId)}
-                  className="size-10 shrink-0 text-sm"
-                />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-sm font-semibold text-text">
-                  {post.authorCode ? (
-                    <Link href={`/id/${post.authorCode}`} className="hover:underline">
-                      {post.authorName}
-                    </Link>
-                  ) : (
-                    post.authorName
-                  )}
-                  <WriterBadge slug={post.authorBadgeSlug} />
-                  <FollowButton
-                    userId={post.authorId}
-                    initiallyFollowing={isFollowing}
-                    variant="compact"
-                  />
-                </p>
-                <p className="mt-0.5 text-xs text-text-muted">
-                  {post.viewCount.toLocaleString()} views
-                  {publishedDate ? ` · ${publishedDate}` : ""} · {estimateReadMinutes(post.content)} min read
-                </p>
-              </div>
-              {isAuthor && <ArticleOwnerMenu postId={post.id} articleTitle={post.title} />}
-            </div>
-
-            {post.coverImageUrl && (
-              <figure className="mt-6">
-                <div className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
-                  <img
-                    src={post.coverImageUrl}
-                    alt={articleCoverAlt(post.title)}
-                    className="h-[380px] w-full rounded-2xl object-cover"
-                  />
-                  {membersBadgeVariant && (
-                    <span className="absolute bottom-3 left-3">
-                      <MembersOnlyBadge variant={membersBadgeVariant} />
-                    </span>
-                  )}
-                </div>
-                {post.coverImageCredit && (
-                  <figcaption className="mt-2 text-xs text-text-muted">
-                    Image: {post.coverImageCredit}
-                  </figcaption>
-                )}
-              </figure>
-            )}
-
-            <div className="relative">
-              <div
-                data-article-body
-                className={`prose-editor mt-8 text-base leading-[1.8] text-body${post.visibility === "members" ? " paywalled-content" : ""}`}
-                dangerouslySetInnerHTML={{ __html: html }}
-              />
-              {isLockedViewer && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-canvas"
-                />
-              )}
-            </div>
-
-            {/* Desktop gets the same card as mobile. It used to get nothing
-                but a body that stopped mid-sentence — the popup this
-                replaced was mobile-only. */}
-            {isLockedViewer && (
-              <MembershipPaywall
-                writerName={post.authorName}
-                writerHref={post.authorCode ? `/id/${post.authorCode}` : null}
-                priceUsdCents={post.authorMembershipPriceUsdCents}
-              />
-            )}
-
-            <EngagementBar
-              postId={post.id}
-              initialLikeCount={post.likeCount}
-              initialReaction={reaction}
-              initiallyBookmarked={isBookmarked}
-              commentCount={commentCount}
-              shareUrl={shareUrl}
-              shareTitle={post.title}
-              feedRestState={feedRestState}
-            />
-
-            <div id="comments">
-              <CommentSection
-                articleId={post.id}
-                initialComments={comments}
-                currentUser={currentUser}
-              />
-            </div>
-          </div>
-
-          {suggestedPosts.length > 0 && (
-            <aside className="w-full min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
-              <h2 className="text-base font-bold text-text">Related Articles</h2>
-              <div className="mt-4 space-y-5">
-                {suggestedPosts.slice(0, 4).map((suggested) => (
-                  <ArticleCard key={suggested.id} post={suggested} />
-                ))}
-              </div>
-            </aside>
-          )}
-        </div>
-      </main>
     </div>
   );
 }
