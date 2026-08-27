@@ -4,7 +4,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { MembershipList } from "@/components/memberships/membership-list";
 import { MembershipNote, MembershipStat } from "@/components/memberships/membership-parts";
-import { formatUsdCents } from "@/lib/earnings";
+// currency.ts, not earnings.ts. Both export a `formatUsdCents`, and they
+// deliberately differ: the ledger always shows two decimals ("$10.00"),
+// a membership price trims a whole dollar ("$10"). These are prices, and
+// the reader's own list beside them says "$10/mo".
+import { formatUsdCents } from "@/lib/currency";
 import { membershipRowMeta } from "@/lib/memberships";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
