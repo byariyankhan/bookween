@@ -1027,7 +1027,11 @@ jobs:
           # block emits NO css for its utility: the build stays green and the
           # button silently renders flat. So this asserts on the served
           # stylesheet, not on the source.
-          css_hrefs=$(curl -sSL -m 30 "$SITE/login" | grep -oE '"[^"]*\.css[^"]*"' | tr -d '"' | sort -u)
+          # tr strips the escaped quotes Next writes inside its flight
+          # payload — without it the same stylesheet comes back twice, once
+          # with a trailing backslash, and a check that prints a nonsense URL
+          # is a check people learn to skim past.
+          css_hrefs=$(curl -sSL -m 30 "$SITE/login" | grep -oE '"[^"]*\.css[^"]*"' | tr -d '"\\' | sort -u)
           gradient=0
           for href in $css_hrefs; do
             case "$href" in http*) url="$href" ;; *) url="$SITE$href" ;; esac
