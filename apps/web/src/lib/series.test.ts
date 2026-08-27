@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   isSeriesVisibility,
   MAX_ARTICLES_PER_SERIES,
-  MAX_SERIES_DESCRIPTION_LENGTH,
-  MAX_SERIES_TITLE_LENGTH,
+  MAX_SCREEN_DESCRIPTION_LENGTH,
+  MAX_SCREEN_TITLE_LENGTH,
 } from "./series";
 
 describe("isSeriesVisibility", () => {
@@ -25,7 +25,7 @@ describe("isSeriesVisibility", () => {
 
 describe("series limits", () => {
   it("keeps a title short enough to read as one line and a description long enough to be one", () => {
-    expect(MAX_SERIES_TITLE_LENGTH).toBeLessThan(MAX_SERIES_DESCRIPTION_LENGTH);
+    expect(MAX_SCREEN_TITLE_LENGTH).toBeLessThan(MAX_SCREEN_DESCRIPTION_LENGTH);
   });
 
   it("bounds a series so one save cannot rewrite an unbounded number of posts", () => {

@@ -4,18 +4,18 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArticlePicker } from "@/components/series/article-picker";
 import {
-  SERIES_CARD,
-  SERIES_DANGER,
-  SERIES_INPUT,
-  SERIES_LABEL,
-  SERIES_PRIMARY,
-  SERIES_ROW,
-  SERIES_ROW_LABEL,
-} from "@/components/series/series-shell";
+  SCREEN_CARD,
+  SCREEN_DANGER,
+  SCREEN_INPUT,
+  SCREEN_LABEL,
+  SCREEN_PRIMARY,
+  SCREEN_ROW,
+  SCREEN_ROW_LABEL,
+} from "@/components/ui/screen-shell";
 import { DeleteArticleSheet } from "@/components/feed/delete-article-sheet";
 import {
-  MAX_SERIES_DESCRIPTION_LENGTH,
-  MAX_SERIES_TITLE_LENGTH,
+  MAX_SCREEN_DESCRIPTION_LENGTH,
+  MAX_SCREEN_TITLE_LENGTH,
   type SeriesVisibility,
 } from "@/lib/series";
 import type { SeriesArticle } from "@/server/series";
@@ -132,31 +132,31 @@ export function SeriesForm({
 
   return (
     <>
-      <p className={SERIES_LABEL}>Series title</p>
+      <p className={SCREEN_LABEL}>Series title</p>
       <input
         type="text"
         value={title}
-        maxLength={MAX_SERIES_TITLE_LENGTH}
+        maxLength={MAX_SCREEN_TITLE_LENGTH}
         onChange={(event) => setTitle(event.target.value)}
         placeholder="Letters & Memory"
         aria-label="Series title"
-        className={SERIES_INPUT}
+        className={SCREEN_INPUT}
       />
 
-      <p className={SERIES_LABEL}>Description</p>
+      <p className={SCREEN_LABEL}>Description</p>
       <textarea
         rows={3}
         value={description}
-        maxLength={MAX_SERIES_DESCRIPTION_LENGTH}
+        maxLength={MAX_SCREEN_DESCRIPTION_LENGTH}
         onChange={(event) => setDescription(event.target.value)}
         placeholder="What holds these articles together?"
         aria-label="Series description"
-        className={`${SERIES_INPUT} resize-none leading-6`}
+        className={`${SCREEN_INPUT} resize-none leading-6`}
       />
 
-      <div className={SERIES_CARD}>
-        <div className={SERIES_ROW}>
-          <span className={SERIES_ROW_LABEL}>Visibility</span>
+      <div className={SCREEN_CARD}>
+        <div className={SCREEN_ROW}>
+          <span className={SCREEN_ROW_LABEL}>Visibility</span>
           <button
             type="button"
             onClick={() => setVisibility((current) => (current === "public" ? "private" : "public"))}
@@ -179,9 +179,9 @@ export function SeriesForm({
             <button
               type="button"
               onClick={() => setIsPickerOpen((open) => !open)}
-              className={`${SERIES_ROW} w-full text-left`}
+              className={`${SCREEN_ROW} w-full text-left`}
             >
-              <span className={SERIES_ROW_LABEL}>Initial articles</span>
+              <span className={SCREEN_ROW_LABEL}>Initial articles</span>
               <span className="text-xs text-accent">
                 {selectedIds.length > 0 ? `${selectedIds.length} chosen` : "Choose articles"}
               </span>
@@ -196,8 +196,8 @@ export function SeriesForm({
             )}
           </>
         ) : (
-          <div className={SERIES_ROW}>
-            <span className={SERIES_ROW_LABEL}>Articles</span>
+          <div className={SCREEN_ROW}>
+            <span className={SCREEN_ROW_LABEL}>Articles</span>
             <span className="text-xs text-text-muted">{mode.articleCount}</span>
           </div>
         )}
@@ -213,7 +213,7 @@ export function SeriesForm({
         type="button"
         onClick={() => void save()}
         disabled={isSaving || !title.trim()}
-        className={SERIES_PRIMARY}
+        className={SCREEN_PRIMARY}
       >
         {isSaving
           ? mode.kind === "create"
@@ -225,7 +225,7 @@ export function SeriesForm({
       </button>
 
       {mode.kind === "edit" && (
-        <button type="button" onClick={() => setIsDeleteOpen(true)} className={SERIES_DANGER}>
+        <button type="button" onClick={() => setIsDeleteOpen(true)} className={SCREEN_DANGER}>
           Delete series
         </button>
       )}

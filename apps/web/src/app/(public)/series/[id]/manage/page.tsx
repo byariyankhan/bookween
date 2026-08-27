@@ -3,14 +3,14 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import {
-  SERIES_CARD,
-  SERIES_PRIMARY,
-  SERIES_ROW,
-  SERIES_ROW_LABEL,
-  SERIES_ROW_VALUE,
-  SERIES_SECONDARY,
-  SeriesShell,
-} from "@/components/series/series-shell";
+  SCREEN_CARD,
+  SCREEN_PRIMARY,
+  SCREEN_ROW,
+  SCREEN_ROW_LABEL,
+  SCREEN_ROW_VALUE,
+  SCREEN_SECONDARY,
+  ScreenShell,
+} from "@/components/ui/screen-shell";
 import { auth } from "@/server/auth";
 import { getOwnedSeries, getSeriesArticles } from "@/server/series";
 
@@ -44,7 +44,7 @@ export default async function SeriesDetailPage({ params }: PageProps<"/series/[i
   const articles = await getSeriesArticles(id);
 
   return (
-    <SeriesShell
+    <ScreenShell
       title={series.title}
       subtitle={`${articles.length} ${articles.length === 1 ? "article" : "articles"} · ${
         series.visibility === "public" ? "Public series" : "Private series"
@@ -55,31 +55,31 @@ export default async function SeriesDetailPage({ params }: PageProps<"/series/[i
         <p className="text-[13px] leading-5 text-text-secondary">{series.description}</p>
       )}
 
-      <div className={SERIES_CARD}>
+      <div className={SCREEN_CARD}>
         {articles.length === 0 ? (
           <p className="py-2 text-[13px] leading-5 text-text-muted">
             Nothing in this series yet. Add your own articles and set the order readers follow.
           </p>
         ) : (
           articles.map((article, index) => (
-            <div key={article.id} className={SERIES_ROW}>
-              <span className={`${SERIES_ROW_LABEL} min-w-0 truncate`}>
+            <div key={article.id} className={SCREEN_ROW}>
+              <span className={`${SCREEN_ROW_LABEL} min-w-0 truncate`}>
                 {index + 1}. {article.title}
               </span>
-              <span className={`${SERIES_ROW_VALUE} shrink-0`}>
+              <span className={`${SCREEN_ROW_VALUE} shrink-0`}>
                 {article.isPublished ? "Published" : "Draft"}
               </span>
             </div>
           ))
         )}
-        <Link href={`/series/${series.id}/articles`} className={`${SERIES_SECONDARY} mt-1`}>
+        <Link href={`/series/${series.id}/articles`} className={`${SCREEN_SECONDARY} mt-1`}>
           Manage articles
         </Link>
       </div>
 
-      <Link href={`/series/${series.id}/edit`} className={SERIES_PRIMARY}>
+      <Link href={`/series/${series.id}/edit`} className={SCREEN_PRIMARY}>
         Edit series
       </Link>
-    </SeriesShell>
+    </ScreenShell>
   );
 }

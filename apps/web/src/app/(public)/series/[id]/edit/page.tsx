@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { SeriesForm } from "@/components/series/series-form";
-import { SeriesShell } from "@/components/series/series-shell";
+import { ScreenShell } from "@/components/ui/screen-shell";
 import { auth } from "@/server/auth";
 import { getOwnedSeries, getSeriesArticles } from "@/server/series";
 
@@ -31,13 +31,13 @@ export default async function EditSeriesPage({ params }: PageProps<"/series/[id]
   const articles = await getSeriesArticles(id);
 
   return (
-    <SeriesShell title="Edit Series" fallbackHref={`/series/${id}/manage`}>
+    <ScreenShell title="Edit Series" fallbackHref={`/series/${id}/manage`}>
       <SeriesForm
         mode={{ kind: "edit", seriesId: series.id, articleCount: articles.length }}
         initialTitle={series.title}
         initialDescription={series.description ?? ""}
         initialVisibility={series.visibility}
       />
-    </SeriesShell>
+    </ScreenShell>
   );
 }

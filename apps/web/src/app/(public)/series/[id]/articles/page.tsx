@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ManageSeriesArticles } from "@/components/series/manage-series-articles";
-import { SeriesShell } from "@/components/series/series-shell";
+import { ScreenShell } from "@/components/ui/screen-shell";
 import { auth } from "@/server/auth";
 import { getAddableArticles, getOwnedSeries, getSeriesArticles } from "@/server/series";
 
@@ -36,12 +36,12 @@ export default async function ManageSeriesArticlesPage({
   ]);
 
   return (
-    <SeriesShell
+    <ScreenShell
       title="Manage Articles"
       subtitle="Use the controls to change the reading order."
       fallbackHref={`/series/${id}/manage`}
     >
       <ManageSeriesArticles seriesId={series.id} initialArticles={articles} addable={addable} />
-    </SeriesShell>
+    </ScreenShell>
   );
 }

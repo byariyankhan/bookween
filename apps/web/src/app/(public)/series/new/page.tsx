@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SeriesForm } from "@/components/series/series-form";
-import { SeriesShell } from "@/components/series/series-shell";
+import { ScreenShell } from "@/components/ui/screen-shell";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { getAddableArticles } from "@/server/series";
@@ -33,12 +33,12 @@ export default async function CreateSeriesPage() {
   const addable = await getAddableArticles(session.user.id, null);
 
   return (
-    <SeriesShell
+    <ScreenShell
       title="Create Series"
       subtitle="Create a collection readers can follow in order."
       fallbackHref="/series"
     >
       <SeriesForm mode={{ kind: "create", addable }} />
-    </SeriesShell>
+    </ScreenShell>
   );
 }

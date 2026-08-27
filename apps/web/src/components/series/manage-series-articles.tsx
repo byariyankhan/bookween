@@ -4,11 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArticlePicker } from "@/components/series/article-picker";
 import {
-  SERIES_CARD,
-  SERIES_PRIMARY,
-  SERIES_ROW_LABEL,
-  SERIES_SECONDARY,
-} from "@/components/series/series-shell";
+  SCREEN_CARD,
+  SCREEN_PRIMARY,
+  SCREEN_ROW_LABEL,
+  SCREEN_SECONDARY,
+} from "@/components/ui/screen-shell";
 import { ChevronDownIcon, XIcon } from "@/components/ui/icons";
 import type { SeriesArticle } from "@/server/series";
 
@@ -89,7 +89,7 @@ export function ManageSeriesArticles({
 
   return (
     <>
-      <div className={SERIES_CARD}>
+      <div className={SCREEN_CARD}>
         {articles.length === 0 ? (
           <p className="py-2 text-[13px] leading-5 text-text-muted">
             Nothing in this series yet.
@@ -98,7 +98,7 @@ export function ManageSeriesArticles({
           <ul>
             {articles.map((article, index) => (
               <li key={article.id} className="flex min-h-[38px] items-center gap-2 py-1">
-                <span className={`${SERIES_ROW_LABEL} min-w-0 flex-1 truncate`}>
+                <span className={`${SCREEN_ROW_LABEL} min-w-0 flex-1 truncate`}>
                   {String(index + 1).padStart(2, "0")}
                   <span className="px-1 text-text-muted">·</span>
                   {article.title}
@@ -143,12 +143,12 @@ export function ManageSeriesArticles({
       <button
         type="button"
         onClick={() => setIsPickerOpen((open) => !open)}
-        className={SERIES_SECONDARY}
+        className={SCREEN_SECONDARY}
       >
         Add articles
       </button>
       {isPickerOpen && (
-        <div className={SERIES_CARD}>
+        <div className={SCREEN_CARD}>
           <ArticlePicker
             articles={notYetAdded}
             selectedIds={[]}
@@ -169,7 +169,7 @@ export function ManageSeriesArticles({
         type="button"
         onClick={() => void saveOrder()}
         disabled={isSaving}
-        className={SERIES_PRIMARY}
+        className={SCREEN_PRIMARY}
       >
         {isSaving ? "Saving..." : "Save order"}
       </button>

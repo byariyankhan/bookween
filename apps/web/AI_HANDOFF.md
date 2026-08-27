@@ -4,6 +4,108 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 08 — Memberships: cancelling exists before joining does, and five payment screens were refused
+
+Thirteen frames. Eight built or aligned, five deliberately not — and the
+split is the whole story of this section.
+
+### There is no payment provider, and that decides what can be honest
+
+08.02 Checkout, 08.03 Payment, 08.04 Success, 08.12 Update Payment Method
+and 08.13 Billing History are **not built**. Not scaled down, not stubbed:
+absent, with the reason stated where a reader would look for them.
+
+A checkout screen with no provider behind it is a form that looks like it
+takes a card. A billing-history screen with no charges is a list of
+invoices that were never issued. A success screen is reachable only from a
+purchase that cannot happen. Rendering any of them would be the "3-5
+business days" mistake with money attached.
+
+There is also a plain engineering reason, separate from the honesty one: a
+checkout's shape is dictated by its provider — Stripe Elements, a bKash
+redirect, a hosted page are three different screens. Building one against
+no provider means building it twice.
+
+**This is the founder's call to overturn, not mine.** If the provider is
+chosen, those five come back and 08.05's billing card turns into links.
+
+### What is real: cancelling
+
+`POST /api/memberships/{id}/cancel` sets `status = 'canceled'` and stamps
+`canceledAt`. It needs no provider — it stops future renewals of a row this
+app already owns — and it had to exist first: **cancelling has to be
+possible before joining is, not after.**
+
+The UPDATE is anchored to the caller's own reader id and to a still-active
+row, so it cannot be pointed at someone else's membership and a double
+submit is a 404 rather than a second `canceledAt` that quietly moves the
+end of someone's access.
+
+**Access is not revoked on cancel.** `currentPeriodEnd` is what the article
+gate should read once billing periods are real; taking the writing away the
+instant someone cancels would charge them for a month they cannot read.
+That is also why 08.01 keeps cancelled memberships on the list — dropping
+them the moment they are cancelled would look like the access went too.
+
+### Built
+
+- **08.01 My Memberships** (631:2) — ACTIVE / MONTHLY TOTAL / NEXT RENEWAL,
+  the frame's filter, rows into 08.05, the info note.
+- **08.05 Manage Membership** (629:2) — new. Addressed by the writer's
+  profile code, which is how the reader got there; a membership id is a
+  number they have never seen.
+- **08.11 Cancel Confirmation** (664:2) — new, and it draws the file's real
+  destructive treatment (red on red, 663:85's), not an accent-green button.
+- **08.06 Members List — Writer** (608:2) — realigned onto the same row,
+  stat tile and note components the reader's list uses.
+- **08.07 / 08.08 / 08.09 / 08.10** were already built from their own
+  frames in earlier passes and needed no rebuilding.
+
+`monthlyTotalUsdCents` counts **active memberships only**. A cancelled one
+is never billed again, and including it would tell someone who just
+cancelled that they are still spending the money. Seven tests cover that
+and the two date-shaped rules beside it.
+
+Every number that has no answer yet prints an em dash rather than a
+plausible date. Nothing has been billed, so NEXT RENEWAL is "—", the
+payment method is "None on file yet", and billing history is "No charges
+yet" — stated as facts on 08.05 rather than shipped as links onto screens
+that do not exist.
+
+### Two things fixed on the way past
+
+**A member was told to become a member.** The writer profile's membership
+card read "Become a Member / Join $X/mo" for every visitor, including one
+who already held a membership — and offered them no route into managing it.
+It reads Membership Active / Manage now, linking to 08.05, and a viewer who
+holds a membership sees the card even if the writer has since switched
+membership off.
+
+**Join was a `window.alert`.** The article paywall had already settled this
+pattern: a disabled button with the reason under it, where the reader
+already is. An alert box has to be dismissed to learn nothing.
+
+### `SeriesShell` is `ScreenShell` now
+
+08.11 draws the identical chrome 06.14-06.18 do — 28px header row, back
+chevron, bold title, muted line, 14px-gapped column. It moved to
+`components/ui/screen-shell.tsx` with its style constants
+(`SCREEN_CARD`, `SCREEN_DANGER`, …) and all seven series call sites were
+updated. A shared shell living inside whichever section happened to need it
+first is how the second section ends up with a copy.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, **187 tests** (180 + 7 new), `next build`
+clean. No migration — `membership` already had every column this needed.
+
+**Not visually checked; this environment cannot render a page.** And note
+what cannot be checked at all yet: no membership row can exist, because
+nothing can create one, so 08.01 shows its empty state and 08.05 / 08.11
+are unreachable in production today. They are real code against a real
+table, correct the day a checkout lands — but the founder's eyes can only
+confirm the empty states and the profile card until then.
+
 ## 2026-08-27 - Claude - 07 — Messaging: the popup and the page stopped being two different products
 
 Four frames: 07.01 Messages List (163:2), 07.02 Chat (163:98), 07.03

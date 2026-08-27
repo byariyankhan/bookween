@@ -3,13 +3,13 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
-  SERIES_CARD,
-  SERIES_PRIMARY,
-  SERIES_ROW,
-  SERIES_ROW_LABEL,
-  SERIES_ROW_VALUE,
-  SeriesShell,
-} from "@/components/series/series-shell";
+  SCREEN_CARD,
+  SCREEN_PRIMARY,
+  SCREEN_ROW,
+  SCREEN_ROW_LABEL,
+  SCREEN_ROW_VALUE,
+  ScreenShell,
+} from "@/components/ui/screen-shell";
 import { formatShortDate } from "@/lib/feed-format";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -44,13 +44,13 @@ export default async function SeriesLibraryPage() {
   const series = await getSeriesLibraryForUser(session.user.id);
 
   return (
-    <SeriesShell
+    <ScreenShell
       title="Series"
       subtitle="Organize related articles into reading collections."
       fallbackHref="/"
     >
       {series.length === 0 ? (
-        <div className={SERIES_CARD}>
+        <div className={SCREEN_CARD}>
           <p className="text-base font-bold text-text">No series yet</p>
           <p className="text-xs leading-5 text-text-muted">
             A series is a reading order — a collection of your own articles readers can follow
@@ -59,31 +59,31 @@ export default async function SeriesLibraryPage() {
         </div>
       ) : (
         series.map((item) => (
-          <div key={item.id} className={SERIES_CARD}>
+          <div key={item.id} className={SCREEN_CARD}>
             <p className="text-base font-bold leading-tight text-text">{item.title}</p>
             <p className="text-xs text-text-muted">
               {item.articleCount} {item.articleCount === 1 ? "article" : "articles"}
               <span className="px-1">·</span>
               {item.visibility === "public" ? "Public" : "Private"}
             </p>
-            <div className={SERIES_ROW}>
-              <span className={SERIES_ROW_LABEL}>Last updated</span>
-              <span className={SERIES_ROW_VALUE}>{formatShortDate(item.updatedAt)}</span>
+            <div className={SCREEN_ROW}>
+              <span className={SCREEN_ROW_LABEL}>Last updated</span>
+              <span className={SCREEN_ROW_VALUE}>{formatShortDate(item.updatedAt)}</span>
             </div>
             <Link
               href={`/series/${item.id}/manage`}
-              className={`${SERIES_ROW} rounded transition-colors hover:text-accent focus-visible:ring-2 focus-visible:ring-accent`}
+              className={`${SCREEN_ROW} rounded transition-colors hover:text-accent focus-visible:ring-2 focus-visible:ring-accent`}
             >
-              <span className={SERIES_ROW_LABEL}>Open series</span>
+              <span className={SCREEN_ROW_LABEL}>Open series</span>
               <span className="text-xs text-accent">&rsaquo;</span>
             </Link>
           </div>
         ))
       )}
 
-      <Link href="/series/new" className={SERIES_PRIMARY}>
+      <Link href="/series/new" className={SCREEN_PRIMARY}>
         Create new series
       </Link>
-    </SeriesShell>
+    </ScreenShell>
   );
 }

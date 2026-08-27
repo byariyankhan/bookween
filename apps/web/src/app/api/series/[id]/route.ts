@@ -3,8 +3,8 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import {
   isSeriesVisibility,
-  MAX_SERIES_DESCRIPTION_LENGTH,
-  MAX_SERIES_TITLE_LENGTH,
+  MAX_SCREEN_DESCRIPTION_LENGTH,
+  MAX_SCREEN_TITLE_LENGTH,
 } from "@/server/series";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -37,9 +37,9 @@ export async function PATCH(
 
   if (body?.title !== undefined) {
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    if (!title || title.length > MAX_SERIES_TITLE_LENGTH) {
+    if (!title || title.length > MAX_SCREEN_TITLE_LENGTH) {
       return NextResponse.json(
-        { error: `Give the series a title (up to ${MAX_SERIES_TITLE_LENGTH} characters).` },
+        { error: `Give the series a title (up to ${MAX_SCREEN_TITLE_LENGTH} characters).` },
         { status: 400 },
       );
     }
@@ -49,7 +49,7 @@ export async function PATCH(
   if (body?.description !== undefined) {
     const description =
       typeof body.description === "string"
-        ? body.description.trim().slice(0, MAX_SERIES_DESCRIPTION_LENGTH)
+        ? body.description.trim().slice(0, MAX_SCREEN_DESCRIPTION_LENGTH)
         : "";
     patch.description = description || null;
   }

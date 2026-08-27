@@ -194,6 +194,22 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   );
   const friendStatus = await getFriendStatus(session?.user.id, profile.id);
 
+  // Whether the viewer already supports this writer, so the membership card
+  // offers Manage rather than telling a member to buy what they have. Only
+  // queried for a signed-in visitor on someone else's profile — nobody is a
+  // member of themselves, and a logged-out reader has nothing to look up.
+  const viewerMembership =
+    session && !isOwnProfile
+      ? ((
+          await db
+            .selectFrom("membership")
+            .select("status")
+            .where("readerId", "=", session.user.id)
+            .where("writerId", "=", profile.id)
+            .executeTakeFirst()
+        )?.status ?? "none")
+      : "none";
+
   // The Reader→Writer role branching: a staff-approved verification (the
   // decide endpoint setting `verifiedCategory`) is exactly what turns an
   // account's public mobile profile from the Reader layout (Add Friend +
@@ -287,6 +303,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           isFollowing={isFollowing}
           followerCount={Number(followerCount.count)}
           membershipPriceUsdCents={profile.membershipPriceUsdCents}
+          viewerMembership={viewerMembership}
           badge={badge}
           posts={posts}
           services={services}

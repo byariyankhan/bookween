@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -61,6 +62,7 @@ export function WriterProfile({
   isFollowing,
   followerCount,
   membershipPriceUsdCents,
+  viewerMembership = "none",
   badge,
   posts,
   services,
@@ -83,6 +85,10 @@ export function WriterProfile({
   followerCount: number;
   // The writer's own price. null = membership off.
   membershipPriceUsdCents: number | null;
+  // Whether the VIEWER already holds a membership with this writer. A
+  // member seeing "Become a Member" would be told to buy what they already
+  // have, and would have no way from here into 08.05 to manage it.
+  viewerMembership?: "none" | "active" | "canceled";
   // The category-specific badge: the icon SHAPE says why this person is
   // verified, rather than one generic check for everyone.
   badge: { slug: string; label: string; meaning: string };
@@ -124,7 +130,8 @@ export function WriterProfile({
 
   // A reader only sees this card when the writer has membership on. The
   // owner always sees it — it is the way into their own settings.
-  const showMembershipCard = isOwnProfile || membershipPriceUsdCents !== null;
+  const showMembershipCard =
+    isOwnProfile || membershipPriceUsdCents !== null || viewerMembership !== "none";
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-24 text-text md:pb-0">
@@ -285,7 +292,11 @@ export function WriterProfile({
                       ? membershipPriceUsdCents !== null
                         ? "Membership Active"
                         : "Membership Off"
-                      : "Become a Member"}
+                      : viewerMembership === "active"
+                        ? "Membership Active"
+                        : viewerMembership === "canceled"
+                          ? "Membership Canceled"
+                          : "Become a Member"}
                   </p>
                 </div>
                 <p className="mt-1.5 text-xs leading-4 text-text-muted">
@@ -293,7 +304,11 @@ export function WriterProfile({
                     ? membershipPriceUsdCents !== null
                       ? "Tap to change your price or turn membership off"
                       : "Tap to set a monthly price for your readers"
-                    : "Unlock exclusive articles by this writer"}
+                    : viewerMembership === "active"
+                      ? "You support this writer — tap Manage to see or cancel it"
+                      : viewerMembership === "canceled"
+                        ? "Canceled — you keep access until the paid period ends"
+                        : "Unlock exclusive articles by this writer"}
                 </p>
               </div>
               {isOwnProfile ? (
@@ -307,17 +322,28 @@ export function WriterProfile({
                     ? `${formatUsdCents(membershipPriceUsdCents)}/mo`
                     : "Set up"}
                 </button>
-              ) : (
-                // Payment does not exist yet, so Join says so rather than
-                // opening something apologetic.
-                <button
-                  type="button"
-                  onClick={() => window.alert("Memberships aren't available yet.")}
-                  title="Memberships aren't available yet"
-                  className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+              ) : viewerMembership !== "none" ? (
+                <Link
+                  href={`/memberships/${code}`}
+                  className="shrink-0 rounded-pill border border-border px-3 py-1.5 text-xs font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  Join {formatUsdCents(membershipPriceUsdCents ?? 0)}/mo
-                </button>
+                  Manage
+                </Link>
+              ) : (
+                // Payment does not exist yet. A disabled button with the
+                // reason under it says so where the reader already is —
+                // the same treatment the article paywall uses, rather than
+                // an alert box that has to be dismissed to learn nothing.
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  <button
+                    type="button"
+                    disabled
+                    className="rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast opacity-60"
+                  >
+                    Join {formatUsdCents(membershipPriceUsdCents ?? 0)}/mo
+                  </button>
+                  <span className="text-[10px] text-text-muted">Memberships open soon</span>
+                </span>
               )}
             </div>
           )}
