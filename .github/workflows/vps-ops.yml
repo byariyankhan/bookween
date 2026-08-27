@@ -87,6 +87,7 @@ on:
           - dump-infra
           - check-infra-drift
           - media-report
+          - monetization-audit
           - migrate-media-domain
           - dns-report
           - check-public-assets
@@ -1302,6 +1303,50 @@ jobs:
       # between a one-click change and a careful one. Nothing is written
       # here; the rewrite itself stays unbuilt until there is a real domain
       # to test it against.
+      # Read-only. Before proposing to drop anything, count what production
+      # actually holds — the founder asked for the migration plan to be based
+      # on real data, not on what the schema allows.
+      - name: Monetization data audit
+        if: ${{ inputs.mode == 'monetization-audit' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" "bash -s" <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+          psql() { docker compose exec -T postgres psql -U bookween -d bookween "$@" </dev/null; }
+
+          echo "=== the legacy Partner Program tables and columns"
+          psql -c "select
+              (select count(*) from \"monetizationApplication\") as applications,
+              (select count(*) from \"monetizationApplication\" where status = 'approved') as approved,
+              (select count(*) from \"monetizationApplication\" where status = 'pending') as pending,
+              (select count(*) from profile where \"monetizedAt\" is not null) as profiles_monetized"
+
+          echo "=== membership pricing, which the new model keeps"
+          psql -c "select
+              (select count(*) from profile where \"membershipPriceUsdCents\" is not null) as prices_set,
+              (select min(\"membershipPriceUsdCents\") from profile) as min_cents,
+              (select max(\"membershipPriceUsdCents\") from profile) as max_cents,
+              (select count(*) from post where visibility = 'members') as members_only_posts"
+
+          echo "=== who could earn at all under the new model"
+          psql -c "select
+              (select count(*) from profile where \"verifiedCategory\" is not null) as verified_publishers,
+              (select count(*) from \"postRead\") as post_reads_total,
+              (select count(*) from follow) as follows_total"
+
+          echo "=== is any table already holding money-shaped rows?"
+          psql -c "select table_name from information_schema.tables
+                   where table_schema = 'public'
+                     and (table_name ilike '%earning%' or table_name ilike '%ledger%'
+                          or table_name ilike '%payout%' or table_name ilike '%withdraw%'
+                          or table_name ilike '%membership%' or table_name ilike '%subscription%'
+                          or table_name ilike '%payment%')
+                   order by table_name"
+          echo "(no rows above means none of them exist yet)"
+          REMOTE
+
       - name: Media domain report
         if: ${{ inputs.mode == 'media-report' }}
         env:
