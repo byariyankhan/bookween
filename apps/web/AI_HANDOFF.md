@@ -4,6 +4,72 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - The founder redrew section 10, and the four status dialogs became one layout
+
+*"আমি 10 — Verification আবার সুন্দর করে সাজিয়েছি, তুমি চাইলে চ্যাক করে
+নিতে পার"* — worth checking, and it was.
+
+### He filled the gap the last pass flagged
+
+The earlier entry ended on two findings: 10.05 Update Required could not be
+built (the application has three states and no way for a reviewer to ask
+for something without deciding), and **section 10 had no approved frame at
+all**, though approval is the outcome an applicant waits for.
+
+The redesign answers both at once: **10.05 is Verification Approved now**
+(265:60), and Update Required is gone. The approved dialog already existed
+— built from an older desktop popup, the only place an approval was
+announced — so it finally has a frame to be right against.
+
+### The redesign made 10.05 and 10.06 identical siblings
+
+Same handle, same 56px status icon, same 20px bold title over a 14px muted
+line, the same full-bleed strip on the card tone, the same 48px accent pill
+and 40px dismiss. 10.04 and 10.03 are the same shape with fewer parts.
+
+So they are one component now: `verification-status-dialog.tsx`. What that
+replaced was **eight trees for four screens** — each dialog carried an
+edge-to-edge mobile sheet and a separately written desktop card, which is
+the split this project spent a whole pass removing everywhere else.
+`account-update-sheet.tsx` is deleted.
+
+### The banned line was back, in the half nobody looks at
+
+Merging them found it. The desktop trees of **10.03 and 10.04 both ended on
+"Estimated review time: 3-5 business days"** — while the mobile trees beside
+them did not. The same screen promised a review deadline at one width and
+stayed silent at the other.
+
+That line is the one permanently banned on this project: there is no SLA
+and no queue that could honour one. It had been removed once before, then
+re-added because an older desktop frame drew it — the pending component's
+own comment admitted it *"commits to a review SLA the backend doesn't
+track"* and shipped it anyway.
+
+It is gone. 10.04 shows the real submitted date instead, which is a fact.
+
+**This one is the founder's to overrule if he disagrees** — he did draw the
+line, twice, in the older desktop frames. But the rule is explicit, the
+backend still cannot honour it, and the redesigned mobile frames do not ask
+for it.
+
+### One deliberate deviation from the new frame
+
+10.05 draws the badge as a flat "Verified Writer". The screen shows the
+writer's **real approved category** instead — an approved photographer is
+not an author, and the badge beside their name on their profile will not
+say so either.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean. No schema
+change; every dialog reads the same
+`/api/verification/applications/me` it already did.
+
+**Not visually checked.** Four dialogs were just merged from eight trees —
+they need the founder's eyes at both widths, and the only way to reach
+three of them is a real application in each state.
+
 ## 2026-08-27 - Claude - 11 — Settings: the email change is one step now, and two frames that had nothing behind them do
 
 Founder's four instructions, and all four are followed: keep the pages we
@@ -179,22 +245,14 @@ Written into `SECTION_MAP.md` so the absences are not read as oversights:
   UI is a note and a radio list inside 09.05. A real setup screen's fields
   are dictated by the payout provider, and none is chosen. Same reason the
   08 checkout screens were refused.
-- **10.05 Verification Update Required** — the frame is a staff request for
-  more information. The application has three states (`pending`,
-  `approved`, `rejected`) and **no way for a reviewer to ask for something
-  without deciding**, so the dialog would be a screen no decision could
-  ever reach. It needs a fourth status, a reviewer action that writes it
-  with what is being asked, a way for the applicant to add to an already
-  submitted application, and an audit row. That is a workflow change, not a
-  screen.
+- **10.05 Verification Update Required** — the frame was a staff request for
+  more information, and the application had three states (`pending`,
+  `approved`, `rejected`) with no way for a reviewer to ask for something
+  without deciding.
 
-### And one the frames do not ask for
-
-**Section 10 has no approved frame.** It draws Entry, Application,
-Submitted, Pending, Update Required and Rejected, and stops — though
-approval is the outcome an applicant is actually waiting for.
-`account-update-approved.tsx` exists (built from the older desktop popup
-269:2211) and is the only place an approval is announced. Worth a frame.
+  **Superseded the same day**: the founder redesigned section 10 and
+  replaced 10.05 with Verification Approved — which is exactly the gap
+  flagged here. See the later entry.
 
 ### Verified
 

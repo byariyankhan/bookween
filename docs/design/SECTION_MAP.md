@@ -235,11 +235,13 @@ Not oversights — each is named here so its absence is not mistaken for one:
 | 10.02 Application | `/verify-author` | `verification/verify-author-application.tsx` |
 | 10.03 Submitted | `/verify-author/submitted` | `verification/verify-author-submitted.tsx` |
 | 10.04 Pending dialog | `/verify-author/pending` | `verification/verify-author-pending.tsx` |
+| 10.05 Approved dialog | (state) | `verification/account-update-approved.tsx` |
 | 10.06 Rejected dialog | (state) | `verification/account-update-rejected.tsx` |
-| — Approved dialog | (state) | `verification/account-update-approved.tsx` |
 
-Shared: `verification/account-update-sheet.tsx` (the decision-dialog
-shell), `verification/verification-badges.tsx` + `category-badge.tsx` +
+Shared: `verification/verification-status-dialog.tsx` — **the one layout
+10.03 / 10.04 / 10.05 / 10.06 all use.** Handle, status icon, title, muted
+line, a full-bleed strip on the card tone, then a 48px accent pill and a
+40px dismiss. Also `verification/verification-badges.tsx` + `category-badge.tsx` +
 `writer-badge.tsx` (the badge family — **the only place a badge glyph is
 drawn**, so a category cannot look different in two places).
 
@@ -252,66 +254,16 @@ Server: `server/verification-admin.ts`, `server/verification-storage.ts`
 set.** It decides the Reader/Writer profile branch, who may publish, who
 may earn, and who may offer memberships.
 
-### The approved dialog has no frame
+### The four status dialogs are one layout
 
-Section 10 draws Entry, Application, Submitted, Pending, Update Required
-and Rejected — and stops. There is no approved frame, though approval is
-the outcome an applicant is waiting for. `account-update-approved.tsx`
-exists (built from the older desktop popup 269:2211) and is the only place
-an approval is announced. Worth a frame.
-
-### 10.05 Verification Update Required cannot be built yet
-
-The frame (265:60) is a staff request for more information. The application
-has three states — `pending`, `approved`, `rejected` — and no way for a
-reviewer to ask for something without deciding. Building the dialog would
-mean a screen no decision can ever reach.
-
-It needs, in this order: a fourth status, a reviewer action that writes it
-along with what is being asked for, a way for the applicant to add to an
-application already submitted, and an audit entry for the request. That is
-a workflow change, not a screen.
-
-## 11 — Settings & Support
-
-| Screen | Route | Component |
-|---|---|---|
-| 11.01 Settings hub | `/settings` | `settings/settings-hub.tsx` |
-| 11.02 Edit profile | `/settings/profile` | `settings/profile-settings-form.tsx` |
-| 11.03 Change email | `/settings/account` | `settings/change-email-form.tsx` |
-| 11.04 Verify new email code | (stage of 11.03) | `settings/change-email-form.tsx` |
-| 11.05 Change password | `/settings/account` | `settings/account-settings-form.tsx` |
-| 11.06 Language | `/onboarding/language` | `onboarding/language-form.tsx` |
-| 11.07 Interests | `/onboarding/interests` | `onboarding/interests-form.tsx` |
-| 11.08 Notifications | `/settings/notifications` | `settings/notification-settings-form.tsx` |
-| 11.09 Blocked users | `/settings/blocked` | `settings/blocked-users-list.tsx` |
-| 11.10 Data & Privacy | `/settings/data-privacy` | `app/(public)/settings/data-privacy/page.tsx` |
-| 11.11 Delete account | (inside 11.10) | `settings/delete-account-form.tsx` |
-| 11.12 Help & Support | `/help` | `help/support-page.tsx` |
-| 11.13–11.14 Report a problem | `/help/report-problem` | `help/report-problem-page.tsx` |
-| 11.15–11.16 Request a feature | `/help/request-feature` | `help/request-feature-page.tsx` |
-| 11.17 About | `/about` | `help/about-bookween-page.tsx` |
-
-**The email change is one step, and it is a CODE.** Password →
-`POST /api/user/email-change` → a code to the new address →
-`/verify` → done, plus a notice to the old address that asks for nothing.
-Better-Auth's own `changeEmail` is deliberately **disabled** (see the note
-in `server/auth.ts`): it is link-based, and a token that moves an account
-does not belong in a URL. Rules live in `server/email-change.ts` (hashing)
-and `0065_email_change_request.ts`.
-
-**What can be muted is deliberately shorter than the notification type
-union** — `lib/notification-prefs.ts`. Social types only; a verification
-result, moderation outcome or earnings decision can never be switched off,
-and `createNotification` is the single place the preference is applied.
-
-**Pages the frames do not draw are kept on purpose** (founder's
-instruction): Terms, Privacy Policy, Your Data & Controls, Security and the
-eight `/policies/*` pages. In the hub they sit after the frame's real
-controls — a rule you can read is not a control you can use.
-
-There is **no deactivate**. 11.11 offers deletion only, and the screen says
-so; a deactivated state is one nothing else in the app knows how to render.
+10.03, 10.04, 10.05 and 10.06 used to carry TWO trees each — an
+edge-to-edge mobile sheet and a separately written desktop card, eight
+trees for four screens. They had already drifted: the desktop trees of
+10.03 and 10.04 both ended on "Estimated review time: 3-5 business days"
+while the mobile trees beside them did not, so the same screen promised a
+deadline at one width and not the other. **That line is permanently banned
+— there is no review queue that could honour it** — and merging the trees
+is what removed it.
 
 ## Support, legal, chrome
 
