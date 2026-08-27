@@ -996,6 +996,13 @@ jobs:
           done
 
           echo
+          echo "=== robots.txt, exactly as served"
+          # Printed in full, not just measured: this file is the one place a
+          # CDN or a proxy can rewrite policy without anyone noticing. Its
+          # served size not matching what the app renders is how that shows up.
+          curl -sSL -m 30 "$SITE/robots.txt"
+
+          echo
           echo "=== the manifest, as served"
           curl -sSL -m 30 "$SITE/site.webmanifest"
 
