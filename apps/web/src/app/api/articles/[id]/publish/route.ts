@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
@@ -7,6 +7,7 @@ import { resolveActivePrimary } from "@/server/taxonomy";
 import { slugify } from "@/lib/slugify";
 import { excerptFrom } from "@/lib/tiptap-content";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
+import { submitToIndexNow } from "@/server/indexnow";
 
 // Appends -2, -3, ... until a free slug is found. Sequential, not random —
 // publishing volume is low enough that a handful of extra SELECTs per
@@ -72,7 +73,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
   // otherwise no reader could ever join to unlock it.
   const profile = await db
     .selectFrom("profile")
-    .select(["verifiedCategory", "membershipPriceUsdCents"])
+    .select(["verifiedCategory", "membershipPriceUsdCents", "code"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
   if (!post.publishedAt && !profile?.verifiedCategory) {
@@ -136,6 +137,25 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     })
     .where("id", "=", id)
     .execute();
+
+  // Tell the engines that take a push. `after` runs this once the response
+  // is already on its way, so a slow or unreachable IndexNow endpoint can
+  // never make a writer's publish hang — or fail. The article itself is
+  // already committed above; this is a hint, not part of the transaction.
+  //
+  // The author's profile goes with it: a new article changes that page too,
+  // and it is where a crawler finds the rest of their work.
+  // Republishing counts: IndexNow is for created, updated AND deleted URLs,
+  // and a republish means the article changed. The author's profile only
+  // goes with a FIRST publish — that is when the list of their work changes;
+  // an edit to an existing article leaves it as it was. Publishing is
+  // already rate-limited above, so this cannot be turned into a firehose.
+  const isFirstPublish = !post.publishedAt;
+  after(async () => {
+    const paths = [`/article/${encodeURIComponent(slug)}`];
+    if (isFirstPublish && profile?.code) paths.push(`/id/${encodeURIComponent(profile.code)}`);
+    await submitToIndexNow(paths);
+  });
 
   return NextResponse.json({ slug });
 }

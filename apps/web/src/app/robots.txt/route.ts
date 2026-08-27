@@ -22,7 +22,7 @@ export function GET(request: Request) {
 
   const body = isDashboardHost
     ? "User-agent: *\nDisallow: /\n"
-    : `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${PUBLIC_SITE_URL}/sitemap.xml\n`;
+    : `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${PUBLIC_SITE_URL}/sitemap.xml\nSitemap: ${PUBLIC_SITE_URL}/feed.xml\n`;
 
   return new NextResponse(body, {
     headers: { "Content-Type": "text/plain; charset=utf-8" },
