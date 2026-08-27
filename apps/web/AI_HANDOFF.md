@@ -4,6 +4,91 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - SEO round one: a real push to the engines that take one, and honesty about the one that does not
+
+The founder asked how to tell Google and Bing automatically when a writer
+publishes. The two answers are not the same answer, and the difference is
+worth writing down because the internet is full of advice that stopped being
+true in 2023.
+
+**Bing, Yandex, Seznam, Naver — IndexNow, a genuine push.** One POST at
+publish time reaches all of them; they share the protocol and forward
+between themselves.
+
+**Google — there is no push, and nothing here pretends there is.**
+`google.com/ping?sitemap=` was retired in 2023. The Indexing API exists but
+Google's own documentation limits it to `JobPosting` and `BroadcastEvent`;
+using it for articles is outside its terms. The URL Inspection API is
+read-only. So for Google the honest answer is an accurate sitemap, a feed,
+and Search Console — which is what we built.
+
+### What shipped (`4cabbc4`, `e19323c`)
+
+**IndexNow at the publish choke point.** `api/articles/[id]/publish/route.ts`
+is the single place an article becomes public, so the hook has exactly one
+home. It runs inside `after()` — the response is already on its way when the
+submission fires, so a writer's publish can never hang on a search engine
+being slow, and can never fail because one is down. The article is committed
+before this runs; it is a hint, not part of the transaction.
+
+Republishing resubmits the article — IndexNow is for created, updated and
+deleted URLs alike. Only a FIRST publish also submits the author's profile,
+since that is when the list of their work changes. Publishing is already
+rate-limited, so this cannot become a firehose.
+
+**The key is deliberately in the repo.** The protocol requires it to be
+publicly fetchable at `/<key>.txt` — that file IS the proof of domain
+control, so it is public by design and hiding it would be theatre. It sits
+beside the code that sends it with a test asserting the two match; a
+regenerated key that updated only one of them would otherwise turn every
+submission into a silent 403. The test was mutated to confirm it actually
+fails on drift.
+
+**`/feed.xml`** — RSS 2.0 of the 50 newest articles, advertised in
+`robots.txt` next to the sitemap. Readers and aggregators can use it, and
+Search Console accepts a feed as a sitemap: it is refetched far more eagerly
+than a full sitemap, because a feed only ever claims to hold what is new.
+That is the closest thing to "tell Google now" that Google supports.
+
+**Verification files** for Bing (`BingSiteAuth.xml`) and Yandex
+(`yandex_52b3587229a5fc7c.html`), both served from `public/`.
+
+**`vps-ops` mode `indexnow-ping`** — submits URLs by hand and, more to the
+point, proves the key is accepted rather than waiting for a writer to find
+out. It refuses before submitting if the served key file is missing or does
+not match its own filename, and maps each documented response code to a
+plain verdict.
+
+### Verified, not assumed
+
+- All 13 public assets 200 from the live site, paths read out of the SERVED
+  HTML: icons, manifest, OG image, `robots.txt`, `sitemap.xml`, `feed.xml`
+  (13,420 bytes, `application/rss+xml`), both verification files, and the
+  IndexNow key file.
+- A real submission to `api.indexnow.org`:
+  [**202 — accepted**](https://github.com/byariyankhan/bookween/actions/runs/33031767067),
+  with the key file fetched 200 and its contents matching first.
+- Founder verified all three consoles: Google (sitemap + feed submitted,
+  28 pages discovered), Bing, Yandex (owner, file in root).
+
+### Gotcha worth remembering
+
+Search Console's sitemap field on a **domain property** wants the complete
+URL — `https://bookween.com/feed.xml`, not `feed.xml`. A bare filename is
+rejected as "Invalid sitemap address", which reads like a problem with the
+file and is not.
+
+### What SEO still needs
+
+Nothing below is done yet:
+- Per-article `<meta description>` and canonical tags — worth auditing.
+- `BreadcrumbList` / `Person` structured data; only `Article` exists today.
+- Bengali content and `hreflang`: the site serves 16 languages but tells
+  search engines nothing about which is which.
+- Core Web Vitals — Search Console has the panel; nobody has looked.
+- The OG image is one static file for every share. Per-article OG images
+  would matter more than most of the above for how links look when shared.
+
 ## 2026-08-27 - Claude - The VPS host key is pinned; ssh-keyscan is gone from every deploy path
 
 `ssh-keyscan` killed **six** runs in a single day across deploy and vps-ops —
