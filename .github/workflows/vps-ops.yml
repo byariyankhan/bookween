@@ -18,6 +18,10 @@ name: VPS ops
 #                       the affected rows before deleting (the log is the
 #                       audit trail). Membership prices are NOT touched —
 #                       flagged in the output if any survive.
+#   host-key-report   — read-only: the VPS's own SSH host keys, read from
+#                       /etc/ssh on the host and cross-checked against a scan.
+#                       Use it when the pinned key in infra/vps-host-key.pub
+#                       has to be verified or replaced — never blindly.
 #   check-public-assets — read-only: fetch every favicon, the manifest and
 #                       the OG image from the live site, with the paths read
 #                       out of the served HTML. A green deploy does not prove
@@ -100,9 +104,17 @@ jobs:
   ops:
     runs-on: ubuntu-latest
     steps:
-      # check-public-assets talks only to the public site, never to the VPS.
-      # It had a run killed by ssh-keyscan flakiness in a step it does not
-      # need, so it does not run this one at all.
+      - uses: actions/checkout@v4
+
+      # No ssh-keyscan. It killed six runs across these workflows in a single
+      # day — twice with the full five-attempt backoff meant to fix it — and
+      # a deploy has no business asking the network for a key that does not
+      # change. The key is pinned in infra/vps-host-key.pub, read from the
+      # host itself and cross-checked against a scan before it was committed.
+      #
+      # If the VPS ever presents a different key, this FAILS. It is not
+      # retried and never auto-accepted: a changed host key is either a
+      # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
         if: ${{ inputs.mode != 'check-public-assets' }}
         env:
@@ -112,24 +124,38 @@ jobs:
           mkdir -p ~/.ssh
           echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          # ssh-keyscan to the VPS is intermittently flaky from GitHub's
-          # runners — it has now taken out three otherwise-fine runs (#4, #8,
-          # #20), each time with the script never starting. 5 attempts with
-          # growing backoff (5s, 10s, 20s, 40s) instead of 3 flat 5s ones.
-          max_attempts=5
-          attempt=1
-          delay=5
-          until ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan_err; do
-            cat /tmp/keyscan_err >&2
-            if [ "$attempt" -ge "$max_attempts" ]; then
-              echo "ssh-keyscan failed after $max_attempts attempts"
+
+          # The pinned file holds key material only; the address comes from
+          # the secret, and the two are joined here.
+          : > ~/.ssh/known_hosts
+          while read -r type key rest; do
+            case "$type" in ""|\#*) continue ;; esac
+            printf "%s %s %s\n" "$VPS_HOST" "$type" "$key" >> ~/.ssh/known_hosts
+          done < infra/vps-host-key.pub
+          chmod 600 ~/.ssh/known_hosts
+          echo "pinned $(grep -c . ~/.ssh/known_hosts) host key(s) for the VPS"
+
+          printf "Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n" > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+          # Fail fast and loudly on a mismatch, rather than letting the retry
+          # loop below try a compromised or unexpected host three more times.
+          # Anything else (unreachable, timeout) is left to that loop, which
+          # is what it is for.
+          if ! ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 root@"$VPS_HOST" true 2>/tmp/ssh_err; then
+            cat /tmp/ssh_err >&2
+            if grep -qiE "HOST IDENTIFICATION HAS CHANGED|Host key verification failed" /tmp/ssh_err; then
+              echo
+              echo "The VPS is presenting a host key that is NOT the pinned one."
+              echo "Refusing to continue, and refusing to accept the new key."
+              echo "Verify it out of band first — vps-ops mode host-key-report, or the"
+              echo "provider console — and only then update infra/vps-host-key.pub."
               exit 1
             fi
-            echo "ssh-keyscan attempt $attempt failed, retrying in ${delay}s..."
-            attempt=$((attempt + 1))
-            sleep "$delay"
-            delay=$((delay * 2))
-          done
+            echo "could not reach the VPS to pre-verify; the step that follows retries on its own"
+          else
+            echo "host key matches the pinned one"
+          fi
 
       - name: Diagnose
         if: ${{ inputs.mode == 'diagnose' }}

@@ -83,15 +83,17 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      # ssh-keyscan between the runner and the VPS is the flakiest thing in
-      # this pipeline. Three tries 5s apart was not enough: it took out
-      # deploy #160 with three straight failures inside 25 seconds and no
-      # stderr at all, and it has taken out vps-ops runs the same way. Every
-      # time, the next run seconds later connected fine.
+      - uses: actions/checkout@v4
+
+      # No ssh-keyscan. It killed six runs across these workflows in a single
+      # day — twice with the full five-attempt backoff meant to fix it — and
+      # a deploy has no business asking the network for a key that does not
+      # change. The key is pinned in infra/vps-host-key.pub, read from the
+      # host itself and cross-checked against a scan before it was committed.
       #
-      # So: 5 tries with growing backoff (5s, 10s, 20s, 40s) and a longer
-      # per-attempt timeout, matching what vps-ops.yml already uses. This
-      # step reaches nothing and changes nothing — retrying it is free.
+      # If the VPS ever presents a different key, this FAILS. It is not
+      # retried and never auto-accepted: a changed host key is either a
+      # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -101,20 +103,37 @@ jobs:
           echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
 
-          max_attempts=5
-          attempt=1
-          delay=5
-          until ssh-keyscan -T 10 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan_err; do
-            cat /tmp/keyscan_err >&2
-            if [ "$attempt" -ge "$max_attempts" ]; then
-              echo "ssh-keyscan failed after $max_attempts attempts"
+          # The pinned file holds key material only; the address comes from
+          # the secret, and the two are joined here.
+          : > ~/.ssh/known_hosts
+          while read -r type key rest; do
+            case "$type" in ""|\#*) continue ;; esac
+            printf "%s %s %s\n" "$VPS_HOST" "$type" "$key" >> ~/.ssh/known_hosts
+          done < infra/vps-host-key.pub
+          chmod 600 ~/.ssh/known_hosts
+          echo "pinned $(grep -c . ~/.ssh/known_hosts) host key(s) for the VPS"
+
+          printf "Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n" > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+          # Fail fast and loudly on a mismatch, rather than letting the retry
+          # loop below try a compromised or unexpected host three more times.
+          # Anything else (unreachable, timeout) is left to that loop, which
+          # is what it is for.
+          if ! ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 root@"$VPS_HOST" true 2>/tmp/ssh_err; then
+            cat /tmp/ssh_err >&2
+            if grep -qiE "HOST IDENTIFICATION HAS CHANGED|Host key verification failed" /tmp/ssh_err; then
+              echo
+              echo "The VPS is presenting a host key that is NOT the pinned one."
+              echo "Refusing to continue, and refusing to accept the new key."
+              echo "Verify it out of band first — vps-ops mode host-key-report, or the"
+              echo "provider console — and only then update infra/vps-host-key.pub."
               exit 1
             fi
-            echo "ssh-keyscan attempt $attempt failed, retrying in ${delay}s..."
-            attempt=$((attempt + 1))
-            sleep "$delay"
-            delay=$((delay * 2))
-          done
+            echo "could not reach the VPS to pre-verify; the step that follows retries on its own"
+          else
+            echo "host key matches the pinned one"
+          fi
 
       # The VPS pulls its own copy of this repo (via a read-only deploy key
       # already installed there) rather than the runner pushing files over —
