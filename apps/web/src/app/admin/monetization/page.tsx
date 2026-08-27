@@ -23,12 +23,14 @@ export const dynamic = "force-dynamic";
 export default async function AdminMonetizationPage() {
   await requireAdminPage();
 
-  const [open, settled, candidates] = await Promise.all([
+  // Both states that still need someone to act: `requested` needs a
+  // decision, `approved` needs paying inside the window. Neither is settled.
+  const [requested, approved, candidates] = await Promise.all([
     listWithdrawals("requested"),
     listWithdrawals("approved"),
     listRewardsCandidates(),
   ]);
-  const awaiting = [...open, ...settled];
+  const awaiting = [...requested, ...approved];
 
   return (
     <div className="space-y-8">
