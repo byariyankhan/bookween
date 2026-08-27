@@ -38,6 +38,7 @@ export type InitialArticleState = {
   keywords: string[];
   language: string | null;
   coverImageUrl: string | null;
+  coverImageAlt: string | null;
   coverImageCredit: string | null;
   seriesId: string | null;
   visibility: "public" | "members";
@@ -53,15 +54,10 @@ type SaveStatus = "saved" | "saving" | "unsaved";
 export function ArticleEditor({
   postId,
   initial,
-  // Whether this writer's membership is on (profile.membershipPriceUsdCents
-  // set) — only then does Publish offer the Members Only option. The
-  // publish API independently re-checks this server-side either way.
-  canPublishMembersOnly = false,
   seriesOptions: initialSeriesOptions = [],
 }: {
   postId: string;
   initial: InitialArticleState;
-  canPublishMembersOnly?: boolean;
   // The writer's existing series for the optional picker (server-fetched).
   seriesOptions?: SeriesPickerOption[];
 }) {
@@ -76,6 +72,11 @@ export function ArticleEditor({
   const [keywords, setKeywords] = useState(initial.keywords);
   const [language, setLanguage] = useState(normalizeLanguageValue(initial.language));
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
+  // Never edited here — 06.08 owns it — but it MUST ride along in the
+  // autosave body: the draft endpoint replaces every field it is sent,
+  // so an editor save that omitted this would silently null the alt
+  // text a writer had just typed on the Publish Settings screen.
+  const [coverImageAlt] = useState(initial.coverImageAlt);
   const [coverImageCredit, setCoverImageCredit] = useState(initial.coverImageCredit);
   const [seriesId, setSeriesId] = useState(initial.seriesId);
   const [seriesOptions, setSeriesOptions] = useState(initialSeriesOptions);
@@ -94,9 +95,6 @@ export function ArticleEditor({
       extractImageUrls(initial.content).length === 0,
   );
   const [isPublishing, setIsPublishing] = useState(false);
-  // The Publish-button chooser (Publish / Members Only) — only ever shown
-  // when the writer's membership is on.
-  const [isPublishMenuOpen, setIsPublishMenuOpen] = useState(false);
   const { toast, showToast } = useToast();
 
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -105,10 +103,10 @@ export function ArticleEditor({
   // Fields the debounced/manual save reads at fire time, kept current after
   // every render so a save triggered from a stale closure (the timer, a
   // keyboard shortcut) still sends the latest values.
-  const latest = useRef({ title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, seriesId });
+  const latest = useRef({ title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId });
   useEffect(() => {
-    latest.current = { title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, seriesId };
-  }, [title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, seriesId]);
+    latest.current = { title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId };
+  }, [title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId]);
 
   // The title field auto-grows to fit wrapped text (see the textarea below)
   // instead of scrolling off-screen — recalculated on every value change,
@@ -193,6 +191,7 @@ export function ArticleEditor({
         language: latest.current.language,
         coverImageUrl: latest.current.coverImageUrl,
         coverImageCredit: latest.current.coverImageCredit,
+        coverImageAlt: latest.current.coverImageAlt,
         seriesId: latest.current.seriesId,
       }),
     }).catch(() => {});
@@ -210,40 +209,24 @@ export function ArticleEditor({
     void save();
   }
 
-  async function handlePublish(visibility: "public" | "members" = initial.visibility) {
+  // Publishing is a place now, not a dialog (06.02 -> 06.03). The button
+  // flushes the draft first so Publish Settings reads what is on screen
+  // rather than the last autosave, then hands over.
+  //
+  // What this replaced: an inline visibility menu, and a `window.alert`
+  // carrying whichever validation rule happened to fail first. 06.12 wants
+  // every reason at once, each linked to the screen that fixes it, which
+  // an alert cannot do.
+  async function handlePublish() {
     if (!editor || isPublishing) return;
     setIsPublishing(true);
-    setIsPublishMenuOpen(false);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     await save();
-
-    const response = await fetch(`/api/articles/${postId}/publish`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ visibility }),
-    });
-    const body = (await response.json().catch(() => ({}))) as {
-      slug?: string;
-      error?: string;
-    };
-    setIsPublishing(false);
-
-    if (response.ok && body.slug) {
-      router.push(`/article/${body.slug}`);
-      return;
-    }
-
-    window.alert(body.error ?? "Couldn't publish — try again.");
+    router.push(`/write/${postId}/publish`);
   }
 
-  // Always ask who can read it. This used to publish straight to public
-  // whenever membership was off, on the reasoning that an option the writer
-  // cannot use should not be shown — but the result was that member-only
-  // publishing was invisible to every writer who had not already set a
-  // price, including the ones looking for it. The option is shown and
-  // explains what it needs instead.
   function onPublishClick() {
-    setIsPublishMenuOpen((current) => !current);
+    void handlePublish();
   }
 
   useEffect(() => {
@@ -512,74 +495,6 @@ export function ArticleEditor({
           onNoImageSelected={() => showToast("Select an image in the article first, then press ALT.")}
         />
       </div>
-      {isPublishMenuOpen && (
-        <div className="fixed inset-0 z-[230] flex items-center justify-center px-6">
-          <button
-            type="button"
-            aria-label="Cancel publish"
-            onClick={() => setIsPublishMenuOpen(false)}
-            className="absolute inset-0 bg-black/50"
-          />
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Choose who can read this article"
-            className="relative flex w-full max-w-[340px] flex-col gap-3 rounded-[16px] border border-border bg-surface p-6 shadow-[0_8px_12px_rgb(0_0_0/0.5)]"
-          >
-            <h2 className="text-lg font-bold text-text">
-              {initial.isPublished ? "Update article" : "Publish article"}
-            </h2>
-            <p className="text-[13px] leading-5 text-text-muted">
-              Who can read this article?
-              {initial.isPublished && (
-                <>
-                  {" "}
-                  It is currently{" "}
-                  <strong className="font-semibold text-text">
-                    {initial.visibility === "members" ? "member-only" : "public"}
-                  </strong>
-                  , and choosing the other one changes it.
-                </>
-              )}
-            </p>
-            <button
-              type="button"
-              disabled={isPublishing}
-              onClick={() => void handlePublish("public")}
-              className="btn-primary h-11 w-full rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {initial.isPublished ? "Everyone" : "Publish — everyone"}
-            </button>
-            <button
-              type="button"
-              disabled={isPublishing || !canPublishMembersOnly}
-              onClick={() => void handlePublish("members")}
-              className="h-11 w-full rounded-pill border border-accent text-sm font-semibold text-accent transition-colors hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Members only
-            </button>
-            {/* The gate is real — the publish API refuses member-only
-                without a price — so say what it needs and where, rather
-                than leaving a dead button. */}
-            {!canPublishMembersOnly && (
-              <p className="text-xs leading-[1.5] text-text-muted">
-                To publish member-only, set a monthly membership price on{" "}
-                <Link href="/me" className="font-semibold text-accent-bright hover:underline">
-                  your profile
-                </Link>{" "}
-                first.
-              </p>
-            )}
-            <button
-              type="button"
-              onClick={() => setIsPublishMenuOpen(false)}
-              className="mt-1 text-center text-xs font-medium text-text-muted transition-colors hover:text-text"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
 
       <Toast message={toast} />
     </div>

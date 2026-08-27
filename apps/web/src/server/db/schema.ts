@@ -372,6 +372,9 @@ export interface PostTable {
   language: string | null;
   coverImageUrl: string | null;
   coverImageCredit: string | null;
+  // Writer-authored description of the cover picture (0061, Figma
+  // 06.08). Distinct from the credit line, which says who made it.
+  coverImageAlt: string | null;
   // Optional series membership (0057) — one series per post, chosen (or
   // created) in the editor. Points at `series.id`, no FK.
   seriesId: string | null;

@@ -26,12 +26,9 @@ export default async function WriteEditorRoute({
     notFound();
   }
 
-  // Whether Publish offers the Members Only option — the writer's own
-  // membership toggle (profile.membershipPriceUsdCents set). The publish API
-  // re-checks this server-side regardless of what the UI offered.
   const profile = await db
     .selectFrom("profile")
-    .select(["membershipPriceUsdCents", "verifiedCategory"])
+    .select(["verifiedCategory"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
@@ -42,8 +39,6 @@ export default async function WriteEditorRoute({
   if (!profile?.verifiedCategory) {
     redirect("/verify-author");
   }
-
-  const canPublishMembersOnly = profile.membershipPriceUsdCents != null;
 
   // The writer's existing series for the editor's optional picker (0057).
   const seriesOptions = await getSeriesOptionsForUser(session.user.id);
@@ -59,6 +54,7 @@ export default async function WriteEditorRoute({
         language: post.language,
         coverImageUrl: post.coverImageUrl,
         coverImageCredit: post.coverImageCredit,
+        coverImageAlt: post.coverImageAlt,
         seriesId: post.seriesId,
         visibility: post.visibility,
         isPublished: post.publishedAt != null,
@@ -73,6 +69,7 @@ export default async function WriteEditorRoute({
         language: null,
         coverImageUrl: null,
         coverImageCredit: null,
+        coverImageAlt: null,
         seriesId: null,
         visibility: "public",
         isPublished: false,
@@ -82,7 +79,6 @@ export default async function WriteEditorRoute({
     <ArticleEditor
       postId={id}
       initial={initial}
-      canPublishMembersOnly={canPublishMembersOnly}
       seriesOptions={seriesOptions}
     />
   );

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { MAX_COVER_ALT_LENGTH } from "@/lib/publish-validation";
 import { db } from "@/server/db/client";
 import { emptyTiptapDoc } from "@/lib/tiptap-content";
 import { MAX_TOPIC_TAGS } from "@/lib/taxonomy";
@@ -56,7 +57,7 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { title, subtitle, content, categoryTags, topicTags, keywords, coverImageUrl, coverImageCredit, language, seriesId } =
+  const { title, subtitle, content, categoryTags, topicTags, keywords, coverImageUrl, coverImageCredit, coverImageAlt, language, seriesId } =
     body as Record<string, unknown>;
 
   // Optional series membership (0057) — the id must be one of the CALLER's
@@ -101,6 +102,12 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
     coverImageCredit:
       typeof coverImageCredit === "string" && coverImageCredit.trim() !== ""
         ? coverImageCredit.trim().slice(0, 240)
+        : null,
+    // 06.08 — what the picture shows, for a reader who cannot see it.
+    // Distinct from the credit line, which says who made it.
+    coverImageAlt:
+      typeof coverImageAlt === "string" && coverImageAlt.trim() !== ""
+        ? coverImageAlt.trim().slice(0, MAX_COVER_ALT_LENGTH)
         : null,
     language: typeof language === "string" && language.trim() !== "" ? language.trim() : null,
     seriesId: resolvedSeriesId,

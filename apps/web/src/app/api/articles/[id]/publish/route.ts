@@ -1,8 +1,8 @@
 import { after, NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
-import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { isLanguageId } from "@/lib/languages";
+import { publishIssues } from "@/lib/publish-validation";
 import { resolveActivePrimary } from "@/server/taxonomy";
 import { slugify } from "@/lib/slugify";
 import { excerptFrom } from "@/lib/tiptap-content";
@@ -89,37 +89,38 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     );
   }
 
-  const titleLength = post.title.trim().length;
-  if (!titleLength) {
-    return NextResponse.json({ error: "Add a title before publishing" }, { status: 400 });
-  }
-
-  if (titleLength < MIN_TITLE_LENGTH || titleLength > MAX_TITLE_LENGTH) {
-    return NextResponse.json(
-      {
-        error: `Title must be between ${MIN_TITLE_LENGTH} and ${MAX_TITLE_LENGTH} characters (currently ${titleLength})`,
-      },
-      { status: 400 },
-    );
-  }
-
   // The canonical taxonomy's primary category, validated fresh against the
   // LIVE contentCategory table (a pre-taxonomy draft may only carry the
   // old categoryTags label — derived, not rejected; a category the founder
-  // deactivated stops publishing new posts immediately).
+  // deactivated stops publishing new posts immediately). Resolved before
+  // the rule set runs so "choose a category" answers the live table, not
+  // whatever string the draft happens to carry.
   const resolvedPrimary = await resolveActivePrimary(
     post.primaryCategory ?? post.categoryTags[0] ?? null,
   );
-  if (!resolvedPrimary) {
-    return NextResponse.json({ error: "Choose a category before publishing" }, { status: 400 });
-  }
 
-  // Must be a valid lowercase id from the shared 16-language list — the
-  // feed's hard language filter compares this against profile.languages,
-  // so a label like "English" or a garbage value would silently make the
-  // post invisible to language-filtered readers.
-  if (!post.language || !isLanguageId(post.language)) {
-    return NextResponse.json({ error: "Choose a language before publishing" }, { status: 400 });
+  // Every reason at once (06.12), from the same rules the Publish Settings
+  // screen reads — it lists the problems, this refuses on them, and they
+  // cannot disagree. `issues` is returned so the screen can render the list
+  // even when a writer reaches the endpoint some other way.
+  //
+  // The language rule is stricter here than a presence check: it must be a
+  // valid lowercase id from the shared 16-language list, because the feed's
+  // hard language filter compares it against profile.languages and a label
+  // like "English" would silently make the post invisible.
+  const issues = publishIssues({
+    title: post.title,
+    primaryCategory: resolvedPrimary?.slug ?? null,
+    topicTags: post.topicTags,
+    language: post.language && isLanguageId(post.language) ? post.language : null,
+    coverImageUrl: post.coverImageUrl,
+    coverImageAlt: post.coverImageAlt,
+  });
+  if (issues.length > 0 || !resolvedPrimary) {
+    return NextResponse.json(
+      { error: issues[0]?.title ?? "This article cannot be published yet.", issues },
+      { status: 400 },
+    );
   }
 
   const slug = post.publishedAt ? post.slug : await uniqueSlug(slugify(post.title), post.id);

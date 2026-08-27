@@ -45,6 +45,11 @@ export function ArticleReading({
     subtitle: string | null;
     coverImageUrl: string | null;
     coverImageCredit: string | null;
+    // The writer's own description of the picture (06.08). Falls back
+    // to the title-derived string only for articles written before
+    // there was a field to type one into — that fallback is a
+    // filename, not a description, and it reads the headline twice.
+    coverImageAlt: string | null;
     authorId: string;
     authorName: string;
     authorImage: string | null;
@@ -163,7 +168,7 @@ export function ArticleReading({
                   {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
                   <img
                     src={post.coverImageUrl}
-                    alt={articleCoverAlt(post.title)}
+                    alt={post.coverImageAlt?.trim() || articleCoverAlt(post.title)}
                     className="aspect-[1.78] w-full rounded-card object-cover md:rounded-2xl"
                   />
                   {membersBadge && (
