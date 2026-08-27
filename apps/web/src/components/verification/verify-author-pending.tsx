@@ -11,6 +11,9 @@ type MyApplication = {
   verifiedCategory: string | null;
 };
 
+// 10.04 Verification Pending — Dialog (265:112). The state between
+// submitting and a staff decision. It deliberately promises no review
+// deadline: there is no SLA and no queue that could honour one.
 export function VerifyAuthorPending() {
   const router = useRouter();
   const [application, setApplication] = useState<MyApplication["application"]>(null);

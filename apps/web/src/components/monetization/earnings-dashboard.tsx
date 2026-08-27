@@ -6,7 +6,7 @@ import { formatShortDate } from "@/lib/feed-format";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 import type { EarningsPayload, LedgerEntry } from "./use-earnings";
 
-// The earnings dashboard (Figma 595:2).
+// 09.03 Earnings Dashboard — Writer (595:2).
 //
 // Every number here is a sum over the ledger. The line at the bottom saying
 // so is not decoration: under the model this replaced, a balance was

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
-// What a reader sees at Monetization (Figma 596:61).
+// 09.01.01 Monetization Gate — Non-Verified State (596:62). What a reader
+// sees at Monetization.
 //
 // It explains both ways to earn before asking for anything, because the
 // point is to show what verification is FOR — a bare "you are not verified"

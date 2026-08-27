@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
-// Bookween Rewards (Figma 593:2).
+// 09.02 Bookween Rewards — Eligible / Join (593:2) and 09.02.01 the
+// Enrolled state (664:156). One component: `joined` is the difference,
+// and the two frames are the same screen before and after a decision.
 //
 // The last bullet is the important one and it is deliberate: the weighting
 // is not published, so that the system cannot be farmed. Saying that plainly

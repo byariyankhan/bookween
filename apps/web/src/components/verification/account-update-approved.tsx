@@ -13,6 +13,14 @@ type MyApplication = {
   verifiedCategoryLabel: string | null;
 };
 
+// Verification Approved — the outcome dialog, with the writer's real
+// category badge and the real decision time.
+//
+// It has NO numbered frame: section 10 draws Entry, Application,
+// Submitted, Pending, Update Required and Rejected, and stops. This screen
+// was built from the older desktop popup (269:2211) and is the only place
+// an approval is announced, so it stays — but the frame set is missing the
+// one outcome writers actually want.
 export function AccountUpdateApproved() {
   const router = useRouter();
   const [isOpeningProfile, setIsOpeningProfile] = useState(false);

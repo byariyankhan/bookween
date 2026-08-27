@@ -13,6 +13,10 @@ type MyApplication = {
 
 type CategoryOption = { slug: string; name: string; criteria: string };
 
+// 10.02 Verification Application (261:14). Category, supporting documents
+// and the applicant's own note. Documents go to a SEPARATE private R2
+// bucket (server/verification-storage.ts) — never the public media one —
+// and only a staff session can read one back.
 export function VerifyAuthorApplication() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);

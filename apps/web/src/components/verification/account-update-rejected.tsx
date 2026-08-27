@@ -10,6 +10,9 @@ type MyApplication = {
   verifiedCategory: string | null;
 };
 
+// 10.06 Verification Rejected — Dialog (265:80). Shows the reviewer's real
+// written reason, because "rejected" with no reason is a decision the
+// applicant cannot act on, and re-applying blind wastes both sides' time.
 export function AccountUpdateRejected() {
   const router = useRouter();
   const [application, setApplication] = useState<MyApplication["application"]>(null);

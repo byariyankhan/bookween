@@ -10,7 +10,7 @@ import { MembershipNote, MembershipStat } from "@/components/memberships/members
 // the reader's own list beside them says "$10/mo".
 import { formatUsdCents } from "@/lib/currency";
 import { membershipRowMeta } from "@/lib/memberships";
-import { MobileMonetizationShell } from "./mobile-monetization-shell";
+import { MobileMonetizationShell } from "@/components/monetization/mobile-monetization-shell";
 
 type Member = {
   id: string;
@@ -29,7 +29,10 @@ type Payload = {
   stats: { activeCount: number; priceUsdCents: number | null; monthlyRecurringUsdCents: number };
 };
 
-// 08.06 Members List — Writer (608:2). Three stats, the list, the
+// 08.06 Members List — Writer (608:2). It lives with the other membership
+// screens, not under monetization/, because it is a membership screen that
+// happens to be reached from the earnings section — the shell and the
+// publisher gate around it are the only monetization parts. Three stats, the list, the
 // single-price note, and the way into 08.07.
 //
 // The list is real and, today, empty for everyone: readers cannot pay yet
@@ -40,7 +43,7 @@ type Payload = {
 // Rows, stats and the note are the same components the reader's own
 // membership list uses — one membership looks like one membership from
 // either side of it.
-export function MembershipsMembers() {
+export function MembersList() {
   const [data, setData] = useState<Payload | null>(null);
 
   useEffect(() => {

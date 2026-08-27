@@ -8,7 +8,7 @@ import type { EarningsPayload } from "./use-earnings";
 
 type PayoutAccount = { id: string; kind: string; label: string; last4: string | null };
 
-// Requesting a withdrawal (Figma 596:2). The screen states plainly that the
+// 09.05 Withdrawal Request — Writer (596:2). The screen states plainly that the
 // amount is reserved immediately — that is the part writers are most likely
 // to be surprised by, and finding out afterwards feels like money vanishing.
 export function WithdrawalRequest({ data }: { data: EarningsPayload }) {

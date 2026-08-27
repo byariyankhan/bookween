@@ -4,6 +4,91 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 09 and 10 filed where they belong, and what the frames ask for that cannot exist
+
+The founder's instruction was organisation, not building: *"এর অনেক গুলা
+কাজ ই করা আছে, এখন জাস্ট অর্গানাইজ করবা"* — most of this is already built,
+so put it in order. So nothing here changes what the site does, except one
+gate that was missing and is now applied.
+
+### Five components carried the same preamble
+
+Every 09 screen begins identically: fetch the earnings payload, hold the
+frame while it loads, show a reader the gate instead. That was copy-pasted
+into `monetization-router.tsx` and four one-purpose `*-route.tsx` wrappers
+— so the loading placeholder and the meaning of "may see this" existed in
+five places and could drift in five directions.
+
+`monetization/publisher-only.tsx` is that preamble, once.
+`monetization-screens.tsx` holds the four three-line client entries the
+wrappers used to be.
+
+**One of the five was already wrong.** `/monetization/withdraw/requested`
+did not gate at all while its four siblings did, so a reader who typed the
+URL got an empty withdrawal receipt for money they could never have had.
+Gated now.
+
+Worth knowing why the entries exist at all rather than the pages calling
+`PublisherOnly` directly: a page is a server component, `PublisherOnly`
+takes a render function, and **a function cannot cross that boundary**. My
+first attempt did exactly that — `tsc`, `eslint` and the dev server were
+all happy, and `next build` failed at prerender with "Functions cannot be
+passed directly to Client Components". Four files became one, not zero.
+
+### The members list was in the wrong folder
+
+`memberships-members.tsx` lived in `components/monetization/`. It is 08.06
+— a membership screen that happens to be reached from the earnings
+section; only the shell and the gate around it are monetization. It is
+`components/memberships/members-list.tsx` now, beside the reader's own
+list, which it already shares its row and stat components with.
+
+### Every screen now names its own frame
+
+The verification components had **no file-level comment at all**, so
+"where do I change 10.04?" had no answer in the code — and what comments
+existed cited the older desktop popups (269:2211 and friends), not the
+current numbered frames. Each 09 and 10 component now opens by naming its
+section number and node id.
+
+One was simply wrong: `non-publisher-gate.tsx` cited 596:61; the frame is
+**596:62**.
+
+### What the frames ask for that cannot be built, and why
+
+Written into `SECTION_MAP.md` so the absences are not read as oversights:
+
+- **09.03.01 / 09.03.02** — the ledger renders inside the dashboard as
+  "Recent activity"; a dedicated history screen needs paging, which needs
+  more rows than any account has. An `earningsEntry` has a description and
+  an amount, so an adjustment-detail screen would have to invent the rest.
+- **09.04 / 09.04.01 / 09.04.02** — `payoutAccount` and its API exist; the
+  UI is a note and a radio list inside 09.05. A real setup screen's fields
+  are dictated by the payout provider, and none is chosen. Same reason the
+  08 checkout screens were refused.
+- **10.05 Verification Update Required** — the frame is a staff request for
+  more information. The application has three states (`pending`,
+  `approved`, `rejected`) and **no way for a reviewer to ask for something
+  without deciding**, so the dialog would be a screen no decision could
+  ever reach. It needs a fourth status, a reviewer action that writes it
+  with what is being asked, a way for the applicant to add to an already
+  submitted application, and an audit row. That is a workflow change, not a
+  screen.
+
+### And one the frames do not ask for
+
+**Section 10 has no approved frame.** It draws Entry, Application,
+Submitted, Pending, Update Required and Rejected, and stops — though
+approval is the outcome an applicant is actually waiting for.
+`account-update-approved.tsx` exists (built from the older desktop popup
+269:2211) and is the only place an approval is announced. Worth a frame.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 187 tests, `next build` clean. No schema
+change, no API change, and the only behaviour difference is the withdrawal
+receipt now refusing a reader.
+
 ## 2026-08-27 - Claude - 08 — Memberships: cancelling exists before joining does, and five payment screens were refused
 
 Thirteen frames. Eight built or aligned, five deliberately not — and the

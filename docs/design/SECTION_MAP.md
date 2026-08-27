@@ -172,7 +172,7 @@ Server: `server/messages.ts`. Message shapes and time formatting:
 |---|---|---|
 | 08.01 My memberships | `/memberships` | `app/(public)/memberships/page.tsx` |
 | 08.05 Manage membership | `/memberships/[code]` | `app/(public)/memberships/[code]/page.tsx` |
-| 08.06 Members (writer) | `/monetization/members` | `monetization/memberships-members.tsx` |
+| 08.06 Members (writer) | `/monetization/members` | `memberships/members-list.tsx` |
 | 08.07 Membership settings | (sheet on `/id/[code]`) | `profile/membership-settings-sheet.tsx` |
 | 08.08–08.10 Member-only content | (states) | `article/members-only-badge.tsx`, `article/membership-paywall.tsx` |
 | 08.11 Cancel confirmation | `/memberships/[code]/cancel` | `memberships/cancel-membership.tsx` |
@@ -188,16 +188,89 @@ by the reader's list AND the writer's, so one membership looks the same
 from either side. Rules and sums: `lib/memberships.ts`. Access:
 `server/membership-access.ts`.
 
-## 09 — Monetization
+## 09 — Monetization & Earnings
 
 | Screen | Route | Component |
 |---|---|---|
-| Earnings | `/monetization` | `monetization/monetization-router.tsx` |
-| Rewards | `/monetization/rewards` | `monetization/bookween-rewards.tsx` |
-| Withdraw | `/monetization/withdraw` | `monetization/withdrawal-request.tsx` |
+| 09.01 Monetization overview | `/monetization` | `monetization/monetization-intro.tsx` |
+| 09.01.01 Gate — not verified | (state of any 09 route) | `monetization/non-publisher-gate.tsx` |
+| 09.02 Rewards — eligible / join | `/monetization/rewards` | `monetization/bookween-rewards.tsx` |
+| 09.02.01 Rewards — enrolled | (same route, `joined`) | `monetization/bookween-rewards.tsx` |
+| 09.03 Earnings dashboard | `/monetization` | `monetization/earnings-dashboard.tsx` |
+| 09.05 Withdrawal request | `/monetization/withdraw` | `monetization/withdrawal-request.tsx` |
+| 09.06 Withdrawal submitted | `/monetization/withdraw/requested` | `monetization/withdrawal-requested.tsx` |
 
-Money rules: `lib/earnings.ts` and `lib/currency.ts`. The ledger is
-append-only — `server/earnings.ts`; a correction is a compensating row.
+**`monetization/publisher-only.tsx` is the gate every 09 screen sits
+behind** — it loads the earnings payload, holds the frame while it loads,
+and shows a reader `NonPublisherGate` instead. Five components used to
+carry their own copy of that preamble. Which of 09.01 / 09.03 a publisher
+lands on is `monetization-router.tsx`, and nothing else.
+
+Shared chrome: `monetization/mobile-monetization-shell.tsx`. Client data:
+`monetization/use-earnings.ts` — the one fetch of `/api/monetization/*`.
+
+Money rules: `lib/earnings.ts` and `lib/currency.ts`. **Both export a
+`formatUsdCents` and they differ on purpose** — the ledger always shows two
+decimals (`$10.00`), a membership price trims a whole dollar (`$10`). Pick
+by what the number IS. The ledger is append-only (`server/earnings.ts`); a
+correction is a compensating row, never an edit.
+
+### 09 frames with no screen behind them
+
+Not oversights — each is named here so its absence is not mistaken for one:
+
+| Frame | Why there is no screen |
+|---|---|
+| 09.03.01 Earnings history / ledger (664:174) | The ledger renders as "Recent activity" inside 09.03. A dedicated history screen needs paging, which needs more rows than any account has. |
+| 09.03.02 Adjustment detail (664:277) | An `earningsEntry` carries a description and an amount, nothing else to open. A detail screen would have to invent the rest. |
+| 09.04 Payout account — no account (664:198) | `payoutAccount` and its API exist; the UI is a note and a radio list inside 09.05. A real setup screen's fields are dictated by the payout provider, and none is chosen. |
+| 09.04.01 Payout account — connected (664:216) | Same. |
+| 09.04.02 Remove payout account (772:4) | Same — nothing to remove yet. |
+
+## 10 — Verification
+
+| Screen | Route | Component |
+|---|---|---|
+| 10.01 Entry dialog | (sheet, from Write) | `verification/verify-author-sheet.tsx` |
+| 10.02 Application | `/verify-author` | `verification/verify-author-application.tsx` |
+| 10.03 Submitted | `/verify-author/submitted` | `verification/verify-author-submitted.tsx` |
+| 10.04 Pending dialog | `/verify-author/pending` | `verification/verify-author-pending.tsx` |
+| 10.06 Rejected dialog | (state) | `verification/account-update-rejected.tsx` |
+| — Approved dialog | (state) | `verification/account-update-approved.tsx` |
+
+Shared: `verification/account-update-sheet.tsx` (the decision-dialog
+shell), `verification/verification-badges.tsx` + `category-badge.tsx` +
+`writer-badge.tsx` (the badge family — **the only place a badge glyph is
+drawn**, so a category cannot look different in two places).
+
+Server: `server/verification-admin.ts`, `server/verification-storage.ts`
+(a **separate private R2 bucket** — never the public media one), and
+`server/verification-audit.ts`. Staff review lives in the dashboard
+(`app/admin/verification`), which is a different product on its own host.
+
+**`profile.verifiedCategory` is the field this whole section exists to
+set.** It decides the Reader/Writer profile branch, who may publish, who
+may earn, and who may offer memberships.
+
+### The approved dialog has no frame
+
+Section 10 draws Entry, Application, Submitted, Pending, Update Required
+and Rejected — and stops. There is no approved frame, though approval is
+the outcome an applicant is waiting for. `account-update-approved.tsx`
+exists (built from the older desktop popup 269:2211) and is the only place
+an approval is announced. Worth a frame.
+
+### 10.05 Verification Update Required cannot be built yet
+
+The frame (265:60) is a staff request for more information. The application
+has three states — `pending`, `approved`, `rejected` — and no way for a
+reviewer to ask for something without deciding. Building the dialog would
+mean a screen no decision can ever reach.
+
+It needs, in this order: a fourth status, a reviewer action that writes it
+along with what is being asked for, a way for the applicant to add to an
+application already submitted, and an audit entry for the request. That is
+a workflow change, not a screen.
 
 ## Support, legal, chrome
 

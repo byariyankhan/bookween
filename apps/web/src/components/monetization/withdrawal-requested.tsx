@@ -13,7 +13,7 @@ type WithdrawalRow = {
   requestedAt: string;
 };
 
-// The confirmation (Figma 596:31). It reads the request back from the
+// 09.06 Withdrawal Submitted — Success State (596:31). The confirmation. It reads the request back from the
 // server rather than trusting what the previous screen had in state: this
 // is the writer's receipt, and it should show what was actually recorded.
 export function WithdrawalRequested({ payoutWindowLabel }: { payoutWindowLabel: string }) {

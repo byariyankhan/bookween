@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
-// The one-time introduction (Figma 591:2). Shown the first time a verified
+// 09.01 Monetization Overview — Writer (591:2). The one-time
+// introduction. Shown the first time a verified
 // publisher opens Monetization and never again — "Continue to Earnings"
 // records that it was seen, and every later visit opens the dashboard.
 //

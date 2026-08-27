@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { CheckIcon, ClockIcon } from "@/components/ui/icons";
 import { AccountUpdateSheet } from "./account-update-sheet";
 
+// 10.03 Verification Submitted (262:16). Rendered from the real
+// application, not from client state after a POST: this is the applicant's
+// receipt, and it should show what the server actually recorded.
 export function VerifyAuthorSubmitted() {
   const router = useRouter();
 

@@ -4,6 +4,9 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 
+// 10.01 Verification Entry — Dialog (260:2). The gate a reader meets when
+// they try to write: what verification is, and the way into applying for
+// it. Mobile draws a bottom sheet, md+ a centered modal — one component.
 export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
   const router = useRouter();
 
