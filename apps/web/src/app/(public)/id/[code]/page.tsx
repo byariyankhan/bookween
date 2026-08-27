@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { DesktopReaderProfile } from "@/components/profile/desktop-reader-profile";
-import { DesktopWriterProfile } from "@/components/profile/desktop-writer-profile";
-import { MobileReaderProfile } from "@/components/profile/mobile-reader-profile";
-import { MobileWriterProfile } from "@/components/profile/mobile-writer-profile";
+import { ReaderProfile } from "@/components/profile/reader-profile";
+import { WriterProfile } from "@/components/profile/writer-profile";
 import { estimateReadMinutesRaw } from "@/lib/feed-format";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
@@ -180,7 +178,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   const activityStatus = getProfileActivityStatus(profile.lastSeenAt);
 
   // Reading activity is deliberately public (unlike Bookmarks, which
-  // ProfileTabs keeps private) — the product goal is encouraging reading by
+  // kept private elsewhere) — the product goal is encouraging reading by
   // letting friends see and compare each other's activity, so it's shown to
   // every visitor, not gated to the profile's own owner. Computed fresh on
   // every request (this route is force-dynamic), not cached/batched, so
@@ -269,7 +267,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     <div className="min-h-screen bg-canvas">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: profileJsonLd }} />
       {isWriter ? (
-        <MobileWriterProfile
+        <WriterProfile
           userId={profile.id}
           name={profile.name}
           image={profile.image}
@@ -292,48 +290,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           seriesList={seriesList}
         />
       ) : (
-        <MobileReaderProfile
-          userId={profile.id}
-          name={profile.name}
-          image={profile.image}
-          code={profile.code}
-          bio={profile.bio}
-          location={displayLocation}
-          countryCode={profile.countryCode}
-          regionCode={profile.regionCode}
-          activityText={activityStatus.text}
-          isOnline={activityStatus.online}
-          interests={liveInterestLabels}
-          isOwnProfile={isOwnProfile}
-          friendStatus={friendStatus}
-          readingStats={readingStats}
-        />
-      )}
-      {isWriter ? (
-        <DesktopWriterProfile
-          userId={profile.id}
-          name={profile.name}
-          image={profile.image}
-          code={profile.code}
-          bio={profile.bio}
-          about={profile.about}
-          location={displayLocation}
-          countryCode={profile.countryCode}
-          regionCode={profile.regionCode}
-          activityText={activityStatus.text}
-          isOnline={activityStatus.online}
-          isOwnProfile={isOwnProfile}
-          isFollowing={isFollowing}
-          followerCount={Number(followerCount.count)}
-          membershipPriceUsdCents={profile.membershipPriceUsdCents}
-          badge={badge}
-          posts={posts}
-          services={services}
-          servicesLabel={servicesLabel}
-          seriesList={seriesList}
-        />
-      ) : (
-        <DesktopReaderProfile
+        <ReaderProfile
           userId={profile.id}
           name={profile.name}
           image={profile.image}
