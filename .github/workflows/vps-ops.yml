@@ -30,6 +30,12 @@ name: VPS ops
 #                       the OG image from the live site, with the paths read
 #                       out of the served HTML. A green deploy does not prove
 #                       a browser can load them.
+#   check-auth-screens — read-only: fetch the four authentication routes and
+#                       assert what they serve. A green deploy proves the
+#                       auth pages compiled, not that they say the right
+#                       thing — and this section's whole point is that a
+#                       reset is a CODE now, so the check that matters is
+#                       that no page still offers a link.
 #   fix-dns-resolver  — point the host at 1.1.1.1/8.8.8.8 instead of the
 #                       provider resolver that still answers from the
 #                       pre-Cloudflare zone. Verifies the media domain
@@ -91,6 +97,7 @@ on:
           - migrate-media-domain
           - dns-report
           - check-public-assets
+          - check-auth-screens
           - indexnow-ping
           - host-key-report
           - fix-dns-resolver
@@ -127,7 +134,7 @@ jobs:
       # retried and never auto-accepted: a changed host key is either a
       # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
-        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'indexnow-ping' }}
+        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'indexnow-ping' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -962,6 +969,84 @@ jobs:
             429) echo "  FAILED: too many requests"; exit 1 ;;
             *)   echo "  FAILED: unexpected answer"; exit 1 ;;
           esac
+
+      - name: Check the authentication screens
+        if: ${{ inputs.mode == 'check-auth-screens' }}
+        run: |
+          SITE="https://bookween.com"
+          fail=0
+
+          echo "=== status codes"
+          for p in /login /signup /forgot-password /reset-password; do
+            read -r code redirect < <(curl -sS -o /dev/null -m 30 -w "%{http_code} %{redirect_url}\n" "$SITE$p" || echo "000 -")
+            printf "  %-18s %s  %s\n" "$p" "$code" "$redirect"
+            case "$p" in
+              # Kept as a redirect on purpose: reset LINKS were emailed until
+              # 2026-08-27 and the last of them stay valid for an hour after.
+              /reset-password) [ "$code" = "307" ] || [ "$code" = "308" ] || fail=1 ;;
+              *) [ "$code" = "200" ] || fail=1 ;;
+            esac
+          done
+
+          echo
+          echo "=== copy that has to be there"
+          check_has() {
+            if curl -sSL -m 30 "$SITE$1" | grep -qF "$2"; then
+              echo "  ok      $1 carries \"$2\""
+            else
+              echo "  FAILED  $1 is missing \"$2\""
+              fail=1
+            fi
+          }
+          check_has /login "Welcome back"
+          check_has /login "Forgot password?"
+          check_has /signup "Get started on Bookween"
+          check_has /signup "Date of birth"
+          check_has /forgot-password "Forgot your password?"
+          check_has /forgot-password "send you a code"
+
+          echo
+          echo "=== copy that must NOT be there"
+          # The whole point of the switch: a reset is a code, and no auth
+          # screen may still promise a link. Copy that contradicts the
+          # control beside it is worse than no copy.
+          for p in /login /signup /forgot-password; do
+            body=$(curl -sSL -m 30 "$SITE$p")
+            for phrase in "reset link" "secure link" "link to reset"; do
+              if printf "%s" "$body" | grep -qiF "$phrase"; then
+                echo "  FAILED  $p still says \"$phrase\""
+                fail=1
+              fi
+            done
+          done
+          echo "  (checked: reset link / secure link / link to reset)"
+
+          echo
+          echo "=== the button gradient actually has a rule"
+          # A Tailwind token defined in :root but missing from the @theme
+          # block emits NO css for its utility: the build stays green and the
+          # button silently renders flat. So this asserts on the served
+          # stylesheet, not on the source.
+          css_hrefs=$(curl -sSL -m 30 "$SITE/login" | grep -oE '"[^"]*\.css[^"]*"' | tr -d '"' | sort -u)
+          gradient=0
+          for href in $css_hrefs; do
+            case "$href" in http*) url="$href" ;; *) url="$SITE$href" ;; esac
+            if curl -sSL -m 30 "$url" | grep -q "to-accent-gradient-to"; then
+              echo "  ok      to-accent-gradient-to has a rule in $href"
+              gradient=1
+            fi
+          done
+          if [ "$gradient" = "0" ]; then
+            echo "  FAILED  no stylesheet defines to-accent-gradient-to"
+            fail=1
+          fi
+
+          echo
+          if [ "$fail" = "1" ]; then
+            echo "auth screens: FAILED"
+            exit 1
+          fi
+          echo "auth screens: all checks passed"
 
       - name: Check public brand and search assets
         if: ${{ inputs.mode == 'check-public-assets' }}
