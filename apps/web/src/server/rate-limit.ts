@@ -207,6 +207,13 @@ export const RATE_LIMITS = {
   profileUpdate: { name: "profile-update", limit: 60, windowSeconds: 3600 },
   /** Writer-owned collections: series, service/portfolio items. */
   writerItem: { name: "writer-item", limit: 40, windowSeconds: 3600 },
+  /**
+   * Anything that touches money: withdrawal requests, payout accounts,
+   * joining Rewards. Deliberately the tightest per-user limit here — these
+   * are rare, deliberate actions, and a flood of them is either a bug or an
+   * attempt to race the balance check.
+   */
+  money: { name: "money", limit: 20, windowSeconds: 3600 },
 
   // --- reads that cost real query time (per IP) ---
   search: { name: "search", limit: 90, windowSeconds: 60 },

@@ -104,26 +104,94 @@ export interface ProfileTable {
   // Writer-gated in the API; no payment backend yet, so Join stays an
   // honest "not available" until one exists.
   membershipPriceUsdCents: number | null;
-  // Set once by an approved monetization application (0040, the admin
-  // decide endpoint) — non-null = this writer's earnings dashboard and
-  // membership features are unlocked. Manual staff approval is the gate;
-  // the thresholds alone never set this.
-  monetizedAt: Timestamp | null;
+  // The one-time monetization introduction (0059): set the first time a
+  // verified publisher opens Monetization, which is what makes every later
+  // visit go straight to the earnings dashboard.
+  monetizationIntroSeenAt: Timestamp | null;
+  // Bookween Rewards is opt-in (0059) — "Join Bookween Rewards". Being a
+  // verified publisher makes someone eligible; joining is still their
+  // choice, and only joined writers are considered in a rewards run.
+  rewardsJoinedAt: Timestamp | null;
   createdAt: GeneratedTimestamp;
 }
 
-// The monetization partner-programme application — see
-// 0040_monetization_applications.ts. Same conventions as
-// verificationApplication: one `pending` row per user (partial unique
-// index), status enforced in app code, decided manually by staff.
-export interface MonetizationApplicationTable {
+// ---------------------------------------------------------------------------
+// Monetization (0059). The Partner Program — thresholds, applications, staff
+// approval — is gone; see the migration for the production audit that made
+// dropping it safe. Access is now simply: verified publisher.
+// ---------------------------------------------------------------------------
+
+export type EarningsEntryKind =
+  // A reader's monthly membership payment, minus nothing — Bookween's own
+  // share, if there ever is one, would be its own entry rather than a
+  // silently reduced number here.
+  | "membership_payment"
+  // A Bookween Rewards payment, created by a staff rewards run.
+  | "reward"
+  // Money going back out: a refunded membership payment. Always negative.
+  | "refund"
+  // Anything else staff need to correct, in either direction. The audit
+  // trail for a mistake is a compensating entry, never an edit.
+  | "adjustment";
+
+// Append-only. Nothing in the app updates or deletes a row here, and a
+// balance is a SUM over this table — which is what makes it answerable when
+// a writer asks where a number came from.
+export interface EarningsEntryTable {
   id: string;
   userId: string;
-  status: Generated<"pending" | "approved" | "rejected">;
-  reviewerId: string | null;
-  reviewedAt: Timestamp | null;
-  decisionReason: string | null;
+  kind: EarningsEntryKind;
+  // Signed US cents. Negative for refunds and downward adjustments.
+  amountUsdCents: number;
+  description: string;
+  // null = available now. A future timestamp is a pending period: counted
+  // as Pending until it passes, and only then as Available.
+  availableAt: Timestamp | null;
+  createdByAdminId: string | null;
   createdAt: GeneratedTimestamp;
+}
+
+// A reader supporting one writer monthly. The row exists before any way to
+// charge for it: the writer-facing screens are real and simply have nothing
+// to list until a payment provider is chosen.
+export interface MembershipTable {
+  id: string;
+  readerId: string;
+  writerId: string;
+  // Captured per membership rather than read from the writer's current
+  // price — changing the price must not rewrite what an existing member pays.
+  priceUsdCents: number;
+  status: Generated<"active" | "canceled">;
+  startedAt: GeneratedTimestamp;
+  currentPeriodEnd: Timestamp | null;
+  canceledAt: Timestamp | null;
+}
+
+// Where a payout goes. Provider-neutral on purpose: no provider is chosen,
+// and nothing here could move money on its own.
+export interface PayoutAccountTable {
+  id: string;
+  userId: string;
+  kind: "bank" | "mobile";
+  label: string;
+  last4: string | null;
+  createdAt: GeneratedTimestamp;
+}
+
+// A withdrawal reserves its amount as soon as it is requested, so the same
+// balance cannot be requested twice while staff are still reviewing the
+// first request. Rejection and failure release it.
+export interface WithdrawalRequestTable {
+  id: string;
+  userId: string;
+  amountUsdCents: number;
+  status: Generated<"requested" | "approved" | "paid" | "rejected" | "failed">;
+  payoutAccountId: string | null;
+  requestedAt: GeneratedTimestamp;
+  reviewedAt: Timestamp | null;
+  reviewerId: string | null;
+  decisionReason: string | null;
+  paidAt: Timestamp | null;
 }
 
 export interface FollowTable {
@@ -545,7 +613,10 @@ export interface Database {
   contentCategory: ContentCategoryTable;
   contentTopic: ContentTopicTable;
   verificationApplication: VerificationApplicationTable;
-  monetizationApplication: MonetizationApplicationTable;
+  earningsEntry: EarningsEntryTable;
+  membership: MembershipTable;
+  payoutAccount: PayoutAccountTable;
+  withdrawalRequest: WithdrawalRequestTable;
   verificationDocument: VerificationDocumentTable;
   verificationAuditLog: VerificationAuditLogTable;
   report: ReportTable;

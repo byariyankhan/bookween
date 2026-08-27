@@ -1,27 +1,49 @@
 import { NextResponse } from "next/server";
-import { MONETIZATION_MIN_FOLLOWERS, MONETIZATION_MIN_QUALIFIED_VIEWS } from "@/lib/earnings";
 import { auth } from "@/server/auth";
-import { getMonetizationSummary } from "@/server/earnings";
+import {
+  getEarningsBalance,
+  getEarningsThisMonth,
+  getRecentLedger,
+  MIN_WITHDRAWAL_USD_CENTS,
+  PAYOUT_WINDOW_LABEL,
+} from "@/server/earnings";
+import { getMonetizationAccess } from "@/server/monetization-access";
 
-// The caller's own monetization numbers only — qualified views are private
-// to the writer (founder's explicit rule), so there is deliberately no way
-// to request anyone else's through this or any other endpoint.
+// Everything the monetization screens need, for the CALLER'S OWN account
+// only — there is deliberately no way to ask for anyone else's balance
+// through this or any other endpoint.
+//
+// One request rather than five: the dashboard needs the balance, the month,
+// the ledger and the access state together, and four round trips would show
+// the writer their money arriving in pieces.
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const summary = await getMonetizationSummary(session.user.id);
+  const access = await getMonetizationAccess(session.user.id);
+
+  // A reader who opens Monetization gets the gate screen, and no numbers —
+  // there is nothing to compute and nothing they may see.
+  if (!access.isVerifiedPublisher) {
+    return NextResponse.json({ access });
+  }
+
+  const [balance, month, ledger] = await Promise.all([
+    getEarningsBalance(session.user.id),
+    getEarningsThisMonth(session.user.id),
+    getRecentLedger(session.user.id),
+  ]);
 
   return NextResponse.json({
-    ...summary,
-    // Eligibility thresholds shipped alongside the data so every screen
-    // renders the same source of truth (src/lib/earnings.ts). The earnings
-    // *rate* is deliberately NOT exposed — per the founder, how the money
-    // is counted is internal accounting; users see the resulting dollar
-    // amounts only.
-    minFollowers: MONETIZATION_MIN_FOLLOWERS,
-    minQualifiedViews: MONETIZATION_MIN_QUALIFIED_VIEWS,
+    access,
+    balance,
+    month,
+    ledger,
+    // The withdrawal rules, from the server, so the button's enabled state
+    // and the server's own check can never disagree about the minimum.
+    minWithdrawalUsdCents: MIN_WITHDRAWAL_USD_CENTS,
+    payoutWindowLabel: PAYOUT_WINDOW_LABEL,
   });
 }

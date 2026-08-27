@@ -15,6 +15,11 @@ type CreateNotificationInput = {
     | "friend_accept"
     | "verification_approved"
     | "verification_rejected"
+    // Nothing creates these two any more — they announced the outcome of a
+    // Partner Program application, and there are no applications under the
+    // model that replaced it (0059). They stay in the union because
+    // notification rows written before that are still in the table and
+    // still have to render; removing the types would blank them out.
     | "monetization_approved"
     | "monetization_rejected"
     | "report_resolved"

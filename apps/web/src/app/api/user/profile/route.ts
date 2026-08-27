@@ -145,7 +145,7 @@ export async function PATCH(request: Request) {
     // account can't expose a membership card no UI would have offered it.
     const profile = await db
       .selectFrom("profile")
-      .select(["verifiedCategory", "monetizedAt"])
+      .select(["verifiedCategory"])
       .where("userId", "=", session.user.id)
       .executeTakeFirst();
     if (!profile?.verifiedCategory) {
@@ -154,17 +154,11 @@ export async function PATCH(request: Request) {
         { status: 403 },
       );
     }
-    // Turning membership ON additionally requires an APPROVED
-    // monetization application (profile.monetizedAt, set only by the
-    // staff decide endpoint — founder's rule: manual review is the gate,
-    // never the thresholds alone). Turning it OFF (null) is always
-    // allowed.
-    if (body.membershipPriceUsdCents !== null && !profile.monetizedAt) {
-      return NextResponse.json(
-        { error: "Membership unlocks once your monetization application is approved." },
-        { status: 403 },
-      );
-    }
+    // Nothing further. Under the model this replaced, turning membership on
+    // ALSO required an approved monetization application on top of
+    // verification — a second gate the new model deletes outright:
+    // verification is the access gate, and a verified publisher can offer
+    // memberships immediately.
     updates.membershipPriceUsdCents = body.membershipPriceUsdCents;
   }
 

@@ -78,7 +78,6 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
         "profile.code",
         "profile.verifiedCategory",
         "verificationCategory.name as verifiedCategoryName",
-        "profile.monetizedAt",
         eb
           .selectFrom("post")
           .select((inner) => inner.fn.countAll<string>().as("c"))
@@ -116,7 +115,7 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
       code: row.code,
       verifiedCategory: row.verifiedCategory,
       verifiedCategoryName: row.verifiedCategoryName,
-      monetized: row.monetizedAt != null,
+      monetized: row.verifiedCategory != null,
       articleCount: Number(row.articleCount ?? 0),
       followerCount: Number(row.followerCount ?? 0),
       createdAt: new Date(row.createdAt),

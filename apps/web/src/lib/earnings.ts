@@ -1,35 +1,26 @@
 // ---------------------------------------------------------------------------
-// Earnings configuration — single source of truth.
+// Money formatting and the numbers a writer is shown.
 //
-// The rate was set by the founder on 2026-08-24: **$0.10 (10 cents) per
-// 1,000 qualified views**, counted in US dollars. He said explicitly he
-// will update this number in the future — change it HERE and nowhere
-// else; every calculation reads it from this constant.
-//
-// This rate is INTERNAL accounting, per the founder: the how-we-count
-// explanation is never shown to users — screens display the resulting
-// dollar amounts only.
+// What used to live here — a per-1,000-qualified-views rate and the Partner
+// Program's 1,000-follower / 400,000-view thresholds — is gone with that
+// model (2026-08-27). Earnings are no longer derived from a formula at all:
+// they are rows in the ledger, and the ledger is the only source. Bookween
+// Rewards deliberately publishes no formula, so there is nothing here to
+// hold one.
 // ---------------------------------------------------------------------------
-export const EARNINGS_USD_PER_1000_QUALIFIED_VIEWS = 0.1;
 
-// Monetization-programme eligibility thresholds (from the eligibility
-// screen's criteria). Also founder-updatable, here only.
-export const MONETIZATION_MIN_FOLLOWERS = 1000;
-export const MONETIZATION_MIN_QUALIFIED_VIEWS = 400_000;
-
-// A "qualified view" — the founder's definition, 2026-08-24:
-//   1. the author's own views of their own article never count;
-//   2. the same person viewing the same article repeatedly counts once.
-// Implemented as: one `postRead` row per (post, signed-in reader), author
-// excluded. Signed-in readers only — an account is the reliable "same
-// person" identity; the anonymous localStorage visitor id the public
-// viewCount once used is trivially resettable, which is unacceptable for
-// money. (The public per-article `viewCount` stays the deliberately-raw
-// every-load counter; qualified views are private to the writer.)
-export function earningsUsdForViews(qualifiedViews: number): number {
-  return (qualifiedViews / 1000) * EARNINGS_USD_PER_1000_QUALIFIED_VIEWS;
+export function formatUsdCents(cents: number): string {
+  return formatUsd(cents / 100);
 }
 
 export function formatUsd(amount: number): string {
   return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+// A signed amount, as the ledger shows it: "+$8.00", "−$8.00". The minus is
+// U+2212, not a hyphen — at the size these are rendered a hyphen reads as a
+// bullet or a dash and the sign is the whole meaning of the line.
+export function formatSignedUsdCents(cents: number): string {
+  const sign = cents < 0 ? "−" : "+";
+  return `${sign}${formatUsdCents(Math.abs(cents))}`;
 }
