@@ -14,8 +14,8 @@ import {
 } from "@/components/ui/screen-shell";
 import { DeleteArticleSheet } from "@/components/feed/delete-article-sheet";
 import {
-  MAX_SCREEN_DESCRIPTION_LENGTH,
-  MAX_SCREEN_TITLE_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_TITLE_LENGTH,
   type SeriesVisibility,
 } from "@/lib/series";
 import type { SeriesArticle } from "@/server/series";
@@ -136,7 +136,7 @@ export function SeriesForm({
       <input
         type="text"
         value={title}
-        maxLength={MAX_SCREEN_TITLE_LENGTH}
+        maxLength={MAX_SERIES_TITLE_LENGTH}
         onChange={(event) => setTitle(event.target.value)}
         placeholder="Letters & Memory"
         aria-label="Series title"
@@ -147,7 +147,7 @@ export function SeriesForm({
       <textarea
         rows={3}
         value={description}
-        maxLength={MAX_SCREEN_DESCRIPTION_LENGTH}
+        maxLength={MAX_SERIES_DESCRIPTION_LENGTH}
         onChange={(event) => setDescription(event.target.value)}
         placeholder="What holds these articles together?"
         aria-label="Series description"

@@ -6,9 +6,9 @@ import type { SeriesVisibility } from "@/lib/series";
 export {
   isSeriesVisibility,
   MAX_ARTICLES_PER_SERIES,
-  MAX_SCREEN_DESCRIPTION_LENGTH,
-  MAX_SCREEN_PER_WRITER,
-  MAX_SCREEN_TITLE_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_PER_WRITER,
+  MAX_SERIES_TITLE_LENGTH,
 } from "@/lib/series";
 export type { SeriesVisibility } from "@/lib/series";
 

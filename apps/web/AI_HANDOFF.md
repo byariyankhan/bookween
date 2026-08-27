@@ -94,6 +94,29 @@ chevron, bold title, muted line, 14px-gapped column. It moved to
 updated. A shared shell living inside whichever section happened to need it
 first is how the second section ends up with a copy.
 
+### Two follow-up fixes, both mine, both caught by re-reading the diff
+
+**The `SeriesShell` move was done with a blanket `SERIES_ → SCREEN_`
+rename, and it caught three constants it had no business touching** —
+`MAX_SERIES_TITLE_LENGTH`, `MAX_SERIES_DESCRIPTION_LENGTH` and
+`MAX_SERIES_PER_WRITER` briefly became `MAX_SCREEN_*`. It typechecked
+perfectly, because the rename hit definitions and call sites together; the
+names were simply wrong. Restored. A prefix rename across a whole tree
+needs the identifier list checked afterwards, not just the compiler.
+
+**Four routes I wrote this session had no rate limit.** Every other
+mutating endpoint calls `enforceRateLimit` itself; these did not:
+`/api/memberships/{id}/cancel` (now `money`, the tightest per-user
+policy — it touches a paid subscription), `/api/messages/{id}/mute` (now
+`profileUpdate`), and both series routes (`writerItem`).
+
+Worth writing down, because it is bigger than these four: **about twenty
+other mutating endpoints have no rate limit either**, all predating this
+pass — bookmarks, notifications read/read-all, block, article delete,
+view/read-progress, feed impressions and preference, verification
+documents, support tickets. They are not fixed here (a sweep of that size
+is its own change with its own testing), but the list exists now.
+
 ### Verified
 
 `tsc --noEmit`, `eslint src`, **187 tests** (180 + 7 new), `next build`

@@ -4,9 +4,9 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import {
   isSeriesVisibility,
-  MAX_SCREEN_DESCRIPTION_LENGTH,
-  MAX_SCREEN_PER_WRITER,
-  MAX_SCREEN_TITLE_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_PER_WRITER,
+  MAX_SERIES_TITLE_LENGTH,
 } from "@/server/series";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
@@ -37,16 +37,16 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const rawTitle = body?.title;
   const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
-  if (!title || title.length > MAX_SCREEN_TITLE_LENGTH) {
+  if (!title || title.length > MAX_SERIES_TITLE_LENGTH) {
     return NextResponse.json(
-      { error: `Give the series a title (up to ${MAX_SCREEN_TITLE_LENGTH} characters).` },
+      { error: `Give the series a title (up to ${MAX_SERIES_TITLE_LENGTH} characters).` },
       { status: 400 },
     );
   }
 
   const rawDescription = body?.description;
   const description =
-    typeof rawDescription === "string" ? rawDescription.trim().slice(0, MAX_SCREEN_DESCRIPTION_LENGTH) : "";
+    typeof rawDescription === "string" ? rawDescription.trim().slice(0, MAX_SERIES_DESCRIPTION_LENGTH) : "";
 
   const rawVisibility = body?.visibility;
   if (rawVisibility !== undefined && !isSeriesVisibility(rawVisibility)) {
@@ -59,9 +59,9 @@ export async function POST(request: Request) {
     .select(db.fn.countAll<string>().as("count"))
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
-  if (Number(existing?.count ?? 0) >= MAX_SCREEN_PER_WRITER) {
+  if (Number(existing?.count ?? 0) >= MAX_SERIES_PER_WRITER) {
     return NextResponse.json(
-      { error: `You can have up to ${MAX_SCREEN_PER_WRITER} series.` },
+      { error: `You can have up to ${MAX_SERIES_PER_WRITER} series.` },
       { status: 400 },
     );
   }

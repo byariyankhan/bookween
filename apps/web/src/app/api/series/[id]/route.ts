@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 import { db } from "@/server/db/client";
 import {
   isSeriesVisibility,
-  MAX_SCREEN_DESCRIPTION_LENGTH,
-  MAX_SCREEN_TITLE_LENGTH,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_TITLE_LENGTH,
 } from "@/server/series";
 
 const UUID_RE = /^[0-9a-f-]{36}$/i;
@@ -22,6 +23,9 @@ export async function PATCH(
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
+  const limited = await enforceRateLimit(request, RATE_LIMITS.writerItem, session.user.id);
+  if (limited) return limited;
+
   const { id } = await params;
   if (!UUID_RE.test(id)) {
     return NextResponse.json({ error: "Series not found" }, { status: 404 });
@@ -37,9 +41,9 @@ export async function PATCH(
 
   if (body?.title !== undefined) {
     const title = typeof body.title === "string" ? body.title.trim() : "";
-    if (!title || title.length > MAX_SCREEN_TITLE_LENGTH) {
+    if (!title || title.length > MAX_SERIES_TITLE_LENGTH) {
       return NextResponse.json(
-        { error: `Give the series a title (up to ${MAX_SCREEN_TITLE_LENGTH} characters).` },
+        { error: `Give the series a title (up to ${MAX_SERIES_TITLE_LENGTH} characters).` },
         { status: 400 },
       );
     }
@@ -49,7 +53,7 @@ export async function PATCH(
   if (body?.description !== undefined) {
     const description =
       typeof body.description === "string"
-        ? body.description.trim().slice(0, MAX_SCREEN_DESCRIPTION_LENGTH)
+        ? body.description.trim().slice(0, MAX_SERIES_DESCRIPTION_LENGTH)
         : "";
     patch.description = description || null;
   }
@@ -86,6 +90,9 @@ export async function DELETE(
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.writerItem, session.user.id);
+  if (limited) return limited;
 
   const { id } = await params;
   if (!UUID_RE.test(id)) {

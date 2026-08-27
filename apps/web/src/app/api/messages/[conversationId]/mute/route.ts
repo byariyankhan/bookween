@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 import { setConversationMuted } from "@/server/messages";
 
 // 07.04's Mute notifications. The update is anchored to the caller's own
@@ -13,6 +14,9 @@ export async function POST(
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  const limited = await enforceRateLimit(request, RATE_LIMITS.profileUpdate, session.user.id);
+  if (limited) return limited;
 
   const { conversationId } = await params;
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
