@@ -9,6 +9,7 @@ import { estimateReadMinutesRaw } from "@/lib/feed-format";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { locationLabel } from "@/server/geo";
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
@@ -97,6 +98,8 @@ async function getProfile(code: string) {
       "profile.bio",
       "profile.about",
       "profile.location",
+      "profile.countryCode",
+      "profile.regionCode",
       "profile.code",
       "profile.interests",
       "profile.verifiedCategory",
@@ -200,6 +203,11 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   // stats + articles/tabs), per the confirmed interaction matrix — the
   // action shown depends on the *target's* role.
   const isWriter = profile.verifiedCategory !== null;
+  // Built from the stored ISO codes, so a corrected place name reaches
+  // every profile at once. Falls back to the free text people typed before
+  // 0060 — that column is not written any more, but it is what an older
+  // account still has.
+  const displayLocation = locationLabel(profile.countryCode, profile.regionCode) ?? profile.location;
 
   // The writer's category-specific badge data (label + meaning) from the
   // DB-managed category row — falls back to a neutral label if the slug
@@ -243,7 +251,7 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
       url: `${PUBLIC_SITE_URL}/id/${encodeURIComponent(profile.code)}`,
       description: profile.bio ?? undefined,
       image: profile.image ?? undefined,
-      address: profile.location ?? undefined,
+      address: displayLocation ?? undefined,
       hasCredential: isWriter
         ? {
             "@type": "EducationalOccupationalCredential",
@@ -268,7 +276,9 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           code={profile.code}
           bio={profile.bio}
           about={profile.about}
-          location={profile.location}
+          location={displayLocation}
+          countryCode={profile.countryCode}
+          regionCode={profile.regionCode}
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
           isOwnProfile={isOwnProfile}
@@ -288,7 +298,9 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           image={profile.image}
           code={profile.code}
           bio={profile.bio}
-          location={profile.location}
+          location={displayLocation}
+          countryCode={profile.countryCode}
+          regionCode={profile.regionCode}
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
           interests={liveInterestLabels}
@@ -305,7 +317,9 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           code={profile.code}
           bio={profile.bio}
           about={profile.about}
-          location={profile.location}
+          location={displayLocation}
+          countryCode={profile.countryCode}
+          regionCode={profile.regionCode}
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
           isOwnProfile={isOwnProfile}
@@ -325,7 +339,9 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           image={profile.image}
           code={profile.code}
           bio={profile.bio}
-          location={profile.location}
+          location={displayLocation}
+          countryCode={profile.countryCode}
+          regionCode={profile.regionCode}
           activityText={activityStatus.text}
           isOnline={activityStatus.online}
           interests={liveInterestLabels}

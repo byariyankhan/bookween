@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent } from "react";
+import { LocationPicker } from "@/components/location/location-picker";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -23,19 +24,27 @@ export function ProfileFieldSheet({
   name,
   image,
   initialBio,
-  initialLocation,
+  initialCountryCode,
+  initialRegionCode,
   onClose,
 }: {
   field: ProfileEditField;
   name: string;
   image: string | null;
   initialBio: string | null;
-  initialLocation: string | null;
+  initialCountryCode: string | null;
+  initialRegionCode: string | null;
   onClose: () => void;
 }) {
   const router = useRouter();
   const [bio, setBio] = useState(initialBio ?? "");
-  const [location, setLocation] = useState(initialLocation ?? "");
+  // Codes, from the same picker onboarding and Settings use. Tap-to-edit
+  // used to be a free text box here, which is how a structured location
+  // could be replaced by whatever someone typed.
+  const [place, setPlace] = useState<{ countryCode: string | null; regionCode: string | null }>({
+    countryCode: initialCountryCode ?? null,
+    regionCode: initialRegionCode ?? null,
+  });
   const [isBusy, setIsBusy] = useState(false);
   const { toast, showToast } = useToast();
 
@@ -87,7 +96,11 @@ export function ProfileFieldSheet({
     finish();
   }
 
-  async function patchProfile(payload: { bio?: string; location?: string }) {
+  async function patchProfile(payload: {
+    bio?: string;
+    countryCode?: string;
+    regionCode?: string;
+  }) {
     if (isBusy) return;
     setIsBusy(true);
     const response = await fetch("/api/user/profile", {
@@ -177,32 +190,25 @@ export function ProfileFieldSheet({
         )}
 
         {field === "location" && (
-          <div className="mt-5 flex flex-col gap-3">
-            <input
-              value={location}
-              maxLength={100}
-              onChange={(event) => setLocation(event.target.value)}
-              placeholder="City, Country"
-              className="h-[42px] rounded-[8px] border border-border bg-input px-3.5 text-sm text-text outline-none focus:border-accent"
-            />
+          <div className="mt-5 flex flex-col gap-4">
+            <LocationPicker value={place} onChange={setPlace} disabled={isBusy} />
             <button
               type="button"
-              disabled={isBusy || location.trim() === (initialLocation ?? "")}
-              onClick={() => void patchProfile({ location })}
+              disabled={isBusy || !place.countryCode || !place.regionCode}
+              onClick={() =>
+                void patchProfile({
+                  countryCode: place.countryCode!,
+                  regionCode: place.regionCode!,
+                })
+              }
               className="btn-primary h-11 w-full rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isBusy ? "Saving…" : "Update Location"}
             </button>
-            {initialLocation && (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void patchProfile({ location: "" })}
-                className="h-11 w-full rounded-pill border border-error/50 text-sm font-semibold text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                Remove Location
-              </button>
-            )}
+            {/* No "Remove Location". Location is one of the three answers
+                the site requires (see server/onboarding.ts) — clearing it
+                would send the reader straight back to the onboarding gate
+                on their next page load. */}
           </div>
         )}
 

@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { requireAdminSession } from "@/server/admin-auth";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { firstMissingStep, ONBOARDING_PATHS, stepPath } from "@/lib/onboarding";
 
 // Verification has no "skip" anymore (see AuthForm/EmailOtpForm) — this is
 // what actually makes that mean something. Better-Auth grants a full,
@@ -18,10 +19,12 @@ const EXEMPT_PATHS = new Set([
   "/verify-email",
   "/suspended",
   "/forgot-password",
-  "/onboarding/interests",
-  "/onboarding/language",
-  "/onboarding/location",
   "/reset-password",
+  // The onboarding steps are NOT here. They used to be, which is exactly
+  // how they became optional: an exempt path returns before any check runs,
+  // so the pages were reachable and equally skippable. They are handled
+  // below instead — reachable while an answer is missing, and closed once
+  // every answer is in.
 ]);
 
 // Logged-OUT-only pages: an already-signed-in (and verified) user landing
@@ -140,24 +143,72 @@ export async function proxy(request: NextRequest) {
 
   const session = await auth.api.getSession({ headers: request.headers });
 
-  // Suspension, enforced site-wide. Sign-in is already blocked at the
-  // session-creation hook (auth.ts) and suspending deletes existing
-  // sessions, so this is defence in depth rather than the only barrier —
-  // but it's what guarantees a session that somehow survives can't keep
-  // browsing. Read fresh from the DB so reinstating is immediate.
-  if (session) {
-    const account = await db
-      .selectFrom("user")
-      .select("status")
-      .where("id", "=", session.user.id)
-      .executeTakeFirst();
-    if (account?.status === "suspended") {
-      return NextResponse.redirect(new URL("/suspended", request.url));
-    }
+  // One read for both site-wide gates below, not one each: this runs on
+  // every page request a signed-in reader makes, so the account's status
+  // and their onboarding answers come back together.
+  //
+  // Read fresh rather than from the session, deliberately. Reinstating a
+  // suspended account, or finishing onboarding, has to take effect on the
+  // very next request — not whenever a cached session happens to refresh.
+  const account = session
+    ? await db
+        .selectFrom("user")
+        .leftJoin("profile", "profile.userId", "user.id")
+        .select([
+          "user.status",
+          "profile.interests",
+          "profile.languages",
+          "profile.countryCode",
+          "profile.regionCode",
+        ])
+        .where("user.id", "=", session.user.id)
+        .executeTakeFirst()
+    : undefined;
+
+  // Suspension. Sign-in is already blocked at the session-creation hook
+  // (auth.ts) and suspending deletes existing sessions, so this is defence
+  // in depth rather than the only barrier — but it is what guarantees a
+  // session that somehow survives cannot keep browsing.
+  if (account?.status === "suspended") {
+    return NextResponse.redirect(new URL("/suspended", request.url));
   }
 
   if (session && !session.user.emailVerified) {
     return NextResponse.redirect(new URL("/verify-email", request.url));
+  }
+
+  // Onboarding, enforced the same way verification is: not by hiding a skip
+  // button, but by checking on every request. The founder's reason is that
+  // the feed is built from these three answers, so an account without them
+  // is one the site cannot serve — and leaving half way through has to
+  // bring the reader back to where they stopped, not drop them into an
+  // empty home page.
+  //
+  // Signed-in visitors only. A logged-out reader browses freely; there is
+  // nobody to ask.
+  if (session) {
+    const missing = firstMissingStep({
+      interests: account?.interests ?? null,
+      languages: account?.languages ?? null,
+      countryCode: account?.countryCode ?? null,
+      regionCode: account?.regionCode ?? null,
+    });
+    const onAnOnboardingStep = ONBOARDING_PATHS.includes(pathname);
+
+    if (missing) {
+      const target = stepPath(missing);
+      // Already on the right step, or on an earlier one they are allowed to
+      // go back and change — leave them alone. Redirecting from any
+      // onboarding page to `target` would make the back arrow useless.
+      if (onAnOnboardingStep) return NextResponse.next();
+      return NextResponse.redirect(new URL(target, request.url));
+    }
+
+    // Nothing missing: the steps are done, so they are no longer a place to
+    // be. Settings is where these answers change afterwards.
+    if (onAnOnboardingStep) {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
   }
 
   return NextResponse.next();

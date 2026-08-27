@@ -82,7 +82,16 @@ export interface ProfileTable {
   // Long-form about text (0032_profile_about.ts) — shown on the writer
   // profile's About tab; distinct from the short header `bio`.
   about: string | null;
+  // Legacy free-text location, from before 0060. Nothing writes to it any
+  // more — it is the display fallback for a profile that predates the
+  // structured columns below, and can be dropped once none do.
   location: string | null;
+  // ISO 3166-1 alpha-2, and the ISO 3166-2 subdivision suffix within it
+  // (Dhaka is "BD" + "C"). Set together or not at all — onboarding cannot
+  // be finished with one of them, and the API refuses a region that does
+  // not belong to the country. See src/lib/geo.ts and src/server/geo.ts.
+  countryCode: string | null;
+  regionCode: string | null;
   // Reader-profile interest/genre chips — see 0024_profile_interests.ts.
   // Not-null (default '{}'), editable via Settings, capped client- and
   // server-side at MAX_PROFILE_INTERESTS (src/lib/reading-interests.ts).

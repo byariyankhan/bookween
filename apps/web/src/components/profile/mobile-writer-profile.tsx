@@ -59,6 +59,8 @@ export function MobileWriterProfile({
   bio,
   about,
   location,
+  countryCode,
+  regionCode,
   activityText,
   isOnline,
   isOwnProfile,
@@ -80,6 +82,8 @@ export function MobileWriterProfile({
   // header `bio`.
   about: string | null;
   location: string | null;
+  countryCode: string | null;
+  regionCode: string | null;
   activityText: string;
   isOnline: boolean;
   isOwnProfile: boolean;
@@ -390,7 +394,8 @@ export function MobileWriterProfile({
           name={name}
           image={image}
           initialBio={bio}
-          initialLocation={location}
+          initialCountryCode={countryCode}
+          initialRegionCode={regionCode}
           onClose={() => setEditingField(null)}
         />
       )}

@@ -23,6 +23,8 @@ export function MobileReaderProfile({
   code,
   bio,
   location,
+  countryCode,
+  regionCode,
   activityText,
   isOnline,
   interests,
@@ -36,6 +38,8 @@ export function MobileReaderProfile({
   code: string;
   bio: string | null;
   location: string | null;
+  countryCode: string | null;
+  regionCode: string | null;
   activityText: string;
   isOnline: boolean;
   interests: string[];
@@ -223,7 +227,8 @@ export function MobileReaderProfile({
           name={name}
           image={image}
           initialBio={bio}
-          initialLocation={location}
+          initialCountryCode={countryCode}
+          initialRegionCode={regionCode}
           onClose={() => setEditingField(null)}
         />
       )}

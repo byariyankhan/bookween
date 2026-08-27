@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
-import { AuthButton } from "@/components/auth/auth-button";
-import { AuthField, AuthSelectField } from "@/components/auth/auth-field";
+import { FormButton } from "@/components/ui/form-button";
+import { Field, SelectField } from "@/components/ui/field";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { EmailOtpForm } from "@/components/auth/email-otp-form";
 import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
@@ -309,7 +309,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       <form className="flex w-full flex-col gap-4" noValidate onSubmit={handleSubmit}>
         {isSignup && (
           <div className="grid grid-cols-2 gap-3">
-            <AuthField
+            <Field
               id="firstName"
               name="firstName"
               label="First name"
@@ -319,7 +319,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
               error={errors.firstName}
               onChange={(event) => updateField("firstName", event.target.value)}
             />
-            <AuthField
+            <Field
               id="lastName"
               name="lastName"
               label="Surname"
@@ -380,7 +380,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
         )}
 
         {isSignup && (
-          <AuthSelectField
+          <SelectField
             id="gender"
             name="gender"
             label="Gender"
@@ -393,7 +393,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           />
         )}
 
-        <AuthField
+        <Field
           id="email"
           name="email"
           type="email"
@@ -405,7 +405,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           onChange={(event) => updateField("email", event.target.value)}
         />
 
-        <AuthField
+        <Field
           id={passwordInputId}
           name="password"
           type={showPassword ? "text" : "password"}
@@ -445,12 +445,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
           </p>
         )}
 
-        <AuthButton type="submit" disabled={isSubmitting || (isSignup && !isSignupComplete)}>
+        <FormButton type="submit" disabled={isSubmitting || (isSignup && !isSignupComplete)}>
           {isSubmitting && <LoadingSpinner />}
           <span className={isSubmitting ? "ml-2" : ""}>
             {isSubmitting ? "Please wait…" : formCopy.submit}
           </span>
-        </AuthButton>
+        </FormButton>
 
         {isSignup && (
           <p className="text-center text-xs leading-5 text-text-muted">

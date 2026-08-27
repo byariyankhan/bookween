@@ -4,8 +4,10 @@ import {
   MEMBERSHIP_MAX_USD_CENTS,
   MEMBERSHIP_MIN_USD_CENTS,
 } from "@/lib/currency";
+import { isCountryCode } from "@/lib/geo";
 import { isLanguageId, LANGUAGES } from "@/lib/languages";
 import { MAX_PROFILE_INTERESTS } from "@/lib/reading-interests";
+import { isRegionOf, locationLabel } from "@/server/geo";
 import { normalizeInterests } from "@/server/taxonomy";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -23,14 +25,27 @@ export async function GET(request: Request) {
 
   const profile = await db
     .selectFrom("profile")
-    .select(["bio", "about", "location", "interests", "languages", "membershipPriceUsdCents"])
+    .select([
+      "bio",
+      "about",
+      "location",
+      "countryCode",
+      "regionCode",
+      "interests",
+      "languages",
+      "membershipPriceUsdCents",
+    ])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
   return NextResponse.json({
     bio: profile?.bio ?? "",
     about: profile?.about ?? "",
+    // The legacy typed string, still returned for the profile pages that
+    // fall back to it. New clients read the codes.
     location: profile?.location ?? "",
+    countryCode: profile?.countryCode ?? null,
+    regionCode: profile?.regionCode ?? null,
     interests: profile?.interests ?? [],
     languages: profile?.languages ?? [],
     membershipPriceUsdCents: profile?.membershipPriceUsdCents ?? null,
@@ -57,7 +72,8 @@ export async function PATCH(request: Request) {
   const body = (await request.json()) as {
     bio?: unknown;
     about?: unknown;
-    location?: unknown;
+    countryCode?: unknown;
+    regionCode?: unknown;
     interests?: unknown;
     languages?: unknown;
     membershipPriceUsdCents?: unknown;
@@ -66,7 +82,8 @@ export async function PATCH(request: Request) {
   const updates: {
     bio?: string | null;
     about?: string | null;
-    location?: string | null;
+    countryCode?: string;
+    regionCode?: string;
     interests?: string[];
     languages?: string[];
     membershipPriceUsdCents?: number | null;
@@ -86,16 +103,43 @@ export async function PATCH(request: Request) {
     updates.about = body.about.trim() || null;
   }
 
-  if (body.location !== undefined) {
-    if (typeof body.location !== "string" || body.location.length > 100) {
-      return NextResponse.json({ error: "Location must be 100 characters or fewer." }, { status: 400 });
+  // Country and region move together, never one at a time. A country
+  // without a region is not an answer — the question is which part of the
+  // country — and a region alone cannot be checked against anything. The
+  // pair is also what the onboarding gate looks for, so allowing half of it
+  // would let someone through with a location nobody chose.
+  if (body.countryCode !== undefined || body.regionCode !== undefined) {
+    const countryCode = body.countryCode;
+    const regionCode = body.regionCode;
+    if (typeof countryCode !== "string" || typeof regionCode !== "string") {
+      return NextResponse.json(
+        { error: "Send a country and a region together." },
+        { status: 400 },
+      );
     }
-    updates.location = body.location.trim() || null;
+    if (!isCountryCode(countryCode)) {
+      return NextResponse.json({ error: "Unknown country." }, { status: 400 });
+    }
+    // The region has to belong to the country that came with it. Without
+    // this, "BD" + "AL" saves cleanly and reads back as Bangladesh with an
+    // Alabama-shaped region code that no lookup will ever resolve.
+    if (!isRegionOf(countryCode, regionCode)) {
+      return NextResponse.json(
+        { error: "That region is not in the country you chose." },
+        { status: 400 },
+      );
+    }
+    updates.countryCode = countryCode;
+    updates.regionCode = regionCode;
   }
 
   if (body.interests !== undefined) {
     const requested =
       Array.isArray(body.interests) &&
+      // At least one. Onboarding requires interests, so accepting an empty
+      // list here would be a way to un-answer a required question from
+      // Settings and land back at the gate on the next page load.
+      body.interests.length > 0 &&
       body.interests.length <= MAX_PROFILE_INTERESTS &&
       body.interests.every((value): value is string => typeof value === "string")
         ? (body.interests as string[])
@@ -107,7 +151,7 @@ export async function PATCH(request: Request) {
     const normalized = requested ? await normalizeInterests(requested) : null;
     if (!normalized) {
       return NextResponse.json(
-        { error: `Interests must be up to ${MAX_PROFILE_INTERESTS} known categories.` },
+        { error: `Choose between 1 and ${MAX_PROFILE_INTERESTS} interests.` },
         { status: 400 },
       );
     }
@@ -117,10 +161,15 @@ export async function PATCH(request: Request) {
   if (body.languages !== undefined) {
     if (
       !Array.isArray(body.languages) ||
+      // Same rule as interests: at least one, for the same reason.
+      body.languages.length === 0 ||
       body.languages.length > LANGUAGES.length ||
       !body.languages.every((value): value is string => typeof value === "string" && isLanguageId(value))
     ) {
-      return NextResponse.json({ error: "Languages must be known language ids." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Choose at least one language you read in." },
+        { status: 400 },
+      );
     }
     updates.languages = [...new Set(body.languages)];
   }
@@ -168,5 +217,10 @@ export async function PATCH(request: Request) {
 
   await db.updateTable("profile").set(updates).where("userId", "=", session.user.id).execute();
 
-  return NextResponse.json(updates);
+  return NextResponse.json({
+    ...updates,
+    ...(updates.countryCode
+      ? { locationLabel: locationLabel(updates.countryCode, updates.regionCode ?? null) }
+      : {}),
+  });
 }

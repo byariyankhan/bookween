@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
-import { AuthButton } from "@/components/auth/auth-button";
+import { FormButton } from "@/components/ui/form-button";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { OtpInput } from "@/components/auth/otp-input";
 import { authClient } from "@/lib/auth-client";
@@ -144,13 +144,13 @@ export function EmailOtpForm({
           </p>
         </div>
         {error ? <p className="text-xs text-error">{error}</p> : null}
-        <AuthButton
+        <FormButton
           type="button"
           disabled={resendState === "sending"}
           onClick={() => void sendCode()}
         >
           {resendState === "sending" ? "Sending…" : "Send New Code"}
-        </AuthButton>
+        </FormButton>
       </AuthShell>
     );
   }
@@ -219,9 +219,9 @@ export function EmailOtpForm({
           ) : null}
         </div>
 
-        <AuthButton type="submit" disabled={isBusy || otp.length !== OTP_LENGTH}>
+        <FormButton type="submit" disabled={isBusy || otp.length !== OTP_LENGTH}>
           {isBusy ? "Verifying…" : "Verify Email"}
-        </AuthButton>
+        </FormButton>
       </form>
     </AuthShell>
   );

@@ -1,10 +1,10 @@
 import type { ButtonHTMLAttributes } from "react";
 
-// The primary action on every auth screen (Figma 236:107): 48px, 12px
+// The primary action on an auth or onboarding screen (Figma 236:107): 48px, 12px
 // radius, and a vertical accent gradient rather than the flat accent used
 // elsewhere in the app — the two tokens are named so the gradient cannot
 // drift from the button colour it starts at.
-export function AuthButton({
+export function FormButton({
   children,
   className = "",
   ...props

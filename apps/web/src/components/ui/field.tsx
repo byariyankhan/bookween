@@ -2,7 +2,7 @@
 
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
-// The box every auth control sits in (Figma 236:96): 48px tall, 12px
+// The box every form control sits in (Figma 236:96): 48px tall, 12px
 // radius, 16px inset, on the input surface with a hairline border. Stated
 // once so an input and a select on the same screen cannot end up different
 // heights — which is exactly what happened when signup carried its own
@@ -44,7 +44,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 // Label + input. `error` turns the border red AND renders the message — the
 // two were separate props before, so a field could show a red border with
 // nothing saying why.
-export function AuthField({
+export function Field({
   label,
   error,
   id,
@@ -83,9 +83,10 @@ export function AuthField({
   );
 }
 
-// The same box around a native select, so the one screen that needs one
-// (signup's gender) does not grow a second set of field styles.
-export function AuthSelectField({
+// The same box around a native select, so a screen that needs one (signup's
+// gender, onboarding's country and region) does not grow a second set of
+// field styles.
+export function SelectField({
   label,
   error,
   id,

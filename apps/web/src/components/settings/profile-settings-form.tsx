@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent } from "react";
+import { LocationPicker } from "@/components/location/location-picker";
 import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
@@ -23,8 +24,15 @@ export function ProfileSettingsForm() {
   const [initialBio, setInitialBio] = useState("");
   const [about, setAbout] = useState("");
   const [initialAbout, setInitialAbout] = useState("");
-  const [location, setLocation] = useState("");
-  const [initialLocation, setInitialLocation] = useState("");
+  // Codes, not a typed string (0060). The same picker onboarding uses, so
+  // Settings cannot overwrite a structured location with free text.
+  const [place, setPlace] = useState<{ countryCode: string | null; regionCode: string | null }>({
+    countryCode: null,
+    regionCode: null,
+  });
+  // Seeded with the same shape an unset place produces, so Save is not
+  // already enabled during the moment before the profile fetch returns.
+  const [initialPlace, setInitialPlace] = useState("/");
   const [initialName, setInitialName] = useState("");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -51,7 +59,8 @@ export function ProfileSettingsForm() {
             response.json() as Promise<{
               bio?: string;
               about?: string;
-              location?: string;
+              countryCode?: string | null;
+              regionCode?: string | null;
             }>,
         )
         .then((profile) => {
@@ -61,9 +70,12 @@ export function ProfileSettingsForm() {
           const loadedAbout = profile.about ?? "";
           setAbout(loadedAbout);
           setInitialAbout(loadedAbout);
-          const loadedLocation = profile.location ?? "";
-          setLocation(loadedLocation);
-          setInitialLocation(loadedLocation);
+          const loaded = {
+            countryCode: profile.countryCode ?? null,
+            regionCode: profile.regionCode ?? null,
+          };
+          setPlace(loaded);
+          setInitialPlace(`${loaded.countryCode ?? ""}/${loaded.regionCode ?? ""}`);
         });
     }
 
@@ -83,7 +95,7 @@ export function ProfileSettingsForm() {
     (currentName !== initialName.trim() ||
       bio.trim() !== initialBio ||
       about.trim() !== initialAbout ||
-      location.trim() !== initialLocation);
+      `${place.countryCode ?? ""}/${place.regionCode ?? ""}` !== initialPlace);
 
   async function handleSave() {
     if (!isDirty) return;
@@ -92,7 +104,15 @@ export function ProfileSettingsForm() {
     const profileResponse = await fetch("/api/user/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bio, about, location }),
+      body: JSON.stringify({
+        bio,
+        about,
+        // Sent only when complete: the endpoint refuses half a location,
+        // and a country with no region is not an answer.
+        ...(place.countryCode && place.regionCode
+          ? { countryCode: place.countryCode, regionCode: place.regionCode }
+          : {}),
+      }),
     });
     setIsSaving(false);
 
@@ -106,8 +126,7 @@ export function ProfileSettingsForm() {
     setInitialBio(bio.trim());
     setAbout(about.trim());
     setInitialAbout(about.trim());
-    setLocation(location.trim());
-    setInitialLocation(location.trim());
+    setInitialPlace(`${place.countryCode ?? ""}/${place.regionCode ?? ""}`);
     showToast("Profile updated");
   }
 
@@ -208,19 +227,7 @@ export function ProfileSettingsForm() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="location" className="text-[13px] text-text-muted">
-          Location
-        </label>
-        <input
-          id="location"
-          value={location}
-          maxLength={100}
-          onChange={(event) => setLocation(event.target.value)}
-          placeholder="City, Country"
-          className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
-        />
-      </div>
+      <LocationPicker value={place} onChange={setPlace} />
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="bio" className="text-[13px] text-text-muted">

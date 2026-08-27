@@ -4,6 +4,124 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - Onboarding is required now, and location is two ISO codes
+
+The founder's instruction, and his own note on it: *"এই কাজ আগেই করে ফেলা
+উচিত ছিল"* — this should have been done earlier. A reader must answer
+interests, language and location before they can use the site; leaving half
+way has to bring them back to where they stopped; and nothing may be
+pre-selected. His reason is the feed: those three answers are what content
+is suggested from.
+
+### They were "required" in the sense that a button existed
+
+The three screens have been live since 2026-08-23 and were **entirely
+optional**. Not by oversight in one place — by three separate ones:
+
+1. `/onboarding/*` sat in `proxy.ts`'s `EXEMPT_PATHS`, which returns before
+   any check runs. Exempt is how you make a page reachable while
+   unauthenticated; it also made these skippable, since nothing ever
+   redirected anyone *to* them.
+2. Nothing linked to them. The only entry was Settings' individual rows, so
+   a new account never saw them at all.
+3. Two of the three arrived pre-answered — Bengali + English ticked,
+   Dhaka/Bangladesh selected. **A default is worse than no answer, because
+   it looks like one**: an account that pressed the button without reading
+   stored a place and two languages nobody had chosen, and the feed then
+   treated those as preferences.
+
+So the data the whole recommendation system is built on was, for most
+accounts, either absent or invented.
+
+### The gate
+
+Same shape as the email-verification gate directly above it in `proxy.ts`,
+for the same reason: a check that runs on every request cannot be forgotten
+on a new route, and cannot be walked around by closing a dialog.
+
+`firstMissingStep()` derives the answer from the answers themselves rather
+than from a stored "onboarded" flag. A flag can disagree with the data — set
+once, then the interests are cleared in Settings, and the gate waves through
+an account that has none. The question asked is always "is anything still
+missing", so it cannot drift.
+
+While something is missing, **any** onboarding page is allowed through, not
+only the missing one. Redirecting from every onboarding path to the first
+gap would make the back arrow useless. Once nothing is missing, the steps
+redirect home: they are no longer a place to be.
+
+The suspension check and the gate now share **one** query. This runs on
+every page request a signed-in reader makes, and two round trips for two
+booleans read from the same row is a cost paid on every page for nothing.
+
+**After this deploys, every existing account is gated** — including the
+founder's. Nobody has a `countryCode`, so everyone answers the location
+step once. That is the point (the answers did not exist), but it is a
+visible change for people already using the site, not just new signups.
+
+### Location: two codes, not a typed string
+
+`profile.location` was free text. "Dhaka", "dhaka, bd", "ঢাকা" and "Dhaka
+Division" are one place and four strings, so "readers near Dhaka" was a
+query nobody could run — which is exactly what the founder wants it for.
+
+It is `countryCode` + `regionCode` now (0060), ISO 3166-1 alpha-2 and the
+ISO 3166-2 subdivision within it: Dhaka is `BD` + `C`. The two move
+together — a country with no region is not an answer, since the question is
+*which part* of the country, and the API refuses one without the other.
+It also refuses a region that does not belong to the country sent with it;
+without that check, `BD` + `AL` saves cleanly and reads back as Bangladesh
+with an Alabama-shaped code no lookup will ever resolve.
+
+**`location` is not dropped.** It holds what people typed before today, and
+there is no rule that turns those into codes without guessing. Nothing
+writes to it; it is the display fallback for a profile with no codes yet.
+
+### Where the country list came from
+
+249 countries and 4,387 regions, generated once from `country-region-data`
+into `src/lib/geo/` and committed. The package stays a devDependency, so
+nothing at runtime depends on it.
+
+Committed rather than read from the package at runtime for two reasons: a
+reader's stored location must not change meaning because a package
+published a new version, and production should not carry a third-party
+dependency for a list that changes once a decade.
+
+The countries (12KB) ship to the browser. The regions (150KB) do not —
+they come from `/api/geo/regions?country=XX`, because nobody needs 4,387 of
+them to pick one of eight. `geo.test.ts` asserts the shape the generated
+files have to keep: real alpha-2 codes, no duplicates, a region for every
+country, and that a region from one country is refused by another.
+
+### One picker, three places
+
+`LocationPicker` is used by onboarding, by Settings, and by the profile's
+tap-to-edit sheet. Settings and the sheet were both free text boxes, so
+either could overwrite a structured location with whatever was typed.
+
+The sheet lost its **Remove Location** button. Location is required now, so
+clearing it would send the reader straight back to the gate on their next
+page load.
+
+`auth-field.tsx` and `auth-button.tsx` moved to `components/ui/field.tsx`
+and `form-button.tsx` — onboarding needs the same controls, and importing
+`AuthSelectField` into an onboarding screen would have been a dependency
+that reads like a mistake.
+
+### Two build-level things worth keeping
+
+A client component importing `@/server/onboarding` for the step list pulled
+`pg` into the browser bundle — the build failed on `net`, `tls` and `dns`.
+The rules live in `lib/onboarding.ts` with no `db` import; only the query
+is in `server/`. **Anything a client component imports has to be traced to
+its leaves**, not judged by what the module appears to be about.
+
+And the region list is derived from the current country rather than kept in
+sync with it — one piece of state holding `{country, regions}` together.
+Two separate pieces are how a dropdown ends up showing one country's
+regions under another country's name.
+
 ## 2026-08-27 - Claude - One post card for the whole site; three others deleted
 
 The founder's rule, from a screenshot of the feed card: **this card is what

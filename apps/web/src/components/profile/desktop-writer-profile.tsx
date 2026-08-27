@@ -43,6 +43,8 @@ export function DesktopWriterProfile({
   bio,
   about,
   location,
+  countryCode,
+  regionCode,
   activityText,
   isOnline,
   isOwnProfile,
@@ -62,6 +64,8 @@ export function DesktopWriterProfile({
   bio: string | null;
   about: string | null;
   location: string | null;
+  countryCode: string | null;
+  regionCode: string | null;
   activityText: string;
   isOnline: boolean;
   isOwnProfile: boolean;
@@ -320,7 +324,8 @@ export function DesktopWriterProfile({
           name={name}
           image={image}
           initialBio={bio}
-          initialLocation={location}
+          initialCountryCode={countryCode}
+          initialRegionCode={regionCode}
           onClose={() => setEditingField(null)}
         />
       )}

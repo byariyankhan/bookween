@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { AuthButton } from "@/components/auth/auth-button";
-import { AuthField } from "@/components/auth/auth-field";
+import { FormButton } from "@/components/ui/form-button";
+import { Field } from "@/components/ui/field";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { OtpInput } from "@/components/auth/otp-input";
 import { authClient } from "@/lib/auth-client";
@@ -156,7 +156,7 @@ export function PasswordResetFlow() {
           </p>
         </div>
         {error ? <p className="text-xs text-error">{error}</p> : null}
-        <AuthButton
+        <FormButton
           type="button"
           disabled={isBusy}
           onClick={() => {
@@ -166,7 +166,7 @@ export function PasswordResetFlow() {
           }}
         >
           {isBusy ? "Sending…" : "Send New Code"}
-        </AuthButton>
+        </FormButton>
       </AuthShell>
     );
   }
@@ -188,7 +188,7 @@ export function PasswordResetFlow() {
           </p>
         </div>
         <Link href="/login" className="w-full">
-          <AuthButton type="button">Back to Log In</AuthButton>
+          <FormButton type="button">Back to Log In</FormButton>
         </Link>
       </AuthShell>
     );
@@ -203,7 +203,7 @@ export function PasswordResetFlow() {
         subtitle="Pick something you have not used on Bookween before."
       >
         <form onSubmit={handlePassword} className="flex w-full flex-col gap-4" noValidate>
-          <AuthField
+          <Field
             id="new-password"
             label="New password"
             type="password"
@@ -215,7 +215,7 @@ export function PasswordResetFlow() {
               setError("");
             }}
           />
-          <AuthField
+          <Field
             id="confirm-password"
             label="Confirm password"
             type="password"
@@ -255,9 +255,9 @@ export function PasswordResetFlow() {
             </ul>
           </div>
 
-          <AuthButton type="submit" disabled={isBusy}>
+          <FormButton type="submit" disabled={isBusy}>
             {isBusy ? "Saving…" : "Reset Password"}
-          </AuthButton>
+          </FormButton>
         </form>
       </AuthShell>
     );
@@ -315,9 +315,9 @@ export function PasswordResetFlow() {
             ) : null}
           </div>
 
-          <AuthButton type="submit" disabled={isBusy || code.length !== OTP_LENGTH}>
+          <FormButton type="submit" disabled={isBusy || code.length !== OTP_LENGTH}>
             {isBusy ? "Checking…" : "Verify Code"}
-          </AuthButton>
+          </FormButton>
         </form>
       </AuthShell>
     );
@@ -336,7 +336,7 @@ export function PasswordResetFlow() {
       }
     >
       <form onSubmit={handleEmail} className="flex w-full flex-col gap-4" noValidate>
-        <AuthField
+        <Field
           id="reset-email"
           label="Email"
           type="email"
@@ -349,9 +349,9 @@ export function PasswordResetFlow() {
           }}
           error={error || undefined}
         />
-        <AuthButton type="submit" disabled={isBusy}>
+        <FormButton type="submit" disabled={isBusy}>
           {isBusy ? "Sending…" : "Send Code"}
-        </AuthButton>
+        </FormButton>
       </form>
     </AuthShell>
   );
