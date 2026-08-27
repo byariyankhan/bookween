@@ -278,20 +278,24 @@ code-expired states — on one shared shell (`components/auth/auth-shell.tsx`)
 with shared field/button/OTP primitives beside it. The new palette went in
 as the global colour system, per the founder.
 
-**Needed from the designer, and it is the only thing missing:**
+**The background decoration: settled, no export needed.**
 
 The frames carry a decorative background — two faint book outlines in
-opposite corners, **node 237:73**. It is not in the build. figma.com is
-blocked from the environment this was built in (403 on CONNECT through the
-proxy), so the export could not be fetched, and redrawing a designer's
-artwork by hand produces something that is nearly right, which reads worse
-than nothing at all.
+opposite corners, **node 237:73** — which could not be exported (figma.com
+is unreachable from the environment this was built in). The founder's call
+was to use **the navbar's animated book logo** instead, which is better
+than the export would have been: it is the actual brand mark, it already
+exists in the repo, and it is the same drawing.
 
-Export it as **SVG**, commit it to `apps/web/public/`, and it goes into
-`AuthShell` as a single absolutely-positioned layer behind the column —
-one place, so it reaches all ten screens at once. Until then the screens
-ship on a plain canvas, which is a correct-looking screen missing a layer,
-not a broken one.
+It lives in `AuthShell` — two instances behind the column at 3.5-6%
+opacity, one at full strength in the lockup — so it reaches all ten screens
+from one place. Node 237:73 does not need exporting.
+
+One consequence worth knowing: the logo component's size handling was
+fixed at the same time (a caller's size never used to win against the
+component's own default), so **the mobile navbar logo is smaller now** —
+32x40, the size its code always asked for, instead of the 44x56 it was
+actually rendering.
 
 **Two things to know when the next section is drawn:**
 

@@ -2,7 +2,7 @@
 
 Claude's running work log for Bookween. (Historical note: until 2026-08-24 this was a shared coordination file between Codex and Claude — the user has since taken Codex off the project, so entries from here on are Claude's alone. The older "Codex backend follow-up" notes below remain a valid open-task list.)
 
-**Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
+**Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
 ## 2026-08-27 - Claude - Mobile 01 — Authentication: one shell, seven digits, and no auth links left
 
@@ -119,13 +119,48 @@ The desktop panel's reset copy promised "a secure **link** to reset your
 password" — beside a form that now asks for a code. Copy that contradicts
 the control next to it is worse than no copy.
 
-### Not done, and needing the founder
+### The background decoration, and the sizing bug it uncovered
 
 The frames carry a background decoration (two faint book outlines, node
-237:73). **It is absent.** figma.com is blocked from this session (403 on
-CONNECT through the proxy), so the asset could not be exported, and
-redrawing a designer's artwork by hand produces something nearly right,
-which is worse than absent. It needs exporting and committing.
+237:73) that could not be exported — figma.com is unreachable from here.
+The founder's answer was better than waiting for the export: **use the
+navbar's animated book logo**. It is the brand mark, it already exists, and
+it is the same drawing. It sits behind the column at 3.5-6% opacity, plus
+one at full strength in the lockup.
+
+Wiring it up found a bug that had been live for a while.
+`AnimatedBookLogo` always emitted its own `-mr-2 h-11 w-14` and then
+appended the caller's className, so `<AnimatedBookLogo className="h-8 w-10" />`
+produced `h-11 w-14 h-8 w-10`. **Attribute order does not decide that** —
+Tailwind orders its output by scale, so `.h-11` lands after `.h-8` in the
+stylesheet and wins. Confirmed by byte-offset in the built CSS rather than
+by reading the class list:
+
+```
+.h-8{  offset 17447
+.h-11{ offset 17560   <- later, so it wins
+```
+
+So the mobile navbar has been rendering 44x56 while its code asked for
+32x40, and `article-editor.tsx` had needed `!` prefixes to make its size
+stick at all. The default is a fallback now — used only when the caller
+names no size — and those `!` prefixes are gone. **The mobile navbar logo
+is smaller after this deploy**: that is the size the code always asked for,
+and it is one number to change if the larger one was preferred.
+
+Three Lottie instances on one screen also made `prefers-reduced-motion`
+worth honouring. `globals.css` has the media query, but a Lottie animation
+runs in JavaScript where a CSS rule cannot reach it, so the component now
+checks `matchMedia` itself and shows the finished book instead of drawing
+it. That applies everywhere the logo appears, navbar included.
+
+Worth repeating from the gradient token above: **a utility that generates
+no CSS fails silently.** I grepped the built stylesheet for the decoration's
+`opacity-[0.06]` and found nothing — which would have meant two book
+animations at FULL opacity behind the form. The grep was wrong, not the
+build (Tailwind minifies `0.06` to `.06` and escapes the brackets, so
+`grep 'opacity:'` is the query that answers it). Check the generated
+declaration, not the class name.
 
 ## 2026-08-27 - Claude - Three membership controls that existed but could not be found
 

@@ -320,7 +320,7 @@ export function ArticleEditor({
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
       <header className="flex h-14 items-center border-b border-border px-4 md:hidden">
         <div className="flex items-center gap-0 text-lg font-semibold text-text">
-          <AnimatedBookLogo className="!mr-1 !h-8 !w-10" />
+          <AnimatedBookLogo className="mr-1 h-8 w-10" />
           <span className="lowercase">bookween</span>
         </div>
       </header>
@@ -335,7 +335,7 @@ export function ArticleEditor({
           href="/"
           className="flex items-center gap-0 text-xl font-bold text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <AnimatedBookLogo className="!mr-1 !h-9 !w-11" />
+          <AnimatedBookLogo className="mr-1 h-9 w-11" />
           <span>Bookween</span>
         </Link>
         <div className="flex items-center gap-3">

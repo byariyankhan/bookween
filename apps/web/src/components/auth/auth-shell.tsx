@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AuthBrandPanel, type AuthPanelMode } from "@/components/auth/auth-brand-panel";
-import { OpenBookIcon } from "@/components/ui/icons";
+import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
 
 // The frame every auth screen sits in (Figma "01 — Authentication", 641:2).
 //
@@ -15,12 +15,6 @@ import { OpenBookIcon } from "@/components/ui/icons";
 // the left, which is a wider view of the same screen rather than a different
 // one. A screen cannot ship on mobile and be forgotten on desktop, because
 // there is only the one place to add it.
-//
-// The mobile frames also carry a decorative background (two faint book
-// outlines in opposite corners, node 237:73). It is NOT here: the export
-// could not be fetched from this environment, and redrawing a designer's
-// artwork by hand produces something that is nearly right, which is worse
-// than absent. See the note in DESIGN_HANDOFF.md for what to commit.
 export function AuthShell({
   panel,
   heading,
@@ -44,10 +38,19 @@ export function AuthShell({
     <main className="min-h-screen bg-canvas text-text lg:grid lg:grid-cols-[minmax(0,680px)_minmax(0,1fr)]">
       <AuthBrandPanel className="hidden lg:block" mode={panel} />
 
-      <div className="flex min-h-screen flex-col justify-center px-6 py-8 lg:border-l lg:border-border lg:px-20">
-        <div className="mx-auto flex w-full max-w-[327px] flex-col gap-3 md:max-w-[400px]">
-          <div className="flex items-start gap-2 lg:hidden">
-            <OpenBookIcon className="size-5 shrink-0 text-accent" aria-hidden="true" />
+      <div className="relative flex min-h-screen flex-col justify-center overflow-hidden px-6 py-8 lg:border-l lg:border-border lg:px-20">
+        {/* The frames' background decoration (node 237:73) could not be
+            exported — figma.com is unreachable from where this is built — so
+            the founder's call is to use the brand mark itself here, the same
+            animated logo the navbar carries. It is aria-hidden inside the
+            component and sits behind the column at a few percent opacity, so
+            it reads as texture rather than as a second thing on the page. */}
+        <AnimatedBookLogo className="pointer-events-none absolute -left-10 top-12 h-32 w-52 opacity-[0.06] lg:opacity-[0.04]" />
+        <AnimatedBookLogo className="pointer-events-none absolute -bottom-4 -right-12 h-40 w-52 opacity-[0.05] lg:opacity-[0.035]" />
+
+        <div className="relative z-10 mx-auto flex w-full max-w-[327px] flex-col gap-3 md:max-w-[400px]">
+          <div className="flex items-center gap-0 lg:hidden">
+            <AnimatedBookLogo className="-ml-2 h-7 w-9" />
             <span className="text-[20px] font-bold leading-none text-text">Bookween</span>
           </div>
 
