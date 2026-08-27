@@ -82,6 +82,7 @@ on:
           - migrate-media-domain
           - dns-report
           - check-public-assets
+          - host-key-report
           - fix-dns-resolver
           - apply-cloudflare-real-ip
           - clear-monetization
@@ -835,6 +836,42 @@ jobs:
       # from the public site, and reads the paths out of the served HTML
       # rather than out of the repo, so a metadata change that never shipped
       # cannot pass.
+      # Reads the VPS's own host keys so they can be pinned in the repo and
+      # ssh-keyscan dropped from the deploy path. Deliberately reads the key
+      # FILES over an authenticated session rather than trusting a scan, and
+      # then prints what a scan returns as well, so the two can be compared
+      # before anything is pinned.
+      #
+      # A host public key is public by design — it is what every client is
+      # shown on connect. The host address stays in the secret; only the key
+      # is committed.
+      - name: Report the VPS host keys
+        if: ${{ inputs.mode == 'host-key-report' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          echo "=== the key files on the host itself, over an authenticated session"
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" \
+            "cat /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_rsa_key.pub 2>/dev/null" > /tmp/from_host
+          cat /tmp/from_host
+          echo
+          echo "=== their fingerprints"
+          ssh-keygen -lf /tmp/from_host
+
+          echo
+          echo "=== and what a scan of the host returns, for comparison"
+          ssh-keyscan -T 10 "$VPS_HOST" > /tmp/scanned 2>/dev/null || true
+          if [ -s /tmp/scanned ]; then
+            ssh-keygen -lf /tmp/scanned
+            echo
+            echo "The fingerprints above must match the ones above them. If they do"
+            echo "not, do NOT pin anything and investigate — that is what a host key"
+            echo "mismatch is for."
+          else
+            echo "  the scan returned nothing (it is what has been failing); the file"
+            echo "  read above is the authoritative answer either way"
+          fi
+
       - name: Check public brand assets
         if: ${{ inputs.mode == 'check-public-assets' }}
         run: |
