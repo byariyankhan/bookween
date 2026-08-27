@@ -46,6 +46,9 @@ async function getPublishedPost(rawSlug: string) {
       "post.likeCount",
       "post.viewCount",
       "post.publishedAt",
+      "post.updatedAt",
+      "post.language",
+      "post.primaryCategory",
       "post.visibility",
       "user.id as authorId",
       "user.name as authorName",
@@ -128,6 +131,9 @@ function articleJsonLd(post: {
   subtitle: string | null;
   coverImageUrl: string | null;
   publishedAt: Date | null;
+  updatedAt: Date | null;
+  language: string | null;
+  primaryCategory: string | null;
   authorName: string;
   authorCode: string | null;
   visibility: "public" | "members";
@@ -143,11 +149,21 @@ function articleJsonLd(post: {
     image: post.coverImageUrl ? [post.coverImageUrl] : undefined,
     datePublished: post.publishedAt ? new Date(post.publishedAt).toISOString() : undefined,
     mainEntityOfPage: `${siteUrl}/article/${encodeURIComponent(post.slug)}`,
+    // @id, not just a url: it makes this the SAME Person the profile page
+    // describes (with the verification credential on it) rather than a
+    // name that happens to match. That link is what carries "a reviewed
+    // writer wrote this" from the profile onto every article.
     author: {
       "@type": "Person",
+      "@id": post.authorCode ? `${siteUrl}/id/${post.authorCode}#person` : undefined,
       name: post.authorName,
       url: post.authorCode ? `${siteUrl}/id/${post.authorCode}` : undefined,
     },
+    publisher: { "@id": `${siteUrl}/#organization` },
+    isPartOf: { "@id": `${siteUrl}/#website` },
+    inLanguage: post.language ?? undefined,
+    articleSection: post.primaryCategory ?? undefined,
+    dateModified: post.updatedAt ? new Date(post.updatedAt).toISOString() : undefined,
     isAccessibleForFree: !isMembers,
     hasPart: isMembers
       ? {

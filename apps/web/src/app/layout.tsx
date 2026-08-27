@@ -1,4 +1,10 @@
 import type { Metadata } from "next";
+import {
+  jsonLdScript,
+  organizationJsonLd,
+  SITE_DESCRIPTION,
+  webSiteJsonLd,
+} from "@/lib/site-identity";
 import { Inter, Noto_Sans_Bengali } from "next/font/google";
 import { AnalyticsGate } from "@/components/analytics/analytics-gate";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
@@ -46,7 +52,7 @@ export const metadata: Metadata = {
     default: "bookween",
     template: "%s - bookween",
   },
-  description: "A place to write and read essays, ideas, and long-form thinking.",
+  description: SITE_DESCRIPTION,
   // Page-level metadata (profile, article) sets its own `openGraph` object
   // with real images — Next.js's metadata resolution replaces this whole
   // object rather than deep-merging into it, so this is just the fallback
@@ -77,6 +83,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${notoSansBengali.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
+        {/* Who publishes here, stated once for the whole site. The About page
+            says the same thing in prose for people (and for AI systems, which
+            read prose); this is the machine-readable half, and it is what
+            makes "publishing here is gated" visible to a search engine at
+            all. @graph so the Organization and the WebSite are one document
+            that other pages can reference by @id instead of repeating. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: jsonLdScript({
+              "@context": "https://schema.org",
+              "@graph": [organizationJsonLd(), webSiteJsonLd()],
+            }),
+          }}
+        />
         <PresenceHeartbeat />
         {/* GA loads on the public site only — never on /admin (dashboard
             traffic must not show up in Analytics; see AnalyticsGate). */}

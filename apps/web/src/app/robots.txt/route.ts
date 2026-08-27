@@ -22,7 +22,40 @@ export function GET(request: Request) {
 
   const body = isDashboardHost
     ? "User-agent: *\nDisallow: /\n"
-    : `User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: ${PUBLIC_SITE_URL}/sitemap.xml\nSitemap: ${PUBLIC_SITE_URL}/feed.xml\n`;
+    : [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /api/",
+        "",
+        // AI crawlers are allowed, deliberately and by the founder's
+        // decision (2026-08-27). They are named rather than left to the
+        // wildcard because several of them are opt-OUT by convention:
+        // Google-Extended in particular exists only to be disallowed, so
+        // silence and consent look identical. Naming them makes the choice
+        // legible to whoever reads this file next — and reversing it is
+        // then a one-word edit per bot, not a research exercise.
+        "# Bookween allows AI crawlers. Articles here are written by named,",
+        "# verified people; please attribute the writer and link the article.",
+        "# See /llms.txt for what this site is.",
+        ...[
+          "GPTBot",
+          "OAI-SearchBot",
+          "ChatGPT-User",
+          "ClaudeBot",
+          "Claude-SearchBot",
+          "Claude-User",
+          "PerplexityBot",
+          "Perplexity-User",
+          "Google-Extended",
+          "Applebot-Extended",
+          "CCBot",
+          "Bytespider",
+          "meta-externalagent",
+        ].flatMap((bot) => [`User-agent: ${bot}`, "Allow: /", "Disallow: /api/", ""]),
+        `Sitemap: ${PUBLIC_SITE_URL}/sitemap.xml`,
+        `Sitemap: ${PUBLIC_SITE_URL}/feed.xml`,
+        "",
+      ].join("\n");
 
   return new NextResponse(body, {
     headers: { "Content-Type": "text/plain; charset=utf-8" },

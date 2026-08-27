@@ -977,7 +977,7 @@ jobs:
           for p in /favicon.ico /favicon-96x96.png /apple-touch-icon.png \
                    /web-app-manifest-192x192.png /web-app-manifest-512x512.png \
                    /site.webmanifest /bookween-og-image.png \
-                   /robots.txt /sitemap.xml /feed.xml \
+                   /robots.txt /sitemap.xml /feed.xml /llms.txt \
                    /BingSiteAuth.xml /yandex_52b3587229a5fc7c.html \
                    /d0f4e00f1be2b3140fdee503fbe0b60f4af76076dc44ffae.txt; do
             # The trailing newline matters: without it read hits EOF, returns

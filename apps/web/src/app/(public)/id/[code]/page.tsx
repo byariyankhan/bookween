@@ -16,6 +16,8 @@ import { getVerificationCategory } from "@/server/verification-categories";
 import { getServicesForUser } from "@/server/writer-services";
 import { getSeriesSummariesForUser } from "@/server/series";
 import { servicesTabLabel } from "@/lib/writer-services";
+import { ORGANIZATION_ID, jsonLdScript } from "@/lib/site-identity";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 
 // `/id/{code}` is the real-profile URL — there's no @handle/username
 // concept and never will be one the user picks themselves; `code` is
@@ -220,8 +222,42 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   // The writer's article series for the Series tab (0057).
   const seriesList = isWriter ? await getSeriesSummariesForUser(profile.id) : [];
 
+  // A profile in schema.org terms. The point of it is the credential: a
+  // verified writer here is not "an account with a tick" but a person a
+  // human reviewer approved in a named category, and hasCredential is the
+  // property that says exactly that. Without it, a verified writer's page
+  // and any other page look identical to a crawler — which is the whole
+  // thing the founder wanted search engines and AI systems to understand.
+  //
+  // Readers get a ProfilePage with no credential claimed, because none was
+  // earned. Saying nothing is the honest default.
+  const profileJsonLd = jsonLdScript({
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    mainEntity: {
+      "@type": "Person",
+      "@id": `${PUBLIC_SITE_URL}/id/${encodeURIComponent(profile.code)}#person`,
+      name: profile.name,
+      url: `${PUBLIC_SITE_URL}/id/${encodeURIComponent(profile.code)}`,
+      description: profile.bio ?? undefined,
+      image: profile.image ?? undefined,
+      address: profile.location ?? undefined,
+      hasCredential: isWriter
+        ? {
+            "@type": "EducationalOccupationalCredential",
+            name: `Bookween verified ${badge.label}`,
+            description: badge.meaning,
+            credentialCategory: "Publishing verification",
+            recognizedBy: { "@id": ORGANIZATION_ID },
+          }
+        : undefined,
+    },
+    isPartOf: { "@id": `${PUBLIC_SITE_URL}/#website` },
+  });
+
   return (
     <div className="min-h-screen bg-canvas">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: profileJsonLd }} />
       {isWriter ? (
         <MobileWriterProfile
           userId={profile.id}
