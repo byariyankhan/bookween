@@ -1,20 +1,12 @@
-import type { Metadata } from "next";
-import { Suspense } from "react";
-import { MobileAuthArtwork } from "@/components/auth/mobile-auth-artwork";
-import { ResetPasswordForm } from "@/components/auth/reset-password-form";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Reset password",
-  description: "Set a new Bookween password.",
-};
-
+// Kept as a redirect, not deleted. Reset LINKS were emailed until
+// 2026-08-27, and the last of them stay valid in inboxes for an hour after
+// that; a 404 would be a dead end for anyone who clicks one. The token in
+// the URL is ignored — codes replaced links entirely — so this sends them to
+// the flow that can actually help, where a fresh code is one tap away.
+//
+// Safe to delete once no such link can still exist.
 export default function ResetPasswordPage() {
-  return (
-    <main className="relative flex min-h-screen items-center overflow-hidden rounded-[32px] bg-canvas px-6 py-14 text-text lg:justify-center lg:rounded-none">
-      <MobileAuthArtwork />
-      <Suspense>
-        <ResetPasswordForm />
-      </Suspense>
-    </main>
-  );
+  redirect("/forgot-password");
 }

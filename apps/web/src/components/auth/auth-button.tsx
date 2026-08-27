@@ -1,0 +1,20 @@
+import type { ButtonHTMLAttributes } from "react";
+
+// The primary action on every auth screen (Figma 236:107): 48px, 12px
+// radius, and a vertical accent gradient rather than the flat accent used
+// elsewhere in the app — the two tokens are named so the gradient cannot
+// drift from the button colour it starts at.
+export function AuthButton({
+  children,
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      {...props}
+      className={`flex h-12 w-full items-center justify-center rounded-[12px] bg-gradient-to-b from-accent to-accent-gradient-to text-[15px] font-bold text-accent-contrast shadow-[0_10px_12px_rgba(15,107,87,0.2)] transition-opacity hover:opacity-95 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+    >
+      {children}
+    </button>
+  );
+}

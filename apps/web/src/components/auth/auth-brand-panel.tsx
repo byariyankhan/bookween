@@ -3,10 +3,13 @@
 // desktop-forgot-password frames (269:11/50/87/127): a 680px column —
 // logo lockup, accent kicker, 30px headline, body copy, three bullets,
 // and a muted footer line. Copy is per-mode; the structure never changes.
-type PanelMode = "signup" | "login" | "verify" | "forgot";
+// Exported: AuthShell takes it as a required prop, so adding a mode here
+// is what makes it available to a screen rather than a second string union
+// somewhere else agreeing with this one by hand.
+export type AuthPanelMode = "signup" | "login" | "verify" | "forgot";
 
 const COPY: Record<
-  PanelMode,
+  AuthPanelMode,
   {
     kicker: string;
     headline: string;
@@ -39,8 +42,11 @@ const COPY: Record<
   forgot: {
     kicker: "LET'S GET YOU BACK IN",
     headline: "Ideas wait. Passwords shouldn't.",
-    body: "Enter the email you signed up with and we'll send you a secure link to reset your password. Your library, your follows, and your drafts are exactly where you left them.",
-    bullets: ["Reset securely by email", "Your account stays protected", "Back to reading in minutes"],
+    // No "link" here, deliberately: resets are a seven-digit code now
+    // (founder, 2026-08-27), and this panel sits beside the screen that
+    // asks for one. Copy promising a link would contradict the form.
+    body: "Enter the email you signed up with and we'll send you a code to reset your password. Your library, your follows, and your drafts are exactly where you left them.",
+    bullets: ["Reset with a code, not a link", "Your account stays protected", "Back to reading in minutes"],
     footer: "Built to respect your attention, not compete for it.",
   },
 };
@@ -50,7 +56,7 @@ export function AuthBrandPanel({
   mode = "signup",
 }: {
   className?: string;
-  mode?: PanelMode;
+  mode?: AuthPanelMode;
   // Back-compat: older call sites passed variant — both mapped onto the
   // one editorial design now.
   variant?: "standard" | "editorial";

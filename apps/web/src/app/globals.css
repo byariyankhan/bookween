@@ -1,25 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  /* Brand colors */
-  --color-canvas: #0a0f1a;
-  --color-chrome: #0c121c;
-  --color-surface: #151d2b;
-  --color-surface-hover: #1c2636;
-  --color-brand-panel: #101a20;
-  --color-input: #111b28;
-  --color-popup: #101622;
-  --color-message-input: #121926;
-  --color-border: #232f42;
+  /* Brand colors.
+     ------------------------------------------------------------------
+     Retheme, 2026-08-27 (founder: "new colours everywhere, make it the
+     shared system"). The dark ramp was blue-tinted (#0a0f1a and up); it is
+     neutral near-black now. Accent and text are UNCHANGED, so this is a
+     tonal shift rather than a rebrand.
+
+     Values marked FIGMA are read straight from the "01 — Authentication"
+     frames (641:2). The rest are DERIVED: same lightness step as the colour
+     they replace, hue removed. They are derived because the retheme has only
+     been drawn for auth so far — when a section gets redesigned, replace the
+     derived value with the real one rather than nudging it by eye.
+     ------------------------------------------------------------------ */
+  --color-canvas: #060608;         /* FIGMA */
+  --color-chrome: #0b0b0e;         /* derived from #0c121c */
+  --color-surface: #14141a;        /* derived from #151d2b */
+  --color-surface-hover: #1c1c24;  /* FIGMA (the OTP box's filled border) */
+  --color-brand-panel: #0e0e12;    /* derived from #101a20 */
+  --color-input: #0e0e12;          /* FIGMA */
+  --color-popup: #101014;          /* derived from #101622 */
+  --color-message-input: #121218;  /* derived from #121926 */
+  --color-border: #24242b;         /* FIGMA */
 
   --color-text: #edeee9;
-  --color-text-muted: #7a8a8f;
-  --color-text-faint: #4c5a5e;
-  --color-body: #c3c8c3;
+  /* The auth frames express secondary text as white at 68% and 50% over the
+     canvas. Flattened to solid tokens here: a token can be reasoned about
+     and reused, and alpha over an unknown parent surface is not the same
+     colour twice. */
+  --color-text-secondary: #b0b0b6; /* FIGMA, white 68% over canvas */
+  --color-text-muted: #82828a;     /* FIGMA, white 50% over canvas */
+  --color-text-faint: #55555c;     /* derived from #4c5a5e */
+  --color-body: #c3c3c8;           /* derived from #c3c8c3 */
 
   --color-accent: #0f6b57;
   --color-accent-hover: #15816a;
   --color-accent-contrast: #edeee9;
+  /* The auth primary button is a vertical gradient, not a flat fill. */
+  --color-accent-gradient-to: #0a8b6e; /* FIGMA */
   /* The monetization screens' chips, status badges and inline links. The
      button green (--color-accent) is deliberately dark for large filled
      surfaces; at 11-12px on canvas it drops below a readable contrast, so
@@ -98,6 +117,7 @@
   --color-border: var(--color-border);
 
   --color-text: var(--color-text);
+  --color-text-secondary: var(--color-text-secondary);
   --color-text-muted: var(--color-text-muted);
   --color-text-faint: var(--color-text-faint);
   --color-body: var(--color-body);
@@ -106,6 +126,7 @@
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-contrast: var(--color-accent-contrast);
   --color-accent-bright: var(--color-accent-bright);
+  --color-accent-gradient-to: var(--color-accent-gradient-to);
 
   --color-gold: var(--color-gold);
   --color-error: var(--color-error);

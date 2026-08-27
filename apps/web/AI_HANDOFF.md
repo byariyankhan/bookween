@@ -4,6 +4,129 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - Mobile 01 — Authentication: one shell, seven digits, and no auth links left
+
+The founder sent Figma node 641:2 with three instructions at once: build the
+mobile Authentication section, use the new background/theme colours, and
+**switch to a 7-digit OTP instead of links**. He then confirmed the colours
+are site-wide, so they went in as the global system rather than a local
+palette.
+
+### The links are gone, not hidden
+
+Password reset used to mail a link carrying a token. That token travelled in
+a URL — through the address bar, browser history, and the Referer of any
+later navigation. A code typed on the screen that asked for it goes nowhere
+but the request that spends it.
+
+So `emailAndPassword.sendResetPassword` was **removed entirely**, not left
+unused. Better-Auth fires that hook from its own link-based reset endpoint;
+leaving it in place would have kept a second, link-shaped way to reset a
+password alive beside the code-based one, reachable by anyone who knew the
+endpoint. `sendPasswordResetEmail(email, resetUrl)` went with it, replaced by
+`sendPasswordResetCodeEmail(email, otp)`.
+
+The whole reset now lives in ONE component (`password-reset-flow.tsx`,
+Figma 01.04-01.08 as four steps plus a dead-code branch). One component
+because the code must never enter a URL — splitting the steps across routes
+would hand the property straight back.
+
+`/reset-password` is kept as a redirect rather than deleted: reset links were
+emailed until today and the last of them stay valid in inboxes for an hour
+after. The token in the URL is ignored; the visitor lands where a fresh code
+is one tap away instead of on a 404.
+
+### Seven digits, stated once
+
+`otpLength: 7` in the plugin config, and `OTP_LENGTH` in `lib/auth-otp.ts`
+for the UI. The old form wrote the length out **five times** — as `6`, as
+`6 - index`, and as the `5` that meant "the last box" — so changing it meant
+finding every one and getting the arithmetic right each time. The last index
+is derived now.
+
+`allowedAttempts: 3` is the plugin's own default, but it is stated rather
+than inherited, because the UI shows its consequence: after three wrong
+codes the entry is discarded and there is nothing left to retype. That is
+Figma 01.09 — its own screen, not an error message above an input that can
+no longer work.
+
+### The bug in the OTP boxes, and why it has a test
+
+The boxes deliberately carry **no `maxLength`**. With one, a browser
+autofilling the whole code into the first box would write one digit and
+throw the rest away.
+
+The cost is that typing into a box that already holds a digit hands back
+both: "5" plus a typed "8" arrives as `"58"`, or as `"85"` when the caret sat
+at the start. Written through unchanged, one keystroke sets two boxes.
+
+`applyBoxInput(previous, raw)` is the fix, and it is in `lib/auth-otp.ts`
+with its own tests rather than inline in the component — the two orderings
+are exactly the case nobody reproduces by hand. `otp-input.tsx` imports it;
+it had a hand-copied second implementation for one commit, which is the same
+drift that once left `LedgerEntry["kind"]` a kind short of the schema.
+
+### Colours: which are real and which are derived
+
+The dark ramp was blue-tinted (`#0a0f1a` and up); it is neutral near-black
+now. **Accent and text are unchanged**, so this is a tonal shift, not a
+rebrand.
+
+Every token in `globals.css` is now marked `FIGMA` or `derived`. Only the
+auth frames have been redrawn, so `--color-canvas`, `--color-input`,
+`--color-border`, `--color-surface-hover`, the two secondary text greys and
+the button gradient are read from the file; the rest keep their old
+lightness step with the hue removed. When a section gets its retheme, the
+comment says to replace the derived value with the real one rather than
+nudging it by eye.
+
+Two things worth keeping:
+
+- The frames express secondary text as **white at 68% and 50% over the
+  canvas**. Those are flattened to solid tokens. Alpha over an unknown
+  parent surface is not the same colour twice, and a token can be reasoned
+  about; an alpha value can only be re-measured.
+- The primary button is a vertical **gradient**, so it needed a second
+  token — and `--color-accent-gradient-to` had to be added to the `@theme`
+  block, not just `:root`. Without that, Tailwind emits no rule for
+  `to-accent-gradient-to` at all: **the build stays green and the button
+  silently renders flat**. Verified by grepping the built CSS for the
+  utility, not by looking at the source.
+
+### One shell for ten screens, both breakpoints
+
+`AuthShell` is the frame every screen sits in, and `AuthField` /
+`AuthSelectField` / `AuthButton` / `OtpInput` are what goes inside it. This
+is the first thing built under `docs/design/RESPONSIVE_RULES.md`, and it
+follows it: one component, responsive — the mobile frames are the column,
+and at `lg` the editorial panel joins it on the left. A screen cannot ship on
+mobile and be forgotten on desktop, because there is one place to add it.
+
+What that replaced is the argument for the rule. `auth-form.tsx` was 631
+lines, most of it `isSignup ? A : B` styling forks: two heading sizes, two
+label colours, two field radii (`rounded-control` vs `lg:rounded-pill`), two
+spacing scales, and separate mobile and desktop **wording** for the same
+heading — which is how login came to say two different things about what the
+screen was for. It is 400 lines now with no styling fork left, and
+`auth-page.tsx` and `mobile-auth-artwork.tsx` are deleted.
+
+`AuthSelectField` exists so signup's one `<select>` does not grow a second
+set of field styles beside the inputs it sits between.
+
+### Fixed while in there
+
+The desktop panel's reset copy promised "a secure **link** to reset your
+password" — beside a form that now asks for a code. Copy that contradicts
+the control next to it is worse than no copy.
+
+### Not done, and needing the founder
+
+The frames carry a background decoration (two faint book outlines, node
+237:73). **It is absent.** figma.com is blocked from this session (403 on
+CONNECT through the proxy), so the asset could not be exported, and
+redrawing a designer's artwork by hand produces something nearly right,
+which is worse than absent. It needs exporting and committing.
+
 ## 2026-08-27 - Claude - Three membership controls that existed but could not be found
 
 The founder asked where the custom price, the member-only publish option, and

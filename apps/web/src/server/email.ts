@@ -43,9 +43,16 @@ export async function sendVerificationCodeEmail(email: string, otp: string) {
   }
 }
 
-export async function sendPasswordResetEmail(email: string, resetUrl: string) {
+// A 7-digit code, not a link (founder, 2026-08-27). The subject and the
+// opening line both name WHICH code this is: a reader who asked for a reset
+// while a signup verification is still in their inbox has two 7-digit codes
+// to choose between, and the shorter-lived one is not obviously the right
+// one to pick.
+export async function sendPasswordResetCodeEmail(email: string, otp: string) {
   if (!resend) {
-    console.log(`[email:password-reset] to=${email} url=${resetUrl}`);
+    // No RESEND_API_KEY configured yet — log instead, so the reset flow is
+    // still testable end to end locally.
+    console.log(`[email:password-reset-code] to=${email} code=${otp}`);
     return;
   }
 
@@ -53,13 +60,13 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string) {
     const { error } = await resend.emails.send({
       from: FROM,
       to: email,
-      subject: "Reset your bookween password",
+      subject: "Your bookween password reset code",
       html: `
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
           <h2 style="color: #0F6B57;">Reset your password</h2>
-          <p>Use the link below to choose a new bookween password.</p>
-          <p><a href="${resetUrl}" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0F6B57; color: #EDEEE9; text-decoration: none;">Reset password</a></p>
-          <p style="color: #7A8A8F; font-size: 13px;">This link expires in one hour. If you didn't request it, you can ignore this email.</p>
+          <p>Enter this code to choose a new bookween password:</p>
+          <p style="font-size: 32px; font-weight: 700; letter-spacing: 6px;">${otp}</p>
+          <p style="color: #82828A; font-size: 13px;">This code expires in 5 minutes. If you didn't ask to reset your password, you can ignore this email — nothing has changed.</p>
         </div>
       `,
     });
@@ -73,8 +80,8 @@ export async function sendPasswordResetEmail(email: string, resetUrl: string) {
     }
 
     const message = error instanceof Error ? error.message : "Unknown delivery error";
-    console.warn(`[email:password-reset] delivery unavailable: ${message}`);
-    console.log(`[email:password-reset] to=${email} url=${resetUrl}`);
+    console.warn(`[email:password-reset-code] delivery unavailable: ${message}`);
+    console.log(`[email:password-reset-code] to=${email} code=${otp}`);
   }
 }
 

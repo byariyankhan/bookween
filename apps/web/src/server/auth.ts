@@ -6,7 +6,7 @@ import { findCanonicalEmailCollision, wouldShareAnInbox } from "./email-identity
 import {
   sendEmailChangeConfirmation,
   sendNewEmailVerification,
-  sendPasswordResetEmail,
+  sendPasswordResetCodeEmail,
   sendVerificationCodeEmail,
 } from "./email";
 import { createProfileForUser } from "./profile-code";
@@ -31,9 +31,12 @@ export const auth = betterAuth({
     // not a login gate.
     requireEmailVerification: false,
     revokeSessionsOnPasswordReset: true,
-    async sendResetPassword({ user, url }) {
-      await sendPasswordResetEmail(user.email, url);
-    },
+    // No sendResetPassword hook, deliberately. That is Better-Auth's
+    // LINK-based reset, and this product does not send auth links any more
+    // (founder, 2026-08-27): a reset is a 7-digit code, same as signup
+    // verification, delivered through the emailOTP plugin's
+    // `forget-password` type below. Leaving this hook in place would keep a
+    // second, link-shaped way to reset a password alive alongside it.
   },
   // Step TWO of an email change delivers through here: once the current
   // address has approved the move, Better-Auth sends a verification link to
@@ -41,7 +44,7 @@ export const auth = betterAuth({
   // account.
   //
   // `sendOnSignUp` is deliberately left off. Signup verification is the
-  // emailOTP plugin's six-digit code (see the plugin config below); adding a
+  // emailOTP plugin's seven-digit code (see the plugin config below); adding a
   // second, link-based verification email to signup would be two emails for
   // one step.
   emailVerification: {
@@ -199,11 +202,23 @@ export const auth = betterAuth({
       // is falsy). sendVerificationOnSignUp alone is a self-contained hook that
       // sends the OTP directly on /sign-up, which is all we need here.
       sendVerificationOnSignUp: true,
-      otpLength: 6,
+      // Seven digits, not the plugin's default six (founder, 2026-08-27).
+      otpLength: 7,
       expiresIn: 60 * 5,
+      // The plugin's own default, stated rather than inherited because the
+      // UI shows the consequence: after this many wrong codes the entry is
+      // discarded and the reader has to request a new one (Figma 01.09).
+      allowedAttempts: 3,
       async sendVerificationOTP({ email, otp, type }) {
         if (type === "email-verification") {
           await sendVerificationCodeEmail(email, otp);
+          return;
+        }
+        // Password reset, since 2026-08-27. Its own template: the subject
+        // and the copy have to say which of the two codes this is, or a
+        // reader with both emails open enters the wrong one.
+        if (type === "forget-password") {
+          await sendPasswordResetCodeEmail(email, otp);
         }
       },
     }),
