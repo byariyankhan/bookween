@@ -87,8 +87,17 @@ Verified in the built stylesheet, not the source: `.text-accent-soft` and
 ### Verified
 
 `tsc --noEmit`, `eslint .`, 170 tests, `next build` clean; `/memberships`
-compiles as a dynamic route. **Not visually checked — this environment
-cannot render a page.** The five screens need the founder's eyes after the
+compiles as a dynamic route.
+
+A new read-only `vps-ops` mode, **`check-profile`**, then proved it on the
+live site: `https://bookween.com/id/ariyankhan` served 82KB carrying the
+rebuilt writer tabs (Member-only / Series / About), and a linked stylesheet
+defines `accent-soft`
+([run 33098448581](https://github.com/byariyankhan/bookween/actions/runs/33098448581)).
+Its first run failed on its own bug — Next splits the css across chunks and
+it only fetched the first sheet — not on the page, which passed the same run.
+
+**Not visually checked — this environment cannot render a page.** The five screens need the founder's eyes after the
 deploy: the popup as a reader (no Writer tools) and as a writer, both
 profiles as owner and as visitor, and the Member-only tab.
 
