@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { EarningsEntryKind } from "@/server/db/schema";
 
 export type LedgerEntry = {
@@ -75,12 +75,10 @@ export function useEarnings() {
     };
   }, []);
 
-  // For after a withdrawal: the balance behind the screen has changed, and
-  // showing money that is now reserved would be worse than a moment's wait.
-  const reload = useCallback(async () => {
-    const payload = await fetchEarnings();
-    if (payload) setData(payload);
-  }, []);
-
-  return { data, isLoading, reload };
+  // No reload here on purpose. Requesting a withdrawal navigates to a
+  // different route, so returning to a monetization screen remounts this
+  // hook and refetches — the balance is fresh without a second mechanism.
+  // A `reload` used to be exported for that and was never called by
+  // anything.
+  return { data, isLoading };
 }

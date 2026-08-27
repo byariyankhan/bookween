@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
@@ -15,21 +14,28 @@ import { MobileMonetizationShell } from "./mobile-monetization-shell";
 export function MonetizationIntro({
   minWithdrawalLabel,
   payoutWindowLabel,
+  onContinue,
 }: {
   minWithdrawalLabel: string;
   payoutWindowLabel: string;
+  // Told to the router, which decides which screen renders. It is NOT
+  // router.refresh(): which screen shows is decided from the payload
+  // useEarnings fetched on the client, and refresh() re-renders server
+  // components without touching that. The button appeared dead for exactly
+  // that reason — the POST landed, the screen did not move, and only a
+  // reload showed the dashboard.
+  onContinue: () => void;
 }) {
-  const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function continueToEarnings() {
     setIsSubmitting(true);
-    // Recorded server-side, then the dashboard. If the call fails the writer
-    // still gets through — being shown the introduction twice is a far
-    // smaller failure than being stuck behind it.
+    // Recorded server-side, then the dashboard. The writer goes through
+    // whether or not the call succeeded — being shown the introduction
+    // twice is a far smaller failure than being stuck behind it — so this
+    // is awaited for the record, not gated on.
     await fetch("/api/monetization/intro", { method: "POST" }).catch(() => {});
-    router.replace("/monetization");
-    router.refresh();
+    onContinue();
   }
 
   return (

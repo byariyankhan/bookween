@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
@@ -35,7 +34,6 @@ const SIGNALS = [
 ];
 
 export function BookweenRewards({ joined }: { joined: boolean }) {
-  const router = useRouter();
   const [isJoined, setIsJoined] = useState(joined);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +48,13 @@ export function BookweenRewards({ joined }: { joined: boolean }) {
       setError(body.error ?? "That didn't work.");
       return;
     }
+    // Local state, deliberately, and no router.refresh(): this screen reads
+    // from the client-side useEarnings payload, which refresh() does not
+    // touch. The call used to be here and did nothing — the join only
+    // appeared to work because setIsJoined already did the work. The
+    // durable answer is profile.rewardsJoinedAt, read back on the next
+    // fetch.
     setIsJoined(true);
-    router.refresh();
   }
 
   return (
