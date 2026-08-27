@@ -16,6 +16,25 @@ What every user gets instead: a **profile ID, auto-generated at signup, never us
 
 If a design needs to show "the URL for this profile" anywhere (a share sheet, a settings page, a QR code, whatever), show it as `bookween.com/id/{code}` with the auto-generated code — never present it as something the user set or can change.
 
+## 0.5. Mobile and desktop: two boards, one implementation
+
+Design separate mobile and desktop boards — that is normal and expected, and
+several screens genuinely need it. But know how they land in code: **one
+component with breakpoints, not two files**, unless the two boards show
+genuinely different THINGS rather than the same things arranged differently.
+
+That distinction is worth holding while designing. A profile that is a
+vertical list on mobile and a 3-column grid on desktop is one component. A
+bottom tab bar versus a top navbar is two.
+
+It also means: **design the middle.** Two boards at 375px and 1440px say
+nothing about an 820px tablet, and something has to render there. If a layout
+needs a specific behaviour between the two, say so in the handoff note rather
+than leaving the integration agent to invent it.
+
+The full rule, with worked examples from this repo, is in
+`docs/design/RESPONSIVE_RULES.md`.
+
 ## 1. Design tokens — read them live, never hardcode a copied value
 
 Every color, radius, spacing, and shadow token is defined once in **`apps/web/src/app/globals.css`** (the `:root` block, mirrored into `@theme inline` for Tailwind). That file is the single source of truth. **Before designing anything, open it and read the current values** — don't reuse hex codes from an old brief, a screenshot, or memory. Tokens get tuned over time (this has already happened once — an earlier brief in this same `docs/design/` folder has stale hex values that no longer match `globals.css`), and a design built against stale colors creates visible seams when it ships next to everything else.
