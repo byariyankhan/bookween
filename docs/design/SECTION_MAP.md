@@ -129,9 +129,8 @@ Server: `server/friends.ts`, `app/api/follow/[userId]`,
 | 05.03 Comments | (in article) | `comments/comment-section.tsx` |
 | 05.04 Bookmarks | `/bookmarks` | `bookmarks/bookmarks-page.tsx` |
 | 05.05 Notifications | `/notifications` | `notifications/notifications-page.tsx` |
-| 05.06 Messages | `/messages`, `/messages/[conversationId]` | `messages/messages-page.tsx` |
-| 05.07 Report content | (sheet) | `article/report-article-sheet.tsx` |
-| 05.08 My reports | `/reports` | `app/(public)/reports/page.tsx` |
+| 05.06 Report content | (sheet) | `article/report-article-sheet.tsx` |
+| 05.07 My reports | `/reports` | `app/(public)/reports/page.tsx` |
 
 Engagement bar: `article/engagement-bar.tsx` + `article/engagement-icons.tsx`
 — **the only place article action icons are drawn**, so mobile and desktop
@@ -141,8 +140,7 @@ open → meaningful → completed) and `article/view-tracker.tsx`.
 Notification badges: `notifications/notification-type-badge.tsx` +
 `ui/notification-icons.tsx`, shared by the popup and the full page.
 
-Server: `server/comments.ts`, `server/notifications.ts`, `server/messages.ts`,
-`server/membership-access.ts`.
+Server: `server/comments.ts`, `server/notifications.ts`.
 
 ## 06 — Writing
 
@@ -151,25 +149,68 @@ Server: `server/comments.ts`, `server/notifications.ts`, `server/messages.ts`,
 | Editor | `/write`, `/write/[id]` | `write/article-editor.tsx` |
 | Drafts | `/drafts` | `drafts/drafts-list.tsx` |
 
-## 07 — Monetization
+## 07 — Messaging
+
+| Screen | Route | Component |
+|---|---|---|
+| 07.01 Messages list | `/messages` | `messages/messages-page.tsx` |
+| 07.02 Chat | `/messages/[conversationId]` | `messages/messages-page.tsx` |
+| 07.03 Message request | (state of 07.02) | `messages/message-request-panel.tsx` |
+| 07.04 Conversation actions | (sheet) | `messages/conversation-actions-sheet.tsx` |
+
+The navbar popup (`messages/messages-system.tsx`) is a **different shell,
+the same pieces**: `messages/conversation-row.tsx`,
+`message-thread.tsx`, `message-composer.tsx`, `conversation-actions-sheet.tsx`
+and `new-chat-picker.tsx` are rendered by both. Change a piece once.
+
+Server: `server/messages.ts`. Message shapes and time formatting:
+`lib/messages.ts`.
+
+## 08 — Memberships
+
+| Screen | Route | Component |
+|---|---|---|
+| 08.01 My memberships | `/memberships` | `app/(public)/memberships/page.tsx` |
+| 08.05 Manage membership | `/memberships/[code]` | `app/(public)/memberships/[code]/page.tsx` |
+| 08.06 Members (writer) | `/monetization/members` | `monetization/memberships-members.tsx` |
+| 08.07 Membership settings | (sheet on `/id/[code]`) | `profile/membership-settings-sheet.tsx` |
+| 08.08–08.10 Member-only content | (states) | `article/members-only-badge.tsx`, `article/membership-paywall.tsx` |
+| 08.11 Cancel confirmation | `/memberships/[code]/cancel` | `memberships/cancel-membership.tsx` |
+
+**08.02, 08.03, 08.04, 08.12 and 08.13 do not exist**, and that is
+deliberate: they are checkout, payment, success, payment-method and billing
+history, and no payment provider has been chosen. See the 08 entry in
+`AI_HANDOFF.md` before building them.
+
+Shared pieces: `memberships/membership-parts.tsx` (stat tile, status pill,
+detail row, info note), `membership-row.tsx`, `membership-list.tsx` — used
+by the reader's list AND the writer's, so one membership looks the same
+from either side. Rules and sums: `lib/memberships.ts`. Access:
+`server/membership-access.ts`.
+
+## 09 — Monetization
 
 | Screen | Route | Component |
 |---|---|---|
 | Earnings | `/monetization` | `monetization/monetization-router.tsx` |
-| Members | `/monetization/members` | `monetization/memberships-members.tsx` |
 | Rewards | `/monetization/rewards` | `monetization/bookween-rewards.tsx` |
 | Withdraw | `/monetization/withdraw` | `monetization/withdrawal-request.tsx` |
 
 Money rules: `lib/earnings.ts` and `lib/currency.ts`. The ledger is
 append-only — `server/earnings.ts`; a correction is a compensating row.
 
-## 08 — Support, legal, chrome
+## Support, legal, chrome
 
 `/help`, `/help/report-problem`, `/help/request-feature`, `/about` →
 `components/help/`. Policies → `components/legal/` + `lib/policy-content.ts`.
 Navigation → `components/navigation/`. Page chrome →
 `layout/mobile-page-header.tsx` (used by help, drafts and reports — it is
-not a help component).
+not a help component). The header/card/button chrome the small-screen
+frames repeat is `ui/screen-shell.tsx` (`ScreenShell` + the `SCREEN_*`
+class constants), shared by the series screens and 08.11.
+
+Figma numbers these last, above `09`, but they are not one section — they
+are what every section sits inside.
 
 ---
 
