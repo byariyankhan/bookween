@@ -4,6 +4,132 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - The Partner Program is gone, and every cent is a row now
+
+The founder redesigned monetization in Figma and asked for the old model
+removed cleanly — dead code and APIs included. He also asked, twice, that the
+plan be checked before anything destructive ran. Both were worth doing: the
+plan changed because of what the check found, and a separate check caught a
+regression that would have broken the Write button for every writer on the
+site.
+
+### What was wrong with the old model
+
+Earnings were gated behind 1,000 followers and 400,000 qualified views, and a
+balance was computed live from a per-view rate at page load. Nothing was
+recorded anywhere. Two consequences: a writer who asked where a number came
+from could not be answered, and a balance could go DOWN between two loads,
+because it was a function of a mutable view count rather than a history.
+
+### What replaced it (`13d9227`, migration 0059)
+
+Every amount is a row in `earningsEntry` — signed cents, a kind
+(`membership_payment` / `reward` / `refund` / `adjustment`), the description
+the writer reads, and `availableAt`. A balance is a `SUM`. There is no update
+path in the app, deliberately: a mistake is corrected with a compensating row,
+never by editing history. That is the property that makes a balance defensible
+when someone disputes it.
+
+`membership` captures the price **per membership** rather than reading the
+writer's current price, so raising a price later cannot retroactively change
+what an existing member already agreed to pay.
+
+Eligibility is now one column. `verifiedCategory` — staff-approved
+verification — is the entire gate, for earning and for offering memberships.
+The old model required an approved application ON TOP of verification; that
+second gate is deleted.
+
+Withdrawals hold a $100 minimum and a 14th–21st payout window. **No payout
+provider is named anywhere in the code**, because none is chosen yet. Writing
+a plausible one into a status string would be a promise the product cannot
+keep — the same reason the "3-5 business days" line stays banned.
+
+### Why the drop was safe — checked, not assumed
+
+New `vps-ops` mode `monetization-audit` (read-only) counted production before
+the migration was written, and again immediately before deploying
+([run 33064777024](https://github.com/byariyankhan/bookween/actions/runs/33064777024)),
+in case anything changed in between. Identical both times:
+
+```
+applications 1 | approved 0 | pending 1 | profiles_monetized 0
+membership prices_set 0 | members_only_posts 0
+verified_publishers 4
+money-shaped tables: none exist
+```
+
+So there is no monetized writer, no paying reader, and no balance anyone could
+lose. The single pending applicant is already verified and gains access
+automatically under the new gate. The deploy takes a `pg_dump` immediately
+before migrations run, so that row survives in a backup regardless.
+
+### The bug the compiler could not see (`66bef66`)
+
+`useWriteGate` — behind the Write button in BOTH the desktop navbar and the
+mobile bottom nav — asked `/api/monetization/status` whether the user was a
+writer. That endpoint went out with the Partner Program.
+
+**A `fetch` to a deleted route is a string, not a symbol.** `tsc --noEmit`,
+`eslint .`, 126 tests and a clean `next build` all passed while every verified
+writer would have been handed the apply-for-verification sheet instead of the
+editor. Green does not mean working; it means it compiled.
+
+Found by diffing every monetization URL literal in `src` against the routes
+that exist on disk — worth repeating after any route deletion:
+
+```
+grep -rhoE '"/(api/)?monetization[a-zA-Z0-9/_-]*"' src | sort -u
+find src/app/api/monetization -name route.ts
+```
+
+It also found `/monetization/members` reachable only by typing the URL, so the
+Memberships card on the dashboard is now the link into it.
+
+The gate now reads `verifiedCategory` from `/api/user/profile-code`, which is
+the column the server itself re-checks and which that endpoint already served
+to the profile menu. Whether someone may WRITE was never a monetization
+question — it only looked like one because the old model answered both from
+the same table.
+
+### A test that was wrong twice before it was right
+
+`earnings.test.ts` asserts the money formatting and the dollars→cents
+conversion. Two of my own assertions were wrong, and both were fixed by
+measuring rather than by reasoning harder:
+
+- `Math.round(1.005 * 100)` is **100**, not 101 — `1.005` is
+  `1.00499999999999989` in binary. But `2.675 * 100` is exactly `267.5` and
+  rounds UP. Which way a half-cent goes depends on the binary value, not the
+  decimal spelling.
+- The example I had been repeating for months, `8.07 * 100`, is **exactly
+  807** — it does not truncate short at all. The values that actually lose a
+  cent are `0.29` (`28.999999999999996`) and `16.08` (`1607.9999999999998`).
+
+The lesson is the general one: an assertion written from memory about floating
+point is a guess. `node -e` settles it in a second.
+
+Since below a cent has no right answer, the admin reward form now refuses a
+third decimal place instead of silently rounding it, and both money endpoints
+reject a non-integer cent amount rather than truncating it.
+
+### Two notification types kept on purpose
+
+Nothing writes `monetization_approved` or `monetization_rejected` any more —
+they announced the outcome of an application flow that no longer exists. They
+stay in the union because notification rows written before this are still in
+the table and still have to render. Removing the types would blank out real
+notifications in people's history.
+
+### Still open
+
+- The payout API itself. Waiting on the payment gateway — the withdrawal
+  request, its ledger reservation and the admin decision flow are all built
+  and provider-neutral, so connecting one is the remaining piece.
+- Bookween Rewards is a monthly admin-run decision by design: the admin screen
+  lists candidates with published articles, distinct readers and what they were
+  already paid this month, and deliberately shows **no score and no suggested
+  amount**. Inventing either would look like a formula the product does not have.
+
 ## 2026-08-27 - Claude - Telling Google and AI systems what Bookween is — and catching Cloudflare quietly saying the opposite
 
 The founder asked how to make search engines and AI systems understand that
