@@ -4,6 +4,171 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 04.06, 05 and 06 built from the frames — mutual friends, one engagement bar, one Save, and a series a writer can actually shape
+
+The founder's instruction was one sentence and it set the shape of the
+whole pass: *"তারপর শুরু কর - 04.06 Friends & Connections, 05 — Reading &
+Engagement and 06 — Writing & Publishing সব গুলা শেষ করে তারপর আমাকে
+রিপোর্ট দিবা"* — build all three, finish everything, then report once.
+
+Three commits, one per section: `b824f7e`, `101edc9`, `1335671` +
+`010faed`.
+
+### 04.06 — the mutual friends belong where the decision is
+
+The friends page and the unfriend sheet already existed. What the frame
+adds is the one thing that makes a friend request answerable: **who else
+you both know**, on the request card itself, where Confirm and Delete are.
+
+`getFriendIdSets` was already exported and already computing accepted-set
+intersections for the friends page. The notification builder now reuses
+it — one batched query for every still-pending sender in the page, not
+one per row — and the request card carries the count plus two overlapping
+20px avatars above the buttons.
+
+Only still-pending senders are computed. A notification outlives the
+request it announced, so a resolved one has nothing to decide and pays
+for nothing.
+
+### 05 — Reading & Engagement
+
+**The engagement bar was still two trees.** The merge pass was supposed
+to have ended those; this component had a `md:hidden` mobile tree and a
+`hidden md:flex` desktop one inside it, which is how a laptop reader ended
+up unable to report a comment at all (the Report button was `md:hidden`).
+One responsive tree now, built to 256:2's pill row: Like | Dislike ÷
+Comment ÷ Share … Save ÷ Report.
+
+**Two frames of the same section disagreed** — 05.01 omits Share and
+Report from the bar, 05.02 draws all six. Took 05.02, on the principle
+that a single responsive component cannot rely on a mobile-only header to
+reach an action.
+
+**Save could disagree with itself on one screen.** The article page mounts
+the bar and the mobile toolbar, each holding its own `isBookmarked`, so
+saving in one left the other showing "Save". `lib/use-article-bookmark.ts`
+is now the single hook both use, coordinated across subtrees by a window
+`CustomEvent` — the pattern `lib/nav-popovers.ts` already established for
+exactly this shape of problem.
+
+**A fabricated SLA, refused.** 05.03's report sheet promises "We review
+all reports within 24 hours." There is no 24-hour review commitment and
+no queue that could honour one. It renders "Reports go to the Bookween
+team for review" instead, with the frame's own line quoted in a comment
+above it so the next reader knows it was a decision, not an oversight.
+This is the same rule that permanently banned the "3-5 business days"
+line.
+
+Also: real cover alt text now reaches the reading page, the byline shows
+the author's real presence, comment avatars and reply threads are one
+size at every width, and 05.04/05.05 share one `FilterPill` instead of
+two near-identical pill implementations.
+
+### 06 — Publishing is a place, and it names every reason it refused
+
+**The publish gate used to answer one problem at a time.** Sequential
+checks meant a writer fixed the title, pressed Publish, learned about the
+category, fixed that, pressed Publish, learned about the language. Three
+round trips to find out three things that were all knowable at once.
+
+`lib/publish-validation.ts` is the whole rule set as one pure function
+returning every failure. The endpoint returns them all; `publish-flow.tsx`
+routes a 400-with-issues to an issues step that lists them with a link
+into the step that fixes each. Six tests, including the one that matters:
+it reports every problem at once.
+
+Two new rules came with it — **at least one topic**, and **alt text
+whenever there is a cover image**. The second is conditional on purpose: a
+cover-less article is not missing alt text.
+
+**A latent data-loss bug, found and closed before it could bite.** The
+draft endpoint replaces every field it is sent. Alt text typed on the
+publish hub would have been nulled by the editor's next autosave, which
+does not know the field exists. `coverImageAlt` now rides along in the
+editor's save body. Any future writer of that endpoint has to carry every
+field or it nulls them — worth knowing.
+
+**06.09 Preview** renders through the real `ArticleReading` with a sticky
+"not published yet" banner, and deliberately mounts no ViewTracker, no
+ReadProgressTracker, no engagement and no comments. A preview that counted
+as a read would let a writer inflate their own numbers by looking at their
+own draft.
+
+**Series (06.14-06.18) was a title and nothing else.** Created inline in
+the editor, deleted from a trash button on a profile card, read in publish
+order, with no way to rename it, describe it, or say what comes first.
+That is a tag, not a reading collection.
+
+0062 adds `description`, `visibility`, `updatedAt` and
+`post.seriesPosition`. Position is nullable on purpose: a series nobody
+has reordered still reads in publish order exactly as it did, so nothing
+changed for anything that already exists.
+
+**Private means the shelf, never the writing on it.** A private series
+drops out of the profile tab, out of the sitemap, and 404s for everyone
+but its writer; every article in it keeps the visibility it already had.
+Both screens that offer the toggle say that in words, because "Private" on
+a screen full of published work reads like it un-publishes something.
+
+`PUT /api/series/{id}/articles` is the membership AND the order in one
+call — what is not in the list leaves the series. That is what "Save
+order" has to mean on a screen that also adds and removes; three verbs for
+one visible action is how a half-applied change happens. Every id is
+checked to be the caller's own post first: without that a writer could
+file someone else's article into their series and present it as part of
+their own body of work.
+
+The frame says "Drag or use controls". The **controls** shipped, not drag.
+A grip is one gesture that has to work with a mouse, a finger and a
+keyboard, and the third one is the whole point of a screen whose job is
+setting a reading order. Drag can be added on top of buttons later; it
+cannot be added back after being the only way in.
+
+### The frames have a destructive treatment — which changes how to read two others
+
+06.17 (663:85) draws Delete series as red text on a red border over a
+red-tinted fill. So the design system *does* distinguish destructive
+actions, and that is now a shared constant.
+
+Which means the accent-green **Delete Permanently** in 06.13 (265:137) and
+the accent-green **Unfriend** in 04.06 (425:121) read as slips rather than
+a house style. 06.13 keeps its red — it is the one action that takes an
+article and every comment on it for good. Unfriend was left as drawn
+(reversible, low stakes, already flagged). One decision for the founder,
+not two.
+
+### Deliberate deviations, flagged not hidden
+
+- **06.12's "Article is too short" is not enforced.** The frame names no
+  minimum. The policy pages say 4,000 characters; nobody has confirmed
+  that is the rule. Refusing real articles against an invented number
+  would be worse than not having the rule at all.
+- **05.05 and 04.02 each redraw a post card that is not the shared one** —
+  05.05's is the accent-green-title card the one-card rule explicitly
+  deleted. Kept the shared card. This is now the third frame to do it, and
+  it deserves a decision: either the frames' card becomes the site-wide
+  card, or the rule stands and the frames follow it.
+- **The profile's series card lost its trash button.** Deleting lives on
+  06.17 now; two paths to one irreversible action is one too many.
+
+### Fixed on the way past
+
+- `/drafts` rendered two chrome trees. One now, built to 654:2.
+- The desktop account menu showed My Drafts and Monetization to readers.
+  It hides them now, the rule the mobile popup has followed since 04.01.
+- `.prose-editor h2` was weight 600 against the frame's 700.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, **180 tests**, `next build` clean on each
+commit. `0061` and `0062` are additive — a nullable column and four
+defaulted ones — so nothing existing changes meaning when they apply.
+
+**Not visually checked; this environment cannot render a page.** Every
+screen in all three sections needs the founder's eyes after the deploy —
+the article page most of all, since it is the site's most important screen
+and the engagement bar under it was just rebuilt.
+
 ## 2026-08-27 - Claude - 04 — Profile & Account rebuilt from the redrawn frames
 
 The founder's correction, and it was right: *"04 — Profile & Account ডিজাইন
