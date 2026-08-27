@@ -94,6 +94,38 @@ them to pick one of eight. `geo.test.ts` asserts the shape the generated
 files have to keep: real alpha-2 codes, no duplicates, a region for every
 country, and that a region from one country is refused by another.
 
+### The picker has to be searchable, and that needed two fixes
+
+The founder sent a screenshot of the native select on Android: 249
+countries as a scrolling radio list, starting at Afghanistan and Åland
+Islands. Nobody scrolls to Bangladesh, and the United States alone has 62
+regions under it.
+
+Both dropdowns are a `SearchableSelect` now — the trigger opens the shared
+bottom sheet (a centered modal at md+) with a search box focused, so typing
+starts filtering immediately and the phone keyboard comes up with it. It
+filters **only the options handed to it**: the committed country list, or
+the regions of the country already chosen. Nothing is looked up elsewhere.
+
+Plain substring matching was not enough, for two reasons that only show up
+against this particular data:
+
+- **Accents.** The list holds "Åland Islands", "Côte d'Ivoire" and
+  "Curaçao". Nobody types those. Both sides are folded (NFD, strip
+  diacritics), so "aland" and "cote" find them.
+- **Official names.** It is ISO naming, so the United States is "United
+  States" and typing **"usa" matched nothing at all** — which a reader
+  reads as "my country is not in the list". A short alias table covers the
+  cases that share no substring with the official name: usa, uk, uae,
+  south/north korea, holland, burma, ivory coast, swaziland, east timor,
+  vatican. They are a search convenience, never stored and never shown; the
+  stored value is always the ISO code.
+
+A test caught the one that would have been reported as a bug: typing
+**"uk" offered Ukraine**, because a name-prefix match outranked the alias.
+An exactly-typed alias or code now beats every name match — "uk" is the
+United Kingdom, and "ukr" is Ukraine again.
+
 ### One picker, three places
 
 `LocationPicker` is used by onboarding, by Settings, and by the profile's
