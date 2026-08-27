@@ -1008,7 +1008,7 @@ jobs:
           if grep -qi "Cloudflare Managed content" /tmp/robots.txt; then
             echo "  Cloudflare is injecting its own managed block into robots.txt."
             echo "  That block Disallows GPTBot, ClaudeBot, Google-Extended, CCBot and"
-            echo "  others, and sets Content-Signal ai-train=no \u2014 the opposite of the"
+            echo "  others, and sets Content-Signal ai-train=no - the opposite of the"
             echo "  policy this repo serves, leaving one file with two contradictory"
             echo "  answers for the same crawlers."
             echo "  Turn it off in the Cloudflare dashboard (AI Crawl Control / managed"
@@ -1016,7 +1016,7 @@ jobs:
             echo "  the edge, after the origin has already answered."
             fail=1
           else
-            echo "  no managed block found \u2014 what the app serves is what visitors get"
+            echo "  no managed block found - what the app serves is what visitors get"
           fi
 
           echo

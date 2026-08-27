@@ -4,6 +4,91 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - Telling Google and AI systems what Bookween is — and catching Cloudflare quietly saying the opposite
+
+The founder asked how to make search engines and AI systems understand that
+this is a gated, long-form platform: not a place random accounts post, but one
+where publishing requires a reviewed credential, and where writers earn and
+can sell memberships.
+
+Two audiences, two formats. **AI systems read prose** — and the About page
+already said all of it well ("Joining is open. Publishing is earned.", the
+verification categories, the long-form principle). **Google reads structured
+data** — and there, nothing said it at all.
+
+### What was missing (`10cedee`)
+
+There was no `Organization`, no `WebSite`, and no schema on any profile. A
+verified writer's page and any other page were **indistinguishable to a
+crawler**. The single most distinguishing fact about this platform was
+invisible in the one place it had to be machine-readable.
+
+- **Organization + WebSite** site-wide, in an `@graph` so every other page
+  references one entity by `@id` instead of repeating it. Carries the real
+  policy pages as `publishingPrinciples`, `actionableFeedbackPolicy`,
+  `correctionsPolicy` and `ethicsPolicy`, and a `SearchAction` pointing at the
+  `?q=` the search page actually reads. `sameAs` is deliberately absent —
+  inventing social URLs would be worse than omitting the property.
+- **Profiles: `ProfilePage` + `Person`**, and the load-bearing part is
+  `hasCredential`. A verified writer here is not "an account with a tick" but
+  a person a human reviewer approved in a named category, and
+  `EducationalOccupationalCredential` says exactly that, `recognizedBy` the
+  Organization. Readers get no credential claimed, because none was earned.
+- **Articles** now reference the author by `@id` — the same `Person` the
+  profile describes, credential and all, rather than a name that happens to
+  match — plus `publisher`, `isPartOf`, `inLanguage`, `articleSection` and
+  `dateModified`. The typecheck caught that three of those columns were never
+  selected; added rather than dropped.
+- **Two descriptions on purpose.** The meta description is short enough that
+  the distinguishing fact survives a search result's truncation; the long one,
+  for structured data and llms.txt, is the full statement.
+- **`/llms.txt`** states plainly what the site is and points at About and the
+  policies, and is honest about its own status: a convention, not a standard,
+  that no provider guarantees to read. It costs one file.
+
+### The claim about earning
+
+The founder asked for it stated fully. Raised the concern first — earnings are
+computed (`server/earnings.ts`, qualified views) and per-writer membership
+pricing is live, but there is **no payout API yet**; he confirmed it is waiting
+on a payment gateway. So it is stated as "writers earn from their writing and
+can offer paid memberships at a price they set" — and deliberately with **no
+rates, no schedules and no payment promises**, because those are not built.
+Revisit the wording when payouts ship.
+
+### Cloudflare was reversing the AI policy (`627d913`)
+
+The founder chose to allow AI crawlers, so robots.txt names them explicitly —
+several (Google-Extended especially) are opt-OUT by convention, so silence and
+consent look identical, and naming them makes the choice legible.
+
+Then the live check measured robots.txt at **1918 bytes against the 965 the app
+renders**. Printing it showed why: Cloudflare's **Managed robots.txt** feature
+was injecting a block AHEAD of ours that `Disallow`ed GPTBot, ClaudeBot,
+Google-Extended, CCBot, Applebot-Extended, Bytespider, Amazonbot and
+meta-externalagent, and set `Content-Signal: ai-train=no`.
+
+One file, two contradictory answers for the same user-agents. Google merges
+same-agent groups and would resolve it; other crawlers commonly take the first
+matching group and would simply leave.
+
+Nothing in this repo could fix it — Cloudflare adds it at the edge, after the
+origin has answered. The founder turned the setting off, and the recheck
+confirms: *no managed block found*.
+
+**What is ours is the guard:** the check now fails, with the reason, whenever
+the served robots.txt carries that marker. The setting cannot come back
+silently.
+
+The lesson generalises: measuring an asset is not verifying it. The size
+mismatch was the only symptom, and it would have been invisible to anyone who
+only asked whether the file returned 200.
+
+### Verified
+
+All 14 public assets 200 from the live site, paths read out of the served
+HTML; the six replaced paths 404; robots.txt now byte-for-byte ours.
+
 ## 2026-08-27 - Claude - SEO round one: a real push to the engines that take one, and honesty about the one that does not
 
 The founder asked how to tell Google and Bing automatically when a writer
