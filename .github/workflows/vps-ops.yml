@@ -1109,15 +1109,27 @@ jobs:
           # build stays green and the text renders unstyled. So this asks
           # the served stylesheet, not the source.
           echo "=== the accent-soft token generates a rule"
-          css=$(printf "%s" "$body" | grep -oE '/_next/static/[^"]+\.css' | head -n 1)
-          if [ -z "$css" ]; then
+          # Every linked sheet, not the first: Next splits the css across
+          # chunks and the token landed in the second one, so checking only
+          # head -1 failed on a stylesheet that was never going to have it.
+          sheets=$(printf "%s" "$body" | grep -oE '/_next/static/[^"]+\.css' | sort -u)
+          if [ -z "$sheets" ]; then
             echo "  FAILED  no stylesheet linked in the served html"
             fail=1
-          elif curl -sSL -m 30 "$SITE$css" | grep -q "accent-soft"; then
-            echo "  ok      $css defines accent-soft"
           else
-            echo "  FAILED  $css has no accent-soft rule"
-            fail=1
+            found=0
+            for css in $sheets; do
+              if curl -sSL -m 30 "$SITE$css" | grep -q "accent-soft"; then
+                echo "  ok      $css defines accent-soft"
+                found=1
+              else
+                echo "  --      $css does not (fine, css is split across chunks)"
+              fi
+            done
+            if [ "$found" -ne 1 ]; then
+              echo "  FAILED  no linked stylesheet defines accent-soft"
+              fail=1
+            fi
           fi
 
           if [ "$fail" -ne 0 ]; then
