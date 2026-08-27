@@ -94,7 +94,7 @@ export async function getFriends(userId: string): Promise<FriendListItem[]> {
 // Someone's accepted-friend ids regardless of which side of the row they
 // sit on — used below to intersect two people's friend sets for the real
 // mutual-friends count on a pending request card.
-async function getFriendIdSets(userIds: string[]): Promise<Map<string, Set<string>>> {
+export async function getFriendIdSets(userIds: string[]): Promise<Map<string, Set<string>>> {
   const sets = new Map<string, Set<string>>(userIds.map((id) => [id, new Set<string>()]));
   if (userIds.length === 0) return sets;
 

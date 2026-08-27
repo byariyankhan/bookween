@@ -40,6 +40,11 @@ export type NotificationItem = {
   // declined, or superseded since — so the inline Confirm/Cancel buttons
   // must key off this live value, never off the notification's existence.
   friendRequestPending?: boolean;
+  // Also friend_request only, and only while it is still pending: the
+  // mutual friends the two share (Figma 04.06.02). Real, computed from
+  // accepted friendships on both sides — never a stand-in number.
+  mutualCount?: number;
+  mutualPreviews?: { id: string; name: string; image: string | null }[];
 };
 
 export const notificationSectionLabels: Record<NotificationSection, string> = {

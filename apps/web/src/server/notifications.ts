@@ -3,6 +3,7 @@ import type { NotificationItem, NotificationSection } from "@/lib/fixtures/notif
 import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { db } from "@/server/db/client";
+import { getFriendIdSets } from "@/server/friends";
 
 type CreateNotificationInput = {
   recipientId: string;
@@ -112,6 +113,49 @@ export async function getNotificationsForUser(
     for (const row of pendingRows) pendingSenders.add(row.requesterId);
   }
 
+  // Mutual friends for the requests that are still pending (Figma
+  // 04.06.02). Only those: on a request already accepted or declined the
+  // number answers a question nobody is being asked any more. Same batched
+  // computation the friends page uses, so the two cannot disagree.
+  const mutualsBySender = new Map<
+    string,
+    { count: number; previews: { id: string; name: string; image: string | null }[] }
+  >();
+  if (pendingSenders.size > 0) {
+    const senderIds = [...pendingSenders];
+    const friendSets = await getFriendIdSets([recipientId, ...senderIds]);
+    const mine = friendSets.get(recipientId) ?? new Set<string>();
+    const previewIds = new Set<string>();
+    const idsBySender = new Map<string, string[]>();
+    for (const senderId of senderIds) {
+      const theirs = friendSets.get(senderId) ?? new Set<string>();
+      const shared = [...theirs].filter((id) => mine.has(id));
+      idsBySender.set(senderId, shared);
+      for (const id of shared.slice(0, 2)) previewIds.add(id);
+    }
+    const previewUsers =
+      previewIds.size > 0
+        ? await db
+            .selectFrom("user")
+            .select(["id", "name", "image"])
+            .where("id", "in", [...previewIds])
+            .execute()
+        : [];
+    const previewById = new Map(previewUsers.map((user) => [user.id, user]));
+    for (const senderId of senderIds) {
+      const shared = idsBySender.get(senderId) ?? [];
+      mutualsBySender.set(senderId, {
+        count: shared.length,
+        previews: shared
+          .slice(0, 2)
+          .map((id) => previewById.get(id))
+          .filter((user): user is { id: string; name: string; image: string | null } =>
+            Boolean(user),
+          ),
+      });
+    }
+  }
+
   // Staff decision notifications (verification/monetization approved or
   // rejected) are written with actorId = the recipient themselves — the
   // deciding admin lives in adminUser (0052), not `user`, so there is no
@@ -161,7 +205,11 @@ export async function getNotificationsForUser(
       isRead: row.isRead,
       section: sectionFor(createdAt),
       ...(row.type === "friend_request"
-        ? { friendRequestPending: pendingSenders.has(row.actorId) }
+        ? {
+            friendRequestPending: pendingSenders.has(row.actorId),
+            mutualCount: mutualsBySender.get(row.actorId)?.count ?? 0,
+            mutualPreviews: mutualsBySender.get(row.actorId)?.previews ?? [],
+          }
         : {}),
     };
   });

@@ -108,7 +108,7 @@ export function FriendsPage({
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-24 md:pb-16">
-      <header className="flex h-14 items-center justify-between border-b border-border bg-chrome px-4 md:hidden">
+      <header className="flex h-14 items-center justify-between bg-canvas px-4 md:hidden">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -164,7 +164,7 @@ export function FriendsPage({
                 return (
                   <div
                     key={request.requesterId}
-                    className="flex flex-col gap-3.5 rounded-card border border-border bg-chrome p-4"
+                    className="flex flex-col gap-3.5 rounded-card border border-border bg-canvas p-4"
                   >
                     <Link
                       href={request.profileHref ?? "#"}
@@ -181,7 +181,7 @@ export function FriendsPage({
                                   key={mutual.id}
                                   name={mutual.name}
                                   image={mutual.image}
-                                  className={`size-4 border-[1.5px] border-chrome text-[7px] ${index > 0 ? "-ml-1.5" : ""}`}
+                                  className={`size-4 border-[1.5px] border-surface-hover text-[7px] ${index > 0 ? "-ml-1.5" : ""}`}
                                 />
                               ))}
                             </span>

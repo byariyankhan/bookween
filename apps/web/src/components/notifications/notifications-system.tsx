@@ -17,6 +17,7 @@ import {
   isOtherNavPopoverEvent,
   NAV_POPOVER_OPEN_EVENT,
 } from "@/lib/nav-popovers";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { NotificationTypeBadge } from "./notification-type-badge";
 
 const tabs = [
@@ -235,6 +236,29 @@ export function NotificationRow({
           >
             {textBlock}
           </Link>
+          {/* Mutual friends (Figma 04.06.02): who you both already know is
+              the thing that decides a request, so it sits with the
+              buttons rather than on a profile the reader has to open. */}
+          {(notification.mutualCount ?? 0) > 0 && (
+            <p className="mt-1.5 flex items-center gap-2">
+              <span className="flex" aria-hidden="true">
+                {(notification.mutualPreviews ?? []).map((mutual, index) => (
+                  <UserAvatar
+                    key={mutual.id}
+                    name={mutual.name}
+                    image={mutual.image}
+                    className={`size-5 border-[1.5px] border-canvas text-[8px] ${
+                      index > 0 ? "-ml-2" : ""
+                    }`}
+                  />
+                ))}
+              </span>
+              <span className="text-xs font-semibold text-text-muted">
+                {notification.mutualCount} mutual friend
+                {notification.mutualCount === 1 ? "" : "s"}
+              </span>
+            </p>
+          )}
           <FriendRequestActions
             requesterId={notification.fromUser.id}
             onResolved={() => onOpen(notification.id)}

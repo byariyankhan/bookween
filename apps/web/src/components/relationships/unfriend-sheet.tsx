@@ -6,7 +6,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 
 // The unfriend confirmation from the "mobile-unfriend popup" Figma frame
 // (425:110) — drag handle, 72px avatar, uppercase name, explanation, and
-// Cancel / red Unfriend actions. `onConfirm` performs the real DELETE; the
+// Cancel / accent Unfriend actions. `onConfirm` performs the real DELETE; the
 // sheet only closes itself on success (no fake optimistic dismissal).
 export function UnfriendSheet({
   name,
@@ -41,7 +41,7 @@ export function UnfriendSheet({
       <MobileBottomSheet
         ariaLabel={`Unfriend ${name}`}
         onClose={onCancel}
-        className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-5 rounded-t-[24px] border-t border-border bg-surface px-6 pb-8 pt-10 shadow-[0_-12px_32px_rgb(0_0_0/0.5)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:border"
+        className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-5 rounded-t-[24px] border-t border-border bg-canvas px-6 pb-8 pt-10 shadow-[0_-12px_32px_rgb(0_0_0/0.5)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:border"
       >
         <div className="flex flex-col items-center gap-3">
           <UserAvatar name={name} image={image} className="size-[72px] text-xl" />
@@ -64,11 +64,14 @@ export function UnfriendSheet({
           >
             Cancel
           </button>
+          {/* Accent, not red: the redrawn frame (425:121) makes Unfriend the
+              accent action. Nothing is destroyed that a new request cannot
+              rebuild, which is what the copy above says. */}
           <button
             type="button"
             onClick={() => void handleConfirm()}
             disabled={isRemoving}
-            className="h-11 flex-1 rounded-pill bg-error text-sm font-bold text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-error disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 flex-1 rounded-pill bg-accent text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isRemoving ? "Removing…" : "Unfriend"}
           </button>
