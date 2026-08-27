@@ -1059,17 +1059,22 @@ jobs:
           SITE="https://bookween.com"
           fail=0
 
-          # The slug comes off the live home feed rather than being pinned
-          # here: a hardcoded slug rots the first time that article is
-          # deleted, and a check nobody can trust is worse than none.
-          slug=$(curl -sSL -m 30 "$SITE/" | grep -oE '/article/[^"?#]+' | head -n 1 | cut -d/ -f3)
-          if [ -z "$slug" ]; then
-            echo "no published article on the home feed - nothing to check"
-            exit 0
+          # From the sitemap, not the home feed: the feed's cards link to
+          # /p/{id} and redirect, so reading it found no /article/ URL and
+          # this check passed while testing nothing. The sitemap is the one
+          # place that lists published article URLs in their canonical form.
+          # Not pinned to a slug either — that rots the day the article is
+          # deleted.
+          url=$(curl -sSL -m 30 "$SITE/sitemap.xml" | grep -oE 'https://[^<]+/article/[^<]+' | head -n 1)
+          if [ -z "$url" ]; then
+            # Never a silent pass: either there is an article to check or
+            # something is wrong with the sitemap, and both need saying.
+            echo "FAILED  no article URL in $SITE/sitemap.xml"
+            exit 1
           fi
-          echo "article: /article/$slug"
+          echo "article: $url"
 
-          body=$(curl -sSL -m 30 "$SITE/article/$slug")
+          body=$(curl -sSL -m 30 "$url")
           code=$(printf "%s" "$body" | wc -c)
           echo "  served $code bytes"
 

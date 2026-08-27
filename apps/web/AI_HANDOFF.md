@@ -90,12 +90,19 @@ article route stopped reading it when the member-only rebuild landed — but
 
 `tsc --noEmit`, `eslint .`, 170 tests and `next build` clean on each of the
 five merges, plus a new read-only `vps-ops` mode — **`check-article`** —
-that pulls a real published article off the live home feed and asserts
+that pulls a real published article off the live **sitemap** and asserts
 `id="comments"` and the Related Articles heading each appear exactly once
 in the served HTML. That is the duplicate-tree bug stated as a check, so it
 cannot come back quietly. It counts literals React writes only into the
 HTML: a server element's props reach the flight payload as `\"id\":\"comments\"`,
-so they cannot inflate the count the way a bare attribute name would. **These are visual rewrites and this environment cannot see a
+so they cannot inflate the count the way a bare attribute name would.
+
+Its first run is the reason the sitemap is named: it read the home feed,
+whose cards link to `/p/{id}` and redirect, found no `/article/` URL, and
+**passed while checking nothing** — the same green-check-that-never-ran
+failure this repo has hit twice before. It now reads the sitemap, which
+lists article URLs in their canonical form, and a missing URL is a failure
+rather than an early exit. **These are visual rewrites and this environment cannot see a
 rendered page** — no database, no reach to bookween.com. The founder has to
 look at them after the deploy: reader and writer profiles at both widths
 (including the owner's manage menu on his own articles), bookmarks folders
