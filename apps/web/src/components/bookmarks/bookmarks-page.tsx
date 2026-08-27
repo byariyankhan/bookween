@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
-import { BookmarkFilledIcon } from "@/components/ui/icons";
+import {
+  ArrowLeftIcon,
+  BookmarkFilledIcon,
+  ChevronDownIcon,
+  SearchIcon,
+} from "@/components/ui/icons";
 import type { BookmarkedPost, BookmarkFolder } from "@/lib/fixtures/bookmarks";
-import { MobileBookmarksPage } from "./mobile-bookmarks-page";
+
+type SortOrder = "recent" | "oldest" | "title";
 
 function slugify(value: string) {
   return value
@@ -31,23 +38,17 @@ function FolderModal({
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
 }) {
   useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
+    if (!isOpen) return;
 
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        onClose();
-      }
+      if (event.key === "Escape") onClose();
     }
 
     document.addEventListener("keydown", handleEscape);
     return () => document.removeEventListener("keydown", handleEscape);
   }, [isOpen, onClose]);
 
-  if (!isOpen) {
-    return null;
-  }
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 px-4">
@@ -59,32 +60,29 @@ function FolderModal({
       />
       <form
         onSubmit={onSubmit}
-        className="relative w-full max-w-[390px] rounded-card border border-border bg-surface p-5 shadow-card"
+        className="relative z-10 w-full max-w-[380px] rounded-card border border-border bg-surface p-5"
       >
-        <h2 className="text-xl font-bold text-text">Create folder</h2>
-        <label className="mt-5 block text-sm font-medium text-body" htmlFor="folder-name">
-          Folder Name
-        </label>
+        <h2 className="text-lg font-bold text-text">Create folder</h2>
         <input
-          id="folder-name"
+          autoFocus
           value={folderName}
+          maxLength={60}
           onChange={(event) => onFolderNameChange(event.target.value)}
           placeholder="Folder name"
-          autoFocus
-          className="mt-2 h-12 w-full rounded-control border border-border bg-input px-4 text-sm text-text placeholder:text-text-muted/60 outline-none transition-colors focus:border-accent"
+          className="mt-4 h-11 w-full rounded-control border border-border bg-input px-3.5 text-sm text-text outline-none focus:border-accent placeholder:text-text-muted"
         />
-        <div className="mt-5 flex justify-end gap-3">
+        <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-control border border-border px-4 py-2 text-sm font-semibold text-body transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+            className="h-10 rounded-control px-4 text-sm font-semibold text-text-muted hover:text-text"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={!folderName.trim()}
-            className="rounded-control bg-accent px-4 py-2 text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-2 focus-visible:ring-accent"
+            className="h-10 rounded-control bg-accent px-4 text-sm font-semibold text-accent-contrast disabled:opacity-50"
           >
             Create
           </button>
@@ -112,6 +110,16 @@ function EmptyState() {
   );
 }
 
+// ONE component for both breakpoints, replacing a desktop page that
+// rendered a separate `mobile-bookmarks-page.tsx` beside itself.
+//
+// The two did not merely look different — they disagreed about what
+// bookmarks ARE. The mobile tree filtered by a hardcoded list of topics
+// ("All / Articles / Poetry / Essays") matched against `post.topic`, so a
+// reader on a phone could not see or use the folders they had actually
+// created, and two of the four chips matched nothing on most accounts.
+// Folders are real rows (migration 0035); they are what both breakpoints
+// show now.
 export function BookmarksPage({
   initialPosts,
   initialFolders,
@@ -119,11 +127,14 @@ export function BookmarksPage({
   initialPosts: BookmarkedPost[];
   initialFolders: BookmarkFolder[];
 }) {
+  const router = useRouter();
   const [posts, setPosts] = useState<BookmarkedPost[]>(initialPosts);
   const [folders, setFolders] = useState<BookmarkFolder[]>(initialFolders);
   const [activeFolderId, setActiveFolderId] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [sortOrder, setSortOrder] = useState<SortOrder>("recent");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [folderName, setFolderName] = useState("");
 
@@ -136,27 +147,31 @@ export function BookmarksPage({
   }, [searchQuery]);
 
   const visiblePosts = useMemo(() => {
-    return posts.filter((post) => {
-      const matchesFolder =
-        activeFolderId === "all" || post.folderIds.includes(activeFolderId);
+    const matching = posts.filter((post) => {
+      const matchesFolder = activeFolderId === "all" || post.folderIds.includes(activeFolderId);
       const matchesSearch =
         !debouncedQuery ||
         post.title.toLowerCase().includes(debouncedQuery) ||
         post.author.name.toLowerCase().includes(debouncedQuery);
-
       return matchesFolder && matchesSearch;
     });
-  }, [activeFolderId, debouncedQuery, posts]);
+
+    // Sorting came from the mobile tree only; it is useful at any width.
+    return [...matching].sort((left, right) => {
+      if (sortOrder === "title") return left.title.localeCompare(right.title);
+      const difference =
+        new Date(left.bookmarkedAt).getTime() - new Date(right.bookmarkedAt).getTime();
+      return sortOrder === "recent" ? -difference : difference;
+    });
+  }, [activeFolderId, debouncedQuery, posts, sortOrder]);
 
   function updateFolderUrl(folder: BookmarkFolder) {
     const nextUrl = new URL(window.location.href);
-
     if (folder.id === "all") {
       nextUrl.searchParams.delete("folder");
     } else {
       nextUrl.searchParams.set("folder", slugify(folder.name));
     }
-
     window.history.replaceState(null, "", `${nextUrl.pathname}${nextUrl.search}`);
   }
 
@@ -167,27 +182,21 @@ export function BookmarksPage({
 
   async function handleRemoveBookmark(postId: string) {
     const post = posts.find((item) => item.id === postId);
+    if (!post) return;
+    if (!window.confirm("Remove from bookmarks?")) return;
 
-    if (!post) {
-      return;
-    }
-
-    if (!window.confirm("Remove from bookmarks?")) {
-      return;
-    }
-
-    // Optimistic — put it back if the request fails, rather than leaving the
-    // UI showing "removed" for something still bookmarked server-side.
-    setPosts((currentPosts) => currentPosts.filter((item) => item.id !== postId));
+    // Optimistic — put it back if the request fails, rather than leaving
+    // the UI showing "removed" for something still bookmarked server-side.
+    setPosts((current) => current.filter((item) => item.id !== postId));
 
     const response = await fetch(`/api/bookmarks/${postId}`, { method: "DELETE" });
     if (!response.ok) {
-      setPosts((currentPosts) => [...currentPosts, post]);
+      setPosts((current) => [...current, post]);
     }
   }
 
-  // Toggle one folder membership for a bookmark — optimistic, rolled back
-  // if the replace-memberships PUT fails.
+  // Toggle one folder membership — optimistic, rolled back if the
+  // replace-memberships PUT fails.
   async function handleToggleFolder(postId: string, folderId: string) {
     const post = posts.find((item) => item.id === postId);
     if (!post) return;
@@ -196,8 +205,8 @@ export function BookmarksPage({
       ? post.folderIds.filter((id) => id !== folderId)
       : [...post.folderIds, folderId];
 
-    setPosts((currentPosts) =>
-      currentPosts.map((item) => (item.id === postId ? { ...item, folderIds: nextFolderIds } : item)),
+    setPosts((current) =>
+      current.map((item) => (item.id === postId ? { ...item, folderIds: nextFolderIds } : item)),
     );
 
     const response = await fetch(`/api/bookmarks/${postId}/folders`, {
@@ -206,8 +215,8 @@ export function BookmarksPage({
       body: JSON.stringify({ folderIds: nextFolderIds }),
     });
     if (!response.ok) {
-      setPosts((currentPosts) =>
-        currentPosts.map((item) =>
+      setPosts((current) =>
+        current.map((item) =>
           item.id === postId ? { ...item, folderIds: post.folderIds } : item,
         ),
       );
@@ -216,12 +225,8 @@ export function BookmarksPage({
 
   async function handleCreateFolder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     const name = folderName.trim();
-
-    if (!name) {
-      return;
-    }
+    if (!name) return;
 
     setFolderName("");
     setIsCreateOpen(false);
@@ -231,41 +236,80 @@ export function BookmarksPage({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (!response.ok) {
-      return;
-    }
+    if (!response.ok) return;
 
+    // Waits for the server's real id: a locally-invented one cannot be used
+    // to file anything, so a failed request must not leave a folder chip
+    // sitting there.
     const created = (await response.json()) as { id: string; name: string };
     const newFolder: BookmarkFolder = { id: created.id, name: created.name, isSystem: false };
 
-    setFolders((currentFolders) => [...currentFolders, newFolder]);
+    setFolders((current) => [...current, newFolder]);
     setActiveFolderId(newFolder.id);
     updateFolderUrl(newFolder);
   }
 
+  const ownFolders = folders.filter((folder) => !folder.isSystem);
+
   return (
-    <>
-      <MobileBookmarksPage posts={posts} onRemoveBookmark={handleRemoveBookmark} />
+    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
+      <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4 md:hidden">
+        <button
+          type="button"
+          aria-label="Back"
+          onClick={() => router.back()}
+          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ArrowLeftIcon className="size-5" aria-hidden="true" />
+        </button>
+        <h1 className="text-base font-bold text-text">Bookmarks</h1>
+        <button
+          type="button"
+          aria-label="Search bookmarks"
+          aria-expanded={isSearchOpen}
+          onClick={() => setIsSearchOpen((current) => !current)}
+          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <SearchIcon className="size-5" aria-hidden="true" />
+        </button>
+      </header>
 
-    <div className="hidden min-h-screen bg-canvas md:block">
-      <Navbar
-        activeItem="bookmarks"
-        searchPlaceholder="Search bookmarks..."
-        searchValue={searchQuery}
-        onSearchChange={setSearchQuery}
-      />
+      {/* Desktop searches from the navbar's own box; a phone has no navbar
+          here, so the header's magnifier opens this one. Both write the
+          same state. */}
+      {isSearchOpen && (
+        <div className="border-b border-border bg-chrome px-4 py-3 md:hidden">
+          <label className="flex h-10 items-center gap-2 rounded-control bg-input px-3 text-text-muted">
+            <SearchIcon className="size-4" aria-hidden="true" />
+            <span className="sr-only">Search saved articles</span>
+            <input
+              autoFocus
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              placeholder="Search saved articles"
+              className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted"
+            />
+          </label>
+        </div>
+      )}
 
-      <main className="mx-auto w-full max-w-[1720px] px-4 pb-16 pt-10 sm:px-10 lg:px-20">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="hidden md:block">
+        <Navbar
+          activeItem="bookmarks"
+          searchPlaceholder="Search bookmarks..."
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
+      </div>
+
+      <main className="px-4 pb-16 md:mx-auto md:w-full md:max-w-[1720px] md:px-10 md:pt-10 lg:px-20">
+        <div className="hidden flex-col gap-5 md:flex md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-[28px] font-bold leading-tight text-text">
-              Bookmarks
-            </h1>
+            <h1 className="text-[28px] font-bold leading-tight text-text">Bookmarks</h1>
             <p className="mt-1.5 text-sm leading-5 text-text-muted">
               {posts.length} saved articles
             </p>
           </div>
-
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
@@ -278,19 +322,19 @@ export function BookmarksPage({
           </button>
         </div>
 
-        <div className="mt-[30px] flex gap-2 overflow-x-auto pb-1">
+        {/* The reader's real folders, on both breakpoints. */}
+        <div className="-mx-4 flex gap-2 overflow-x-auto border-b border-border px-4 py-3 md:mx-0 md:mt-[30px] md:border-0 md:px-0 md:pb-1">
           {folders.map((folder) => {
             const isActive = activeFolderId === folder.id;
-
             return (
               <button
                 key={folder.id}
                 type="button"
                 onClick={() => handleFolderClick(folder)}
-                className={`shrink-0 rounded-pill px-4 py-2 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                className={`h-7 shrink-0 rounded-pill px-3 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent md:h-auto md:px-4 md:py-2 md:text-[13px] ${
                   isActive
-                    ? "bg-accent font-semibold text-accent-contrast"
-                    : "bg-surface font-medium text-text-muted hover:bg-surface-hover"
+                    ? "border border-accent/30 bg-accent/15 font-semibold text-text md:border-0 md:bg-accent md:text-accent-contrast"
+                    : "border border-border font-medium text-text-muted md:border-0 md:bg-surface md:hover:bg-surface-hover"
                 }`}
               >
                 {folder.name}
@@ -299,51 +343,73 @@ export function BookmarksPage({
           })}
         </div>
 
-        <div className="mt-[30px]">
-          {visiblePosts.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-              {visiblePosts.map((post) => (
-                <div key={post.id}>
-                  <ArticleCard
-                    post={post}
-                    
-                    showBookmarkAction
-                    onBookmarkRemove={handleRemoveBookmark}
-                  />
-                  {/* Real folder membership toggles (0035) — click a chip
-                      to file/unfile this bookmark in that folder. Only
-                      shown once the user has created at least one folder. */}
-                  {folders.some((folder) => !folder.isSystem) && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {folders
-                        .filter((folder) => !folder.isSystem)
-                        .map((folder) => {
-                          const isMember = post.folderIds.includes(folder.id);
-                          return (
-                            <button
-                              key={folder.id}
-                              type="button"
-                              aria-pressed={isMember}
-                              onClick={() => void handleToggleFolder(post.id, folder.id)}
-                              className={`rounded-pill border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-                                isMember
-                                  ? "border-accent bg-accent/15 text-accent"
-                                  : "border-border text-text-muted hover:text-text"
-                              }`}
-                            >
-                              {folder.name}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : (
-            <EmptyState />
-          )}
+        <div className="flex items-center justify-between pb-3 pt-2.5 md:pt-6">
+          <p className="text-xs text-text-muted md:hidden">{posts.length} saved articles</p>
+          <button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="text-xs font-semibold text-accent md:hidden"
+          >
+            + New folder
+          </button>
+          <label className="relative ml-auto flex items-center text-xs text-text-muted">
+            <span className="mr-1">Sort by</span>
+            <select
+              aria-label="Sort saved articles"
+              value={sortOrder}
+              onChange={(event) => setSortOrder(event.target.value as SortOrder)}
+              className="appearance-none bg-transparent py-1 pr-5 text-xs text-text-muted outline-none"
+            >
+              <option value="recent">Recent</option>
+              <option value="oldest">Oldest</option>
+              <option value="title">Title</option>
+            </select>
+            <ChevronDownIcon className="pointer-events-none absolute right-0 size-3.5" aria-hidden="true" />
+          </label>
         </div>
+
+        {posts.length === 0 ? (
+          <EmptyState />
+        ) : visiblePosts.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3 pb-8 md:grid-cols-2 md:gap-6 xl:grid-cols-3">
+            {visiblePosts.map((post) => (
+              <div key={post.id}>
+                <ArticleCard
+                  post={post}
+                  showBookmarkAction
+                  onBookmarkRemove={handleRemoveBookmark}
+                />
+                {/* File this bookmark into a folder. Only shown once the
+                    reader has made one — there is nothing to file into
+                    otherwise. */}
+                {ownFolders.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {ownFolders.map((folder) => {
+                      const isMember = post.folderIds.includes(folder.id);
+                      return (
+                        <button
+                          key={folder.id}
+                          type="button"
+                          aria-pressed={isMember}
+                          onClick={() => void handleToggleFolder(post.id, folder.id)}
+                          className={`rounded-pill border px-2.5 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                            isMember
+                              ? "border-accent bg-accent/15 text-accent"
+                              : "border-border text-text-muted hover:text-text"
+                          }`}
+                        >
+                          {folder.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="py-16 text-center text-sm text-text-muted">No saved articles found.</p>
+        )}
       </main>
 
       <FolderModal
@@ -357,6 +423,5 @@ export function BookmarksPage({
         onSubmit={handleCreateFolder}
       />
     </div>
-    </>
   );
 }
