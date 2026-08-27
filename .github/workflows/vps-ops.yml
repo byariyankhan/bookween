@@ -850,7 +850,9 @@ jobs:
           for p in /favicon.ico /favicon-96x96.png /apple-touch-icon.png \
                    /web-app-manifest-192x192.png /web-app-manifest-512x512.png \
                    /site.webmanifest /bookween-og-image.png; do
-            read -r code type size < <(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{content_type} %{size_download}" "$SITE$p")
+            # The trailing newline matters: without it read hits EOF, returns
+            # non-zero, and bash -e kills the step on the first URL.
+            read -r code type size < <(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{content_type} %{size_download}\n" "$SITE$p" || echo "000 - 0")
             printf "  %-32s %s  %-24s %8s bytes\n" "$p" "$code" "$type" "$size"
             if [ "$code" != "200" ]; then fail=1; fi
           done
