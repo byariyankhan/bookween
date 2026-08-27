@@ -4,6 +4,79 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 12 and 13: the skeletons were still shimmering blue, and so was every shared link
+
+### 12 — the three shared components, checked and named
+
+Not screens. `mobile-bottom-nav.tsx` (12.01), `engagement-icons.tsx`
+(12.02) and `ui/notification-icons.tsx` (12.03) were all already built and
+already the single source for their thing. What they lacked was any
+statement of it in the file, so each now opens by naming its frame and the
+rule it carries — the two "only place this is drawn" rules especially,
+because both exist because they were broken once (the report flag lived
+inside a `md:hidden` branch, so a desktop reader could not report a comment
+at all).
+
+`notification-icons.tsx` defines five kinds the app never writes — payout,
+published, verified, tip, milestone. Deliberate, and now said so: the type
+has to be added to the server union first, and having the artwork ready is
+what stops a new type getting a one-off icon in whichever screen needed it.
+
+### 13 — the colour change, and what it turned up
+
+The founder's instruction was colour only. The skeletons' four bone shades
+were still the **blue-tinted slate** they were drawn against — `#1E293B`,
+`#334155` and their shimmer highlights — while the dark ramp went neutral
+near-black in the 01 pass. So every loading skeleton in the app shimmered
+blue-grey on a neutral page. They are the same lightness steps with the
+tint removed, in the same family as the real tokens.
+
+Recolouring them meant grepping for the rest of the old palette, and two
+more things were still wearing it:
+
+- **`#1E2837`**, the old blue border, in the toast, the editor toolbar, the
+  cover-image dropzone and four fields in the profile settings form. All
+  now `border-border`.
+- **The Open Graph image.** `og/article/[slug]/route.tsx` still painted
+  `BACKGROUND = "#0a0f1a"` with `#f5f7fa` text and `#94a3b8` muted — the
+  pre-01 palette. **Every link anyone has shared from this site previews as
+  a blue-black card linking to a neutral near-black site.** Now the real
+  token values, as literal hexes with the token named beside each: Satori
+  renders that image outside the document, so there is no stylesheet there
+  to read a variable from.
+
+### Three 13 frames have nothing behind them
+
+Said in the map rather than left to look like an oversight:
+
+- **13.04 Content Not Found** — there is no `not-found.tsx` anywhere, so a
+  missing article or profile falls to Next's default 404.
+- **13.06 Account Restricted** and **13.07 Maintenance** — both frames are
+  375x114, banner strips rather than pages, and neither has anything
+  behind it: no account state distinct from suspended, and no maintenance
+  switch.
+
+13.05 Account Suspended is real (`/suspended`) and carried no stale hexes.
+
+### A mistake of mine, caught before it shipped
+
+The section-10 commit updated `SECTION_MAP.md` with an index-based slice
+between two markers — and the range **swallowed the entire `## 11 — Settings
+& Support` block** that had been added one commit earlier. `tsc`, `eslint`,
+the tests and the build all passed; nothing checks that a doc still has its
+sections. Found by reading the heading list after the next edit, and
+restored from the commit that added it.
+
+Worth the general lesson: a slice between two `.index()` markers deletes
+everything between them, including whatever was inserted there since. Match
+on the block being replaced, not on a start and an end that happen to
+bracket it.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean. No schema or
+API change — this pass is colours, comments and the map.
+
 ## 2026-08-27 - Claude - The founder redrew section 10, and the four status dialogs became one layout
 
 *"আমি 10 — Verification আবার সুন্দর করে সাজিয়েছি, তুমি চাইলে চ্যাক করে

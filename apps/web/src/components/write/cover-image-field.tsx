@@ -114,7 +114,7 @@ export function CoverImageField({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={`flex flex-col items-center justify-center gap-1.5 rounded-control border border-dashed bg-message-input text-text-muted transition-colors hover:border-accent disabled:opacity-60 ${
-            isDraggedOver ? "border-accent bg-accent/[0.06]" : "border-[#1E2837]"
+            isDraggedOver ? "border-accent bg-accent/[0.06]" : "border-border"
           } ${boxClass}`}
         >
           <ImageIcon className="size-5" aria-hidden="true" />

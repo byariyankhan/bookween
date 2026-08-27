@@ -32,7 +32,7 @@ function ToolbarButton({
 }
 
 function ToolbarDivider() {
-  return <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-[#1E2837]" />;
+  return <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-border" />;
 }
 
 export function EditorToolbar({

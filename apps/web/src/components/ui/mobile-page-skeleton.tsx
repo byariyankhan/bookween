@@ -4,18 +4,25 @@ import type { CSSProperties } from "react";
 // from the Figma frames mobile-skeleton-home-feed (341:12),
 // mobile-skeleton-article (341:69), and mobile-skeleton-profile (341:105).
 //
-// The frames use exactly two bone shades — #1E293B (dim) and #334155
-// (bright) — over the app's normal chrome/surface/border tokens. Each bone
-// carries its own animated gradient built from its shade (reusing the
-// `shimmer` keyframes in globals.css); a plain inline `background` on top
-// of the `.skeleton` class would silently replace the animated gradient
-// with a static fill, which is the bug the previous implementation had —
-// its bones never actually shimmered.
+// Two bone shades, dim and bright, each with its own shimmer highlight.
+//
+// They used to be the frames' blue-tinted slate (#1E293B / #334155), drawn
+// when the whole dark ramp was blue-tinted. The palette moved to neutral
+// near-black in the 01 pass — canvas #060608, border #24242b — and these
+// did not follow, so every skeleton in the app shimmered blue-grey on a
+// neutral page. These are the same lightness steps with the tint removed,
+// sitting in the same family as the real tokens (R=G, a hair more blue).
+//
+// Each bone carries its own animated gradient built from its shade
+// (reusing the `shimmer` keyframes in globals.css); a plain inline
+// `background` on top of the `.skeleton` class would silently replace the
+// animated gradient with a static fill, which is the bug an earlier
+// implementation had — its bones never actually shimmered.
 
-const DIM = "#1E293B";
-const BRIGHT = "#334155";
-const DIM_HI = "#28364B";
-const BRIGHT_HI = "#3F4E66";
+const DIM = "#22222a";
+const BRIGHT = "#3a3a45";
+const DIM_HI = "#2e2e38";
+const BRIGHT_HI = "#484854";
 
 function boneStyle(emphasis: boolean): CSSProperties {
   const base = emphasis ? BRIGHT : DIM;

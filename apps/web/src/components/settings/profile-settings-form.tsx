@@ -179,7 +179,7 @@ export function ProfileSettingsForm() {
         <p className="mt-1 text-[13px] text-text-muted">
           Update your personal details and public profile
         </p>
-        <div className="mt-4 h-px bg-[#1E2837]" />
+        <div className="mt-4 h-px bg-border" />
       </div>
 
       <div className="flex items-center gap-4">
@@ -211,7 +211,7 @@ export function ProfileSettingsForm() {
             id="firstName"
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
-            className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+            className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
           />
         </div>
         <div className="flex flex-1 flex-col gap-1.5">
@@ -222,7 +222,7 @@ export function ProfileSettingsForm() {
             id="lastName"
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
-            className="h-[42px] rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+            className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
           />
         </div>
       </div>
@@ -240,7 +240,7 @@ export function ProfileSettingsForm() {
           onChange={(event) => setBio(event.target.value)}
           placeholder="Tell readers a little about yourself"
           rows={3}
-          className="resize-y rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
+          className="resize-y rounded-[8px] border border-border bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
         />
         <span className="text-right text-[11px] text-text-muted">{bio.length}/500</span>
       </div>
@@ -260,7 +260,7 @@ export function ProfileSettingsForm() {
           onChange={(event) => setAbout(event.target.value)}
           placeholder="Write a detailed introduction about yourself"
           rows={8}
-          className="resize-y rounded-[8px] border border-[#1E2837] bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
+          className="resize-y rounded-[8px] border border-border bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
         />
         <span className="text-right text-[11px] text-text-muted">{about.length}/3000</span>
       </div>

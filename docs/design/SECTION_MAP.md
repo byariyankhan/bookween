@@ -265,6 +265,92 @@ deadline at one width and not the other. **That line is permanently banned
 — there is no review queue that could honour it** — and merging the trees
 is what removed it.
 
+## 11 — Settings & Support
+
+| Screen | Route | Component |
+|---|---|---|
+| 11.01 Settings hub | `/settings` | `settings/settings-hub.tsx` |
+| 11.02 Edit profile | `/settings/profile` | `settings/profile-settings-form.tsx` |
+| 11.03 Change email | `/settings/account` | `settings/change-email-form.tsx` |
+| 11.04 Verify new email code | (stage of 11.03) | `settings/change-email-form.tsx` |
+| 11.05 Change password | `/settings/account` | `settings/account-settings-form.tsx` |
+| 11.06 Language | `/onboarding/language` | `onboarding/language-form.tsx` |
+| 11.07 Interests | `/onboarding/interests` | `onboarding/interests-form.tsx` |
+| 11.08 Notifications | `/settings/notifications` | `settings/notification-settings-form.tsx` |
+| 11.09 Blocked users | `/settings/blocked` | `settings/blocked-users-list.tsx` |
+| 11.10 Data & Privacy | `/settings/data-privacy` | `app/(public)/settings/data-privacy/page.tsx` |
+| 11.11 Delete account | (inside 11.10) | `settings/delete-account-form.tsx` |
+| 11.12 Help & Support | `/help` | `help/support-page.tsx` |
+| 11.13–11.14 Report a problem | `/help/report-problem` | `help/report-problem-page.tsx` |
+| 11.15–11.16 Request a feature | `/help/request-feature` | `help/request-feature-page.tsx` |
+| 11.17 About | `/about` | `help/about-bookween-page.tsx` |
+
+**The email change is one step, and it is a CODE.** Password →
+`POST /api/user/email-change` → a code to the new address →
+`/verify` → done, plus a notice to the old address that asks for nothing.
+Better-Auth's own `changeEmail` is deliberately **disabled** (see the note
+in `server/auth.ts`): it is link-based, and a token that moves an account
+does not belong in a URL. Rules live in `server/email-change.ts` (hashing)
+and `0065_email_change_request.ts`.
+
+**What can be muted is deliberately shorter than the notification type
+union** — `lib/notification-prefs.ts`. Social types only; a verification
+result, moderation outcome or earnings decision can never be switched off,
+and `createNotification` is the single place the preference is applied.
+
+**Pages the frames do not draw are kept on purpose** (founder's
+instruction): Terms, Privacy Policy, Your Data & Controls, Security and the
+eight `/policies/*` pages. In the hub they sit after the frame's real
+controls — a rule you can read is not a control you can use.
+
+There is **no deactivate**. 11.11 offers deletion only, and the screen says
+so; a deactivated state is one nothing else in the app knows how to render.
+
+## 12 — Shared components
+
+Not screens. Three things every section renders, each with exactly one
+definition so two surfaces cannot disagree about them.
+
+| Component | Frame | Files |
+|---|---|---|
+| 12.01 Mobile navigation bar | 152:3 | `navigation/mobile-bottom-nav.tsx`, `navigation/navbar.tsx` |
+| 12.02 Engagement bar | 246:2 | `article/engagement-bar.tsx`, `article/engagement-icons.tsx` |
+| 12.03 Notification icons | 335:5 | `ui/notification-icons.tsx`, `notifications/notification-type-badge.tsx` |
+
+`engagement-icons.tsx` is **the only place article action icons are
+drawn**, and `ui/notification-icons.tsx` **the only place a notification
+badge is**. Both rules exist because they were broken once: the report
+flag lived inside a `md:hidden` branch, so a desktop reader could not
+report a comment at all.
+
+`notification-icons.tsx` defines more kinds than the app writes today
+(payout, published, verified, tip, milestone). Deliberate — the type has
+to be added to the server union first, and having the artwork ready is
+what stops a new type getting a one-off icon in whichever screen needed
+it.
+
+## 13 — Loading & system states
+
+| Screen | Route | Component |
+|---|---|---|
+| 13.01–13.03 Skeletons | route `loading.tsx` + home `Suspense` | `ui/mobile-page-skeleton.tsx` |
+| 13.05 Account suspended | `/suspended` | `app/(public)/suspended/page.tsx` |
+
+The skeletons' two bone shades and their shimmer highlights are four
+constants at the top of `mobile-page-skeleton.tsx`. **Recolour there, not
+per bone** — an inline `background` on top of the `.skeleton` class
+silently replaces the animated gradient with a static fill, which is how
+an earlier implementation shipped skeletons that never shimmered.
+
+### 13.04, 13.06 and 13.07 are not built
+
+- **13.04 Content Not Found** — there is no `not-found.tsx` anywhere, so a
+  missing article or profile falls to Next's default 404 page.
+- **13.06 Account Restricted** (665:27) and **13.07 Maintenance**
+  (665:43) — both frames are 375x114, banner strips rather than pages, and
+  neither has anything behind it: there is no "restricted" account state
+  distinct from suspended, and no maintenance switch.
+
 ## Support, legal, chrome
 
 `/help`, `/help/report-problem`, `/help/request-feature`, `/about` →

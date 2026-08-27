@@ -1,3 +1,12 @@
+// 12.02 Engagement Bar — Component (246:2). Like, dislike, comment,
+// share, save and report.
+//
+// THE ONLY PLACE ARTICLE ACTION ICONS ARE DRAWN. Every one is re-exported
+// from the shared icon set below rather than redrawn here, and the bar
+// itself is one responsive component — so a phone and a laptop cannot end
+// up with different glyphs, or a different set of actions. They already
+// did once: the report flag was inside a `md:hidden` branch, so a desktop
+// reader could not report a comment at all.
 import type { SVGProps } from "react";
 import {
   BookmarkFilledIcon,

@@ -7,6 +7,14 @@ import { useEffect, useState } from "react";
 import { VerifyAuthorSheet } from "@/components/verification/verify-author-sheet";
 import { EnvelopeIcon, PencilIcon, PersonIcon, SearchIcon, UsersIcon } from "@/components/ui/icons";
 
+// 12.01 Mobile Navigation Bar — Component (152:3). Home, Search, the
+// outlined Write action, Messages and Following.
+//
+// One definition of the bottom bar for the whole app: a tab added here
+// appears everywhere, and none of the screens draw their own. Write is the
+// only item that is not a plain link — it asks `useWriteGate` whether this
+// account may publish, and shows the verification sheet if not, so the
+// gate cannot be skipped by the button that leads to it.
 function HomeGlyph() {
   return (
     <svg aria-hidden="true" className="size-[22px]" viewBox="0 0 19 20" fill="currentColor">

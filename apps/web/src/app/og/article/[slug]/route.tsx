@@ -18,10 +18,16 @@ const WIDTH = 1200;
 const HEIGHT = 630;
 
 // The brand's own colours, the same ones site.webmanifest declares.
-const BACKGROUND = "#0a0f1a";
-const ACCENT = "#0f6b57";
-const TEXT = "#f5f7fa";
-const MUTED = "#94a3b8";
+// The real token values, not the palette they were written against. The
+// dark ramp went neutral in the 01 pass and these did not follow, so every
+// shared link's preview card was blue-black with blue-grey text while the
+// site it links to is neutral near-black. Literal hexes rather than CSS
+// variables because Satori renders this outside the document — there is no
+// stylesheet here to read them from.
+const BACKGROUND = "#060608"; // --color-canvas
+const ACCENT = "#0f6b57"; // --color-accent
+const TEXT = "#edeee9"; // --color-text
+const MUTED = "#b0b0b6"; // --color-text-secondary
 
 // Long titles are shortened rather than shrunk: past a point smaller text is
 // unreadable at the size these cards are actually displayed.

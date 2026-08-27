@@ -1,3 +1,16 @@
+// 12.03 Notification Icons — Asset Set (335:5).
+//
+// The single source for every notification badge: the glyph, the colour
+// behind it, and the 40px surface they sit on. `NotificationTypeBadge`
+// maps a notification type onto one of these, and BOTH the navbar popup
+// and the full /notifications page render through it — so changing an
+// icon here changes it in both, which is the whole point of the set.
+//
+// Kinds beyond the five the app writes today (payout, published,
+// verified, tip, milestone) are defined and unused on purpose: the type
+// they would belong to has to be added to the server union first, and
+// having the artwork ready is what stops a new type being given a
+// one-off icon in whichever screen needed it.
 import type { SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement>;
