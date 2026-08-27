@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { articleCoverAlt } from "@/lib/media-keys";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { MembersOnlyBadge } from "@/components/article/members-only-badge";
+import { ArticleCard } from "@/components/feed/post-card";
 import { CategoryBadge } from "@/components/verification/category-badge";
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
@@ -15,7 +13,6 @@ import {
   ArrowLeftIcon,
   CrownIcon,
   MapPinIcon,
-  OpenBookIcon,
   ShareNodesIcon,
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -338,35 +335,10 @@ export function MobileWriterProfile({
             (posts.length > 0 ? (
               <div className="flex flex-col gap-4">
                 {posts.map((post) => (
-                  <Link
-                    key={post.id}
-                    href={`/p/${post.id}`}
-                    className="flex flex-col gap-3 overflow-hidden rounded-card border border-border bg-chrome p-4 focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    <div className="relative">
-                      {post.thumbnailUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-                        <img
-                          src={post.thumbnailUrl}
-                          alt={articleCoverAlt(post.title)}
-                          className="h-[180px] w-full rounded-[12px] object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-[180px] w-full items-center justify-center rounded-[12px] bg-surface">
-                          <OpenBookIcon className="size-10 text-text-muted/40" aria-hidden="true" />
-                        </div>
-                      )}
-                      {post.showMemberLabel && (
-                        <span className="absolute bottom-2 left-2">
-                          <MembersOnlyBadge variant="feed" />
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="text-lg font-bold leading-[1.25] text-text">{post.title}</h2>
-                    {post.excerpt && (
-                      <p className="line-clamp-2 text-sm leading-[21px] text-text-muted">{post.excerpt}</p>
-                    )}
-                  </Link>
+                  // The one card, same as the feed. showAuthor is off because
+                  // this whole page is that author — repeating their name and
+                  // photo on every card of theirs says nothing.
+                  <ArticleCard key={post.id} post={post} showAuthor={false} />
                 ))}
               </div>
             ) : (

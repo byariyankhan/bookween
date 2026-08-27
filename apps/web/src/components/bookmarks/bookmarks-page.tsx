@@ -306,7 +306,7 @@ export function BookmarksPage({
                 <div key={post.id}>
                   <ArticleCard
                     post={post}
-                    size="bookmark"
+                    
                     showBookmarkAction
                     onBookmarkRemove={handleRemoveBookmark}
                   />

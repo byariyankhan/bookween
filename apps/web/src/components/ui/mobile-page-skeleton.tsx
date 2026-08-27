@@ -33,22 +33,23 @@ function Bone({ className, emphasis = false }: { className: string; emphasis?: b
 
 /* ------------------------------- home feed ------------------------------ */
 
-// Card per the frame: 129px thumbnail block, then a 12px-padded meta row —
-// 36px avatar, bright full-width title line, dim 200px line, and a
-// pill-and-dot stats row.
+// This stands in for ArticleCard while the feed loads, so it has to match
+// ArticleCard's real measurements — same surface, same 16:9 thumbnail, same
+// meta padding, same gaps. A skeleton that is close but not equal is worse
+// than none: the card visibly jumps the moment the data lands.
 function FeedCardSkeleton() {
   return (
     <article
       aria-label="Loading article"
-      className="overflow-hidden rounded-[12px] border border-border bg-surface"
+      className="overflow-hidden rounded-card bg-card"
     >
-      <Bone className="h-[129px] w-full" />
-      <div className="flex items-center gap-3 p-3">
+      <Bone className="aspect-video w-full" />
+      <div className="flex items-start gap-2.5 px-3 pb-3.5 pt-3">
         <Bone className="size-9 shrink-0 rounded-full" emphasis />
         <div className="min-w-0 flex-1">
           <Bone className="h-3.5 w-full rounded-[6px]" emphasis />
           <Bone className="mt-2 h-3 w-full max-w-[200px] rounded-[6px]" />
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className="mt-1 flex items-center gap-1.5">
             <Bone className="h-2.5 w-[52px] rounded-[6px]" />
             <span className="size-[3px] rounded-full" style={{ background: DIM }} />
             <Bone className="h-2.5 w-9 rounded-[6px]" />

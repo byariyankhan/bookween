@@ -1,41 +1,30 @@
 import { sql } from "kysely";
-import type {
-  SearchArticleResult,
-  SearchTagResult,
-  SearchWriterResult,
-} from "@/lib/fixtures/search-results";
-import { estimateReadMinutes, formatShortDate, colorForId } from "@/lib/feed-format";
+import type { SearchTagResult, SearchWriterResult } from "@/lib/fixtures/search-results";
+import type { PostPreview } from "@/lib/types";
+import { colorForId } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { db } from "@/server/db/client";
+import { memberOfWriterIds } from "@/server/membership-access";
+import { commentCountExpr, postPreviewSelect, toPostPreview } from "@/server/post-preview";
+import { getTaxonomyLabelMap } from "@/server/taxonomy";
 
 const RESULT_LIMIT = 20;
-// No cover-image support in Codex's list-style ArticleResultRow (it always
-// shows a placeholder icon over a flat color, unlike the card-style
-// ArticleCard elsewhere) — matching that existing visual rather than adding
-// image rendering to it.
-const DEFAULT_THUMBNAIL_TONE = "#202530";
 
-export async function searchArticles(query: string): Promise<SearchArticleResult[]> {
+// Search results are the same card as the feed (founder, 2026-08-27), so
+// they are the same shape as the feed: PostPreview, built by the same
+// mapper. The list row this replaced had no cover image at all — it drew a
+// placeholder icon over a flat tone — so a search result used to look
+// nothing like the same post anywhere else on the site.
+export async function searchArticles(
+  query: string,
+  currentUserId: string | null,
+): Promise<PostPreview[]> {
   const trimmed = query.trim();
   const rows = await db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
-    .select([
-      "post.id",
-      "post.title",
-      "post.excerpt",
-      "post.subtitle",
-      "post.content",
-      "post.viewCount",
-      "post.likeCount",
-      "post.publishedAt",
-      "user.id as authorId",
-      "user.name as authorName",
-      "user.image as authorImage",
-      "profile.code as authorCode",
-      "profile.verifiedCategory as authorBadgeSlug",
-    ])
+    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.publishedAt", "is not", null)
     .$if(trimmed !== "", (qb) =>
       qb.where((eb) =>
@@ -52,44 +41,12 @@ export async function searchArticles(query: string): Promise<SearchArticleResult
 
   if (rows.length === 0) return [];
 
-  const commentCounts = await db
-    .selectFrom("comment")
-    .select(["postId", (eb) => eb.fn.countAll<string>().as("count")])
-    .where(
-      "postId",
-      "in",
-      rows.map((row) => row.id),
-    )
-    .groupBy("postId")
-    .execute();
-  const commentCountById = new Map(commentCounts.map((row) => [row.postId, Number(row.count)]));
+  const [labelMap, memberWriterIds] = await Promise.all([
+    getTaxonomyLabelMap(),
+    memberOfWriterIds(currentUserId),
+  ]);
 
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    description: row.excerpt ?? row.subtitle ?? "",
-    readMinutes: estimateReadMinutes(row.content),
-    // publishedAt can't be null (filtered above); the column type still is.
-    publishedAt: formatShortDate(row.publishedAt!),
-    thumbnailTone: DEFAULT_THUMBNAIL_TONE,
-    author: {
-      badgeSlug: row.authorBadgeSlug,
-      id: row.authorId,
-      // `/id/{code}` real profile route (see the profile-code and
-      // homepage-feed entries in AI_HANDOFF.md) — reusing the `username`
-      // slot on this pre-existing search type rather than adding a new field.
-      username: row.authorCode ?? "",
-      name: row.authorName,
-      initials: getInitials(row.authorName),
-      color: colorForId(row.authorId),
-      image: row.authorImage,
-    },
-    stats: {
-      views: row.viewCount,
-      likes: row.likeCount,
-      comments: commentCountById.get(row.id) ?? 0,
-    },
-  }));
+  return rows.map((row) => toPostPreview(row, labelMap, memberWriterIds));
 }
 
 export async function searchWriters(

@@ -4,6 +4,71 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - One post card for the whole site; three others deleted
+
+The founder's rule, from a screenshot of the feed card: **this card is what
+a post looks like everywhere** — mobile, desktop, suggestions, search,
+bookmarks. Plus `#0E0E12` behind the title/author/stats, and less air around
+the author line.
+
+### There were four post cards, and they disagreed about what a post is
+
+Not four skins of one card — four separate implementations, each with its
+own idea of the same object:
+
+| where | what it looked like |
+|---|---|
+| feed / suggestions / profile grid | `ArticleCard` — 16:9 cover, avatar, title, author, four stats |
+| mobile bookmarks | its own `<article>`: 1.82 aspect, **accent-green title**, truncated to one line, 24px avatar, three stats |
+| mobile writer profile | its own `<Link>`: bordered, 180px cover, 18px title, **excerpt instead of stats** |
+| search | a horizontal row, **no cover image at all** — a placeholder icon on a flat tone |
+
+So the same article was green on one screen and white on another, and had a
+cover everywhere except the one place people go looking for it.
+
+`ArticleCard` had also grown a second size inside itself — a `bookmark`
+variant differing from `default` by half a step of horizontal padding. That
+is enough to make two pages look subtly unlike each other and not enough to
+be a design. It is gone; the measurements are three constants now.
+
+### Search needed a server change, not a component swap
+
+The search row rendered `SearchArticleResult`, a shape that was missing
+`coverImageUrl`, `showMemberLabel`, and the profile href — and the comment
+in `server/search.ts` said why: *"No cover-image support in the list-style
+ArticleResultRow"*. The data had been trimmed to fit the card that could not
+show it.
+
+So `searchArticles` returns `PostPreview` now, built by the same
+`postPreviewSelect` + `toPostPreview` the feed uses. It gained the viewer id
+it never had, which is what lets a search result carry the member chip for
+writers the reader already subscribes to — the same per-viewer rule as
+everywhere else. `SearchArticleResult` and its fixture are deleted.
+
+### The skeleton had to move too
+
+`FeedCardSkeleton` stands in for `ArticleCard` while the feed loads, so it
+has to match its real measurements. It was still drawing a bordered
+`bg-surface` box with a 129px thumbnail against a card that is now
+borderless `bg-card` at 16:9. Close-but-not-equal is worse than no skeleton:
+the card visibly jumps the moment the data lands.
+
+### The colour is its own token
+
+`--color-card: #0e0e12` — the same value as `--color-input` today, and named
+separately on purpose. They are different roles, and the next retheme has to
+be able to move one without dragging the other with it. The card's hover now
+lifts to `--color-surface`; it used to sit on surface and hover to
+surface-hover, which stopped meaning anything once the card had its own
+darker ground.
+
+### Not folded in, and why
+
+Drafts, series and the admin article table keep their own rows. A draft has
+no views, no likes and no publish date, a series is a playlist rather than a
+post, and the dashboard is a separate design system — rendering a post card
+for any of them would mean inventing the numbers it asks for.
+
 ## 2026-08-27 - Claude - Mobile 01 — Authentication: one shell, seven digits, and no auth links left
 
 The founder sent Figma node 641:2 with three instructions at once: build the

@@ -21,7 +21,7 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams.get("q") ?? "";
 
   const [articles, writers, tags, relatedTags, suggestedWriters] = await Promise.all([
-    searchArticles(query),
+    searchArticles(query, session?.user.id ?? null),
     searchWriters(query, session?.user.id ?? null),
     searchTags(query),
     getRelatedTags(),

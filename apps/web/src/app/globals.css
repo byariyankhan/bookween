@@ -23,6 +23,11 @@
   --color-popup: #101014;          /* derived from #101622 */
   --color-message-input: #121218;  /* derived from #121926 */
   --color-border: #24242b;         /* FIGMA */
+  /* The post card's surface, behind the title/author/stats strip (founder,
+     2026-08-27). Same value as --color-input today, and named separately on
+     purpose: they are different roles, and a later retheme has to be able to
+     move one without dragging the other with it. */
+  --color-card: #0e0e12;           /* FOUNDER */
 
   --color-text: #edeee9;
   /* The auth frames express secondary text as white at 68% and 50% over the
@@ -115,6 +120,7 @@
   --color-popup: var(--color-popup);
   --color-message-input: var(--color-message-input);
   --color-border: var(--color-border);
+  --color-card: var(--color-card);
 
   --color-text: var(--color-text);
   --color-text-secondary: var(--color-text-secondary);

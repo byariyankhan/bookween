@@ -1,28 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ArrowLeftIcon,
-  BookmarkFilledIcon,
-  ChevronDownIcon,
-  EyeIcon,
-  MessageCircleIcon,
-  SearchIcon,
-  ThumbsUpIcon,
-} from "@/components/ui/icons";
-import { UserAvatar } from "@/components/ui/user-avatar";
-import { MembersOnlyBadge } from "@/components/article/members-only-badge";
+import { ArrowLeftIcon, ChevronDownIcon, SearchIcon } from "@/components/ui/icons";
+import { ArticleCard } from "@/components/feed/post-card";
 import type { BookmarkedPost } from "@/lib/fixtures/bookmarks";
 
 const filters = ["All", "Articles", "Poetry", "Essays"] as const;
 type Filter = (typeof filters)[number];
 type SortOrder = "recent" | "oldest" | "title";
-
-function formatCount(value: number) {
-  return value >= 1000 ? `${Number((value / 1000).toFixed(1))}K` : String(value);
-}
 
 export function MobileBookmarksPage({
   posts,
@@ -138,59 +124,12 @@ export function MobileBookmarksPage({
 
       <div className="space-y-3 px-4 pb-8">
         {visiblePosts.map((post) => (
-          <article key={post.id} className="overflow-hidden rounded-card bg-surface">
-            <Link href={`/p/${post.id}`} aria-label={post.title} className="group block focus-visible:ring-2 focus-visible:ring-accent">
-              <div
-                className="relative aspect-[1.82] bg-cover bg-center"
-                style={{
-                  backgroundColor: post.thumbnailTone ?? "#172331",
-                  backgroundImage: post.thumbnailUrl ? `url(${post.thumbnailUrl})` : undefined,
-                }}
-              >
-                {!post.thumbnailUrl && <div className="absolute inset-0 bg-black/10" />}
-                <span
-                  className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-1 text-[11px] font-medium text-text"
-                >
-                  {post.readMinutes} min
-                </span>
-                {post.showMemberLabel && (
-                  <span className="absolute bottom-2 left-2">
-                    <MembersOnlyBadge variant="feed" />
-                  </span>
-                )}
-              </div>
-            </Link>
-
-            <div className="relative px-3 pb-3 pt-2.5">
-              <button
-                type="button"
-                aria-label={`Remove ${post.title} from bookmarks`}
-                onClick={() => onRemoveBookmark(post.id)}
-                className="absolute bottom-3 right-3 flex size-7 items-center justify-center text-accent focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                <BookmarkFilledIcon className="h-[17px] w-3.5" aria-hidden="true" />
-              </button>
-              <Link href={`/p/${post.id}`} className="block pr-9 focus-visible:ring-2 focus-visible:ring-accent">
-                <h2 className="truncate text-[15px] font-semibold text-accent">{post.title}</h2>
-              </Link>
-              <div className="mt-2 flex items-center gap-2">
-                <UserAvatar
-                  name={post.author.name}
-                  image={post.author.image}
-                  initials={post.author.initials}
-                  color={post.author.color}
-                  className="size-6 text-[10px]"
-                />
-                <span className="min-w-0 truncate text-xs text-text-muted">{post.author.name}</span>
-              </div>
-              <div className="mt-2 flex items-center gap-2.5 text-[11px] text-text-muted">
-                <span className="inline-flex items-center gap-1"><EyeIcon className="size-3" aria-hidden="true" />{formatCount(post.stats.views)}</span>
-                <span className="inline-flex items-center gap-1"><ThumbsUpIcon className="size-3" aria-hidden="true" />{formatCount(post.stats.likes)}</span>
-                <span className="inline-flex items-center gap-1"><MessageCircleIcon className="size-3" aria-hidden="true" />{formatCount(post.stats.comments)}</span>
-                <span className="truncate">{post.publishedAt}</span>
-              </div>
-            </div>
-          </article>
+          <ArticleCard
+            key={post.id}
+            post={post}
+            showBookmarkAction
+            onBookmarkRemove={onRemoveBookmark}
+          />
         ))}
 
         {visiblePosts.length === 0 && (

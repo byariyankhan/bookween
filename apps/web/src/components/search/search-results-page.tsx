@@ -8,15 +8,16 @@ import { WriterBadge } from "@/components/verification/writer-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Navbar } from "@/components/navigation/navbar";
 import { SearchIcon, XIcon } from "@/components/ui/icons";
+import { FeedGrid } from "@/components/feed/feed-grid";
+import type { PostPreview } from "@/lib/types";
 import type {
-  SearchArticleResult,
   SearchTagResult,
   SearchTab,
   SearchWriterResult,
 } from "@/lib/fixtures/search-results";
 
 type SearchResponse = {
-  articles: SearchArticleResult[];
+  articles: PostPreview[];
   writers: SearchWriterResult[];
   tags: SearchTagResult[];
   relatedTags: string[];
@@ -61,43 +62,6 @@ function getSearchHref(query: string, tab: SearchTab) {
   return `/search?${params.toString()}`;
 }
 
-function ImagePlaceholderIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="h-[21px] w-7 text-text-muted/10"
-      viewBox="0 0 40 30"
-      fill="currentColor"
-    >
-      <path d="M 0 4 C 0 2 2 0 4 0 L 36 0 C 38 0 40 2 40 4 L 40 26 C 40 28 38 30 36 30 L 4 30 C 2 30 0 28 0 26 L 0 4 Z M 28 10 C 28 7.8 29.8 6 32 6 C 34.2 6 36 7.8 36 10 C 36 12.2 34.2 14 32 14 C 29.8 14 28 12.2 28 10 Z M 4 24 L 12 16 L 18 22 L 26 12 L 36 24 L 4 24 Z" />
-    </svg>
-  );
-}
-
-function EyeIcon() {
-  return (
-    <svg aria-hidden="true" className="h-2 w-3" viewBox="0 0 16 10" fill="currentColor">
-      <path d="M 0 5 C 2.5 0.8 5.5 0 8 0 C 10.5 0 13.5 0.8 16 5 C 13.5 9.2 10.5 10 8 10 C 5.5 10 2.5 9.2 0 5 Z M 8 2.5 C 6.6 2.5 5.5 3.6 5.5 5 C 5.5 6.4 6.6 7.5 8 7.5 C 9.4 7.5 10.5 6.4 10.5 5 C 10.5 3.6 9.4 2.5 8 2.5 Z" />
-    </svg>
-  );
-}
-
-function HeartIcon() {
-  return (
-    <svg aria-hidden="true" className="h-[9px] w-2.5" viewBox="0 0 11 10" fill="currentColor">
-      <path d="M 5.5 1 C 4.2 -0.2 2.2 -0.3 1 0.8 C -0.2 2 -0.2 4 0.8 5.2 L 5.5 10 L 10.2 5.2 C 11.2 4 11.2 2 10 0.8 C 8.8 -0.3 6.8 -0.2 5.5 1 Z" />
-    </svg>
-  );
-}
-
-function CommentIcon() {
-  return (
-    <svg aria-hidden="true" className="size-2.5" viewBox="0 0 12 12" fill="currentColor">
-      <path d="M 1.5 0 L 10.5 0 C 11.3 0 12 0.7 12 1.5 L 12 7 C 12 7.8 11.3 8.5 10.5 8.5 L 5 8.5 L 2 11.5 C 1.6 11.9 1 11.6 1 11 L 1 8.5 C 0.4 8.5 0 7.8 0 7 L 0 1.5 C 0 0.7 0.7 0 1.5 0 Z" />
-    </svg>
-  );
-}
-
 function LargeSearchBar({
   query,
   onQueryChange,
@@ -140,72 +104,6 @@ function LargeSearchBar({
         </button>
       )}
     </form>
-  );
-}
-
-function ResultMeta({ article }: { article: SearchArticleResult }) {
-  return (
-    <div className="mt-2 flex min-w-0 flex-wrap items-center gap-3 text-[11px] leading-4 text-text-muted">
-      <Link
-        href={`/id/${article.author.username}`}
-        className="inline-flex items-center gap-2 rounded-full transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <UserAvatar
-          name={article.author.name}
-          image={article.author.image}
-          initials={article.author.initials}
-          color={article.author.color}
-          className="size-[22px] text-[8px]"
-        />
-        <span className="inline-flex items-center gap-1 text-xs font-medium">{article.author.name}<WriterBadge slug={article.author.badgeSlug} className="size-3" /></span>
-      </Link>
-      <span>&middot;</span>
-      <span className="inline-flex items-center gap-1 font-medium">
-        <span className="text-text-muted"><EyeIcon /></span>
-        {formatCount(article.stats.views)}
-      </span>
-      <span className="inline-flex items-center gap-1 font-medium">
-        <span className="text-accent"><HeartIcon /></span>
-        {article.stats.likes}
-      </span>
-      <span className="inline-flex items-center gap-1 font-medium">
-        <span className="text-accent"><CommentIcon /></span>
-        {article.stats.comments}
-      </span>
-      <span>&middot;</span>
-      <time>{article.publishedAt}</time>
-    </div>
-  );
-}
-
-function ArticleResultRow({ article }: { article: SearchArticleResult }) {
-  return (
-    <article className="group flex gap-4 border-b border-[#192330] py-5 transition-colors hover:bg-white/[0.02]">
-      <Link
-        href={`/p/${article.id}`}
-        aria-label={article.title}
-        className="relative flex h-[84px] w-[120px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-cover bg-center sm:h-[110px] sm:w-40"
-        style={{ backgroundColor: article.thumbnailTone }}
-      >
-        <ImagePlaceholderIcon />
-        <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-[3px] text-[10px] font-medium leading-none text-text">
-          {article.readMinutes} min
-        </span>
-      </Link>
-
-      <div className="min-w-0 flex-1">
-        <Link
-          href={`/p/${article.id}`}
-          className="text-base font-semibold leading-[22px] text-text transition-colors group-hover:text-accent focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {article.title}
-        </Link>
-        <p className="mt-2 overflow-hidden text-[13px] leading-5 text-body [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
-          {article.description}
-        </p>
-        <ResultMeta article={article} />
-      </div>
-    </article>
   );
 }
 
@@ -481,10 +379,12 @@ export function SearchResultsPage({
           <section aria-label="Search results" className="min-w-0">
             {visibleResults.length > 0 ? (
               <>
-                {activeTab === "articles" &&
-                  (visibleResults as SearchArticleResult[]).map((article) => (
-                    <ArticleResultRow key={article.id} article={article} />
-                  ))}
+                {/* The same card the feed uses. This was a bespoke
+                    horizontal row with no cover image, so the same post
+                    looked like a different thing here than anywhere else. */}
+                {activeTab === "articles" && (
+                  <FeedGrid posts={visibleResults as PostPreview[]} maxColumns={3} />
+                )}
 
                 {activeTab === "writers" &&
                   (visibleResults as SearchWriterResult[]).map((writer) => (

@@ -13,20 +13,14 @@ import type { PostPreview } from "@/lib/types";
 // far more aggressively (and looked visibly flattened/stretched) on a wide
 // screen than on a narrow one. An aspect ratio scales the crop proportionally
 // with the column width instead, so it looks the same at every screen size.
-const sizes = {
-  default: {
-    card: "w-full",
-    thumb: "aspect-video",
-    avatar: "size-9 text-sm",
-    metaPadding: "px-3 pb-3.5 pt-3",
-  },
-  bookmark: {
-    card: "w-full",
-    thumb: "aspect-video",
-    avatar: "size-9 text-sm",
-    metaPadding: "px-3.5 pb-3.5 pt-3",
-  },
-} as const;
+// One card, one set of measurements. There used to be a `bookmark` size
+// beside `default` that differed by half a step of horizontal padding —
+// enough to make two pages look subtly unlike each other and not enough to
+// be a design. The founder's rule now: this card is what a post looks like
+// everywhere on the site.
+const CARD_THUMB = "aspect-video";
+const CARD_AVATAR = "size-9 text-sm";
+const CARD_META_PADDING = "px-3 pb-3.5 pt-3";
 
 function formatCount(value: number) {
   if (value >= 1_000_000) {
@@ -114,7 +108,6 @@ function Stat({
 
 type ArticleCardProps = {
   post: PostPreview;
-  size?: keyof typeof sizes;
   showBookmarkAction?: boolean;
   // Off on a profile's own article grid — the author's name/photo are
   // already shown once at the top of that page, so repeating them on every
@@ -140,7 +133,6 @@ type ArticleCardProps = {
 
 export function ArticleCard({
   post,
-  size = "default",
   showBookmarkAction = false,
   showAuthor = true,
   onBookmarkRemove,
@@ -149,7 +141,6 @@ export function ArticleCard({
   onDelete,
   onCoverImageChange,
 }: ArticleCardProps) {
-  const s = sizes[size];
   // The chip is a per-viewer decision made on the server (see
   // PostPreview.showMemberLabel), not `visibility === "members"`: a reader
   // who is not a member sees an ordinary card.
@@ -165,7 +156,7 @@ export function ArticleCard({
 
   return (
     <article
-      className={`article-card group relative overflow-hidden rounded-card bg-surface hover:bg-surface-hover ${s.card}`}
+      className="article-card group relative w-full overflow-hidden rounded-card bg-card hover:bg-surface"
     >
       <Link
         href={`/p/${post.id}`}
@@ -174,7 +165,7 @@ export function ArticleCard({
       />
 
       <div
-        className={`relative flex w-full items-center justify-center overflow-hidden bg-cover bg-center ${s.thumb}`}
+        className={`relative flex w-full items-center justify-center overflow-hidden bg-cover bg-center ${CARD_THUMB}`}
         style={thumbnailStyle}
       >
         {!post.thumbnailUrl && <ImagePlaceholderIcon />}
@@ -237,7 +228,7 @@ export function ArticleCard({
       </div>
 
       <div
-        className={`pointer-events-none relative z-20 flex items-start gap-2.5 ${s.metaPadding}`}
+        className={`pointer-events-none relative z-20 flex items-start gap-2.5 ${CARD_META_PADDING}`}
       >
         {showAuthor &&
           (authorHref === null ? (
@@ -247,7 +238,7 @@ export function ArticleCard({
                 image={post.author.image}
                 initials={post.author.initials}
                 color={post.author.color}
-                className={s.avatar}
+                className={CARD_AVATAR}
               />
             </span>
           ) : (
@@ -261,7 +252,7 @@ export function ArticleCard({
                 image={post.author.image}
                 initials={post.author.initials}
                 color={post.author.color}
-                className={s.avatar}
+                className={CARD_AVATAR}
               />
             </Link>
           ))}
@@ -272,20 +263,20 @@ export function ArticleCard({
           </h2>
           {showAuthor &&
             (authorHref === null ? (
-              <span className="mt-[5px] inline-flex max-w-full items-center gap-1 text-[13px] font-medium leading-4 text-body">
+              <span className="mt-0.5 inline-flex max-w-full items-center gap-1 text-[13px] font-medium leading-4 text-body">
                 <span className="truncate">{post.author.name}</span>
                 <WriterBadge slug={post.author.badgeSlug} className="size-3.5" />
               </span>
             ) : (
               <Link
                 href={authorHref}
-                className="pointer-events-auto mt-[5px] inline-flex max-w-full items-center gap-1 text-[13px] font-medium leading-4 text-body transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                className="pointer-events-auto mt-0.5 inline-flex max-w-full items-center gap-1 text-[13px] font-medium leading-4 text-body transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <span className="truncate">{post.author.name}</span>
                 <WriterBadge slug={post.author.badgeSlug} className="size-3.5" />
               </Link>
             ))}
-          <div className="mt-[5px] flex min-w-0 items-center gap-3 overflow-hidden">
+          <div className="mt-1 flex min-w-0 items-center gap-3 overflow-hidden">
             <Stat
               icon={<EyeIcon />}
               value={formatCount(post.stats.views)}
