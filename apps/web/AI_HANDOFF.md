@@ -4,6 +4,72 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 13 — the skeletons upgraded: they were standing in for screens that no longer exist
+
+The founder's correction, and it was right: *"১৩ টে কোনো কিছু নাই কে বল?
+এখানে Skeleton গুলা রয়েছে। আমি বলেছিলাম এগুলা আপগ্রেড করতে"* — the
+skeletons exist; the instruction was to upgrade them, not only to recolour
+them. The colour pass was one commit; this is the rest of it.
+
+### The measurement drift, which is the whole point of a skeleton
+
+A skeleton's only job is to hold the exact space its screen will take. Any
+gap between the two is a jump the reader sees at the moment the data lands
+— the worst moment for the page to move. All three had drifted, because
+all three screens were rewritten after the skeletons were drawn.
+
+**The feed card** is the one that showed. `ArticleCard`'s meta block is
+104px — a 40px two-line title, an 18px author line, a 20px stats row and
+26px of padding — and the skeleton drew 74px, so **every card in the grid
+jumped 30px** when the feed arrived. It drew that from copied numbers, so
+it is built from the card's own measurements now: `CARD_THUMB`,
+`CARD_AVATAR`, `CARD_META_PADDING`, `CARD_TITLE_HEIGHT` and
+`FEED_GRID_COLUMNS` are exported from `post-card.tsx` and imported here.
+Copying them is what let them drift; there is nothing left to copy.
+
+Its desktop half had drifted further — a bordered `bg-surface` box against
+a card that is borderless `bg-card` — and is gone: one card, one grid,
+breaking where `FeedGrid` breaks, because it stands in for `FeedGrid`.
+
+**The article.** The real `h1` is `text-[20px] leading-9`, so a title line
+is 36px; the skeleton drew 20px bones. The cover is `aspect-[1.78]`; the
+skeleton drew a fixed 180px box, about 30px short at phone widths. The
+body is `leading-7` — 28px a line — drawn on a tighter rhythm. And the bar
+fixed to the bottom of a mobile article is the **comment composer** (a
+32px avatar, a pill input, a send button), not the two action pills the
+skeleton drew.
+
+**The profile** was standing in for a screen that does not exist any more:
+a 64px avatar beside a stats column, three bordered stat tiles, a
+three-tab switcher and a compact article row. The real profile is an 80px
+avatar on its own line, a 22px name, a 13px place/activity row and a bio —
+then interests chips and the reading-activity card.
+
+### The one real judgement call
+
+`/id/[code]` serves ReaderProfile **or** WriterProfile, and a route-level
+`loading.tsx` cannot know which is coming. Everything down to the bio is
+identical in both, so that part is drawn to the real measurements. Below
+the bio they diverge, and this follows the **reader**: every account is a
+reader until staff approve it as a writer, so that is the profile a
+visitor most often waits for. Said in the file rather than left to look
+like an oversight.
+
+The desktop half of that route also drew the shared article-shaped fill —
+a different screen entirely. It has its own now: the same column at the
+900px measure under the navbar.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean. No schema, no
+API, no route change — three loading files and the card constants they now
+read.
+
+**Not visually checked.** A skeleton is only right if it holds the space,
+and this environment cannot render a page: the check that matters is
+watching a phone load the feed, an article and a profile and seeing
+nothing jump when the content arrives.
+
 ## 2026-08-27 - Claude - 12 and 13: the skeletons were still shimmering blue, and so was every shared link
 
 ### 12 — the three shared components, checked and named

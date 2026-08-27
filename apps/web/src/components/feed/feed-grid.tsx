@@ -1,4 +1,5 @@
 import type { PostPreview } from "@/lib/types";
+import { FEED_GRID_COLUMNS } from "@/components/feed/post-card";
 import { PostCard } from "./post-card";
 
 export function FeedGrid({
@@ -25,7 +26,7 @@ export function FeedGrid({
   const gridColsClass =
     maxColumns === 3
       ? "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3"
-      : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
+      : FEED_GRID_COLUMNS;
 
   return (
     <div className={`grid w-full gap-5 ${gridColsClass}`}>

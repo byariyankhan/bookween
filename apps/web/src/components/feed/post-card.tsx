@@ -18,9 +18,19 @@ import type { PostPreview } from "@/lib/types";
 // enough to make two pages look subtly unlike each other and not enough to
 // be a design. The founder's rule now: this card is what a post looks like
 // everywhere on the site.
-const CARD_THUMB = "aspect-video";
-const CARD_AVATAR = "size-9 text-sm";
-const CARD_META_PADDING = "px-3 pb-3.5 pt-3";
+// Exported so the loading skeleton is built from the SAME measurements
+// rather than a copy of them. A skeleton that is close but not equal is
+// worse than none — the card visibly jumps the moment the data lands, and
+// that is exactly what happened here: the skeleton's meta block was 30px
+// shorter than the real one for months.
+export const CARD_THUMB = "aspect-video";
+export const CARD_AVATAR = "size-9 text-sm";
+export const CARD_META_PADDING = "px-3 pb-3.5 pt-3";
+// The title reserves two lines whatever the title is (leading-5 x 2).
+export const CARD_TITLE_HEIGHT = "h-10";
+// The grid every real feed uses, so a skeleton grid cannot break at a
+// different width than the thing it stands in for.
+export const FEED_GRID_COLUMNS = "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
 function formatCount(value: number) {
   if (value >= 1_000_000) {
