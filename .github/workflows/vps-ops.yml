@@ -22,6 +22,10 @@ name: VPS ops
 #                       /etc/ssh on the host and cross-checked against a scan.
 #                       Use it when the pinned key in infra/vps-host-key.pub
 #                       has to be verified or replaced — never blindly.
+#   indexnow-ping     — submit URLs to IndexNow by hand, and prove the key
+#                       file is accepted before a writer's first publish
+#                       depends on it. Refuses if the served key file is
+#                       missing or does not match its own filename.
 #   check-public-assets — read-only: fetch every favicon, the manifest and
 #                       the OG image from the live site, with the paths read
 #                       out of the served HTML. A green deploy does not prove
@@ -86,6 +90,7 @@ on:
           - migrate-media-domain
           - dns-report
           - check-public-assets
+          - indexnow-ping
           - host-key-report
           - fix-dns-resolver
           - apply-cloudflare-real-ip
@@ -94,6 +99,11 @@ on:
           - disk-report
           - cleanup-docker
           - migrate-backups-bucket
+      indexnow_paths:
+        description: "indexnow-ping only: space-separated site paths to submit, e.g. / /article/some-slug"
+        required: false
+        default: "/"
+        type: string
       media_domain:
         description: "migrate-media-domain only: the custom media domain, e.g. https://media.bookween.com"
         required: false
@@ -116,7 +126,7 @@ jobs:
       # retried and never auto-accepted: a changed host key is either a
       # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
-        if: ${{ inputs.mode != 'check-public-assets' }}
+        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'indexnow-ping' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -898,6 +908,59 @@ jobs:
             echo "  the scan returned nothing (it is what has been failing); the file"
             echo "  read above is the authoritative answer either way"
           fi
+
+      # Submits URLs to IndexNow by hand, and — the reason it exists — proves
+      # the key file is accepted BEFORE a writer's first publish depends on
+      # it. A wrong or unreachable key answers 403 and the app would only
+      # whisper it into a container log; here it is the step's verdict.
+      #
+      # Also useful on its own: nudging a page that changed outside the
+      # publish flow, or resubmitting after a fix.
+      - name: Submit URLs to IndexNow
+        if: ${{ inputs.mode == 'indexnow-ping' }}
+        run: |
+          # From the constant the app itself sends, not from a glob over
+          # public/ — the day someone adds ads.txt, a glob picks the wrong file.
+          KEY=$(sed -n "s/.*INDEXNOW_KEY = \"\([a-zA-Z0-9-]*\)\".*/\1/p" apps/web/src/server/indexnow.ts | head -1)
+          if [ -z "$KEY" ]; then echo "could not read INDEXNOW_KEY from the source"; exit 1; fi
+          SITE="https://bookween.com"
+          PATHS="${{ inputs.indexnow_paths }}"
+          PATHS="${PATHS:-/}"
+
+          echo "=== the key file, as the engines will fetch it"
+          code=$(curl -sSL -o /tmp/keyfile -m 30 -w "%{http_code}" "$SITE/$KEY.txt" || true)
+          echo "  $SITE/$KEY.txt -> ${code:-000}"
+          if [ "$code" != "200" ]; then
+            echo "REFUSING: the key file is not reachable, so every submission would be a 403."
+            exit 1
+          fi
+          if [ "$(tr -d "\r\n" < /tmp/keyfile)" != "$KEY" ]; then
+            echo "REFUSING: the served key file does not contain the key it is named after."
+            exit 1
+          fi
+          echo "  served contents match the key"
+
+          urls=""
+          for p in $PATHS; do
+            case "$p" in /*) ;; *) p="/$p" ;; esac
+            urls="$urls${urls:+,}\"$SITE$p\""
+          done
+          echo
+          echo "=== submitting: $urls"
+          body="{\"host\":\"bookween.com\",\"key\":\"$KEY\",\"keyLocation\":\"$SITE/$KEY.txt\",\"urlList\":[$urls]}"
+          status=$(curl -sS -m 30 -o /tmp/inow_body -w "%{http_code}" -X POST https://api.indexnow.org/indexnow \
+            -H "Content-Type: application/json; charset=utf-8" -d "$body" || true)
+          echo "  IndexNow answered ${status:-000}"
+          echo "  body: $(head -c 400 /tmp/inow_body 2>/dev/null)"
+          case "${status:-000}" in
+            200) echo "  accepted" ;;
+            202) echo "  accepted, key validation pending" ;;
+            400) echo "  FAILED: bad request format"; exit 1 ;;
+            403) echo "  FAILED: key not valid for this host"; exit 1 ;;
+            422) echo "  FAILED: a URL does not belong to this host"; exit 1 ;;
+            429) echo "  FAILED: too many requests"; exit 1 ;;
+            *)   echo "  FAILED: unexpected answer"; exit 1 ;;
+          esac
 
       - name: Check public brand and search assets
         if: ${{ inputs.mode == 'check-public-assets' }}
