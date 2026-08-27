@@ -1,4 +1,5 @@
 import { sql } from "kysely";
+import { RESERVING_WITHDRAWAL_STATUSES, spendableUsdCents } from "@/lib/earnings";
 import { db } from "@/server/db/client";
 import type { EarningsEntryKind } from "@/server/db/schema";
 
@@ -43,10 +44,8 @@ export type LedgerEntry = {
   isPending: boolean;
 };
 
-// Withdrawals that have reserved money but not yet paid it out. `approved`
-// counts as reserved too: staff have accepted it and it is queued for the
-// payout window, so it must not be spendable twice.
-const RESERVING_STATUSES = ["requested", "approved"] as const;
+// See lib/earnings.ts for why `paid` is not in this list.
+const RESERVING_STATUSES = RESERVING_WITHDRAWAL_STATUSES;
 
 export async function getEarningsBalance(userId: string): Promise<EarningsBalance> {
   const now = new Date();
@@ -115,10 +114,7 @@ export async function getEarningsBalance(userId: string): Promise<EarningsBalanc
 
   const reserved = Number(withdrawals.reserved);
   return {
-    // Never negative, even if an adjustment lands while a withdrawal is
-    // reserved: a negative "available" would be nonsense on screen and a
-    // trap for the withdrawal check.
-    availableUsdCents: Math.max(0, Number(entries.available) - reserved),
+    availableUsdCents: spendableUsdCents(Number(entries.available), reserved),
     pendingUsdCents: Number(entries.pending),
     paidOutUsdCents: Number(withdrawals.paid),
     reservedUsdCents: reserved,

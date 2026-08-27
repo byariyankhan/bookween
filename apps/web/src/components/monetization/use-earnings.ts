@@ -1,10 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { EarningsEntryKind } from "@/server/db/schema";
 
 export type LedgerEntry = {
   id: string;
-  kind: "membership_payment" | "reward" | "refund" | "adjustment";
+  // Taken from the schema rather than restated. This union was hand-copied
+  // once, and when a fifth kind was added the copy stayed at four — so the
+  // label map below it still typechecked while a real row would have
+  // rendered its label as undefined. A type-only import erases at build
+  // time and pulls no server code into the client bundle.
+  kind: EarningsEntryKind;
   amountUsdCents: number;
   description: string;
   createdAt: string;

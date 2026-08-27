@@ -132,7 +132,12 @@ export type EarningsEntryKind =
   | "refund"
   // Anything else staff need to correct, in either direction. The audit
   // trail for a mistake is a compensating entry, never an edit.
-  | "adjustment";
+  | "adjustment"
+  // Money actually leaving: written when staff mark a withdrawal paid.
+  // Always negative. Without it the ledger would record every cent coming
+  // in and none going out, and a paid-out balance would return to
+  // spendable the moment the request stopped counting as reserved.
+  | "withdrawal";
 
 // Append-only. Nothing in the app updates or deletes a row here, and a
 // balance is a SUM over this table — which is what makes it answerable when

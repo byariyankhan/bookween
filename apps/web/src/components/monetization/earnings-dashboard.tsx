@@ -183,6 +183,7 @@ const KIND_LABEL: Record<LedgerEntry["kind"], string> = {
   reward: "Bookween Reward",
   refund: "Membership refund",
   adjustment: "Adjustment",
+  withdrawal: "Withdrawal paid",
 };
 
 function ActivityRow({ entry }: { entry: LedgerEntry }) {

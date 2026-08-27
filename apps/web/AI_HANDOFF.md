@@ -112,6 +112,41 @@ Since below a cent has no right answer, the admin reward form now refuses a
 third decimal place instead of silently rounding it, and both money endpoints
 reject a non-integer cent amount rather than truncating it.
 
+### The bug I shipped, and caught an hour later
+
+Deploy #181 went out with a way for a writer to withdraw the same money
+indefinitely. Nobody could hit it — production had zero ledger rows and zero
+withdrawals — but the mechanism was real:
+
+`availableUsdCents` was `ledger_available - reserved`, and `reserved` counted
+only `requested` and `approved`. The moment staff marked a request **paid**,
+it left that set, and nothing else subtracted it. $150 earned, $100 paid out,
+available back to $150. Forever.
+
+What made it slip through is that I had written a confident comment in
+`decide/route.ts` explaining why no ledger row was needed on payment — and the
+comment's reasoning was wrong. "Paid out is computed from the requests
+themselves" was true of the DISPLAY field and false of the balance. **A
+comment asserting an invariant is not evidence the invariant holds**; I found
+it only by checking a claim on the confirmation screen ("if a request is
+rejected or fails, the reserved amount returns to Available") against the code
+that computes it, and asking what the *paid* branch does.
+
+The fix: marking a request paid now writes a negative `withdrawal` entry in
+the same transaction as the status change, via `UPDATE ... RETURNING` so the
+amount comes from the row actually transitioned. Money leaving is a ledger
+event like any other, which is what the model claimed from the start.
+
+A second bug rode along: `LedgerEntry["kind"]` in `use-earnings.ts` was a
+hand-copied duplicate of `EarningsEntryKind`. Adding the fifth kind left the
+copy at four, so `Record<LedgerEntry["kind"], string>` still typechecked
+while a real `withdrawal` row would have rendered its label as `undefined`.
+It now imports the schema type, so the label map cannot drift again.
+
+`lib/earnings.ts` holds the balance rules as testable functions, and
+`earnings.test.ts` walks a withdrawal through requested → approved →
+rejected/failed/paid. The paid case is the one that was wrong.
+
 ### Two notification types kept on purpose
 
 Nothing writes `monetization_approved` or `monetization_rejected` any more —

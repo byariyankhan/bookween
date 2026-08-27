@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatSignedUsdCents, formatUsd, formatUsdCents } from "./earnings";
+import {
+  formatSignedUsdCents,
+  formatUsd,
+  formatUsdCents,
+  RESERVING_WITHDRAWAL_STATUSES,
+  spendableUsdCents,
+} from "./earnings";
 
 describe("money formatting", () => {
   it("renders cents as dollars with both decimal places", () => {
@@ -57,5 +63,55 @@ describe("dollars typed by a human, in cents", () => {
   it("resolves a half-cent by its binary value, not its decimal spelling", () => {
     expect(toCents(1.005)).toBe(100);
     expect(toCents(2.675)).toBe(268);
+  });
+});
+
+// The invariant that matters most in this system, walked through a full
+// withdrawal lifecycle.
+//
+// What this models: a balance is the ledger's available total minus what
+// open withdrawals reserve, where "open" is exactly
+// RESERVING_WITHDRAWAL_STATUSES. It uses the same exported constant the
+// query uses, so a change there fails here.
+//
+// What it does not prove: that the SQL in server/earnings.ts sums the rows
+// this model assumes. That needs a database. It does pin the rules the SQL
+// is meant to implement, and it fails loudly on the two changes that break
+// them — which is what shipped before this test existed.
+describe("a withdrawal through its whole life", () => {
+  const LEDGER_EARNED = 150_00;
+
+  // The ledger's own available total: earnings, plus the negative
+  // `withdrawal` entry once staff mark the request paid.
+  const ledgerAvailable = (paidOutUsdCents: number) => LEDGER_EARNED - paidOutUsdCents;
+  const reserves = (status: string) =>
+    (RESERVING_WITHDRAWAL_STATUSES as readonly string[]).includes(status);
+  const available = (status: string, amount: number) =>
+    spendableUsdCents(
+      ledgerAvailable(status === "paid" ? amount : 0),
+      reserves(status) ? amount : 0,
+    );
+
+  it("holds the money while the request is open", () => {
+    expect(available("requested", 100_00)).toBe(50_00);
+    expect(available("approved", 100_00)).toBe(50_00);
+  });
+
+  it("gives it back when the request does not go through", () => {
+    expect(available("rejected", 100_00)).toBe(150_00);
+    expect(available("failed", 100_00)).toBe(150_00);
+  });
+
+  // The one that was wrong. A paid request stops reserving, so without the
+  // negative ledger entry the balance returned to 150_00 and the same money
+  // could be withdrawn again, indefinitely.
+  it("keeps it spent once it is paid, and does not spend it twice", () => {
+    expect(available("paid", 100_00)).toBe(50_00);
+    expect(reserves("paid")).toBe(false);
+  });
+
+  it("never shows a negative balance", () => {
+    // A downward adjustment landing while a withdrawal is reserved.
+    expect(spendableUsdCents(20_00, 100_00)).toBe(0);
   });
 });

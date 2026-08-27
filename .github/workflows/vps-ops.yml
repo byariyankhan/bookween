@@ -1316,12 +1316,41 @@ jobs:
           cd /opt/bookween
           psql() { docker compose exec -T postgres psql -U bookween -d bookween "$@" </dev/null; }
 
-          echo "=== the legacy Partner Program tables and columns"
+          # Deliberately works on BOTH sides of migration 0059: before it, to
+          # answer whether the legacy data is safe to drop; after it, to prove
+          # the drop happened and to report the ledger that replaced it. A
+          # check that only runs before the change it justifies stops being a
+          # check the moment you need it most.
+
+          echo "=== legacy Partner Program objects (after 0059, both should be f)"
           psql -c "select
-              (select count(*) from \"monetizationApplication\") as applications,
-              (select count(*) from \"monetizationApplication\" where status = 'approved') as approved,
-              (select count(*) from \"monetizationApplication\" where status = 'pending') as pending,
-              (select count(*) from profile where \"monetizedAt\" is not null) as profiles_monetized"
+              to_regclass('public.\"monetizationApplication\"') is not null as application_table_exists,
+              exists (select 1 from information_schema.columns
+                      where table_schema = 'public' and table_name = 'profile'
+                        and column_name = 'monetizedAt') as monetized_at_column_exists"
+
+          if [ "$(psql -tAc "select to_regclass('public.\"monetizationApplication\"') is not null")" = "t" ]; then
+            echo "--- 0059 has NOT run here; counting what it would drop"
+            psql -c "select
+                (select count(*) from \"monetizationApplication\") as applications,
+                (select count(*) from \"monetizationApplication\" where status = 'approved') as approved,
+                (select count(*) from \"monetizationApplication\" where status = 'pending') as pending,
+                (select count(*) from profile where \"monetizedAt\" is not null) as profiles_monetized"
+          fi
+
+          echo "=== the ledger that replaced it"
+          if [ "$(psql -tAc "select to_regclass('public.\"earningsEntry\"') is not null")" = "t" ]; then
+            psql -c "select
+                (select count(*) from \"earningsEntry\") as ledger_rows,
+                (select coalesce(sum(\"amountUsdCents\"), 0) from \"earningsEntry\") as ledger_net_cents,
+                (select count(*) from membership) as memberships,
+                (select count(*) from membership where status = 'active') as memberships_active,
+                (select count(*) from \"payoutAccount\") as payout_accounts,
+                (select count(*) from \"withdrawalRequest\") as withdrawal_requests,
+                (select count(*) from \"withdrawalRequest\" where status in ('requested', 'approved')) as withdrawals_open"
+          else
+            echo "(ledger tables absent — 0059 has not run against this database)"
+          fi
 
           echo "=== membership pricing, which the new model keeps"
           psql -c "select
@@ -1336,7 +1365,7 @@ jobs:
               (select count(*) from \"postRead\") as post_reads_total,
               (select count(*) from follow) as follows_total"
 
-          echo "=== is any table already holding money-shaped rows?"
+          echo "=== every money-shaped table now present"
           psql -c "select table_name from information_schema.tables
                    where table_schema = 'public'
                      and (table_name ilike '%earning%' or table_name ilike '%ledger%'
@@ -1344,7 +1373,7 @@ jobs:
                           or table_name ilike '%membership%' or table_name ilike '%subscription%'
                           or table_name ilike '%payment%')
                    order by table_name"
-          echo "(no rows above means none of them exist yet)"
+          echo "(after 0059 expect: earningsEntry, membership, payoutAccount, withdrawalRequest)"
           REMOTE
 
       - name: Media domain report
