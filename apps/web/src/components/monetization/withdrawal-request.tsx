@@ -33,13 +33,21 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
   }, []);
 
   async function submit() {
-    const dollars = Number(amount);
-    if (!Number.isFinite(dollars) || dollars <= 0) {
+    const typed = amount.trim();
+    const dollars = Number(typed);
+    if (typed === "" || !Number.isFinite(dollars) || dollars <= 0) {
       setError("Enter an amount.");
       return;
     }
-    // Rounded, not truncated: 137.00 is not exactly representable and
-    // truncating would ask for one cent less than the writer typed.
+    // Same rule as the admin reward form: below a cent there is no right
+    // answer, only a silent one, so refuse instead of choosing for them.
+    if (/\.\d{3,}$/.test(typed)) {
+      setError("Amounts go to cents \u2014 two decimal places at most.");
+      return;
+    }
+    // Rounded, not truncated. Not every value needs it — 137.00 and 8.07 are
+    // both exact — but 16.08 * 100 is 1607.9999999999998, and truncating
+    // would ask for a cent less than the writer typed.
     const cents = Math.round(dollars * 100);
     setIsSubmitting(true);
     setError(null);
