@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
+import { useEffect } from "react";
 import {
   BookmarkIcon,
   ChevronRightIcon,
+  CrownIcon,
   FlagIcon,
   GearIcon,
   HelpCircleIcon,
@@ -17,10 +18,25 @@ import {
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
+// Figma 04.01 Profile Menu / Account Popup (680:2).
+//
+// A panel anchored under the app header over a dimmed page, not the bottom
+// sheet this used to be — that is what the redrawn frame shows, and it puts
+// the rows nearer the avatar that opened them.
+//
+// Every row carries a subtitle now. The frame's reason shows in the two it
+// added: "My Memberships / Writers you support" is not guessable from the
+// title alone, and "Earnings" needed "Rewards, memberships and payouts" to
+// stop reading as a number rather than a section.
+//
+// WRITER TOOLS is writer-only, per the frame's own layer names ("Menu Item
+// / My Drafts / Writer-only"). A reader has no drafts and no earnings, and
+// showing the rows anyway sent them to a page that could only tell them so.
 export function MobileProfilePopup({
   name,
   image,
   profileCode,
+  isWriter,
   isSigningOut,
   onClose,
   onSignOut,
@@ -28,10 +44,22 @@ export function MobileProfilePopup({
   name: string;
   image?: string | null;
   profileCode: string | null;
+  isWriter: boolean;
   isSigningOut: boolean;
   onClose: () => void;
   onSignOut: () => void;
 }) {
+  // Escape closes it, same as tapping the dim. The bottom sheet this
+  // replaced got that from MobileBottomSheet; an anchored panel has to say
+  // so itself.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
     <div className="fixed inset-0 z-[220] md:hidden">
       <button
@@ -40,97 +68,187 @@ export function MobileProfilePopup({
         onClick={onClose}
         className="absolute inset-0 bg-black/50"
       />
-      <MobileBottomSheet
-        ariaLabel="Your profile menu"
-        onClose={onClose}
-        className="absolute inset-x-0 bottom-0 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-t-[20px] bg-surface pt-9 shadow-[0_-12px_32px_rgb(0_0_0/0.35)]"
+      <div
+        role="dialog"
+        aria-label="Your profile menu"
+        className="absolute inset-x-4 top-[72px] max-h-[calc(100dvh-88px)] overflow-y-auto rounded-[22px] border border-border bg-surface p-4 shadow-[0_10px_28px_rgb(0_0_0/0.35)]"
       >
         {profileCode ? (
           <Link
             href={`/id/${profileCode}`}
             onClick={onClose}
-            className="mt-6 flex items-center gap-3 px-6 pb-5 focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex items-center gap-3 rounded-[14px] focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <UserAvatar name={name} image={image} className="size-12 text-sm" />
-            <span className="truncate text-[17px] font-semibold text-text">{name}</span>
+            <Identity name={name} image={image} />
           </Link>
         ) : (
-          <div className="mt-6 flex items-center gap-3 px-6 pb-5">
-            <UserAvatar name={name} image={image} className="size-12 text-sm" />
-            <span className="truncate text-[17px] font-semibold text-text">{name}</span>
+          <div className="flex items-center gap-3">
+            <Identity name={name} image={image} />
           </div>
         )}
 
-        <div className="h-px bg-border" />
-        <nav className="py-1.5" aria-label="Profile actions">
-          <MenuLink href="/bookmarks" icon={<BookmarkIcon />} onClick={onClose}>
-            Saved Articles
-          </MenuLink>
-          <MenuLink href="/friends" icon={<UsersIcon />} onClick={onClose}>
-            Friends
-          </MenuLink>
-          <MenuLink href="/drafts" icon={<PencilIcon />} onClick={onClose}>
-            My Drafts
-          </MenuLink>
-          <MenuLink href="/monetization" icon={<MonetizationIcon />} onClick={onClose}>
-            Monetization
-          </MenuLink>
+        <Divider />
+        <nav aria-label="Profile actions">
+          <MenuLink
+            href="/bookmarks"
+            icon={<BookmarkIcon />}
+            title="Saved Articles"
+            subtitle="Your reading list"
+            onClick={onClose}
+          />
+          <MenuLink
+            href="/friends"
+            icon={<UsersIcon />}
+            title="Friends"
+            subtitle="Connections and requests"
+            onClick={onClose}
+          />
+          <MenuLink
+            href="/memberships"
+            icon={<CrownIcon />}
+            title="My Memberships"
+            subtitle="Writers you support"
+            onClick={onClose}
+          />
         </nav>
 
-        <div className="h-px bg-border" />
-        <nav className="py-1.5" aria-label="Account and support actions">
-          <MenuLink href="/help" icon={<HelpCircleIcon />} onClick={onClose}>
-            Help &amp; Support
-          </MenuLink>
-          <MenuLink href="/help/request-feature" icon={<LightbulbIcon />} onClick={onClose}>
-            Request a Feature
-          </MenuLink>
-          <MenuLink href="/help/report-problem" icon={<FlagIcon />} onClick={onClose}>
-            Report a Problem
-          </MenuLink>
-          <MenuLink href="/settings" icon={<GearIcon />} onClick={onClose}>
-            Settings
-          </MenuLink>
-          <MenuLink href="/about" icon={<InfoCircleIcon />} onClick={onClose}>
-            About Bookween
-          </MenuLink>
+        {isWriter && (
+          <>
+            <Divider />
+            <p className="px-1 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-text-faint">
+              Writer tools
+            </p>
+            <nav aria-label="Writer tools">
+              <MenuLink
+                href="/drafts"
+                icon={<PencilIcon />}
+                title="My Drafts"
+                subtitle="Unpublished articles"
+                onClick={onClose}
+              />
+              <MenuLink
+                href="/monetization"
+                icon={<MonetizationIcon />}
+                title="Earnings"
+                subtitle="Rewards, memberships and payouts"
+                onClick={onClose}
+              />
+            </nav>
+          </>
+        )}
+
+        <Divider />
+        <MenuLink
+          href="/settings"
+          icon={<GearIcon />}
+          title="Settings"
+          subtitle="Account, privacy and preferences"
+          onClick={onClose}
+        />
+
+        <Divider />
+        <nav aria-label="Support actions">
+          <MenuLink
+            href="/help"
+            icon={<HelpCircleIcon />}
+            title="Help & Support"
+            subtitle="Get help or contact support"
+            onClick={onClose}
+          />
+          <MenuLink
+            href="/help/request-feature"
+            icon={<LightbulbIcon />}
+            title="Request a Feature"
+            subtitle="Suggest an improvement"
+            onClick={onClose}
+          />
+          <MenuLink
+            href="/help/report-problem"
+            icon={<FlagIcon />}
+            title="Report a Problem"
+            subtitle="Tell us what went wrong"
+            onClick={onClose}
+          />
+          <MenuLink
+            href="/about"
+            icon={<InfoCircleIcon />}
+            title="About Bookween"
+            subtitle="Learn about Bookween"
+            onClick={onClose}
+          />
         </nav>
 
-        <div className="h-px bg-border" />
+        <Divider />
         <button
           type="button"
           disabled={isSigningOut}
           onClick={onSignOut}
-          className="flex h-14 w-full items-center gap-3 px-6 text-left text-[17px] font-medium text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-11 w-full items-center gap-3 rounded-[10px] px-1 text-left transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <LogOutIcon className="size-5" aria-hidden="true" />
-          {isSigningOut ? "Logging out..." : "Log Out"}
+          <span className="flex size-5 shrink-0 items-center justify-center text-error" aria-hidden="true">
+            <LogOutIcon className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-error">
+              {isSigningOut ? "Logging out..." : "Log out"}
+            </span>
+            <span className="block truncate text-[10px] leading-[13px] text-text-muted">
+              Sign out of Bookween
+            </span>
+          </span>
+          <ChevronRightIcon className="size-4 shrink-0 text-error" aria-hidden="true" />
         </button>
-      </MobileBottomSheet>
+      </div>
     </div>
   );
+}
+
+function Identity({ name, image }: { name: string; image?: string | null }) {
+  return (
+    <>
+      <UserAvatar name={name} image={image} className="size-[52px] text-base" />
+      <span className="min-w-0">
+        <span className="block truncate text-[17px] font-semibold text-text">{name}</span>
+        <span className="block truncate text-xs text-text-muted">View your profile</span>
+      </span>
+    </>
+  );
+}
+
+function Divider() {
+  return <span className="my-1.5 block h-px w-full bg-border" aria-hidden="true" />;
 }
 
 function MenuLink({
   href,
   icon,
-  children,
+  title,
+  subtitle,
   onClick,
 }: {
   href: string;
   icon: React.ReactNode;
-  children: React.ReactNode;
+  title: string;
+  subtitle: string;
   onClick: () => void;
 }) {
   return (
     <Link
       href={href}
       onClick={onClick}
-      className="flex h-14 items-center gap-3 px-6 text-[17px] font-medium text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+      className="flex h-11 items-center gap-3 rounded-[10px] px-1 transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
     >
-      <span className="flex size-5 shrink-0 items-center justify-center text-text-muted [&>svg]:size-5" aria-hidden="true">{icon}</span>
-      <span className="flex-1">{children}</span>
-      <ChevronRightIcon className="size-4 text-text-muted" aria-hidden="true" />
+      <span
+        className="flex size-5 shrink-0 items-center justify-center text-text-muted [&>svg]:size-5"
+        aria-hidden="true"
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold leading-[17px] text-text">{title}</span>
+        <span className="block truncate text-[10px] leading-[13px] text-text-muted">{subtitle}</span>
+      </span>
+      <ChevronRightIcon className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
     </Link>
   );
 }

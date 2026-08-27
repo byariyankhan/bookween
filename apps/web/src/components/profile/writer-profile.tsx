@@ -22,16 +22,22 @@ import type { SeriesSummary } from "@/server/series";
 
 // The profile of an account approved in a verification category.
 //
-// ONE component for both breakpoints, replacing `mobile-writer-profile.tsx`
-// and `desktop-writer-profile.tsx` — 741 lines showing the identical
-// things, both rendered into the HTML with one hidden by CSS.
+// Figma 04.02 (My Profile — Writer, 363:4) and 04.04 (Writer Profile —
+// Visitor View, 368:121) in one component, because they are one screen
+// asked two questions. What genuinely differs, and does so in both frames:
 //
-// Two rules this layout carries, both the founder's:
-// - Actions are **Follow + Message**, never Add Friend. A writer cannot
-//   receive friend requests; the reader profile is where that button lives.
-// - The stats are **Articles and Followers only**. How many people a writer
-//   follows is nobody's business.
-const tabs = ["Articles", "Series", "Services", "About"] as const;
+// - The owner's header reads "My Profile"; a visitor's reads the name.
+// - The owner's stats sit in a full-width card UNDER the bio and include
+//   Following; a visitor's sit beside the avatar and are Articles and
+//   Followers only. How many people a writer follows stays private from
+//   everyone else — the founder's rule, unchanged; the owner may see their
+//   own count.
+// - A visitor gets Follow + Message and the Become a Member card; the owner
+//   gets the membership card as the way into their own price settings.
+//
+// ONE component for both breakpoints too (docs/design/RESPONSIVE_RULES.md).
+// A writer cannot receive friend requests, so Add Friend never appears here.
+const tabs = ["Articles", "Member-only", "Series", "Services", "About"] as const;
 type WriterProfileTab = (typeof tabs)[number];
 
 function formatCompactCount(count: number): string {
@@ -55,6 +61,7 @@ export function WriterProfile({
   isOwnProfile,
   isFollowing,
   followerCount,
+  followingCount,
   membershipPriceUsdCents,
   badge,
   posts,
@@ -76,6 +83,8 @@ export function WriterProfile({
   isOwnProfile: boolean;
   isFollowing: boolean;
   followerCount: number;
+  // Only queried for, and only shown on, your own profile (04.02).
+  followingCount: number | null;
   // The writer's own price. null = membership off.
   membershipPriceUsdCents: number | null;
   // The category-specific badge: the icon SHAPE says why this person is
@@ -93,6 +102,12 @@ export function WriterProfile({
   const [showMembershipSettings, setShowMembershipSettings] = useState(false);
   const { toast, showToast } = useToast();
 
+  // The two tabs the frames split: Articles is what anyone can open,
+  // Member-only is the writer's paid shelf. A locked reader still sees the
+  // cards — the lock is enforced when the article itself is opened.
+  const publicPosts = posts.filter((post) => post.visibility !== "members");
+  const memberPosts = posts.filter((post) => post.visibility === "members");
+
   function goBack() {
     if (window.history.length > 1) {
       router.back();
@@ -103,7 +118,6 @@ export function WriterProfile({
 
   async function shareProfile() {
     const url = window.location.href;
-    // Branched on what the browser can do, not on how wide it is.
     if (navigator.share) {
       await navigator.share({ title: name, text: `${name} on Bookween`, url });
       return;
@@ -118,7 +132,7 @@ export function WriterProfile({
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-24 text-text md:pb-0">
-      <header className="flex h-14 items-center border-b border-border bg-chrome px-5 md:hidden">
+      <header className="flex h-14 items-center border-b border-border bg-canvas px-5 md:hidden">
         <button
           type="button"
           aria-label="Go back"
@@ -127,7 +141,9 @@ export function WriterProfile({
         >
           <ArrowLeftIcon className="size-6" aria-hidden="true" />
         </button>
-        <p className="ml-3 min-w-0 flex-1 truncate text-base font-bold text-text">{name}</p>
+        <p className="ml-3 min-w-0 flex-1 truncate text-base font-bold text-text">
+          {isOwnProfile ? "My Profile" : name}
+        </p>
         <button
           type="button"
           aria-label="Share profile"
@@ -142,128 +158,80 @@ export function WriterProfile({
         <Navbar />
       </div>
 
-      <main className="px-5 pt-6 md:mx-auto md:w-full md:max-w-[900px] md:px-6 md:pb-20 md:pt-4">
-        <div className="mb-3 hidden items-center justify-between md:flex">
-          <button
-            type="button"
-            aria-label="Go back"
-            onClick={goBack}
-            className="flex size-9 items-center justify-center rounded-[18px] border border-border bg-surface text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <ArrowLeftIcon className="size-[18px]" aria-hidden="true" />
-          </button>
-          <p className="min-w-0 truncate px-4 text-lg font-bold">{name}</p>
-          <button
-            type="button"
-            aria-label="Share profile"
-            onClick={() => void shareProfile()}
-            className="flex size-9 items-center justify-center rounded-[18px] border border-border bg-surface text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <ShareNodesIcon className="size-[18px]" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* The Figma mobile frame's header block is a 16px-gapped column;
-            desktop puts the avatar, stats and actions on one row. */}
-        <div className="flex flex-col gap-4 md:gap-3">
-          <div className="flex items-center gap-4 md:gap-6">
+      <main className="px-5 pt-6 md:mx-auto md:w-full md:max-w-[900px] md:px-6 md:pb-20 md:pt-8">
+        <div className="flex flex-col gap-4">
+          {/* The owner's avatar stands alone (04.02); a visitor's shares its
+              row with the stats (04.04). */}
+          <div className={isOwnProfile ? "" : "flex items-center gap-4"}>
             {isOwnProfile ? (
               <button
                 type="button"
                 aria-label="Update or remove profile photo"
                 onClick={() => setEditingField("photo")}
-                className="shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-accent"
+                className="w-fit rounded-full focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <UserAvatar
                   name={name}
                   image={image}
                   isOnline={isOnline}
                   indicatorSize="profile"
-                  className="size-20 text-[28px] md:size-[120px] md:border-4 md:border-surface md:text-[40px]"
+                  className="size-20 border-2 border-border text-[28px] md:size-[104px] md:text-4xl"
                 />
               </button>
             ) : (
-              <UserAvatar
-                name={name}
-                image={image}
-                isOnline={isOnline}
-                indicatorSize="profile"
-                className="size-20 shrink-0 text-[28px] md:size-[120px] md:border-4 md:border-surface md:text-[40px]"
-              />
+              <>
+                <UserAvatar
+                  name={name}
+                  image={image}
+                  isOnline={isOnline}
+                  indicatorSize="profile"
+                  className="size-20 shrink-0 border-2 border-border text-[28px] md:size-[104px] md:text-4xl"
+                />
+                <dl className="flex min-w-0 flex-1 items-center gap-3">
+                  <Stat value={formatCompactCount(posts.length)} label="Articles" />
+                  <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+                  <Stat value={formatCompactCount(followerCount)} label="Followers" />
+                </dl>
+              </>
             )}
-
-            <dl className="flex min-w-0 flex-1 items-center gap-3 md:items-baseline md:gap-6">
-              <div className="flex min-w-0 flex-1 flex-col items-center gap-1 md:flex-none md:items-start">
-                <dd className="text-lg font-bold leading-none text-text md:text-base">
-                  {formatCompactCount(posts.length)}
-                </dd>
-                <dt className="text-xs text-text-muted md:text-sm">Articles</dt>
-              </div>
-              <span className="h-6 w-px shrink-0 bg-border md:hidden" aria-hidden="true" />
-              <div className="flex min-w-0 flex-1 flex-col items-center gap-1 md:flex-none md:items-start">
-                <dd className="text-lg font-bold leading-none text-text md:text-base">
-                  {formatCompactCount(followerCount)}
-                </dd>
-                <dt className="text-xs text-text-muted md:text-sm">Followers</dt>
-              </div>
-            </dl>
-
-            {/* Desktop puts the actions on the header row; on a phone they
-                get their own full-width pair below the bio. */}
-            <div className="hidden shrink-0 items-center gap-3 md:flex">
-              <FollowButton
-                userId={userId}
-                initiallyFollowing={isFollowing}
-                className="!h-9 !w-auto rounded-pill px-6 text-sm"
-              />
-              <MessageButton
-                userId={userId}
-                name={name}
-                image={image}
-                profileHref={`/id/${code}`}
-                className="!h-9 !w-auto px-6 text-sm"
-              />
-            </div>
           </div>
 
-          <div className="flex items-center gap-1.5 md:gap-2">
-            <h1 className="min-w-0 truncate text-[22px] font-bold leading-7 text-text md:text-[28px] md:leading-tight">
+          <div className="flex items-center gap-1.5">
+            <h1 className="min-w-0 truncate text-[22px] font-bold leading-tight text-text md:text-[28px]">
               {name}
             </h1>
             <CategoryBadge slug={badge.slug} label={badge.label} meaning={badge.meaning} />
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] leading-5 text-text-muted">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-muted">
             {isOwnProfile ? (
               <button
                 type="button"
                 aria-label="Edit or remove location"
                 onClick={() => setEditingField("location")}
-                className="inline-flex items-center gap-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent md:gap-1.5"
+                className="inline-flex items-center gap-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
               >
-                <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
+                <MapPinIcon className="size-3" aria-hidden="true" />
                 {location || <span className="italic">Add location</span>}
               </button>
             ) : (
               location && (
-                <span className="inline-flex items-center gap-1 md:gap-1.5">
-                  <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
+                <span className="inline-flex items-center gap-1">
+                  <MapPinIcon className="size-3" aria-hidden="true" />
                   {location}
                 </span>
               )
             )}
             {(location || isOwnProfile) && (
-              <span className="h-3 w-px bg-border md:hidden" aria-hidden="true" />
+              <span className="h-3 w-px bg-border" aria-hidden="true" />
             )}
             <span
-              className={`inline-flex items-center gap-[5px] font-medium md:gap-1.5 md:rounded-pill md:px-2.5 md:py-1 md:text-xs md:font-semibold ${
-                isOnline
-                  ? "text-online md:bg-accent/10 md:text-accent"
-                  : "text-text-muted md:bg-white/[0.06]"
+              className={`inline-flex items-center gap-[5px] font-medium ${
+                isOnline ? "text-online" : "text-text-muted"
               }`}
             >
               <span
-                className={`size-1.5 rounded-full md:size-2 ${isOnline ? "bg-online md:bg-accent" : "bg-text-muted"}`}
+                className={`size-1.5 rounded-full ${isOnline ? "bg-online" : "bg-text-muted"}`}
                 aria-hidden="true"
               />
               {activityText}
@@ -275,32 +243,46 @@ export function WriterProfile({
               type="button"
               aria-label="Edit or remove bio"
               onClick={() => setEditingField("bio")}
-              className="block w-full text-left text-sm leading-[1.5] text-body focus-visible:ring-2 focus-visible:ring-accent md:max-w-[640px] md:leading-relaxed"
+              className="block w-full text-left text-sm leading-[1.5] text-body focus-visible:ring-2 focus-visible:ring-accent md:max-w-[640px]"
             >
               {bio || <span className="italic text-text-muted">Add a bio</span>}
             </button>
           ) : (
-            <p className="text-sm leading-[1.5] text-body md:max-w-[640px] md:leading-relaxed">
+            <p className="text-sm leading-[1.5] text-body md:max-w-[640px]">
               {bio || "No bio yet."}
             </p>
           )}
 
-          <div className="grid grid-cols-2 gap-3 md:hidden">
-            {/* !w-full: FollowButton's default is a fixed w-[110px]; the
-                important modifier widens it to the grid cell without
-                touching its other call sites. */}
-            <FollowButton userId={userId} initiallyFollowing={isFollowing} className="!w-full" />
-            <MessageButton
-              userId={userId}
-              name={name}
-              image={image}
-              profileHref={`/id/${code}`}
-              className="h-10 w-full text-sm"
-            />
-          </div>
+          {/* Own profile: the three-stat card under the bio (04.02). */}
+          {isOwnProfile && (
+            <dl className="flex items-center justify-between rounded-[12px] bg-card py-3 md:max-w-[520px]">
+              <Stat value={formatCompactCount(posts.length)} label="Articles" />
+              <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+              <Stat value={formatCompactCount(followerCount)} label="Followers" />
+              <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+              <Stat value={formatCompactCount(followingCount ?? 0)} label="Following" />
+            </dl>
+          )}
+
+          {!isOwnProfile && (
+            <div className="grid grid-cols-2 gap-3 md:max-w-[420px]">
+              <FollowButton
+                userId={userId}
+                initiallyFollowing={isFollowing}
+                variant="profile"
+              />
+              <MessageButton
+                userId={userId}
+                name={name}
+                image={image}
+                profileHref={`/id/${code}`}
+                className="h-10 w-full text-sm"
+              />
+            </div>
+          )}
 
           {showMembershipCard && (
-            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-surface px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-card px-4 py-3.5 md:max-w-[560px]">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
@@ -347,50 +329,67 @@ export function WriterProfile({
           )}
         </div>
 
-        <div className="mt-6 flex md:gap-4" role="tablist" aria-label="Profile sections">
+        <div className="mt-6 flex items-center" role="tablist" aria-label="Profile sections">
           {tabs.map((tab) => {
             const isActive = tab === activeTab;
+            const label = tab === "Services" ? servicesLabel : tab;
             return (
               <button
-                key={tab === "Services" ? servicesLabel : tab}
+                key={label}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab)}
-                className="flex flex-1 flex-col items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent md:flex-none md:items-start md:gap-2"
+                className="flex flex-1 flex-col items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <span
-                  className={`text-sm ${isActive ? "font-bold text-accent md:text-text" : "font-semibold text-text-muted"}`}
+                  className={`truncate text-[11px] md:text-sm ${
+                    isActive ? "font-bold text-accent" : "font-semibold text-text-muted"
+                  }`}
                 >
-                  {tab === "Services" ? servicesLabel : tab}
+                  {label}
                 </span>
                 <span
-                  className={`h-0.5 w-6 rounded-full md:w-10 ${isActive ? "bg-accent" : "bg-transparent"}`}
+                  className={`h-0.5 w-6 rounded-full ${isActive ? "bg-accent" : "bg-transparent"}`}
                   aria-hidden="true"
                 />
               </button>
             );
           })}
         </div>
+        <span className="block h-px w-full bg-border" aria-hidden="true" />
 
         <div className="mt-6">
           {activeTab === "Articles" &&
-            (posts.length > 0 ? (
+            (publicPosts.length > 0 ? (
               // FeedGrid is one column below sm, which is the mobile design,
               // and up to three at desktop. It also carries the owner's
-              // manage menu — which the mobile tree never passed, so an
-              // owner on a phone had no way to edit or delete their own
-              // article from their own profile.
+              // manage menu, so an owner can edit or delete their own
+              // article from their own profile at any width.
               <FeedGrid
-                posts={posts}
+                posts={publicPosts}
                 showAuthor={false}
                 maxColumns={3}
                 showManageActions={isOwnProfile}
               />
             ) : (
-              <p className="py-10 text-center text-sm text-text-muted md:py-12">
-                No articles published yet.
-              </p>
+              <EmptyTab>No articles published yet.</EmptyTab>
+            ))}
+
+          {activeTab === "Member-only" &&
+            (memberPosts.length > 0 ? (
+              <FeedGrid
+                posts={memberPosts}
+                showAuthor={false}
+                maxColumns={3}
+                showManageActions={isOwnProfile}
+              />
+            ) : (
+              <EmptyTab>
+                {isOwnProfile
+                  ? "You haven't published anything member-only yet."
+                  : "No member-only articles yet."}
+              </EmptyTab>
             ))}
 
           {activeTab === "Series" && (
@@ -452,4 +451,17 @@ export function WriterProfile({
       <Toast message={toast} />
     </div>
   );
+}
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
+      <dd className="text-lg font-bold leading-none text-text">{value}</dd>
+      <dt className="text-xs text-text-muted">{label}</dt>
+    </div>
+  );
+}
+
+function EmptyTab({ children }: { children: React.ReactNode }) {
+  return <p className="py-10 text-center text-sm text-text-muted md:py-12">{children}</p>;
 }

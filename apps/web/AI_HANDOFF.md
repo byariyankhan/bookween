@@ -4,6 +4,94 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 04 — Profile & Account rebuilt from the redrawn frames
+
+The founder's correction, and it was right: *"04 — Profile & Account ডিজাইন
+তো কিছুই আপডেট করনি"* — the previous pass merged the profile trees but built
+nothing from the frames he had redrawn. This builds all five, read out of
+Figma (`152:2`) rather than off the screenshots: **04.01** account popup
+(680:2), **04.02** My Profile — Writer (363:4), **04.03** My Profile —
+Reader (711:2), **04.04** Writer visitor (368:121), **04.05** Reader
+visitor (368:4).
+
+### Own view and visitor view are one component, not two
+
+The frames number them separately, which reads like four profile screens.
+They are two, each answering "whose is this":
+
+| | owner | visitor |
+|---|---|---|
+| header | "My Profile" | the person's name |
+| writer stats | card under the bio, **Articles / Followers / Following** | beside the avatar, **Articles / Followers** |
+| actions | none — you cannot follow yourself | Follow + Message, or Add Friend + Message |
+| membership card | the way into your own price | Become a Member |
+
+**Following is now visible — on your own profile only.** The founder's rule
+that a writer's following count is nobody's business is unchanged for
+visitors; 04.02 shows the owner their own. The query only runs when the
+viewer is the owner, so a visitor's page does not pay for a number it will
+not print.
+
+### What the frames changed that was not cosmetic
+
+- **The account popup is writer-aware.** The frame names two rows
+  "Writer-only" (`Menu Item / My Drafts / Writer-only`, and Earnings), so a
+  reader no longer sees them — they lead to a drafts page that can only be
+  empty and a monetization screen whose job is to say "you are not a
+  writer". `verifiedCategory` was already on `/api/user/profile-code` for
+  the menu's own badge, so this cost no extra request.
+- **Monetization → Earnings**, with the frame's subtitle ("Rewards,
+  memberships and payouts"). Every row has a subtitle now; the two new ones
+  are why — "My Memberships" alone does not say it means writers you pay.
+- **A new `/memberships` page** for that row. It reads the real
+  `membership` table. Nobody can buy one yet, so every account sees the
+  empty state today, and it says the real reason rather than "check back
+  soon". A menu row pointing at nothing was the alternative.
+- **The writer profile gained a Member-only tab** (both frames list five).
+  It splits the posts already fetched — no new query. A non-member still
+  sees the cards; the lock is enforced when the article is opened, which is
+  where it has always been.
+- **The popup is an anchored panel, not a bottom sheet.** The frame draws it
+  under the app header over a dimmed page. It keeps tap-the-dim and gained
+  its own Escape handler, which it used to inherit from `MobileBottomSheet`.
+- **Reading activity is one card**, both periods side by side with a
+  divider (711:61) — it used to be two stacked groups. Comparing this month
+  against lifetime is the point, and that only reads if they share a row.
+  Interest chips lost their accent fill for the frames' neutral dark chip.
+
+### One new token, and the trap it would have walked into
+
+The card needs accent-coloured text on a dark tinted pill. `--color-accent`
+(#0f6b57) is a *fill*; as text on `bg-accent/20` it is nearly unreadable.
+`--color-accent-soft: #62b9a5` is the frames' own value, added to **both**
+`:root` and the `@theme` block — a token in only the first emits no CSS for
+its utility at all, the build stays green, and the text renders unstyled.
+Verified in the built stylesheet, not the source: `.text-accent-soft` and
+`.bg-accent-soft` both present.
+
+### Deliberate deviations, flagged not hidden
+
+- **The article cards keep the shared post card.** 04.02 draws its own card
+  (160px cover, date • read-time, kebab). The founder's standing rule from
+  earlier the same day is that ONE card is used site-wide, and re-forking it
+  here is exactly what that rule exists to prevent. If the frame's card is
+  meant to replace the shared one, that is a change to the card everywhere,
+  not to this screen.
+- **The owner keeps the membership card** although 04.02 omits it. It is the
+  only entry point to the price settings sheet (Figma 453:4); dropping it
+  would leave a writer no way to set a price.
+- The frames' status bar and OS battery/wifi icons are phone chrome, not app
+  UI, and are not reproduced. Every glyph the frames do use already existed
+  in `ui/icons.tsx`.
+
+### Verified
+
+`tsc --noEmit`, `eslint .`, 170 tests, `next build` clean; `/memberships`
+compiles as a dynamic route. **Not visually checked — this environment
+cannot render a page.** The five screens need the founder's eyes after the
+deploy: the popup as a reader (no Writer tools) and as a writer, both
+profiles as owner and as visitor, and the Member-only tab.
+
 ## 2026-08-27 - Claude - The split mobile/desktop trees are merged; there are none left
 
 The founder's answer to "what should we do next" was *"ওকে সব গুলো ফিক্স

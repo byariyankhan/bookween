@@ -130,6 +130,7 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
             name={session.user.name}
             image={session.user.image}
             profileCode={profileCode}
+            isWriter={verifiedCategory !== null}
             isSigningOut={isSigningOut}
             onClose={() => setIsOpen(false)}
             onSignOut={() => void handleSignOut()}

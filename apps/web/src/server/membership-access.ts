@@ -49,3 +49,42 @@ export async function isMemberOfWriter(
 
   return Boolean(row);
 }
+
+// The memberships a reader is paying for — the "My Memberships / Writers
+// you support" screen (Figma 04.01). Active only: a canceled membership is
+// history, and the list answers "who am I supporting", present tense.
+//
+// Nobody can buy one yet (there is no checkout), so this is empty for every
+// account today. It reads the real table rather than standing in for it, so
+// the day a purchase lands the page is already right.
+export type ReaderMembership = {
+  writerId: string;
+  writerName: string;
+  writerImage: string | null;
+  writerCode: string | null;
+  priceUsdCents: number;
+  startedAt: Date | string;
+  currentPeriodEnd: Date | string | null;
+};
+
+export async function getMembershipsForReader(readerId: string): Promise<ReaderMembership[]> {
+  const rows = await db
+    .selectFrom("membership")
+    .innerJoin("user", "user.id", "membership.writerId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .select([
+      "membership.writerId",
+      "membership.priceUsdCents",
+      "membership.startedAt",
+      "membership.currentPeriodEnd",
+      "user.name as writerName",
+      "user.image as writerImage",
+      "profile.code as writerCode",
+    ])
+    .where("membership.readerId", "=", readerId)
+    .where("membership.status", "=", "active")
+    .orderBy("membership.startedAt", "desc")
+    .execute();
+
+  return rows;
+}

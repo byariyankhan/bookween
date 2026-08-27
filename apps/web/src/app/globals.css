@@ -49,6 +49,10 @@
      surfaces; at 11-12px on canvas it drops below a readable contrast, so
      the Figma uses a brighter green for exactly those small elements. */
   --color-accent-bright: #1fe056;
+  /* FIGMA (04.03/04.05 reading-activity card): accent text legible on a
+     dark tinted pill. --color-accent is a fill colour — as text on
+     bg-accent/20 it is nearly unreadable. */
+  --color-accent-soft: #62b9a5;
 
   --color-gold: #c9956b;
   --color-error: #e53e3e;
@@ -132,6 +136,7 @@
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-contrast: var(--color-accent-contrast);
   --color-accent-bright: var(--color-accent-bright);
+  --color-accent-soft: var(--color-accent-soft);
   --color-accent-gradient-to: var(--color-accent-gradient-to);
 
   --color-gold: var(--color-gold);

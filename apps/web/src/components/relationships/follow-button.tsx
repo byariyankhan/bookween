@@ -12,7 +12,9 @@ export function FollowButton({
 }: {
   userId: string;
   initiallyFollowing: boolean;
-  variant?: "default" | "compact";
+  // "profile" is the writer-profile pair from Figma 04.04: a quiet dark
+  // pill beside Message, not the accent call-to-action the feed uses.
+  variant?: "default" | "compact" | "profile";
   className?: string;
 }) {
   const router = useRouter();
@@ -55,13 +57,19 @@ export function FollowButton({
       disabled={isSaving}
       aria-pressed={isFollowing}
       className={`${
-        variant === "compact" ? "h-5 w-auto px-2 text-[11px]" : "h-10 w-[110px] text-sm"
+        variant === "compact"
+          ? "h-5 w-auto px-2 text-[11px]"
+          : variant === "profile"
+            ? "h-10 w-full text-sm"
+            : "h-10 w-[110px] text-sm"
       } rounded-pill font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
         isFollowing
           ? "border border-text-muted/30 bg-surface text-text hover:bg-surface-hover"
           : variant === "compact"
             ? "border border-accent bg-transparent text-accent hover:bg-accent/10"
-            : "btn-primary text-accent-contrast"
+            : variant === "profile"
+              ? "bg-card text-text hover:bg-surface"
+              : "btn-primary text-accent-contrast"
       } ${className}`}
     >
       {isFollowing ? "Following" : "Follow"}

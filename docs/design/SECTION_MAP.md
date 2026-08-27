@@ -73,12 +73,20 @@ Server: `server/post-preview.ts` (every DB row → card shape),
 
 | Screen | Route | Component |
 |---|---|---|
-| 04.01 Reader profile | `/id/[code]` | `profile/reader-profile.tsx` |
-| 04.02 Writer profile | `/id/[code]` | `profile/writer-profile.tsx` |
-| 04.03 Settings hub | `/settings` | `settings/settings-hub.tsx` |
-| 04.04 Edit profile | `/settings/profile` | `settings/profile-settings-form.tsx` |
-| 04.05 Account | `/settings/account` | `settings/account-settings-form.tsx` |
+| 04.01 Account popup | (menu) | `navigation/mobile-profile-popup.tsx` |
+| 04.02/04.04 Writer profile | `/id/[code]` | `profile/writer-profile.tsx` |
+| 04.03/04.05 Reader profile | `/id/[code]` | `profile/reader-profile.tsx` + `profile/reading-activity-card.tsx` |
+| — My Memberships | `/memberships` | `app/(public)/memberships/page.tsx` |
+| — Settings hub | `/settings` | `settings/settings-hub.tsx` |
+| — Edit profile | `/settings/profile` | `settings/profile-settings-form.tsx` |
+| — Account | `/settings/account` | `settings/account-settings-form.tsx` |
 | — Your own profile | `/me` | redirects to `/id/{your code}` |
+
+Each profile screen is ONE component answering two questions: the owner's
+view (header "My Profile", Following count, no action buttons) and a
+visitor's (the person's name, Follow+Message or Add Friend+Message). The
+Figma numbering splits them into separate frames; the code does not, because
+everything below the buttons is identical in both.
 
 Writer tabs: `profile/writer-series-tab.tsx`,
 `profile/writer-services-tab.tsx`.

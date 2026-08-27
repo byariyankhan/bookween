@@ -12,12 +12,17 @@ export function MessageButton({
   name,
   image,
   profileHref,
+  tone = "surface",
   className = "",
 }: {
   userId: string;
   name: string;
   image: string | null;
   profileHref: string;
+  // Which button this sits beside, per the Figma profile frames: on a
+  // reader's profile (04.05) Message is the accent twin of Add Friend; on a
+  // writer's (04.04) it is the quiet twin of Follow.
+  tone?: "surface" | "accent";
   className?: string;
 }) {
   const router = useRouter();
@@ -85,7 +90,11 @@ export function MessageButton({
       type="button"
       onClick={openConversation}
       disabled={isStarting}
-      className={`h-10 w-[110px] rounded-pill border border-text-muted/30 bg-surface text-sm font-semibold text-text transition-colors hover:border-text-muted/50 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`h-10 w-[110px] rounded-pill text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60 ${
+        tone === "accent"
+          ? "btn-primary text-accent-contrast hover:opacity-90"
+          : "border border-text-muted/30 bg-surface text-text hover:border-text-muted/50"
+      } ${className}`}
     >
       Message
     </button>
