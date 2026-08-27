@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
+import { languageTagFor } from "@/lib/languages";
 import { recentPublishedArticles } from "@/server/feed";
 
 export const dynamic = "force-dynamic";
@@ -46,18 +47,23 @@ export async function GET(request: Request) {
       // Omitted rather than invented when the article has no excerpt yet.
       if (article.excerpt) parts.push(`<description>${escapeXml(article.excerpt)}</description>`);
       if (article.authorName) parts.push(`<author>${escapeXml(article.authorName)}</author>`);
+      // Per item, because the feed is genuinely mixed. RSS 2.0 only has a
+      // channel-level <language>, which is why there is none below: claiming
+      // the whole feed is English would be false the moment a Bengali
+      // article appears, and it already would be.
+      const tag = languageTagFor(article.language);
+      if (tag) parts.push(`<dc:language>${escapeXml(tag)}</dc:language>`);
       return `<item>${parts.join("")}</item>`;
     })
     .join("");
 
   const body =
     `<?xml version="1.0" encoding="UTF-8"?>` +
-    `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">` +
+    `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">` +
     `<channel>` +
     `<title>Bookween</title>` +
     `<link>${escapeXml(PUBLIC_SITE_URL)}</link>` +
     `<description>New writing on Bookween.</description>` +
-    `<language>en</language>` +
     `<atom:link href="${escapeXml(`${PUBLIC_SITE_URL}/feed.xml`)}" rel="self" type="application/rss+xml"/>` +
     (newest ? `<lastBuildDate>${newest.toUTCString()}</lastBuildDate>` : "") +
     items +

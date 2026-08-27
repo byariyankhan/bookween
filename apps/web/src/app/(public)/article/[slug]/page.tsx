@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { languageTagFor, textDirectionFor } from "@/lib/languages";
 import { articleCoverAlt } from "@/lib/media-keys";
 import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembersOnlyArticle } from "@/components/article/members-only-article";
@@ -111,6 +112,9 @@ export async function generateMetadata({
     // text served to verified crawlers out of public caches.
     robots: post.visibility === "members" ? { noarchive: true } : undefined,
     openGraph: {
+      // Facebook and LinkedIn read og:locale to render the preview; without
+      // it a Bengali article is previewed as if it were English.
+      locale: languageTagFor(post.language),
       title: displayTitle,
       description: post.subtitle ?? undefined,
       type: "article",
@@ -161,7 +165,9 @@ function articleJsonLd(post: {
     },
     publisher: { "@id": `${siteUrl}/#organization` },
     isPartOf: { "@id": `${siteUrl}/#website` },
-    inLanguage: post.language ?? undefined,
+    // A BCP-47 tag, not our internal id: schema.org means "bn" here, and
+    // "bengali" is not a language code any consumer understands.
+    inLanguage: languageTagFor(post.language),
     articleSection: post.primaryCategory ?? undefined,
     dateModified: post.updatedAt ? new Date(post.updatedAt).toISOString() : undefined,
     isAccessibleForFree: !isMembers,
@@ -207,6 +213,19 @@ export default async function ArticleRoute({
     />
   );
 
+  // The writer already told us the language when they published; the page
+  // was still declaring the site default. Marking the article subtree
+  // rather than <html> is deliberate and more truthful: the navbar and
+  // buttons around it really are English, only the article is not.
+  //
+  // This is mostly not an SEO lever — Google works out language from the
+  // text itself. It matters because a screen reader currently pronounces
+  // Bengali with English phonetics, because browsers pick fonts and line
+  // breaking from it, and because an Arabic article without dir="rtl"
+  // renders with its punctuation on the wrong side.
+  const langTag = languageTagFor(post.language);
+  const langDir = textDirectionFor(post.language);
+
   // Members-only enforcement, server-side: a locked viewer only ever
   // receives the teaser blocks of the document (teaserFromContent) — the
   // rest is never generateHTML'd or serialized, so there's nothing to
@@ -231,7 +250,7 @@ export default async function ArticleRoute({
     if (src === "profile") {
       const teaserHtml = generateHTML(teaserFromContent(post.content), tiptapExtensions);
       return (
-        <>
+        <div lang={langTag} dir={langDir}>
           {jsonLd}
           <MembersOnlyArticle
             title={post.title}
@@ -246,7 +265,7 @@ export default async function ArticleRoute({
             publishedDate={publishedDate}
             teaserHtml={teaserHtml}
           />
-        </>
+        </div>
       );
     }
   }
@@ -355,7 +374,11 @@ export default async function ArticleRoute({
   };
 
   return (
-    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
+    <div
+      className="mobile-page-no-nav-offset min-h-screen bg-canvas"
+      lang={langTag}
+      dir={langDir}
+    >
       {jsonLd}
       {/* A teaser view isn't a read — no view ping, so a paywalled glance
           never counts toward the author's qualified views/earnings (and a

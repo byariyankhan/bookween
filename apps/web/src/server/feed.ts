@@ -5,6 +5,7 @@ export type FeedItem = {
   title: string;
   excerpt: string | null;
   authorName: string | null;
+  language: string | null;
   publishedAt: Date;
   updatedAt: Date | null;
 };
@@ -23,6 +24,7 @@ export async function recentPublishedArticles(): Promise<FeedItem[]> {
       "post.title as title",
       "post.excerpt as excerpt",
       "post.publishedAt as publishedAt",
+      "post.language as language",
       "post.updatedAt as updatedAt",
       "user.name as authorName",
     ])
@@ -41,6 +43,7 @@ export async function recentPublishedArticles(): Promise<FeedItem[]> {
       title: row.title,
       excerpt: row.excerpt,
       authorName: row.authorName,
+      language: row.language,
       publishedAt: row.publishedAt,
       updatedAt: row.updatedAt,
     }));
