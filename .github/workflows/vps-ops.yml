@@ -998,9 +998,26 @@ jobs:
           echo
           echo "=== robots.txt, exactly as served"
           # Printed in full, not just measured: this file is the one place a
-          # CDN or a proxy can rewrite policy without anyone noticing. Its
-          # served size not matching what the app renders is how that shows up.
-          curl -sSL -m 30 "$SITE/robots.txt"
+          # CDN can rewrite policy without anyone noticing, and measuring is
+          # how it was noticed — 1918 bytes served against 965 rendered.
+          curl -sSL -m 30 -o /tmp/robots.txt "$SITE/robots.txt" || true
+          cat /tmp/robots.txt
+
+          echo
+          echo "=== is anything rewriting it?"
+          if grep -qi "Cloudflare Managed content" /tmp/robots.txt; then
+            echo "  Cloudflare is injecting its own managed block into robots.txt."
+            echo "  That block Disallows GPTBot, ClaudeBot, Google-Extended, CCBot and"
+            echo "  others, and sets Content-Signal ai-train=no \u2014 the opposite of the"
+            echo "  policy this repo serves, leaving one file with two contradictory"
+            echo "  answers for the same crawlers."
+            echo "  Turn it off in the Cloudflare dashboard (AI Crawl Control / managed"
+            echo "  robots.txt). It cannot be fixed from the app: Cloudflare adds it at"
+            echo "  the edge, after the origin has already answered."
+            fail=1
+          else
+            echo "  no managed block found \u2014 what the app serves is what visitors get"
+          fi
 
           echo
           echo "=== the manifest, as served"
@@ -1008,7 +1025,7 @@ jobs:
 
           if [ "$fail" != "0" ]; then
             echo
-            echo "FAILED: at least one asset the site references does not answer 200."
+            echo "FAILED: an asset the site references does not answer 200, or robots.txt is being rewritten."
             exit 1
           fi
 
