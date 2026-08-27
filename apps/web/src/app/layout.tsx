@@ -57,8 +57,13 @@ export const metadata: Metadata = {
     images: [{ url: "/bookween-og-image.png", width: 1200, height: 630 }],
   },
   icons: {
+    // No /favicon.svg here on purpose. The generator's SVG is not a vector at
+    // all — it wraps the SAME 1254x1254 PNG twice (a light and a dark copy
+    // that are byte-identical), 2.4MB in total. Browsers that support SVG
+    // icons prefer them, so declaring it would hand every visitor 2.4MB for a
+    // tab icon, in exchange for a dark-mode switch that switches nothing. The
+    // .ico and the 96x96 PNG cover every browser at 21KB combined.
     icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
       { url: "/favicon-96x96.png", sizes: "96x96", type: "image/png" },
       { url: "/web-app-manifest-192x192.png", sizes: "192x192", type: "image/png" },
       { url: "/web-app-manifest-512x512.png", sizes: "512x512", type: "image/png" },

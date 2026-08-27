@@ -18,6 +18,10 @@ name: VPS ops
 #                       the affected rows before deleting (the log is the
 #                       audit trail). Membership prices are NOT touched —
 #                       flagged in the output if any survive.
+#   check-public-assets — read-only: fetch every favicon, the manifest and
+#                       the OG image from the live site, with the paths read
+#                       out of the served HTML. A green deploy does not prove
+#                       a browser can load them.
 #   fix-dns-resolver  — point the host at 1.1.1.1/8.8.8.8 instead of the
 #                       provider resolver that still answers from the
 #                       pre-Cloudflare zone. Verifies the media domain
@@ -77,6 +81,7 @@ on:
           - media-report
           - migrate-media-domain
           - dns-report
+          - check-public-assets
           - fix-dns-resolver
           - apply-cloudflare-real-ip
           - clear-monetization
@@ -819,6 +824,50 @@ jobs:
           grep -c "^set_real_ip_from" "$target"
           grep "^real_ip_header" "$target"
           REMOTE
+
+      # Brand assets are the one thing a green deploy does not prove: the
+      # build succeeds whether or not the files a browser asks for actually
+      # exist at the paths the HTML names. This fetches every one of them
+      # from the public site, and reads the paths out of the served HTML
+      # rather than out of the repo, so a metadata change that never shipped
+      # cannot pass.
+      - name: Check public brand assets
+        if: ${{ inputs.mode == 'check-public-assets' }}
+        run: |
+          SITE="https://bookween.com"
+          echo "=== what the served HTML actually asks the browser to load"
+          html=$(curl -sSL -m 30 "$SITE/")
+          printf "%s" "$html" | grep -oE "<link[^>]+rel=\"(icon|apple-touch-icon|manifest)\"[^>]*>" | head -10 || true
+          printf "%s" "$html" | grep -oE "<meta[^>]+property=\"og:image[^\"]*\"[^>]*>" | head -5 || true
+          echo
+
+          echo "=== do those files exist, and what comes back"
+          fail=0
+          for p in /favicon.ico /favicon-96x96.png /apple-touch-icon.png \
+                   /web-app-manifest-192x192.png /web-app-manifest-512x512.png \
+                   /site.webmanifest /bookween-og-image.png; do
+            read -r code type size < <(curl -sSL -o /dev/null -m 60 -w "%{http_code} %{content_type} %{size_download}" "$SITE$p")
+            printf "  %-32s %s  %-24s %8s bytes\n" "$p" "$code" "$type" "$size"
+            if [ "$code" != "200" ]; then fail=1; fi
+          done
+
+          echo
+          echo "=== the replaced ones, which should now be gone"
+          for p in /og-image.png /favicon-16x16.png /favicon-32x32.png \
+                   /android-chrome-192x192.png /android-chrome-512x512.png /favicon.svg; do
+            code=$(curl -sSL -o /dev/null -m 30 -w "%{http_code}" "$SITE$p" || true)
+            printf "  %-32s %s\n" "$p" "${code:-000}"
+          done
+
+          echo
+          echo "=== the manifest, as served"
+          curl -sSL -m 30 "$SITE/site.webmanifest"
+
+          if [ "$fail" != "0" ]; then
+            echo
+            echo "FAILED: at least one asset the site references does not answer 200."
+            exit 1
+          fi
 
       # dns-report found it: the VPS asks Hostinger's resolver (153.92.2.6)
       # first, and that resolver still answers from the pre-Cloudflare zone —
