@@ -40,8 +40,10 @@ the two halves drift, because nothing makes them agree.
   whole time.
 - **Article reading (05.01).** Both trees rendered `EngagementBar`,
   `CommentSection`, `ViewTracker` and the paywall — so `id="comments"`
-  existed **twice in one document**, and the engagement bar's "N comments"
-  link scrolled a desktop reader to the hidden mobile copy.
+  existed **four times in one document** (each tree wrapped `CommentSection`
+  in a `<div id="comments">`, and the section's own root already carries
+  that id), and the engagement bar's "N comments" link scrolled a desktop
+  reader to the hidden mobile copy.
 
 ### The merges
 
@@ -97,12 +99,18 @@ cannot come back quietly. It counts literals React writes only into the
 HTML: a server element's props reach the flight payload as `\"id\":\"comments\"`,
 so they cannot inflate the count the way a bare attribute name would.
 
-Its first run is the reason the sitemap is named: it read the home feed,
-whose cards link to `/p/{id}` and redirect, found no `/article/` URL, and
-**passed while checking nothing** — the same green-check-that-never-ran
-failure this repo has hit twice before. It now reads the sitemap, which
-lists article URLs in their canonical form, and a missing URL is a failure
-rather than an early exit. **These are visual rewrites and this environment cannot see a
+It took two runs to become worth anything, and it earned its keep on the
+second. The first read the home feed, whose cards link to `/p/{id}` and
+redirect, found no `/article/` URL, and **passed while checking nothing** —
+the same green-check-that-never-ran shape this repo has hit twice before. It
+reads the sitemap now, and a missing URL fails rather than exits early.
+
+The second run then **failed against the merged page**: `id="comments"`
+still appeared twice. Not a merge slip — `CommentSection`'s own root has
+carried that id all along, so the page's wrapper `<div id="comments">` was
+always redundant, in both old trees as well. The wrapper is gone. The check
+found a duplicate id that a green build, a passing test suite and my own
+reading of the diff had all missed. **These are visual rewrites and this environment cannot see a
 rendered page** — no database, no reach to bookween.com. The founder has to
 look at them after the deploy: reader and writer profiles at both widths
 (including the owner's manage menu on his own articles), bookmarks folders

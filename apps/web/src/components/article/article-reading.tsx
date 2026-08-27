@@ -16,8 +16,9 @@ import { RelatedArticles } from "./related-articles";
 // This replaced a mobile tree (md:hidden) and a separate desktop tree
 // rendered inline in the route, which meant every reader downloaded both,
 // every fix had to be made twice, and — the real bug — `id="comments"`
-// existed twice in one document, so the engagement bar's #comments link
-// scrolled a desktop reader to the hidden mobile copy.
+// existed FOUR times in one document (each tree wrapped CommentSection,
+// whose own root already carries that id), so the engagement bar's
+// #comments link scrolled a desktop reader to the hidden mobile copy.
 //
 // The related section is one instance in the grid's second column: below
 // 1180px the grid collapses to a single column and it falls under the
@@ -200,7 +201,9 @@ export function ArticleReading({
           </article>
 
           <div className="px-4 md:px-0">{engagement}</div>
-          <div id="comments">{comments}</div>
+          {/* No wrapper: CommentSection's own root IS id="comments", and
+              wrapping it put that id in the document twice. */}
+          {comments}
 
         </div>
 
