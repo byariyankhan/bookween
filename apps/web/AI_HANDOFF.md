@@ -110,7 +110,16 @@ still appeared twice. Not a merge slip — `CommentSection`'s own root has
 carried that id all along, so the page's wrapper `<div id="comments">` was
 always redundant, in both old trees as well. The wrapper is gone. The check
 found a duplicate id that a green build, a passing test suite and my own
-reading of the diff had all missed. **These are visual rewrites and this environment cannot see a
+reading of the diff had all missed.
+
+Green on the third run
+([run 33095984363](https://github.com/byariyankhan/bookween/actions/runs/33095984363)),
+against a real Bengali-slugged article on the live site: `id="comments"`
+once, Related Articles once, the body and read time present.
+
+(Deploy #200 failed on four SSH timeouts while the VPS was busy building
+#199 — the documented pattern, not this change. #201 carries the same code
+and deployed cleanly.) **These are visual rewrites and this environment cannot see a
 rendered page** — no database, no reach to bookween.com. The founder has to
 look at them after the deploy: reader and writer profiles at both widths
 (including the owner's manage menu on his own articles), bookmarks folders
