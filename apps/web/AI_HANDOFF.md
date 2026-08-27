@@ -4,6 +4,89 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - Brand assets refreshed, and a 2.4MB "SVG" favicon caught before it cost every visitor
+
+The founder regenerated the favicon set and the OG image and asked for them
+deployed. He uploaded them through a local Claude Code session (`44e8819`),
+which is the right tool for it — this remote session cannot read files from
+his machine, and an image pasted into chat arrives as pixels, not bytes, so
+it cannot be committed byte-exact from here. Worth remembering: **binary
+assets have to come in through git, from a session that can see the disk.**
+
+### What shipped
+
+The generator's modern output replaced the old set: `favicon.ico`,
+`favicon-96x96.png`, `apple-touch-icon.png`, `web-app-manifest-192x192.png`
+and `-512x512.png`, `site.webmanifest`, and `bookween-og-image.png`
+(1200x630, replacing a 1731x909 placeholder). `layout.tsx` points at all of
+them; the manifest keeps the app's real `#0f6b57` / `#0a0f1a` colours rather
+than the generator's white defaults.
+
+The OG image was deliberately given a NEW filename rather than overwriting
+`og-image.png`: Facebook, X and LinkedIn cache previews by URL, so a new
+path refreshes them without anyone running a re-scrape tool.
+
+### Two things that came with it (`f495cc4`)
+
+**`favicon.svg` was not a vector.** 2,470,551 bytes: zero `<path>` elements,
+two `<image>` elements, each embedding the SAME 1254x1254 PNG in base64 —
+byte-identical light and dark copies. Browsers that support SVG icons prefer
+them, so declaring it would have handed every visitor a 2.4MB tab icon in
+exchange for a dark-mode switch that switches nothing. The rest of the icon
+set is 21KB combined. Dropped from the metadata and from `public/`; the
+generator's copy stays under `asset/` as the source. A real vector export
+would be welcome — it has to come from the design, not from a redraw.
+
+**`favicon.ico` landed in both `apps/web/public/` and `apps/web/src/app/`.**
+Same blob, and Next 16 did not object (the old "conflicting public file and
+page file" error is not in its dist), so nothing broke. Still removed the
+`public/` one: two copies of the same served path is how one silently goes
+stale.
+
+### Why neither was caught by a green deploy
+
+A green deploy proves the build compiled, not that a browser can load the
+files the HTML names. New `vps-ops` mode **`check-public-assets`** fetches
+every icon, the manifest and the OG image from the live site, reading the
+paths out of the SERVED HTML rather than out of the repo — so a metadata
+change that never shipped cannot pass it. It also prints what the replaced
+paths return.
+
+It needed two fixes of its own before it was worth anything:
+- It ran behind the `Configure SSH` step and was killed by `ssh-keyscan`
+  flakiness, in a step it does not need — it talks only to the public site.
+  Now gated off for that mode (`26a7492`).
+- `curl -w` prints no trailing newline, so `read` hit EOF, returned
+  non-zero, and `bash -e` ended the step before the first result line. It
+  was reporting a failure that was entirely its own. Reproduced both ways
+  before fixing (`b0a1837`).
+
+Verified ([run 33028629142](https://github.com/byariyankhan/bookween/actions/runs/33028629142)):
+all seven assets 200 with the right content types, all six replaced paths
+404, and the manifest served with the right colours.
+
+### Also: deploy.yml's ssh-keyscan (`00da253`)
+
+Deploy #160 failed without reaching the VPS — three keyscan attempts 5s
+apart, empty stderr, while runs seconds either side connected fine.
+`vps-ops.yml` already had 5 attempts with growing backoff; `deploy.yml` kept
+the old three flat tries. Same treatment now, plus `-T 10`. Keyscan has now
+taken out five runs across both workflows; if it keeps happening, the next
+step is a pinned host key in a secret instead of scanning at all.
+
+### History rewrite (founder-approved)
+
+`29459ea` carried `Co-Authored-By: Claude Sonnet 5` — a model identifier in a
+pushed artifact, against the founder's standing rule. With his approval the
+last two commits were rebuilt with the correct footer (`44e8819`, `f495cc4`)
+and force-pushed with `--force-with-lease`. Trees verified byte-identical to
+the pre-rewrite state before pushing.
+
+**20 older commits on main still carry model-named footers, back to
+2026-08-24.** Left alone deliberately: rewriting them changes every sha since
+then, and `AI_HANDOFF.md` cites several of those shas by hand. Cleaning them
+is a decision with a real cost, not a tidy-up.
+
 ## 2026-08-26 - Claude - Media is off r2.dev and on media.bookween.com — and the VPS was found asking a resolver that still had the old DNS zone
 
 The founder connected `media.bookween.com` to the R2 bucket in Cloudflare and
