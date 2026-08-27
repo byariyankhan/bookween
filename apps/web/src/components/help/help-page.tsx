@@ -1,44 +1,72 @@
-import { Navbar } from "@/components/navigation/navbar";
-import { MobileHelpSupport } from "@/components/help/mobile-help-support";
+"use client";
 
+import { useState } from "react";
+import { FAQS } from "@/components/help/faqs";
+import { SupportPage } from "@/components/help/support-page";
+import { ChevronDownIcon, ChevronRightIcon, EnvelopeIcon } from "@/components/ui/icons";
+
+// One page for both breakpoints. The two it replaced each carried their own
+// copy of the FAQ list, and only the phone's version could be expanded — the
+// desktop one printed every answer at once.
 export function HelpPage() {
+  const [openQuestion, setOpenQuestion] = useState(0);
+
   return (
-    <div className="min-h-screen bg-canvas">
-      <div className="hidden md:block">
-        <Navbar hideSearch />
-      </div>
-      <MobileHelpSupport />
-      <main className="mx-auto hidden max-w-[760px] px-8 py-16 md:block">
-        <h1 className="text-3xl font-bold text-text">Help &amp; Support</h1>
-        <p className="mt-3 text-base text-text-muted">Answers to common Bookween questions.</p>
-        <div className="mt-10 divide-y divide-border rounded-card border border-border bg-surface">
-          {faqs.map((faq) => (
-            <section key={faq.question} className="px-6 py-5">
-              <h2 className="text-base font-semibold text-text">{faq.question}</h2>
-              <p className="mt-2 text-sm leading-6 text-text-muted">{faq.answer}</p>
-            </section>
-          ))}
+    <SupportPage title="Help & Support" description="Answers to common Bookween questions.">
+      <section aria-labelledby="faq-heading" className="pt-5 md:pt-10">
+        <h2
+          id="faq-heading"
+          className="px-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted md:px-0 md:pb-4"
+        >
+          Frequently Asked Questions
+        </h2>
+        <div className="md:overflow-hidden md:rounded-card md:border md:border-border md:bg-surface">
+          {FAQS.map((faq, index) => {
+            const isOpen = openQuestion === index;
+
+            return (
+              <div key={faq.question} className="border-b border-border md:last:border-b-0">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-3 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:px-6 md:py-5"
+                  onClick={() => setOpenQuestion(isOpen ? -1 : index)}
+                >
+                  <span className="text-sm font-medium text-text md:text-base md:font-semibold">
+                    {faq.question}
+                  </span>
+                  <ChevronDownIcon
+                    className={`size-4 shrink-0 text-text-muted transition-transform ${isOpen ? "rotate-180" : ""}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {isOpen && (
+                  <p className="px-5 pb-4 text-[13px] leading-5 text-text-muted md:px-6 md:pb-5 md:text-sm md:leading-6">
+                    {faq.answer}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
+      </section>
+
+      <section aria-labelledby="contact-heading" className="pt-5 md:pt-8">
+        <h2
+          id="contact-heading"
+          className="px-5 pb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted md:hidden"
+        >
+          Contact Us
+        </h2>
         <a
           href="mailto:support@bookween.com"
-          className="mt-8 inline-flex h-11 items-center rounded-pill bg-accent px-5 text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex h-14 items-center gap-3 px-5 text-sm text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:inline-flex md:h-11 md:rounded-pill md:bg-accent md:px-5 md:font-semibold md:text-accent-contrast md:hover:bg-accent-hover"
         >
-          Email Support
+          <EnvelopeIcon className="size-5 md:hidden" aria-hidden="true" />
+          <span className="flex-1 md:flex-none">Email Support</span>
+          <ChevronRightIcon className="size-4 text-text-muted md:hidden" aria-hidden="true" />
         </a>
-      </main>
-    </div>
+      </section>
+    </SupportPage>
   );
 }
-
-const faqs = [
-  {
-    question: "How do I write an article?",
-    answer:
-      "To write an article, tap the plus (+) icon in the main tab bar or visit your Writer Studio on desktop. Draft, preview, and hit publish.",
-  },
-  {
-    question: "How does monetization work?",
-    answer:
-      "Eligible verified publishers can apply for monetization. Once approved, your earnings and withdrawal options will appear in Monetization.",
-  },
-];

@@ -1,5 +1,5 @@
-import { MobileAboutBookweenPage } from "@/components/help/mobile-about-bookween-page";
+import { AboutBookweenPage } from "@/components/help/about-bookween-page";
 
-export default function AboutBookweenPage() {
-  return <MobileAboutBookweenPage />;
+export default function AboutRoute() {
+  return <AboutBookweenPage />;
 }

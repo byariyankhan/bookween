@@ -1,5 +1,5 @@
-import { MobileRequestFeaturePage } from "@/components/help/mobile-request-feature-page";
+import { RequestFeaturePage } from "@/components/help/request-feature-page";
 
-export default function RequestFeaturePage() {
-  return <MobileRequestFeaturePage />;
+export default function RequestFeatureRoute() {
+  return <RequestFeaturePage />;
 }

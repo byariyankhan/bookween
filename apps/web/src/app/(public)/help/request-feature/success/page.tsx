@@ -1,5 +1,5 @@
-import { MobileRequestFeatureSuccess } from "@/components/help/mobile-request-feature-success";
+import { RequestFeatureSuccess } from "@/components/help/request-feature-success";
 
 export default function RequestFeatureSuccessPage() {
-  return <MobileRequestFeatureSuccess />;
+  return <RequestFeatureSuccess />;
 }

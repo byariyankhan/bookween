@@ -1,5 +1,5 @@
-import { MobileReportProblemPage } from "@/components/help/mobile-report-problem-page";
+import { ReportProblemPage } from "@/components/help/report-problem-page";
 
-export default function ReportProblemPage() {
-  return <MobileReportProblemPage />;
+export default function ReportProblemRoute() {
+  return <ReportProblemPage />;
 }

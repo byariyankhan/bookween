@@ -22,7 +22,7 @@ const copy = {
   },
 } as const;
 
-export function MobileFeedbackForm({ kind }: { kind: FeedbackKind }) {
+export function FeedbackForm({ kind }: { kind: FeedbackKind }) {
   const router = useRouter();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -30,9 +30,11 @@ export function MobileFeedbackForm({ kind }: { kind: FeedbackKind }) {
   const [isDone, setIsDone] = useState(false);
   const content = copy[kind];
 
-  // Real submission to POST /api/support-tickets — replaces the old fake
-  // success navigation (feature) and mailto: link (problem). The success
-  // screen only ever shows after the server actually accepted the ticket.
+  // Real submission to POST /api/support-tickets. The success screen only
+  // ever shows after the server actually accepted the ticket.
+  //
+  // This form used to render on phones only; desktop got a mailto: link
+  // beside it, so a laptop could not file anything through the site.
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedMessage = message.trim();
@@ -70,7 +72,7 @@ export function MobileFeedbackForm({ kind }: { kind: FeedbackKind }) {
 
   if (isDone) {
     return (
-      <div className="px-5 pt-10 text-center">
+      <div className="px-5 pt-10 text-center md:px-0">
         <p className="text-base font-semibold text-text">Report submitted</p>
         <p className="mt-2 text-[13px] leading-5 text-text-muted">
           Thanks — our team will look into it.
@@ -80,7 +82,7 @@ export function MobileFeedbackForm({ kind }: { kind: FeedbackKind }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="px-5 pt-5">
+    <form onSubmit={handleSubmit} className="px-5 pt-5 md:px-0 md:pt-8">
       <p className="text-[13px] leading-5 text-text-muted">{content.intro}</p>
       <label className="mt-6 block text-[12px] font-semibold text-text-muted" htmlFor={`${kind}-details`}>
         {content.label}

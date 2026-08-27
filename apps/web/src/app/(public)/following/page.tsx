@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MobileFollowingFeed } from "@/components/feed/mobile-following-feed";
 import { FeedGrid } from "@/components/feed/feed-grid";
+import { FollowedWritersStrip } from "@/components/feed/followed-writers-strip";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
 import { auth } from "@/server/auth";
@@ -15,14 +15,23 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-// Desktop layout per the Figma desktop-following-feed frame (269:456):
-// the standard navbar, the followed-writers sidebar on the left, and the
-// followed writers' recent articles as the feed — the same shell the
-// homepage uses, which is exactly what the frame shows. Deliberately
-// chronological and unfiltered (the Following tab is the reader's own
-// explicit choice — the Reach Engine's personalization/no-repeat rules
-// apply to suggestion surfaces, never here). Mobile keeps its own
-// dedicated view below md.
+// One page for both breakpoints, per the Figma desktop-following-feed frame
+// (269:456) and its mobile counterpart. It replaced a page that rendered a
+// whole second `MobileFollowingFeed` component beside itself, which had
+// three problems worth naming:
+//
+//   - It fetched the articles again from /api/following/feed on the client,
+//     although this server component had already loaded them for the
+//     desktop tree. A phone paid for the same query twice.
+//   - Its own "desktop" branch — "Open this page on mobile to browse your
+//     following feed" — sat inside a `md:hidden` root, so it could never
+//     render at any width. Dead, and wrong if it ever had.
+//   - The two trees carried different empty-state wording for the same
+//     situation.
+//
+// Deliberately chronological and unfiltered: Following is the reader's own
+// explicit choice, so the Reach Engine's personalization and no-repeat
+// rules — which apply to suggestion surfaces — stay out of it.
 export default async function FollowingPage() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
@@ -32,36 +41,48 @@ export default async function FollowingPage() {
   const posts = await getFollowedWritersPosts(session.user.id);
 
   return (
-    <>
-      <MobileFollowingFeed />
-
-      <div className="hidden min-h-screen bg-canvas md:block">
-        <Navbar />
-        <div className="flex">
-          <div className="sticky top-nav hidden h-[calc(100vh-var(--size-nav-height))] lg:block">
-            <Sidebar />
-          </div>
-          <main className="min-w-0 flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-5 lg:py-[52px]">
-            {posts.length > 0 ? (
-              <FeedGrid posts={posts} />
-            ) : (
-              <div className="flex flex-col items-center gap-4 py-24 text-center">
-                <p className="text-lg font-semibold text-text">Latest from your writers</p>
-                <p className="max-w-sm text-sm text-text-muted">
-                  Articles from writers you follow will show up here. Find writers to follow in
-                  search.
-                </p>
-                <Link
-                  href="/search"
-                  className="btn-primary inline-flex h-10 items-center rounded-pill px-4 text-[15px] font-semibold text-accent-contrast"
-                >
-                  Find writers
-                </Link>
-              </div>
-            )}
-          </main>
+    <div className="min-h-screen bg-canvas">
+      <Navbar />
+      <div className="flex">
+        {/* At lg the followed writers are the sidebar; below that they are
+            the avatar strip inside the column. */}
+        <div className="sticky top-nav hidden h-[calc(100vh-var(--size-nav-height))] lg:block">
+          <Sidebar />
         </div>
+
+        <main className="min-w-0 flex-1 pb-20 lg:px-5 lg:py-[52px]">
+          <FollowedWritersStrip />
+
+          <section aria-labelledby="following-feed-title" className="mt-6 px-4 lg:mt-0 lg:px-0">
+            <h2
+              id="following-feed-title"
+              className="text-[11px] font-bold uppercase leading-4 tracking-[1px] text-text-muted lg:sr-only"
+            >
+              Latest from your writers
+            </h2>
+
+            <div className="mt-4 lg:mt-0">
+              {posts.length > 0 ? (
+                <FeedGrid posts={posts} />
+              ) : (
+                <div className="flex flex-col items-center gap-4 py-16 text-center lg:py-24">
+                  <p className="text-lg font-semibold text-text">Nothing here yet</p>
+                  <p className="max-w-sm text-sm text-text-muted">
+                    Articles from writers you follow will show up here. Find writers to follow in
+                    search.
+                  </p>
+                  <Link
+                    href="/search"
+                    className="btn-primary inline-flex h-10 items-center rounded-pill px-4 text-[15px] font-semibold text-accent-contrast"
+                  >
+                    Find writers
+                  </Link>
+                </div>
+              )}
+            </div>
+          </section>
+        </main>
       </div>
-    </>
+    </div>
   );
 }
