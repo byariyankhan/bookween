@@ -135,6 +135,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema.dropTable("monetizationApplication").execute();
 }
 
+// Restores the SHAPE of the old schema, not its rows — and drops the new
+// tables, so any ledger written since this ran is lost with them. If you are
+// reading this in an emergency: the deploy that applied 0059 took a
+// pre-migration pg_dump, and restoring that dump is what brings data back.
+// Running down() alone leaves you with empty legacy tables.
 export async function down(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("monetizationApplication")
