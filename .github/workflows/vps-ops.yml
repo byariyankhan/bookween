@@ -36,6 +36,10 @@ name: VPS ops
 #                       thing — and this section's whole point is that a
 #                       reset is a CODE now, so the check that matters is
 #                       that no page still offers a link.
+#   check-profile     — read-only: fetch a real profile from the live site
+#                       and assert it serves the rebuilt 04 screens (the
+#                       writer's five tabs, or the reader's interests and
+#                       reading activity).
 #   check-article     — read-only: fetch a real published article from the
 #                       live site and assert it renders ONE tree. The mobile
 #                       and desktop halves used to both render, so
@@ -110,6 +114,7 @@ on:
           - check-auth-screens
           - check-onboarding
           - check-article
+          - check-profile
           - indexnow-ping
           - host-key-report
           - fix-dns-resolver
@@ -146,7 +151,7 @@ jobs:
       # retried and never auto-accepted: a changed host key is either a
       # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
-        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'indexnow-ping' }}
+        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'check-profile' && inputs.mode != 'indexnow-ping' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -1052,6 +1057,74 @@ jobs:
             exit 1
           fi
           echo "onboarding: all checks passed"
+
+      - name: Check the profile screens
+        if: ${{ inputs.mode == 'check-profile' }}
+        run: |
+          SITE="https://bookween.com"
+          fail=0
+
+          # Same sourcing rule as check-article: the sitemap lists profile
+          # URLs in canonical form, and a pinned code rots.
+          url=$(curl -sSL -m 30 "$SITE/sitemap.xml" | grep -oE 'https://[^<]+/id/[^<]+' | head -n 1)
+          if [ -z "$url" ]; then
+            echo "FAILED  no profile URL in $SITE/sitemap.xml"
+            exit 1
+          fi
+          echo "profile: $url"
+
+          body=$(curl -sSL -m 30 "$url")
+          echo "  served $(printf "%s" "$body" | wc -c) bytes"
+
+          # A profile is one shape or the other, never both: a writer has
+          # the five tabs, a reader has interests and reading activity.
+          if printf "%s" "$body" | grep -qF "Member-only"; then
+            echo "  writer profile"
+            for needle in "Member-only" "Series" "About"; do
+              if printf "%s" "$body" | grep -qF "$needle"; then
+                echo "  ok      tab \"$needle\""
+              else
+                echo "  FAILED  missing tab \"$needle\""
+                fail=1
+              fi
+            done
+          elif printf "%s" "$body" | grep -qF "Reading Activity"; then
+            echo "  reader profile"
+            for needle in "Interests" "articles read" "avg reading time"; do
+              if printf "%s" "$body" | grep -qF "$needle"; then
+                echo "  ok      \"$needle\""
+              else
+                echo "  FAILED  missing \"$needle\""
+                fail=1
+              fi
+            done
+          else
+            echo "  FAILED  neither profile shape rendered"
+            fail=1
+          fi
+
+          echo
+          # The token this pass added. A Tailwind token defined in :root but
+          # missing from the @theme block emits NO css for its utility: the
+          # build stays green and the text renders unstyled. So this asks
+          # the served stylesheet, not the source.
+          echo "=== the accent-soft token generates a rule"
+          css=$(printf "%s" "$body" | grep -oE '/_next/static/[^"]+\.css' | head -n 1)
+          if [ -z "$css" ]; then
+            echo "  FAILED  no stylesheet linked in the served html"
+            fail=1
+          elif curl -sSL -m 30 "$SITE$css" | grep -q "accent-soft"; then
+            echo "  ok      $css defines accent-soft"
+          else
+            echo "  FAILED  $css has no accent-soft rule"
+            fail=1
+          fi
+
+          if [ "$fail" -ne 0 ]; then
+            echo "profile: FAILED"
+            exit 1
+          fi
+          echo "profile: all checks passed"
 
       - name: Check the article page renders one tree
         if: ${{ inputs.mode == 'check-article' }}
