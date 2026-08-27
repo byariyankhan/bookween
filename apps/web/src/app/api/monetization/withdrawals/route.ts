@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { uuidv7 } from "uuidv7";
+import { RESERVING_WITHDRAWAL_STATUSES, spendableUsdCents } from "@/lib/earnings";
 import { db } from "@/server/db/client";
 import { auth } from "@/server/auth";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
@@ -98,10 +99,14 @@ export async function POST(request: Request) {
           eb.fn.coalesce(eb.fn.sum<string>("amountUsdCents"), eb.val("0")).as("reserved"),
         )
         .where("userId", "=", session.user.id)
-        .where("status", "in", ["requested", "approved"])
+        // The shared constant, not a second copy of the list. Two statements
+        // of which statuses reserve money is one statement too many — the
+        // check that decides a payout and the balance the writer was shown
+        // have to mean the same thing.
+        .where("status", "in", RESERVING_WITHDRAWAL_STATUSES)
         .executeTakeFirstOrThrow();
 
-      const available = Number(entries.available) - Number(reserved.reserved);
+      const available = spendableUsdCents(Number(entries.available), Number(reserved.reserved));
       if (amount > available) return null;
 
       await trx
