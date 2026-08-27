@@ -36,6 +36,11 @@ name: VPS ops
 #                       thing — and this section's whole point is that a
 #                       reset is a CODE now, so the check that matters is
 #                       that no page still offers a link.
+#   check-article     — read-only: fetch a real published article from the
+#                       live site and assert it renders ONE tree. The mobile
+#                       and desktop halves used to both render, so
+#                       id="comments" existed twice and the comment link
+#                       scrolled a desktop reader to the hidden copy.
 #   check-onboarding  — read-only: prove the onboarding gate is real. The
 #                       columns it reads exist, the country/region endpoint
 #                       answers with genuine ISO data, and a logged-out
@@ -104,6 +109,7 @@ on:
           - check-public-assets
           - check-auth-screens
           - check-onboarding
+          - check-article
           - indexnow-ping
           - host-key-report
           - fix-dns-resolver
@@ -140,7 +146,7 @@ jobs:
       # retried and never auto-accepted: a changed host key is either a
       # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
-        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'indexnow-ping' }}
+        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'indexnow-ping' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -1046,6 +1052,62 @@ jobs:
             exit 1
           fi
           echo "onboarding: all checks passed"
+
+      - name: Check the article page renders one tree
+        if: ${{ inputs.mode == 'check-article' }}
+        run: |
+          SITE="https://bookween.com"
+          fail=0
+
+          # The slug comes off the live home feed rather than being pinned
+          # here: a hardcoded slug rots the first time that article is
+          # deleted, and a check nobody can trust is worse than none.
+          slug=$(curl -sSL -m 30 "$SITE/" | grep -oE '/article/[^"?#]+' | head -n 1 | cut -d/ -f3)
+          if [ -z "$slug" ]; then
+            echo "no published article on the home feed - nothing to check"
+            exit 0
+          fi
+          echo "article: /article/$slug"
+
+          body=$(curl -sSL -m 30 "$SITE/article/$slug")
+          code=$(printf "%s" "$body" | wc -c)
+          echo "  served $code bytes"
+
+          # The bug this merge fixed: both trees rendered, so the anchor
+          # existed twice and the engagement bar's comment link scrolled a
+          # desktop reader into the md:hidden copy.
+          # Counted on literals React writes only into the HTML. The flight
+          # payload spells a server element's props as \"id\":\"comments\", so
+          # it cannot inflate this the way a bare attribute name would.
+          count_of() {
+            printf "%s" "$body" | grep -oF "$1" | wc -l | tr -d ' '
+          }
+          for needle in 'id="comments"' 'Related Articles'; do
+            got=$(count_of "$needle")
+            if [ "$got" = "1" ]; then
+              echo "  ok      $needle appears once"
+            else
+              echo "  FAILED  $needle appears $got time(s), expected 1"
+              fail=1
+            fi
+          done
+
+          echo
+          echo "=== the page still carries its parts"
+          for needle in "min read" "data-article-body"; do
+            if printf "%s" "$body" | grep -qF "$needle"; then
+              echo "  ok      \"$needle\""
+            else
+              echo "  FAILED  missing \"$needle\""
+              fail=1
+            fi
+          done
+
+          if [ "$fail" -ne 0 ]; then
+            echo "article: FAILED"
+            exit 1
+          fi
+          echo "article: all checks passed"
 
       - name: Check the authentication screens
         if: ${{ inputs.mode == 'check-auth-screens' }}

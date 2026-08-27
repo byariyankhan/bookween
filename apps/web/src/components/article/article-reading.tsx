@@ -4,7 +4,6 @@ import { articleCoverAlt } from "@/lib/media-keys";
 import { colorForId } from "@/lib/feed-format";
 import type { PostPreview } from "@/lib/types";
 import { ArrowLeftIcon, EyeIcon } from "@/components/ui/icons";
-import { ArticleCard } from "@/components/feed/post-card";
 import { FollowButton } from "@/components/relationships/follow-button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { WriterBadge } from "@/components/verification/writer-badge";
@@ -20,9 +19,9 @@ import { RelatedArticles } from "./related-articles";
 // existed twice in one document, so the engagement bar's #comments link
 // scrolled a desktop reader to the hidden mobile copy.
 //
-// The rail only exists at 1180px+ (there is no room for it below that), so
-// narrower viewports get the expandable list instead. That is the one real
-// layout difference; everything else is one tree with responsive classes.
+// The related section is one instance in the grid's second column: below
+// 1180px the grid collapses to a single column and it falls under the
+// article as a list, above it the same element is the sticky rail.
 export function ArticleReading({
   post,
   html,
@@ -203,23 +202,18 @@ export function ArticleReading({
           <div className="px-4 md:px-0">{engagement}</div>
           <div id="comments">{comments}</div>
 
-          {suggestedPosts.length > 0 && (
-            // pb clears the fixed mobile comment composer bar (~56px +
-            // safe area) so See more / the last card never sit under it.
-            <div className="px-4 pb-24 pt-2 md:px-0 md:pb-12 min-[1180px]:hidden">
-              <RelatedArticles posts={suggestedPosts} />
-            </div>
-          )}
         </div>
 
+        {/* One instance, both placements. Below 1180px the grid is a single
+            column, so this simply falls under the article as the list; above
+            it, it is the sticky rail. Rendering a second copy for the rail
+            would put the same four cards in the document twice, which is the
+            habit this merge exists to end.
+            pb clears the fixed mobile comment composer (~56px + safe area)
+            so See more / the last card never sit under it. */}
         {suggestedPosts.length > 0 && (
-          <aside className="hidden w-full min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:block min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pr-1">
-            <h2 className="text-base font-bold text-text">Related Articles</h2>
-            <div className="mt-4 space-y-5">
-              {suggestedPosts.slice(0, 4).map((suggested) => (
-                <ArticleCard key={suggested.id} post={suggested} />
-              ))}
-            </div>
+          <aside className="w-full px-4 pb-24 pt-2 md:px-0 md:pb-12 min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pb-0 min-[1180px]:pr-1 min-[1180px]:pt-0">
+            <RelatedArticles posts={suggestedPosts} />
           </aside>
         )}
       </div>

@@ -61,14 +61,16 @@ a fixed `h-[380px]` box, mobile a `1.78` aspect ratio. One ratio now — at
 the 720px content column that is ~404px tall, so it reads the same, and it
 cannot letterbox differently as the column moves.
 
-### The one real layout difference, and why it is not a fork
+### The related rail, which nearly became a sixth fork
 
-The article's related-articles **rail** cannot exist below 1180px; there is
-no column for it. So below that width the same posts render as the
-expandable See-more list, and above it as the sticky rail. That is one
-breakpoint decision in one file, not two trees — and it fixed the middle
-range, which used to stack a non-sticky rail of four cards under the
-article with no way to see more.
+The article's related-articles rail cannot exist below 1180px; there is no
+column for it. The obvious build is a list below the article hidden above
+1180px and a rail hidden below it — which is the same habit again, four
+cards in the document twice. It is **one element in the grid's second
+column** instead: below 1180px the grid collapses to a single column and it
+falls under the article as the list, above it the same element is sticky.
+That also fixed the middle range, which used to stack a non-sticky rail of
+four cards with no way to see more.
 
 The subtitle stays desktop-only (`hidden md:block`). It is not an editable
 field any more, so only posts written before it was removed have one, and
@@ -87,7 +89,13 @@ article route stopped reading it when the member-only rebuild landed — but
 ### Verified, and what could not be
 
 `tsc --noEmit`, `eslint .`, 170 tests and `next build` clean on each of the
-five merges. **These are visual rewrites and this environment cannot see a
+five merges, plus a new read-only `vps-ops` mode — **`check-article`** —
+that pulls a real published article off the live home feed and asserts
+`id="comments"` and the Related Articles heading each appear exactly once
+in the served HTML. That is the duplicate-tree bug stated as a check, so it
+cannot come back quietly. It counts literals React writes only into the
+HTML: a server element's props reach the flight payload as `\"id\":\"comments\"`,
+so they cannot inflate the count the way a bare attribute name would. **These are visual rewrites and this environment cannot see a
 rendered page** — no database, no reach to bookween.com. The founder has to
 look at them after the deploy: reader and writer profiles at both widths
 (including the owner's manage menu on his own articles), bookmarks folders
