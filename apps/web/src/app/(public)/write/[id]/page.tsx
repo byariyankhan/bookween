@@ -61,6 +61,7 @@ export default async function WriteEditorRoute({
         coverImageCredit: post.coverImageCredit,
         seriesId: post.seriesId,
         visibility: post.visibility,
+        isPublished: post.publishedAt != null,
       }
     : {
         title: "",
@@ -74,6 +75,7 @@ export default async function WriteEditorRoute({
         coverImageCredit: null,
         seriesId: null,
         visibility: "public",
+        isPublished: false,
       };
 
   return (

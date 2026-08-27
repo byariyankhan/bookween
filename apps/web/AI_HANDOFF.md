@@ -4,6 +4,59 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - Three membership controls that existed but could not be found
+
+The founder asked where the custom price, the member-only publish option, and
+"turn an existing public post member-only" were. All three worked. None could
+be reached without already knowing how — which, for a feature, is the same as
+not existing.
+
+### 1. The price field was disabled by default
+
+`MembershipSettingsSheet` disabled the Monthly Price input whenever the "No
+Membership" toggle was on — and it is on for every writer who has never set a
+price. So the first thing a writer saw was a greyed box showing a `0.99`
+placeholder, above a toggle whose label says what it turns OFF, not that
+turning it off is how you set a price. It reads as "custom pricing isn't
+available here".
+
+Typing in the field now switches the toggle off; the toggle stays as the
+explicit way back to no membership, and turning it on clears the price so the
+two controls can never disagree on screen about what Save will do.
+
+### 2. Member-only publishing was invisible unless you already had it
+
+`onPublishClick` skipped the dialog entirely when membership was off and
+published straight to public — on the reasoning that an option the writer
+cannot use shouldn't be shown. The effect was that member-only publishing was
+invisible to exactly the writers looking for it. The dialog always opens now;
+the Members-only button is disabled with a line saying a monthly price is
+needed and where to set it.
+
+### 3. Changing a published post's visibility was never named
+
+The publish API has always supported it — `visibility` is set on every
+publish, `publishedAt` and `slug` are preserved on republish, so a public
+article can become member-only and keep its URL. Nothing in the UI said so,
+and the button on a live article still read "Publish". It reads **Update**
+now, and the dialog names the visibility the article currently has: "It is
+currently public, and choosing the other one changes it."
+
+### The dead link underneath all of it
+
+Three places pointed writers at `/settings/profile` for membership settings —
+the monetization intro's "Set up Memberships", the members screen's
+"Membership settings" button, and nearly my new publish hint. **That page has
+never had the membership control.** It is a card on the writer's own profile
+(Figma 453:4), at `/id/{code}` — a per-account code, so there was no URL to
+link to and each caller had guessed the same wrong one.
+
+New `/me` route: resolves the signed-in writer's code and redirects to their
+profile (`/login` when signed out, noindex either way). One redirect rather
+than a second profile page, so there stays one profile renderer and this
+survives any change to the code scheme. Worth reaching for whenever something
+needs to link a user to their own page.
+
 ## 2026-08-27 - Claude - Member-only posts rebuilt, and the lock that depended on which link you clicked
 
 The founder sent four Figma frames (633:2, 633:101, 633:202, 633:314) and

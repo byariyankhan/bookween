@@ -64,7 +64,10 @@ export function MonetizationIntro({
           badge="Available now"
           body="Set your own monthly price. Readers who join support your work directly."
           actionLabel="Set up Memberships"
-          href="/settings/profile"
+          // /me, not /settings/profile: the membership price is a card on
+          // the writer's own profile, and that settings page has never had
+          // it. This link went to a page with nothing to set.
+          href="/me"
         />
         <EarningCard
           glyph="★"

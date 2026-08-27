@@ -78,7 +78,15 @@ export function MembershipSettingsSheet({
           </button>
         </div>
 
-        <div className={`flex flex-col gap-2 ${noMembership ? "opacity-50" : ""}`}>
+        {/* Typing a price is how a writer turns membership ON. The field
+            used to be `disabled` whenever No Membership was on — which it
+            is by default, for everyone who has never set a price — so the
+            first thing a writer saw was a greyed-out box above a toggle
+            whose name does not say "turn this off to set a price". It read
+            as "custom pricing is not available". Now typing switches the
+            toggle off for them; the toggle stays as the explicit way back
+            to no membership. */}
+        <div className="flex flex-col gap-2">
           <p className="text-[13px] font-semibold uppercase text-text-muted">Monthly Price</p>
           <label className="flex h-12 items-center gap-1 rounded-[8px] border border-border bg-chrome px-4">
             <span className="text-base font-semibold text-accent" aria-hidden="true">$</span>
@@ -86,17 +94,22 @@ export function MembershipSettingsSheet({
               type="text"
               inputMode="decimal"
               value={price}
-              disabled={noMembership}
               onChange={(event) => {
-                setPrice(event.target.value.replace(/[^0-9.]/g, "").slice(0, 7));
+                const next = event.target.value.replace(/[^0-9.]/g, "").slice(0, 7);
+                setPrice(next);
+                if (next.length > 0) setNoMembership(false);
                 setError(null);
               }}
               placeholder="0.99"
               aria-label="Monthly membership price in US dollars"
-              className="min-w-0 flex-1 bg-transparent text-base font-medium text-text outline-none placeholder:text-text-muted disabled:cursor-not-allowed"
+              className="min-w-0 flex-1 bg-transparent text-base font-medium text-text outline-none placeholder:text-text-muted"
             />
             <span className="text-base text-text-muted" aria-hidden="true">/mo</span>
           </label>
+          <p className="text-xs leading-[1.4] text-text-muted">
+            You choose the price. Minimum $1/month. This is also what unlocks publishing
+            member-only articles.
+          </p>
         </div>
 
         <div className="flex items-center gap-3 rounded-[8px] border border-border bg-chrome p-3">
@@ -112,7 +125,14 @@ export function MembershipSettingsSheet({
             aria-checked={noMembership}
             aria-label="No membership"
             onClick={() => {
-              setNoMembership((current) => !current);
+              setNoMembership((current) => {
+                // Switching membership off clears the price rather than
+                // leaving a number sitting in a field that no longer
+                // applies — the two controls would otherwise disagree on
+                // screen about what Save is going to do.
+                if (!current) setPrice("");
+                return !current;
+              });
               setError(null);
             }}
             className={`relative h-6 w-10 shrink-0 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-accent ${

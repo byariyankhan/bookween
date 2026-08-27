@@ -41,6 +41,11 @@ export type InitialArticleState = {
   coverImageCredit: string | null;
   seriesId: string | null;
   visibility: "public" | "members";
+  // Already live? Changes the wording from "Publish" to "Update", and lets
+  // the dialog name the visibility the article currently has — which is
+  // what makes "turn this public post into a member-only one" a thing a
+  // writer can find rather than a thing they have to guess is possible.
+  isPublished: boolean;
 };
 
 type SaveStatus = "saved" | "saving" | "unsaved";
@@ -231,15 +236,14 @@ export function ArticleEditor({
     window.alert(body.error ?? "Couldn't publish — try again.");
   }
 
-  // With membership on, the Publish button offers the two options; without
-  // it, Publish is a straight public publish (no option the writer can't
-  // actually use).
+  // Always ask who can read it. This used to publish straight to public
+  // whenever membership was off, on the reasoning that an option the writer
+  // cannot use should not be shown — but the result was that member-only
+  // publishing was invisible to every writer who had not already set a
+  // price, including the ones looking for it. The option is shown and
+  // explains what it needs instead.
   function onPublishClick() {
-    if (canPublishMembersOnly) {
-      setIsPublishMenuOpen((current) => !current);
-      return;
-    }
-    void handlePublish("public");
+    setIsPublishMenuOpen((current) => !current);
   }
 
   useEffect(() => {
@@ -346,7 +350,7 @@ export function ArticleEditor({
             disabled={isPublishing}
             className="btn-primary rounded-pill px-6 py-2 text-sm font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isPublishing ? "Publishing…" : "Publish"}
+            {isPublishing ? "Publishing…" : initial.isPublished ? "Update" : "Publish"}
           </button>
         </div>
       </div>
@@ -371,7 +375,7 @@ export function ArticleEditor({
           disabled={isPublishing}
           className="btn-primary h-7 rounded-pill px-4 text-xs font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {isPublishing ? "Publishing..." : "Publish"}
+          {isPublishing ? "Publishing..." : initial.isPublished ? "Update" : "Publish"}
         </button>
       </div>
 
@@ -522,24 +526,50 @@ export function ArticleEditor({
             aria-label="Choose who can read this article"
             className="relative flex w-full max-w-[340px] flex-col gap-3 rounded-[16px] border border-border bg-surface p-6 shadow-[0_8px_12px_rgb(0_0_0/0.5)]"
           >
-            <h2 className="text-lg font-bold text-text">Publish article</h2>
-            <p className="text-[13px] leading-5 text-text-muted">Who can read this article?</p>
+            <h2 className="text-lg font-bold text-text">
+              {initial.isPublished ? "Update article" : "Publish article"}
+            </h2>
+            <p className="text-[13px] leading-5 text-text-muted">
+              Who can read this article?
+              {initial.isPublished && (
+                <>
+                  {" "}
+                  It is currently{" "}
+                  <strong className="font-semibold text-text">
+                    {initial.visibility === "members" ? "member-only" : "public"}
+                  </strong>
+                  , and choosing the other one changes it.
+                </>
+              )}
+            </p>
             <button
               type="button"
               disabled={isPublishing}
               onClick={() => void handlePublish("public")}
               className="btn-primary h-11 w-full rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Publish — everyone
+              {initial.isPublished ? "Everyone" : "Publish — everyone"}
             </button>
             <button
               type="button"
-              disabled={isPublishing}
+              disabled={isPublishing || !canPublishMembersOnly}
               onClick={() => void handlePublish("members")}
               className="h-11 w-full rounded-pill border border-accent text-sm font-semibold text-accent transition-colors hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
               Members only
             </button>
+            {/* The gate is real — the publish API refuses member-only
+                without a price — so say what it needs and where, rather
+                than leaving a dead button. */}
+            {!canPublishMembersOnly && (
+              <p className="text-xs leading-[1.5] text-text-muted">
+                To publish member-only, set a monthly membership price on{" "}
+                <Link href="/me" className="font-semibold text-accent-bright hover:underline">
+                  your profile
+                </Link>{" "}
+                first.
+              </p>
+            )}
             <button
               type="button"
               onClick={() => setIsPublishMenuOpen(false)}

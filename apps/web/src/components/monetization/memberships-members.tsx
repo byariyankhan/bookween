@@ -111,8 +111,10 @@ export function MembershipsMembers() {
           )}
         </section>
 
+        {/* /me — the membership price is a card on the writer's own
+            profile, not in Edit Profile. */}
         <Link
-          href="/settings/profile"
+          href="/me"
           className="mt-6 flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-bold text-accent-contrast md:max-w-[343px]"
         >
           Membership settings
