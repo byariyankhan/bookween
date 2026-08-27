@@ -89,51 +89,13 @@ export async function sendPasswordResetCodeEmail(email: string, otp: string) {
 // account, not to the new one. Whoever holds the account's existing inbox
 // has to approve the move — otherwise a stolen session could quietly walk
 // the account over to an address its owner cannot reach.
-export async function sendEmailChangeConfirmation(
-  currentEmail: string,
-  newEmail: string,
-  confirmUrl: string,
-) {
+// 11.04 — the code that proves the NEW address is reachable. One step:
+// the account's password was already checked before this was sent, and a
+// code typed into the screen that asked for it never travels through a URL
+// (the same reason password reset stopped using links).
+export async function sendEmailChangeCodeEmail(newEmail: string, otp: string) {
   if (!resend) {
-    console.log(`[email:change-confirm] to=${currentEmail} new=${newEmail} url=${confirmUrl}`);
-    return;
-  }
-
-  try {
-    const { error } = await resend.emails.send({
-      from: FROM,
-      to: currentEmail,
-      subject: "Confirm your bookween email change",
-      html: `
-        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-          <h2 style="color: #0F6B57;">Confirm your email change</h2>
-          <p>Someone asked to change the email on this bookween account to <strong>${newEmail}</strong>.</p>
-          <p><a href="${confirmUrl}" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0F6B57; color: #EDEEE9; text-decoration: none;">Confirm the change</a></p>
-          <p style="color: #7A8A8F; font-size: 13px;">We'll then send one more link to the new address to prove it is reachable — the change only takes effect after both.</p>
-          <p style="color: #7A8A8F; font-size: 13px;">If this wasn't you, do not click the link. Your address stays as it is, and it is worth changing your password.</p>
-        </div>
-      `,
-    });
-
-    if (error) {
-      throw new Error(error.message);
-    }
-  } catch (error) {
-    if (process.env.NODE_ENV === "production") {
-      throw error;
-    }
-
-    const message = error instanceof Error ? error.message : "Unknown delivery error";
-    console.warn(`[email:change-confirm] delivery unavailable: ${message}`);
-    console.log(`[email:change-confirm] to=${currentEmail} new=${newEmail} url=${confirmUrl}`);
-  }
-}
-
-// Step two: sent to the NEW address once the current one approved the
-// change. Clicking it is what actually moves the account.
-export async function sendNewEmailVerification(newEmail: string, verifyUrl: string) {
-  if (!resend) {
-    console.log(`[email:change-verify] to=${newEmail} url=${verifyUrl}`);
+    console.log(`[email:change-code] to=${newEmail} code=${otp}`);
     return;
   }
 
@@ -141,13 +103,14 @@ export async function sendNewEmailVerification(newEmail: string, verifyUrl: stri
     const { error } = await resend.emails.send({
       from: FROM,
       to: newEmail,
-      subject: "Verify your new bookween email",
+      subject: `${otp} is your bookween email change code`,
       html: `
         <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
-          <h2 style="color: #0F6B57;">Verify your new email</h2>
-          <p>Confirm this address to finish moving your bookween account to it.</p>
-          <p><a href="${verifyUrl}" style="display: inline-block; padding: 12px 20px; border-radius: 8px; background: #0F6B57; color: #EDEEE9; text-decoration: none;">Verify this address</a></p>
-          <p style="color: #7A8A8F; font-size: 13px;">If you didn't ask for this, you can ignore it — nothing changes until this link is used.</p>
+          <h2 style="color: #0F6B57;">Confirm your new email</h2>
+          <p>Someone asked to move a bookween account to this address. Enter this code to finish:</p>
+          <p style="font-size: 30px; font-weight: 700; letter-spacing: 6px; color: #0F6B57;">${otp}</p>
+          <p style="color: #7A8A8F; font-size: 13px;">The code expires in 15 minutes.</p>
+          <p style="color: #7A8A8F; font-size: 13px;">If you weren't expecting this, ignore it — nothing changes without the code.</p>
         </div>
       `,
     });
@@ -159,9 +122,43 @@ export async function sendNewEmailVerification(newEmail: string, verifyUrl: stri
     if (process.env.NODE_ENV === "production") {
       throw error;
     }
-
     const message = error instanceof Error ? error.message : "Unknown delivery error";
-    console.warn(`[email:change-verify] delivery unavailable: ${message}`);
-    console.log(`[email:change-verify] to=${newEmail} url=${verifyUrl}`);
+    console.warn(`[email:change-code] delivery unavailable: ${message}`);
+    console.log(`[email:change-code] to=${newEmail} code=${otp}`);
+  }
+}
+
+// Sent to the address the account just LEFT. It asks for nothing and can
+// be ignored — its only job is to make sure the owner finds out.
+//
+// The change itself needs the password and a code in the new inbox, so a
+// stolen session alone cannot do it. What this covers is the case where
+// the password is known too: without it, an account can be moved away and
+// the person it belonged to never hears a thing.
+export async function sendEmailChangedNotice(oldEmail: string, newEmail: string) {
+  if (!resend) {
+    console.log(`[email:changed-notice] to=${oldEmail} new=${newEmail}`);
+    return;
+  }
+
+  try {
+    await resend.emails.send({
+      from: FROM,
+      to: oldEmail,
+      subject: "Your bookween email address was changed",
+      html: `
+        <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+          <h2 style="color: #0F6B57;">Your email address was changed</h2>
+          <p>The bookween account that used this address now uses <strong>${newEmail}</strong>.</p>
+          <p style="color: #7A8A8F; font-size: 13px;">You don't need to do anything. If this wasn't you, someone knows your password — reset it from the new address, or contact support.</p>
+        </div>
+      `,
+    });
+  } catch (error) {
+    // A notice that fails to send must never fail the change itself: the
+    // address has already moved by the time this runs, and throwing here
+    // would report an error for something that already succeeded.
+    const message = error instanceof Error ? error.message : "Unknown delivery error";
+    console.warn(`[email:changed-notice] delivery unavailable: ${message}`);
   }
 }

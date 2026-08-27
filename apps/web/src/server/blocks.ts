@@ -28,3 +28,33 @@ export async function hasBlocked(blockerId: string, blockedId: string): Promise<
     .executeTakeFirst();
   return Boolean(row);
 }
+
+// 11.09 Blocked Users. Who this account has blocked, newest first.
+//
+// One direction only, deliberately: someone who blocked YOU never appears
+// here, because being told you have been blocked is the one thing a block
+// exists to avoid.
+export type BlockedUser = {
+  id: string;
+  name: string;
+  image: string | null;
+  code: string | null;
+  blockedAt: Date | string;
+};
+
+export async function getBlockedUsers(blockerId: string): Promise<BlockedUser[]> {
+  return db
+    .selectFrom("userBlock")
+    .innerJoin("user", "user.id", "userBlock.blockedId")
+    .leftJoin("profile", "profile.userId", "user.id")
+    .select([
+      "user.id as id",
+      "user.name as name",
+      "user.image as image",
+      "profile.code as code",
+      "userBlock.createdAt as blockedAt",
+    ])
+    .where("userBlock.blockerId", "=", blockerId)
+    .orderBy("userBlock.createdAt", "desc")
+    .execute();
+}

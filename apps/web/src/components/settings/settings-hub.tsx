@@ -79,8 +79,15 @@ export function SettingsHub({
           <SettingsGroup title="Preferences">
             <SettingsLink href="/onboarding/language" label="Language" value={languageLabel} />
             <SettingsLink href="/onboarding/interests" label="Interests" value={interestsLabel} />
+            <SettingsLink href="/settings/notifications" label="Notifications" />
           </SettingsGroup>
+          {/* The frame's two rows first — the ones that DO something —
+              then the policy pages, which the frames omit and the founder
+              asked to keep. A rule you can read is not a control you can
+              use, so they are not mixed together. */}
           <SettingsGroup title="Privacy &amp; Security">
+            <SettingsLink href="/settings/blocked" label="Blocked Users" />
+            <SettingsLink href="/settings/data-privacy" label="Data &amp; Privacy" />
             <SettingsLink href="/terms" label="Terms of Service" />
             <SettingsLink href="/privacy" label="Privacy Policy" />
             <SettingsLink href="/data-controls" label="Your Data &amp; Controls" />

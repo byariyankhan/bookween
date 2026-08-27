@@ -4,8 +4,6 @@ import { uuidv7 } from "uuidv7";
 import { db } from "./db/client";
 import { findCanonicalEmailCollision, wouldShareAnInbox } from "./email-identity";
 import {
-  sendEmailChangeConfirmation,
-  sendNewEmailVerification,
   sendPasswordResetCodeEmail,
   sendVerificationCodeEmail,
 } from "./email";
@@ -38,20 +36,11 @@ export const auth = betterAuth({
     // `forget-password` type below. Leaving this hook in place would keep a
     // second, link-shaped way to reset a password alive alongside it.
   },
-  // Step TWO of an email change delivers through here: once the current
-  // address has approved the move, Better-Auth sends a verification link to
-  // the NEW address, and using that link is what actually updates the
-  // account.
-  //
-  // `sendOnSignUp` is deliberately left off. Signup verification is the
-  // emailOTP plugin's seven-digit code (see the plugin config below); adding a
-  // second, link-based verification email to signup would be two emails for
-  // one step.
-  emailVerification: {
-    async sendVerificationEmail({ user, url }) {
-      await sendNewEmailVerification(user.email, url);
-    },
-  },
+  // Better-Auth's link-based verification is not wired to a sender. Signup
+  // verification is the emailOTP plugin's seven-digit code (see the plugin
+  // config below), and the email change has its own code flow — so nothing
+  // in this app sends a verification LINK, and there is no sender here for
+  // one to arrive through.
   user: {
     additionalFields: {
       // Collected at signup for future content/ad personalization — see
@@ -79,31 +68,15 @@ export const auth = betterAuth({
         await deleteAllUserData(user.id);
       },
     },
-    // Changing the email on an account, in two steps across BOTH inboxes: a
-    // confirmation link to the address currently on the account, and only
-    // then a verification link to the new one. The old inbox authorises the
-    // move; the new inbox proves it is reachable. Neither alone is enough,
-    // which is what stops a stolen session walking an account over to an
-    // address its owner cannot read, and stops anyone parking an account on
-    // an address they do not own.
-    changeEmail: {
-      enabled: true,
-      async sendChangeEmailConfirmation({ user, newEmail, url }) {
-        // The one-inbox-one-account rule has to hold here too. Better-Auth
-        // checks only for an EXACT existing address, so without this the
-        // Gmail dots/plus trick that signup refuses would simply work by
-        // changing the address afterwards instead.
-        //
-        // On a collision this does not send, and the endpoint still answers
-        // success — the same thing Better-Auth does for an exactly-taken
-        // address, so this cannot be used to ask the site whether a given
-        // person has an account here. The update hook below is the hard
-        // guarantee; this is what keeps a dead link out of the inbox.
-        if (await wouldShareAnInbox(newEmail)) return;
-
-        await sendEmailChangeConfirmation(user.email, newEmail, url);
-      },
-    },
+    // Better-Auth's own `changeEmail` is deliberately NOT enabled. It is
+    // link-based, and a token that moves an account travels through the
+    // address bar, browser history and the Referer of the next navigation
+    // — the same property that got the link-based password reset removed.
+    //
+    // Changing an email goes through /api/user/email-change instead: the
+    // current password, then a code typed into the screen that asked for
+    // it. Leaving Better-Auth's version enabled alongside would keep a
+    // second, weaker way in reachable by anyone who knew the endpoint.
     // One real inbox, one account. Better-Auth's own unique-email check
     // already catches an exact (case-insensitive) repeat, but not the
     // Gmail dots/plus-addressing trick (`t.e.st+2@gmail.com` is a different

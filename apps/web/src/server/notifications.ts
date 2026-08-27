@@ -4,6 +4,7 @@ import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { db } from "@/server/db/client";
 import { getFriendIdSets } from "@/server/friends";
+import { isMutableNotificationType } from "@/lib/notification-prefs";
 
 type CreateNotificationInput = {
   recipientId: string;
@@ -36,6 +37,23 @@ export async function createNotification(input: CreateNotificationInput): Promis
   // your own post), but enforcing it here too means a future call site can't
   // forget to.
   if (input.recipientId === input.actorId) return;
+
+  // 11.08 — a type the recipient switched off is not written at all,
+  // rather than written and hidden. A notification that exists but is
+  // never shown still lights up a badge count somewhere eventually, and
+  // "off" should mean the thing did not happen to you.
+  //
+  // Only the social types can be muted (lib/notification-prefs.ts), so a
+  // decision about someone's account always lands however they have this
+  // set.
+  if (isMutableNotificationType(input.type)) {
+    const prefs = await db
+      .selectFrom("profile")
+      .select("mutedNotificationTypes")
+      .where("userId", "=", input.recipientId)
+      .executeTakeFirst();
+    if (prefs?.mutedNotificationTypes?.includes(input.type)) return;
+  }
 
   await db
     .insertInto("notification")

@@ -4,6 +4,119 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 11 — Settings: the email change is one step now, and two frames that had nothing behind them do
+
+Founder's four instructions, and all four are followed: keep the pages we
+have that the frames omit; **email change drops the two-inbox flow** —
+password plus a code to the new address is enough; put 11.11 inside Data &
+Privacy; the notification and blocked screens the frames draw should be
+real.
+
+### The email change, rebuilt to the founder's flow
+
+Password → code to the NEW address → done → a notice to the old one that
+asks for nothing. He confirmed the shape mid-build, including the notice.
+
+What it replaces was two links across both inboxes. That design existed to
+stop a **stolen session** walking an account to an address its owner cannot
+read — and requiring the password keeps exactly that: a cookie alone is no
+longer enough. What it gave up is the alarm, which is why the notice to the
+old address is part of it rather than an extra. It is a notification, never
+a gate: nothing waits on it, and a failure to send it cannot fail a change
+that has already happened.
+
+**It is a code, not a link, and that was not a free choice.** Better-Auth's
+own `changeEmail` is link-based, and a token that moves an account travels
+through the address bar, browser history and the Referer of the next
+navigation — the exact property that got the link-based password reset
+deleted in section 01. So `changeEmail` is **disabled**, not merely unused:
+leaving it enabled would keep a second, weaker way in reachable by anyone
+who knew the endpoint. Same reasoning, same decision as before.
+
+The password is checked through Better-Auth's own server-scoped
+`/verify-password`, found by reading the installed package rather than
+hand-rolling a comparison against the `account` table.
+
+`0065` adds `emailChangeRequest`: one row per account (so asking again
+replaces the last request — an abandoned code cannot still complete a
+change), a **hashed** code, a 15-minute life and three attempts.
+
+Two things it does that the old flow got for free from Better-Auth and this
+one has to do itself, because the write goes through Kysely:
+
+- **The one-inbox rule** is checked when the code is sent AND again at the
+  moment of the write. Someone else can claim that address in fifteen
+  minutes; an earlier session's E2E proved exactly that case.
+- **Other sessions are revoked**, the same as a password change. Moving the
+  address is a security event and anything still signed in elsewhere
+  predates it.
+
+The request answers the same whether or not the address was usable, so it
+cannot be used to ask the site who already has an account here.
+
+### 11.08 Notification Settings — real switches, and a list that is deliberately short
+
+`0064` adds `profile.mutedNotificationTypes` — what is switched OFF, so
+every existing account keeps getting everything and a type added later is
+on until someone turns it off. A `text[]` rather than a column per type,
+so "someone mentioned you" will not need a migration.
+
+`createNotification` is the one choke point every notification passes
+through, so the check goes there: a muted type is **not written at all**
+rather than written and hidden. A row that exists but is never shown still
+lights up a count somewhere eventually, and "off" should mean the thing did
+not happen to you.
+
+**Only the social types can be muted** — follows, likes, comments, friend
+requests and acceptances. A verification result, a moderation outcome, a
+content removal or an earnings decision cannot be, and the screen says so
+in a line rather than showing a switch that refuses to move. A toggle that
+hid those would be a toggle for losing your own bad news.
+
+### 11.09 Blocked Users — the row that finally has something behind it
+
+An earlier pass dropped this from the settings list with a note that no
+block feature existed. It exists now (0044), so the screen is real: the
+list, and a working unblock.
+
+One direction only. Someone who blocked YOU never appears — being told you
+have been blocked is the one thing a block exists to avoid. And the screen
+says the thing people get wrong: unblocking does not restore the follow,
+the friendship or the conversation the block removed.
+
+### 11.10 Data & Privacy, with 11.11 inside it
+
+The founder's placement, and it is the right one — deleting is the last of
+the data controls, not an account setting beside your password. The delete
+form moved out of `/settings/account` into its own component and now lives
+at the bottom of Data & Privacy.
+
+**There is no deactivate**, and the screen says so rather than shipping the
+word. A "deactivate" switch is a second account state nothing in this app
+knows how to render: hidden from whom, for how long, and what happens to
+the articles other people have bookmarked. Naming the absence beats a
+toggle that only appears to do something.
+
+### Kept, per the founder
+
+The eight policy pages, Terms, Privacy Policy, Your Data & Controls and
+Security are all still in the hub, though the frame draws none of them. The
+frame's two real controls come first in that group and the policy pages
+follow: **a rule you can read is not a control you can use**, so they are
+listed together but not mixed.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, **194 tests** (187 + 7 new, covering the
+un-mutable types and the code hashing including the corrupt-row case that
+would otherwise throw), `next build` clean. Both migrations are additive.
+
+**Not visually checked, and one part needs a real inbox to check at all:**
+the email change cannot be walked end to end here — the code goes to a
+mailbox this environment has no way to read. The founder should change his
+own address once after the deploy and confirm the code arrives at the NEW
+inbox, the notice at the old one, and that other sessions were signed out.
+
 ## 2026-08-27 - Claude - 09 and 10 filed where they belong, and what the frames ask for that cannot exist
 
 The founder's instruction was organisation, not building: *"এর অনেক গুলা

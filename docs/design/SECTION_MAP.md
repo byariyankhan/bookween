@@ -272,6 +272,47 @@ along with what is being asked for, a way for the applicant to add to an
 application already submitted, and an audit entry for the request. That is
 a workflow change, not a screen.
 
+## 11 — Settings & Support
+
+| Screen | Route | Component |
+|---|---|---|
+| 11.01 Settings hub | `/settings` | `settings/settings-hub.tsx` |
+| 11.02 Edit profile | `/settings/profile` | `settings/profile-settings-form.tsx` |
+| 11.03 Change email | `/settings/account` | `settings/change-email-form.tsx` |
+| 11.04 Verify new email code | (stage of 11.03) | `settings/change-email-form.tsx` |
+| 11.05 Change password | `/settings/account` | `settings/account-settings-form.tsx` |
+| 11.06 Language | `/onboarding/language` | `onboarding/language-form.tsx` |
+| 11.07 Interests | `/onboarding/interests` | `onboarding/interests-form.tsx` |
+| 11.08 Notifications | `/settings/notifications` | `settings/notification-settings-form.tsx` |
+| 11.09 Blocked users | `/settings/blocked` | `settings/blocked-users-list.tsx` |
+| 11.10 Data & Privacy | `/settings/data-privacy` | `app/(public)/settings/data-privacy/page.tsx` |
+| 11.11 Delete account | (inside 11.10) | `settings/delete-account-form.tsx` |
+| 11.12 Help & Support | `/help` | `help/support-page.tsx` |
+| 11.13–11.14 Report a problem | `/help/report-problem` | `help/report-problem-page.tsx` |
+| 11.15–11.16 Request a feature | `/help/request-feature` | `help/request-feature-page.tsx` |
+| 11.17 About | `/about` | `help/about-bookween-page.tsx` |
+
+**The email change is one step, and it is a CODE.** Password →
+`POST /api/user/email-change` → a code to the new address →
+`/verify` → done, plus a notice to the old address that asks for nothing.
+Better-Auth's own `changeEmail` is deliberately **disabled** (see the note
+in `server/auth.ts`): it is link-based, and a token that moves an account
+does not belong in a URL. Rules live in `server/email-change.ts` (hashing)
+and `0065_email_change_request.ts`.
+
+**What can be muted is deliberately shorter than the notification type
+union** — `lib/notification-prefs.ts`. Social types only; a verification
+result, moderation outcome or earnings decision can never be switched off,
+and `createNotification` is the single place the preference is applied.
+
+**Pages the frames do not draw are kept on purpose** (founder's
+instruction): Terms, Privacy Policy, Your Data & Controls, Security and the
+eight `/policies/*` pages. In the hub they sit after the frame's real
+controls — a rule you can read is not a control you can use.
+
+There is **no deactivate**. 11.11 offers deletion only, and the screen says
+so; a deactivated state is one nothing else in the app knows how to render.
+
 ## Support, legal, chrome
 
 `/help`, `/help/report-problem`, `/help/request-feature`, `/about` →

@@ -123,6 +123,12 @@ export interface ProfileTable {
   // choice, and only joined writers are considered in a rewards run.
   rewardsJoinedAt: Timestamp | null;
   createdAt: GeneratedTimestamp;
+  // 11.08 — notification types this account has switched OFF. Empty by
+  // default, so an account keeps getting everything until it says
+  // otherwise. Only the social types can appear here; see
+  // lib/notification-prefs.ts.
+  mutedNotificationTypes: Generated<string[]>;
+
 }
 
 // ---------------------------------------------------------------------------
@@ -217,6 +223,19 @@ export interface FollowTable {
 
 // User blocks — see 0044_user_blocks.ts. Directional (blockerId blocked
 // blockedId); messaging/follow/friend all check both directions.
+// A pending email change — see 0065_email_change_request.ts. One row per
+// account (userId is the primary key), so requesting a new change replaces
+// any earlier one. `codeHash` is a SHA-256 of the emailed code, never the
+// code itself.
+export interface EmailChangeRequestTable {
+  userId: string;
+  newEmail: string;
+  codeHash: string;
+  expiresAt: Timestamp;
+  attempts: Generated<number>;
+  createdAt: GeneratedTimestamp;
+}
+
 export interface UserBlockTable {
   blockerId: string;
   blockedId: string;
@@ -636,6 +655,7 @@ export interface Database {
   profile: ProfileTable;
   follow: FollowTable;
   userBlock: UserBlockTable;
+  emailChangeRequest: EmailChangeRequestTable;
   friendRequest: FriendRequestTable;
   verificationCategory: VerificationCategoryTable;
   contentCategory: ContentCategoryTable;
