@@ -36,6 +36,11 @@ name: VPS ops
 #                       thing — and this section's whole point is that a
 #                       reset is a CODE now, so the check that matters is
 #                       that no page still offers a link.
+#   check-onboarding  — read-only: prove the onboarding gate is real. The
+#                       columns it reads exist, the country/region endpoint
+#                       answers with genuine ISO data, and a logged-out
+#                       visitor is sent to log in rather than into a form
+#                       that cannot save.
 #   fix-dns-resolver  — point the host at 1.1.1.1/8.8.8.8 instead of the
 #                       provider resolver that still answers from the
 #                       pre-Cloudflare zone. Verifies the media domain
@@ -98,6 +103,7 @@ on:
           - dns-report
           - check-public-assets
           - check-auth-screens
+          - check-onboarding
           - indexnow-ping
           - host-key-report
           - fix-dns-resolver
@@ -969,6 +975,77 @@ jobs:
             429) echo "  FAILED: too many requests"; exit 1 ;;
             *)   echo "  FAILED: unexpected answer"; exit 1 ;;
           esac
+
+      - name: Check onboarding
+        if: ${{ inputs.mode == 'check-onboarding' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          SITE="https://bookween.com"
+          fail=0
+
+          echo "=== the columns the gate reads (migration 0060)"
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" "bash -s" <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+          psql() { docker compose exec -T postgres psql -U bookween -d bookween "$@" </dev/null; }
+
+          psql -c "select column_name, data_type
+                     from information_schema.columns
+                    where table_name = 'profile'
+                      and column_name in ('countryCode','regionCode','interests','languages')
+                    order by column_name"
+
+          # How many accounts the gate will stop, and how many have already
+          # answered. Before anyone has been through the new screens this is
+          # every account, which is expected and worth seeing stated.
+          echo "--- how many accounts have answered"
+          psql -c "select
+                     count(*) as profiles,
+                     count(*) filter (where \"countryCode\" is not null and \"regionCode\" is not null) as with_location,
+                     count(*) filter (where cardinality(interests) > 0) as with_interests,
+                     count(*) filter (where cardinality(languages) > 0) as with_languages
+                   from profile"
+          REMOTE
+
+          echo
+          echo "=== the region endpoint answers with real ISO data"
+          bd=$(curl -sS -m 30 "$SITE/api/geo/regions?country=BD" || echo "")
+          if printf "%s" "$bd" | grep -q '"name":"Dhaka"'; then
+            echo "  ok      BD includes Dhaka"
+          else
+            echo "  FAILED  BD did not come back with Dhaka: $bd"
+            fail=1
+          fi
+
+          us_count=$(curl -sS -m 30 "$SITE/api/geo/regions?country=US" | grep -o '"code"' | wc -l)
+          echo "  US regions returned: $us_count"
+          [ "$us_count" -gt 40 ] || fail=1
+
+          # An unknown country has to be refused rather than answered with an
+          # empty list: an empty list looks like a country with no regions,
+          # and the picker would sit there saying so.
+          code=$(curl -sS -o /dev/null -m 30 -w "%{http_code}" "$SITE/api/geo/regions?country=ZZ")
+          echo "  unknown country -> $code (want 400)"
+          [ "$code" = "400" ] || fail=1
+
+          echo
+          echo "=== a logged-out visitor cannot start onboarding"
+          for p in /onboarding/interests /onboarding/language /onboarding/location; do
+            read -r code redirect < <(curl -sS -o /dev/null -m 30 -w "%{http_code} %{redirect_url}\n" "$SITE$p" || echo "000 -")
+            printf "  %-24s %s  %s\n" "$p" "$code" "$redirect"
+            case "$code" in
+              307|308) case "$redirect" in *"/login"*) ;; *) fail=1 ;; esac ;;
+              *) fail=1 ;;
+            esac
+          done
+
+          echo
+          if [ "$fail" = "1" ]; then
+            echo "onboarding: FAILED"
+            exit 1
+          fi
+          echo "onboarding: all checks passed"
 
       - name: Check the authentication screens
         if: ${{ inputs.mode == 'check-auth-screens' }}
