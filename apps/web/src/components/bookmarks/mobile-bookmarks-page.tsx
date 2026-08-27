@@ -149,13 +149,13 @@ export function MobileBookmarksPage({
               >
                 {!post.thumbnailUrl && <div className="absolute inset-0 bg-black/10" />}
                 <span
-                  className={`absolute bottom-2 rounded bg-black/75 px-2 py-1 text-[11px] font-medium text-text ${post.visibility === "members" ? "left-2" : "right-2"}`}
+                  className="absolute bottom-2 right-2 rounded bg-black/75 px-2 py-1 text-[11px] font-medium text-text"
                 >
                   {post.readMinutes} min
                 </span>
-                {post.visibility === "members" && (
-                  <span className="absolute bottom-2 right-2">
-                    <MembersOnlyBadge />
+                {post.showMemberLabel && (
+                  <span className="absolute bottom-2 left-2">
+                    <MembersOnlyBadge variant="feed" />
                   </span>
                 )}
               </div>

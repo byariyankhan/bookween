@@ -9,7 +9,6 @@ export function FeedGrid({
   onDelete,
   onCoverImageChange,
   onNotInterested,
-  fromProfile = false,
 }: {
   posts: PostPreview[];
   showAuthor?: boolean;
@@ -22,7 +21,6 @@ export function FeedGrid({
   onNotInterested?: (postId: string) => void;
   // See ArticleCard — profile grids route members-only posts to the
   // designed locked page rather than the feed's read-then-paywall flow.
-  fromProfile?: boolean;
 }) {
   const gridColsClass =
     maxColumns === 3
@@ -40,7 +38,6 @@ export function FeedGrid({
             onDelete={onDelete}
             onCoverImageChange={onCoverImageChange}
             onNotInterested={onNotInterested}
-            fromProfile={fromProfile}
           />
         </div>
       ))}

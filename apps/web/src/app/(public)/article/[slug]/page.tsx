@@ -9,12 +9,12 @@ import { jsonLdScript } from "@/lib/site-identity";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { articleCoverAlt } from "@/lib/media-keys";
 import { EngagementBar } from "@/components/article/engagement-bar";
-import { MembersOnlyArticle } from "@/components/article/members-only-article";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
+import { MembershipPaywall } from "@/components/article/membership-paywall";
+import { isMemberOfWriter } from "@/server/membership-access";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { ArticleOwnerMenu } from "@/components/article/article-owner-menu";
 import { MobileArticleReading } from "@/components/article/mobile-article-reading";
-import { ReadingPaywallPopup } from "@/components/article/reading-paywall-popup";
 import { RelatedArticles } from "@/components/article/related-articles";
 import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
 import { ViewTracker } from "@/components/article/view-tracker";
@@ -221,10 +221,7 @@ function articleJsonLd(post: {
   return JSON.stringify(data).replaceAll("<", "\\u003c");
 }
 
-export default async function ArticleRoute({
-  params,
-  searchParams,
-}: PageProps<"/article/[slug]">) {
+export default async function ArticleRoute({ params }: PageProps<"/article/[slug]">) {
   const { slug } = await params;
   const post = await getPublishedPost(slug);
 
@@ -284,50 +281,42 @@ export default async function ArticleRoute({
   const langTag = languageTagFor(post.language);
   const langDir = textDirectionFor(post.language);
 
-  // Members-only enforcement, server-side: a locked viewer only ever
+  // Member-only enforcement, server-side: a locked viewer only ever
   // receives the teaser blocks of the document (teaserFromContent) — the
-  // rest is never generateHTML'd or serialized, so there's nothing to
-  // "unhide" with dev tools. Only the author bypasses the lock (no
-  // membership-purchase system exists yet to unlock paying readers). Two
-  // locked presentations, per the founder's flow: opened from the writer's
-  // profile (?src=profile) → the designed locked page; opened from the
-  // feed/anywhere else → the normal reading page seeded with just the
-  // teaser, where the paywall popup takes over after 5 seconds.
+  // rest is never generateHTML'd or serialized, so there is nothing to
+  // "unhide" with dev tools.
+  //
+  // ONE locked presentation, deliberately. This used to branch on a
+  // ?src=profile query parameter: arriving from the writer's profile gave
+  // the designed locked page, and arriving from anywhere else gave the
+  // reading page with a popup five seconds in. Whether a reader met the
+  // wall, and when, depended on which link they had followed — and one
+  // path handed over five seconds of the article first. The lock now looks
+  // the same however the page was reached.
+  //
+  // Who reads it: the author, and anyone with an active membership to the
+  // author. Nobody can buy one yet, so today that set is the author alone —
+  // but the check is the real one, not a stand-in, and the day payments
+  // exist it needs no change.
+  //
   // Verified search/answer crawlers (IP-verified, never UA-alone — see
-  // crawler-verify.ts) read the full text so members-only posts rank and
+  // crawler-verify.ts) read the full text so member-only posts rank and
   // get cited on their whole content; the JSON-LD above declares the
   // paywall, which is what makes that sanctioned rather than cloaking.
   // Only checked when it would matter, so ordinary readers never pay the
   // verification round trip.
+  // Kept separate from the read check on purpose: this one answers "is this
+  // mine" (it gates the owner menu), and membership answers "may I read it".
+  // They coincide today only because nobody else can be a member yet.
   const isAuthor = session?.user.id === post.authorId;
+  const isMember = await isMemberOfWriter(session?.user.id ?? null, post.authorId);
   const crawlerUnlocked =
-    post.visibility === "members" && !isAuthor && (await isVerifiedContentCrawler(requestHeaders));
-  const isLockedViewer = post.visibility === "members" && !isAuthor && !crawlerUnlocked;
-  if (isLockedViewer) {
-    const { src } = await searchParams;
-    if (src === "profile") {
-      const teaserHtml = generateHTML(teaserFromContent(post.content), tiptapExtensions);
-      return (
-        <div lang={langTag} dir={langDir}>
-          {jsonLd}
-          <MembersOnlyArticle
-            title={post.title}
-            coverImageUrl={post.coverImageUrl}
-            authorName={post.authorName}
-            authorImage={post.authorImage}
-            authorId={post.authorId}
-            authorCode={post.authorCode}
-            authorBadgeSlug={post.authorBadgeSlug}
-            priceUsdCents={post.authorMembershipPriceUsdCents}
-            category={post.categoryTags[0] ?? null}
-            publishedDate={publishedDate}
-            teaserHtml={teaserHtml}
-          />
-        </div>
-      );
-    }
-  }
-
+    post.visibility === "members" && !isMember && (await isVerifiedContentCrawler(requestHeaders));
+  const isLockedViewer = post.visibility === "members" && !isMember && !crawlerUnlocked;
+  // The badge tells the reader which side of that line they are on. It only
+  // appears on a member-only post, so an ordinary article carries nothing.
+  const membersBadgeVariant =
+    post.visibility === "members" ? (isLockedViewer ? "locked" : "member") : null;
   const isBookmarked = session
     ? Boolean(
         await db
@@ -443,19 +432,22 @@ export default async function ArticleRoute({
           crawler's unlocked fetch isn't a read either). */}
       {!isLockedViewer && !crawlerUnlocked && <ViewTracker postId={post.id} />}
       {!isLockedViewer && !crawlerUnlocked && <ReadProgressTracker postId={post.id} />}
-      {isLockedViewer && (
-        <ReadingPaywallPopup
-          authorName={post.authorName}
-          priceUsdCents={post.authorMembershipPriceUsdCents}
-        />
-      )}
       <div className="hidden md:block">
         <Navbar />
       </div>
       <MobileArticleReading
         post={clientPost}
         html={html}
-        membersOnly={post.visibility === "members"}
+        paywall={
+          isLockedViewer ? (
+            <MembershipPaywall
+              writerName={post.authorName}
+              writerHref={post.authorCode ? `/id/${post.authorCode}` : null}
+              priceUsdCents={post.authorMembershipPriceUsdCents}
+            />
+          ) : null
+        }
+        membersBadge={membersBadgeVariant}
         publishedDate={publishedDate}
         readMinutes={readMinutes}
         initiallyFollowing={isFollowing}
@@ -556,9 +548,9 @@ export default async function ArticleRoute({
                     alt={articleCoverAlt(post.title)}
                     className="h-[380px] w-full rounded-2xl object-cover"
                   />
-                  {post.visibility === "members" && (
-                    <span className="absolute bottom-3 right-3">
-                      <MembersOnlyBadge variant="cover" />
+                  {membersBadgeVariant && (
+                    <span className="absolute bottom-3 left-3">
+                      <MembersOnlyBadge variant={membersBadgeVariant} />
                     </span>
                   )}
                 </div>
@@ -570,11 +562,30 @@ export default async function ArticleRoute({
               </figure>
             )}
 
-            <div
-              data-article-body
-              className={`prose-editor mt-8 text-base leading-[1.8] text-body${post.visibility === "members" ? " paywalled-content" : ""}`}
-              dangerouslySetInnerHTML={{ __html: html }}
-            />
+            <div className="relative">
+              <div
+                data-article-body
+                className={`prose-editor mt-8 text-base leading-[1.8] text-body${post.visibility === "members" ? " paywalled-content" : ""}`}
+                dangerouslySetInnerHTML={{ __html: html }}
+              />
+              {isLockedViewer && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-canvas"
+                />
+              )}
+            </div>
+
+            {/* Desktop gets the same card as mobile. It used to get nothing
+                but a body that stopped mid-sentence — the popup this
+                replaced was mobile-only. */}
+            {isLockedViewer && (
+              <MembershipPaywall
+                writerName={post.authorName}
+                writerHref={post.authorCode ? `/id/${post.authorCode}` : null}
+                priceUsdCents={post.authorMembershipPriceUsdCents}
+              />
+            )}
 
             <EngagementBar
               postId={post.id}

@@ -4,6 +4,77 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-26): author every commit as `byariyankhan <byariyankhan@gmail.com>`.** Earlier sessions used `Ariyan Khan <ariyanfiles@gmail.com>`, which is verified on his OLD GitHub account — so GitHub attributed all 144 commits up to `8a04ad1` to `ariyanfiles` instead of `byariyankhan`. Bookween is `byariyankhan`'s only. The repo-local git config now carries this; if a fresh clone loses it, set it before committing. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - Member-only posts rebuilt, and the lock that depended on which link you clicked
+
+The founder sent four Figma frames (633:2, 633:101, 633:202, 633:314) and
+asked for the current member-only implementation removed outright and rebuilt
+on them, with writers able to set a price and publish member-only immediately
+even though readers cannot buy yet.
+
+### The lock was conditional on a query parameter
+
+The old article route branched on `?src=profile`:
+
+- Arriving from the writer's profile → a designed locked screen.
+- Arriving from anywhere else → the normal reading page, with a paywall popup
+  that appeared **five seconds later**.
+
+So whether a reader met the wall, and when, depended on which link they had
+followed — and one of the two paths handed over five seconds of reading first.
+The truncation itself was sound (`teaserFromContent`, server-side, the rest
+never serialized), but the presentation around it was a fork with no reason to
+exist. There is one locked view now, the same however the page was reached,
+and `?src=profile` is gone from every link that built it.
+
+### The badge is not a property of the post
+
+Worth reading the Figma layer names before assuming: the non-member feed calls
+the card **"hidden in feed for non-member"** and the member feed calls it
+**"member-visible label"**. So the chip marks which articles a reader's
+membership already covers — it is a property of the pair (viewer, writer), not
+of the article. A non-member sees an ordinary card and finds out on open.
+
+That made it a server decision, not a render-time one. `PostPreview` gained
+`showMemberLabel`, set in `toPostPreview` from a set of writer ids the viewer
+has an active membership with (`memberOfWriterIds`, own id included). Anything
+that does not pass a viewer — fixtures, the signed-out feed — shows nothing,
+which is exactly right for a reader who is a member of nobody.
+
+`fromProfile` threaded through four files for the sole purpose of building
+that query parameter, and went with it.
+
+### Who may read it
+
+`isMemberOfWriter(viewerId, writerId)` — an active membership row, or being
+the author. Nobody can buy a membership yet, so today that set is the author
+alone, but it is the real check rather than a stand-in, and needs no change
+when payments exist. `isAuthor` stays as its own variable for the owner menu:
+"is this mine" and "may I read it" are different questions that only coincide
+today.
+
+### Honest about what does not exist
+
+The paywall card shows the writer's REAL price (they set it) and a disabled
+Join button reading "Memberships open soon". No checkout, no provider, no
+date. A button that navigated somewhere apologetic would be worse than one
+that states the situation where the reader already is.
+
+It also handles a case the publish gate allows: a writer publishes member-only,
+then switches membership off. The post stays locked — visibility is the
+writer's choice and does not depend on a price still existing — and the card
+says the writer has not opened memberships rather than showing "$0.00/month".
+
+### Also fixed while in there
+
+Desktop got the paywall for the first time; the popup it replaced was
+mobile-only, so a desktop reader previously hit a body that stopped
+mid-sentence with nothing to explain it. And the reading-time chip no longer
+swaps corners when a post is member-only — with a viewer-dependent badge that
+meant the same card moved its own furniture depending on who was looking.
+
+Removed: `members-only-article.tsx`, `reading-paywall-popup.tsx`,
+`fromProfile`, and the `?src=profile` parameter.
+
 ## 2026-08-27 - Claude - The Partner Program is gone, and every cent is a row now
 
 The founder redesigned monetization in Figma and asked for the old model

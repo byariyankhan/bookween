@@ -136,7 +136,6 @@ type ArticleCardProps = {
   // ?src=profile so the article route shows the designed locked page
   // (membership-post-locked frame) instead of the read-then-paywall flow
   // the home feed gets. Public posts' links are unchanged either way.
-  fromProfile?: boolean;
 };
 
 export function ArticleCard({
@@ -149,10 +148,12 @@ export function ArticleCard({
   onNotInterested,
   onDelete,
   onCoverImageChange,
-  fromProfile = false,
 }: ArticleCardProps) {
   const s = sizes[size];
-  const isMembersOnly = post.visibility === "members";
+  // The chip is a per-viewer decision made on the server (see
+  // PostPreview.showMemberLabel), not `visibility === "members"`: a reader
+  // who is not a member sees an ordinary card.
+  const showMemberLabel = Boolean(post.showMemberLabel);
   const authorHref =
     post.author.profileHref ?? null;
   const thumbnailStyle: CSSProperties = {
@@ -167,7 +168,7 @@ export function ArticleCard({
       className={`article-card group relative overflow-hidden rounded-card bg-surface hover:bg-surface-hover ${s.card}`}
     >
       <Link
-        href={`/p/${post.id}${isMembersOnly && fromProfile ? "?src=profile" : ""}`}
+        href={`/p/${post.id}`}
         aria-label={post.title}
         className="absolute inset-0 z-10 rounded-card focus-visible:ring-2 focus-visible:ring-accent"
       />
@@ -220,13 +221,17 @@ export function ArticleCard({
             (the founder's placement rule) — the read-time chip yields to
             bottom-left on those posts. */}
         <span
-          className={`absolute bottom-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium leading-4 text-text ${isMembersOnly ? "left-2" : "right-2"}`}
+          className="absolute bottom-2 right-2 rounded bg-black/70 px-2 py-1 text-[11px] font-medium leading-4 text-text"
         >
           {post.readMinutes} min
         </span>
-        {isMembersOnly && (
-          <span className="absolute bottom-2 right-2">
-            <MembersOnlyBadge />
+        {/* Bottom-left, opposite the reading time, per the Figma feed frame
+            (634:3). The two chips no longer swap sides: the reading time
+            used to move whenever a post was member-only, which meant the
+            same card jumped depending on who was looking at it. */}
+        {showMemberLabel && (
+          <span className="absolute bottom-2 left-2">
+            <MembersOnlyBadge variant="feed" />
           </span>
         )}
       </div>

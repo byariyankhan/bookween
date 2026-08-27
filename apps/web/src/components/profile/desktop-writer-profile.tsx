@@ -283,7 +283,7 @@ export function DesktopWriterProfile({
 
         {activeTab === "Articles" &&
           (posts.length > 0 ? (
-            <FeedGrid posts={posts} showAuthor={false} maxColumns={3} fromProfile showManageActions={isOwnProfile} />
+            <FeedGrid posts={posts} showAuthor={false} maxColumns={3} showManageActions={isOwnProfile} />
           ) : (
             <p className="py-12 text-center text-sm text-text-muted">No articles published yet.</p>
           ))}

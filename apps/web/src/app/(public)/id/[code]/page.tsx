@@ -150,9 +150,12 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   // No following-count query: how many people a writer follows is private
   // everywhere (founder's rule — mobile never showed it, desktop no
   // longer does).
-  const [posts, session, followerCount] = await Promise.all([
-    getPublishedPostsByAuthor(profile.id),
-    auth.api.getSession({ headers: await headers() }),
+  // The session is resolved first because the post query needs the VIEWER:
+  // which member-only articles carry a chip depends on who is looking, not
+  // on whose profile this is.
+  const session = await auth.api.getSession({ headers: await headers() });
+  const [posts, followerCount] = await Promise.all([
+    getPublishedPostsByAuthor(profile.id, session?.user.id ?? null),
     db
       .selectFrom("follow")
       .select((eb) => eb.fn.countAll<string>().as("count"))

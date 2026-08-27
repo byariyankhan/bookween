@@ -340,7 +340,7 @@ export function MobileWriterProfile({
                 {posts.map((post) => (
                   <Link
                     key={post.id}
-                    href={`/p/${post.id}${post.visibility === "members" ? "?src=profile" : ""}`}
+                    href={`/p/${post.id}`}
                     className="flex flex-col gap-3 overflow-hidden rounded-card border border-border bg-chrome p-4 focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <div className="relative">
@@ -356,9 +356,9 @@ export function MobileWriterProfile({
                           <OpenBookIcon className="size-10 text-text-muted/40" aria-hidden="true" />
                         </div>
                       )}
-                      {post.visibility === "members" && (
-                        <span className="absolute bottom-2 right-2">
-                          <MembersOnlyBadge />
+                      {post.showMemberLabel && (
+                        <span className="absolute bottom-2 left-2">
+                          <MembersOnlyBadge variant="feed" />
                         </span>
                       )}
                     </div>

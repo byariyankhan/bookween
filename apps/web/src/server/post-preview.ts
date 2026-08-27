@@ -5,6 +5,7 @@ import { getInitials } from "@/lib/user-display";
 import { primaryLabel } from "@/lib/taxonomy";
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { db } from "@/server/db/client";
+import { memberOfWriterIds } from "@/server/membership-access";
 import { ANON_LANGUAGE_BOOST, ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
 import type { Database } from "@/server/db/schema";
 
@@ -83,7 +84,14 @@ export function commentCountExpr(eb: ExpressionBuilder<Database, "post">) {
 // a founder-renamed category shows its new name on cards immediately; the
 // code-level primaryLabel and the save-time categoryTags mirror are the
 // fallbacks for slugs the DB no longer knows.
-export function toPostPreview(row: PostPreviewRow, labelMap?: Map<string, string>): PostPreview {
+// memberWriterIds: the writers the CURRENT viewer may see member-only chips
+// for (their own id included) — from memberOfWriterIds. Omitted where there
+// is no viewer, which is exactly when no chip should appear.
+export function toPostPreview(
+  row: PostPreviewRow,
+  labelMap?: Map<string, string>,
+  memberWriterIds?: ReadonlySet<string>,
+): PostPreview {
   return {
     // The real post id, not the slug — `ArticleCard` links to `/p/{id}`,
     // which resolves either one (see the [id] route), and bookmark removal
@@ -91,6 +99,8 @@ export function toPostPreview(row: PostPreviewRow, labelMap?: Map<string, string
     id: row.id,
     thumbnailUrl: row.coverImageUrl,
     visibility: row.visibility,
+    showMemberLabel:
+      row.visibility === "members" && Boolean(memberWriterIds?.has(row.authorId)),
     topic:
       (row.primaryCategory ? labelMap?.get(row.primaryCategory) : undefined) ??
       primaryLabel(row.primaryCategory) ??
@@ -159,6 +169,9 @@ export async function getRecentPublishedPosts(
     .limit(limit)
     .execute();
 
+  // No viewer here: this is the signed-out / unpersonalized feed, and a
+  // reader with no session is a member of nobody. getHomeFeed is the
+  // signed-in path and passes real memberships.
   const labelMap = await getTaxonomyLabelMap();
   return rows.map((row) => toPostPreview(row, labelMap));
 }
@@ -166,6 +179,9 @@ export async function getRecentPublishedPosts(
 export async function getBookmarkedPosts(
   userId: string,
 ): Promise<Array<PostPreview & { bookmarkedAt: string }>> {
+  // The bookmark owner IS the viewer here, so their memberships decide
+  // which saved articles carry the member-only chip.
+  const memberWriterIds = await memberOfWriterIds(userId);
   const rows = await db
     .selectFrom("bookmark")
     .innerJoin("post", "post.id", "bookmark.postId")
@@ -178,7 +194,7 @@ export async function getBookmarkedPosts(
     .execute();
 
   return rows.map((row) => ({
-    ...toPostPreview(row),
+    ...toPostPreview(row, undefined, memberWriterIds),
     bookmarkedAt: new Date(row.bookmarkedAt).toISOString(),
   }));
 }
@@ -250,7 +266,13 @@ export async function getPublishedPostsInSeries(seriesId: string): Promise<PostP
   return rows.map((row) => toPostPreview(row, labelMap));
 }
 
-export async function getPublishedPostsByAuthor(authorId: string): Promise<PostPreview[]> {
+// viewerId: whoever is LOOKING, not whose profile this is. Passing the
+// author by mistake would show every visitor the member-only chips on that
+// writer's page, which is the one thing the design says not to do.
+export async function getPublishedPostsByAuthor(
+  authorId: string,
+  viewerId: string | null = null,
+): Promise<PostPreview[]> {
   const rows = await db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
@@ -261,6 +283,9 @@ export async function getPublishedPostsByAuthor(authorId: string): Promise<PostP
     .orderBy("post.publishedAt", "desc")
     .execute();
 
-  const labelMap = await getTaxonomyLabelMap();
-  return rows.map((row) => toPostPreview(row, labelMap));
+  const [labelMap, memberWriterIds] = await Promise.all([
+    getTaxonomyLabelMap(),
+    memberOfWriterIds(viewerId),
+  ]);
+  return rows.map((row) => toPostPreview(row, labelMap, memberWriterIds));
 }

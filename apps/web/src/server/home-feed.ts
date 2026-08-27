@@ -16,6 +16,7 @@ import {
   OPEN_REST_DAYS,
   personalizeAndRank,
 } from "@/server/feed-ranking";
+import { memberOfWriterIds } from "@/server/membership-access";
 import {
   commentCountExpr,
   postPreviewSelect,
@@ -135,6 +136,12 @@ export async function getHomeFeed(
   // reported "my feed is blank" bug: every post filtered by read-rest /
   // own-post exclusion left nothing to personalize, and the function
   // returned before backfill existed).
+  // Which writers this reader already pays, so their member-only articles
+  // carry the chip and nobody else's do. Needed by the ranked page and by
+  // the backfill, which runs even when there were no candidates, so it sits
+  // outside both rather than inside the branch that happens to be first.
+  const memberWriterIds = await memberOfWriterIds(viewerId);
+
   let page: PostPreview[] = [];
   if (candidates.length > 0) {
   const candidateIds = candidates.map((row) => row.id);
@@ -226,7 +233,7 @@ export async function getHomeFeed(
   );
 
   const rankedLabels = await getTaxonomyLabelMap();
-  page = ranked.map((row) => toPostPreview(row, rankedLabels));
+  page = ranked.map((row) => toPostPreview(row, rankedLabels, memberWriterIds));
   }
   if (page.length >= limit) return page;
 
@@ -271,5 +278,5 @@ export async function getHomeFeed(
     .execute();
 
   const backfillLabels = await getTaxonomyLabelMap();
-  return [...page, ...backfill.map((row) => toPostPreview(row, backfillLabels))];
+  return [...page, ...backfill.map((row) => toPostPreview(row, backfillLabels, memberWriterIds))];
 }

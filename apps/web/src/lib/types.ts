@@ -22,9 +22,16 @@ export type PostPreview = {
   id: string;
   thumbnailUrl?: string | null;
   thumbnailTone?: string;
-  // Members-only posts carry the Members Only tag on every thumbnail
-  // (bottom-right) — optional so fixture data is untouched.
   visibility?: "public" | "members";
+  // Whether THIS viewer is shown the member-only chip on the thumbnail.
+  //
+  // Not the same as `visibility === "members"`, deliberately: the Figma feed
+  // frames are named "hidden in feed for non-member" and "member-visible
+  // label", so the chip marks which articles a reader's membership already
+  // covers rather than advertising a lock to someone who cannot open it.
+  // The server decides it per viewer (see memberOfWriterIds); anything that
+  // does not set it — fixtures, a logged-out feed — correctly shows nothing.
+  showMemberLabel?: boolean;
   topic: string;
   title: string;
   excerpt: string;

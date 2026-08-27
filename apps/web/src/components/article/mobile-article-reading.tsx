@@ -18,7 +18,8 @@ export function MobileArticleReading({
   initiallyBookmarked,
   shareUrl,
   footer,
-  membersOnly = false,
+  membersBadge = null,
+  paywall = null,
   ownerMenu = null,
 }: {
   post: {
@@ -34,9 +35,13 @@ export function MobileArticleReading({
     viewCount: number;
   };
   html: string;
-  // Overlays the Members Only tag on the cover (bottom-right, the
-  // founder's standing placement) for members-only posts.
-  membersOnly?: boolean;
+  // Which member-only chip the cover carries, or null on an ordinary
+  // article. "locked" and "member" are the two sides of the same post.
+  membersBadge?: "locked" | "member" | null;
+  // Rendered under the body when the reader may not finish the article.
+  // Non-null is what makes this a locked view, so the fade and the card
+  // cannot get out of step with each other.
+  paywall?: React.ReactNode;
   publishedDate: string | null;
   readMinutes: number;
   initiallyFollowing: boolean;
@@ -128,9 +133,9 @@ export function MobileArticleReading({
                 alt={articleCoverAlt(post.title)}
                 className="aspect-[1.78] w-full rounded-card object-cover"
               />
-              {membersOnly && (
-                <span className="absolute bottom-2 right-2">
-                  <MembersOnlyBadge variant="cover" />
+              {membersBadge && (
+                <span className="absolute bottom-2 left-2">
+                  <MembersOnlyBadge variant={membersBadge} />
                 </span>
               )}
             </div>
@@ -143,12 +148,25 @@ export function MobileArticleReading({
         )}
 
         {/* `paywalled-content` matches the Article JSON-LD's hasPart
-            cssSelector for members-only posts (paywalled-content markup). */}
-        <div
-          data-article-body
-          className={`prose-editor mt-5 text-[16px] leading-7 text-body${membersOnly ? " paywalled-content" : ""}`}
-          dangerouslySetInnerHTML={{ __html: html }}
-        />
+            cssSelector for member-only posts (paywalled-content markup). */}
+        <div className="relative">
+          <div
+            data-article-body
+            className={`prose-editor mt-5 text-[16px] leading-7 text-body${membersBadge ? " paywalled-content" : ""}`}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+          {/* The fade (Figma 633:301/302) over the last of the teaser, so
+              the text reads as continuing rather than as having ended.
+              pointer-events-none: it sits above the body, and a reader
+              selecting the visible text must not be blocked by it. */}
+          {paywall && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-canvas"
+            />
+          )}
+        </div>
+        {paywall}
       </article>
       {footer}
     </main>
