@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { MobileSupportHeader } from "@/components/help/mobile-support-header";
+import { MobilePageHeader } from "@/components/layout/mobile-page-header";
 import { Navbar } from "@/components/navigation/navbar";
 import { formatRelativeTime } from "@/lib/feed-format";
 import { auth } from "@/server/auth";
@@ -153,7 +153,7 @@ export default async function MyReportsPage() {
   return (
     <>
       <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-10 md:hidden">
-        <MobileSupportHeader title="My Reports" fallbackHref="/" />
+        <MobilePageHeader title="My Reports" fallbackHref="/" />
         <main className="px-5 pt-6">
           <ReportsContent reports={reports} notices={notices} />
         </main>

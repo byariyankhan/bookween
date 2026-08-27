@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { MobileFollowingFeed } from "@/components/following/mobile-following-feed";
+import { MobileFollowingFeed } from "@/components/feed/mobile-following-feed";
 import { FeedGrid } from "@/components/feed/feed-grid";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";

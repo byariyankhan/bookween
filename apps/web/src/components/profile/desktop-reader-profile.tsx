@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { FriendButton } from "@/components/profile/friend-button";
-import { MessageButton } from "@/components/profile/message-button";
+import { FriendButton } from "@/components/relationships/friend-button";
+import { MessageButton } from "@/components/relationships/message-button";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { Navbar } from "@/components/navigation/navbar";
 import {

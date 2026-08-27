@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useWriteGate } from "@/lib/use-write-gate";
 import { useEffect, useState } from "react";
-import { VerifyAuthorSheet } from "@/components/profile/verify-author-sheet";
+import { VerifyAuthorSheet } from "@/components/verification/verify-author-sheet";
 import { EnvelopeIcon, PencilIcon, PersonIcon, SearchIcon, UsersIcon } from "@/components/ui/icons";
 
 function HomeGlyph() {

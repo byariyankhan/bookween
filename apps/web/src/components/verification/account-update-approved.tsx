@@ -13,7 +13,7 @@ type MyApplication = {
   verifiedCategoryLabel: string | null;
 };
 
-export function AccountUpdatePopup() {
+export function AccountUpdateApproved() {
   const router = useRouter();
   const [isOpeningProfile, setIsOpeningProfile] = useState(false);
   const [data, setData] = useState<MyApplication | null>(null);

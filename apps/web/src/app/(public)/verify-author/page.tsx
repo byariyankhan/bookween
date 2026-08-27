@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { VerifyAuthorApplication } from "@/components/profile/verify-author-application";
+import { VerifyAuthorApplication } from "@/components/verification/verify-author-application";
 
 export const metadata: Metadata = {
   title: "Apply for Verification",

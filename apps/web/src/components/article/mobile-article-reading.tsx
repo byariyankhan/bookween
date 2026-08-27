@@ -2,7 +2,7 @@ import Link from "next/link";
 import { articleCoverAlt } from "@/lib/media-keys";
 import type { ReactNode } from "react";
 import { ArrowLeftIcon, EyeIcon } from "@/components/ui/icons";
-import { FollowButton } from "@/components/profile/follow-button";
+import { FollowButton } from "@/components/relationships/follow-button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId } from "@/lib/feed-format";
 import { WriterBadge } from "@/components/verification/writer-badge";

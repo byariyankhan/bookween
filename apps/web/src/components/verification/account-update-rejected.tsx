@@ -10,7 +10,7 @@ type MyApplication = {
   verifiedCategory: string | null;
 };
 
-export function AccountRejectedPopup() {
+export function AccountUpdateRejected() {
   const router = useRouter();
   const [application, setApplication] = useState<MyApplication["application"]>(null);
 

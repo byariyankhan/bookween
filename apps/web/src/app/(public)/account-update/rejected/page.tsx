@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AccountRejectedPopup } from "@/components/profile/account-rejected-popup";
+import { AccountUpdateRejected } from "@/components/verification/account-update-rejected";
 
 export const metadata: Metadata = {
   title: "Verification Rejected",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AccountRejectedPage() {
-  return <AccountRejectedPopup />;
+  return <AccountUpdateRejected />;
 }

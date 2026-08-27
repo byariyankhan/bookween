@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 
-export function MobileSupportHeader({
+export function MobilePageHeader({
   title,
   fallbackHref = "/help",
 }: {

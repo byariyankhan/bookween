@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { DraftsList, type DraftListItem } from "@/components/drafts/drafts-list";
-import { MobileSupportHeader } from "@/components/help/mobile-support-header";
+import { MobilePageHeader } from "@/components/layout/mobile-page-header";
 import { Navbar } from "@/components/navigation/navbar";
 import { formatRelativeTime } from "@/lib/feed-format";
 import { excerptFrom } from "@/lib/tiptap-content";
@@ -47,7 +47,7 @@ export default async function MyDraftsPage() {
   return (
     <>
       <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-10 md:hidden">
-        <MobileSupportHeader title="My Drafts" fallbackHref="/" />
+        <MobilePageHeader title="My Drafts" fallbackHref="/" />
         <main className="px-5 pt-6">
           <DraftsList initialDrafts={drafts} />
         </main>

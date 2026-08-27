@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { UnfriendSheet } from "@/components/friends/unfriend-sheet";
+import { UnfriendSheet } from "@/components/relationships/unfriend-sheet";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
 export type FriendStatus = "none" | "pending-sent" | "pending-received" | "friends";

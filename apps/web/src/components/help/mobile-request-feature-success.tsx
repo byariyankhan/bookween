@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { CheckIcon } from "@/components/ui/icons";
 import { DesktopSupportPage } from "@/components/help/desktop-support-page";
-import { MobileSupportHeader } from "@/components/help/mobile-support-header";
+import { MobilePageHeader } from "@/components/layout/mobile-page-header";
 
 export function MobileRequestFeatureSuccess() {
   return (
     <>
       <div className="mobile-page-no-nav-offset flex min-h-screen flex-col bg-canvas md:hidden">
-        <MobileSupportHeader title="Request a Feature" />
+        <MobilePageHeader title="Request a Feature" />
         <main className="flex flex-1 flex-col px-8 pt-[205px] text-center">
           <div className="mx-auto flex size-[88px] items-center justify-center rounded-full bg-accent">
             <CheckIcon className="size-9 text-accent-contrast" aria-hidden="true" />

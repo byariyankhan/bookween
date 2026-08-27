@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { UnfriendSheet } from "@/components/friends/unfriend-sheet";
+import { UnfriendSheet } from "@/components/relationships/unfriend-sheet";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import {
   ArrowLeftIcon,

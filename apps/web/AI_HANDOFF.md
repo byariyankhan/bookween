@@ -4,6 +4,66 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - Sections 03 to 05 filed where they belong, and a map to find them
+
+The founder's ask was organisation, not building: these screens exist, put
+them in order so maintaining them later is easy. So nothing here changes
+what the site does — every check is the same before and after, deliberately.
+
+### What was actually wrong
+
+`components/profile/` held nineteen files and four unrelated concerns. The
+profile screens, yes — but also the whole author-verification workflow
+(seven files), the three relationship buttons, and the writer's tabs. A
+folder named after where something is *rendered* rather than what it *is*
+grows like that indefinitely.
+
+The moves:
+
+- **Verification is its own section**, not part of profile. It is a review
+  workflow that happens to end in a badge: the gate sheet, the application,
+  pending, submitted, and the decision pair. `account-update-popup` and
+  `account-rejected-popup` became `account-update-approved` /
+  `account-update-rejected` — "popup" said how they looked, and the pair now
+  reads as two halves of one decision.
+- **Follow, friend and message moved to `relationships/`** with the friends
+  page and the unfriend sheet, which is 04.06 in one place. They enforce one
+  rule between them (follow a writer, befriend a reader) and were in three
+  different folders.
+- **`mobile-support-header.tsx` was not a help component.** `/drafts` and
+  `/reports` render it too. It is `layout/mobile-page-header.tsx` now, and
+  the export is `MobilePageHeader` — a file rename with the old export name
+  left behind is a half-rename that misleads the next reader.
+- The following feed left its one-file folder for `feed/`, so section 03 is
+  two folders instead of three.
+
+### The map
+
+`docs/design/SECTION_MAP.md`: every screen, in Figma's numbering, with its
+route and its files. "Where do I change 04.06?" previously had no answer
+except reading nineteen filenames and guessing.
+
+It also carries the things a folder listing cannot say — that the post card
+is one card for the whole site, that the engagement icons have exactly one
+home so the breakpoints cannot disagree, that the onboarding gate is in
+`proxy.ts` and not in any onboarding component.
+
+### What the map makes impossible to keep missing
+
+Writing it down forced the count: **04.01 and 04.02 are four files for two
+profiles.** Both trees are rendered into the HTML with one hidden by CSS, so
+every visitor downloads both.
+
+Today proved the cost twice — the structured-location props and the
+member-only badge each had to be edited in four places. `RESPONSIVE_RULES.md`
+already says such pages get merged when they are next worked on properly.
+That is now the largest remaining maintenance cost in the UI, and it is
+**not** done here: merging four screens into two is a visual rewrite, and
+this environment has no database and no reach to the live site, so it could
+not be looked at before shipping. It needs a session that can see it.
+
+Bookmarks (05.04) is split the same way.
+
 ## 2026-08-27 - Claude - Onboarding is required now, and location is two ISO codes
 
 The founder's instruction, and his own note on it: *"এই কাজ আগেই করে ফেলা

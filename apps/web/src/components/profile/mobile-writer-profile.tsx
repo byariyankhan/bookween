@@ -6,8 +6,8 @@ import { ArticleCard } from "@/components/feed/post-card";
 import { CategoryBadge } from "@/components/verification/category-badge";
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
-import { FollowButton } from "@/components/profile/follow-button";
-import { MessageButton } from "@/components/profile/message-button";
+import { FollowButton } from "@/components/relationships/follow-button";
+import { MessageButton } from "@/components/relationships/message-button";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import {
   ArrowLeftIcon,

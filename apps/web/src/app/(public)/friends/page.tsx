@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { FriendsPage } from "@/components/friends/friends-page";
+import { FriendsPage } from "@/components/relationships/friends-page";
 import { Navbar } from "@/components/navigation/navbar";
 import { auth } from "@/server/auth";
 import { getFriends, getPendingFriendRequests } from "@/server/friends";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { VerifyAuthorPending } from "@/components/profile/verify-author-pending";
+import { VerifyAuthorPending } from "@/components/verification/verify-author-pending";
 
 export const metadata: Metadata = {
   title: "Verification Pending",

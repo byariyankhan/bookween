@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { BookmarkFilledIcon, PencilIcon } from "@/components/ui/icons";
 import { MessagesSystem } from "@/components/messages/messages-system";
 import { NotificationsSystem } from "@/components/notifications/notifications-system";
-import { VerifyAuthorSheet } from "@/components/profile/verify-author-sheet";
+import { VerifyAuthorSheet } from "@/components/verification/verify-author-sheet";
 import { useWriteGate } from "@/lib/use-write-gate";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { AnimatedBookLogo } from "./animated-book-logo";

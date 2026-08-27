@@ -19,7 +19,7 @@ import { RelatedArticles } from "@/components/article/related-articles";
 import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
-import { FollowButton } from "@/components/profile/follow-button";
+import { FollowButton } from "@/components/relationships/follow-button";
 import { ArticleCard } from "@/components/feed/post-card";
 import { Navbar } from "@/components/navigation/navbar";
 import { UserAvatar } from "@/components/ui/user-avatar";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AccountUpdatePopup } from "@/components/profile/account-update-popup";
+import { AccountUpdateApproved } from "@/components/verification/account-update-approved";
 
 export const metadata: Metadata = {
   title: "Verification Approved",
@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function AccountUpdatePage() {
-  return <AccountUpdatePopup />;
+  return <AccountUpdateApproved />;
 }
