@@ -23,6 +23,7 @@ import { TopicTagsField } from "./topic-tags-field";
 import { useTaxonomy } from "@/lib/use-taxonomy";
 import { normalizeCategoryValue } from "./category-field";
 import { CoverImageField } from "./cover-image-field";
+import { ALT_PROMPT } from "@/lib/alt-text";
 import { EditorToolbar } from "./editor-toolbar";
 import { KeywordsField } from "./keywords-field";
 import { LanguageField, normalizeLanguageValue } from "./language-field";
@@ -278,7 +279,16 @@ export function ArticleEditor({
     const response = await fetch("/api/upload/image", { method: "POST", body: formData });
     const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
     if (response.ok && body.url) {
-      editor.chain().focus().setImage({ src: body.url }).run();
+      // Asked here because this is the moment the writer knows what the
+      // image shows. Skippable — an interruption that cannot be dismissed
+      // would just teach people to type a full stop — and fixable later
+      // from the toolbar's ALT button.
+      const alt = window.prompt(ALT_PROMPT, "");
+      editor
+        .chain()
+        .focus()
+        .setImage({ src: body.url, alt: alt?.trim() || undefined })
+        .run();
     } else {
       showToast(body.error ?? "Couldn't upload image — try again.");
     }
@@ -492,7 +502,11 @@ export function ArticleEditor({
         </div>
       </div>
       <div className="md:hidden">
-        <EditorToolbar editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
+        <EditorToolbar
+          editor={editor}
+          onInsertImage={() => imageInputRef.current?.click()}
+          onNoImageSelected={() => showToast("Select an image in the article first, then press ALT.")}
+        />
       </div>
       {isPublishMenuOpen && (
         <div className="fixed inset-0 z-[230] flex items-center justify-center px-6">

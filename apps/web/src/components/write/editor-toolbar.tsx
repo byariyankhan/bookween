@@ -3,6 +3,7 @@
 import type { Editor } from "@tiptap/react";
 import type { ReactNode } from "react";
 import { ImageIcon, LinkIcon } from "@/components/ui/icons";
+import { ALT_PROMPT } from "@/lib/alt-text";
 
 function ToolbarButton({
   label,
@@ -37,9 +38,11 @@ function ToolbarDivider() {
 export function EditorToolbar({
   editor,
   onInsertImage,
+  onNoImageSelected,
 }: {
   editor: Editor;
   onInsertImage: () => void;
+  onNoImageSelected: () => void;
 }) {
   function setLink() {
     const previousUrl = (editor.getAttributes("link").href as string | undefined) ?? "";
@@ -52,6 +55,25 @@ export function EditorToolbar({
     }
 
     editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run();
+  }
+
+  // Alt text, in the same shape the link control already uses. An image
+  // with no description is invisible to a blind reader — the article simply
+  // has a hole in it where a paragraph of meaning was. It is also what a
+  // search engine reads an image by.
+  //
+  // Editable after the fact, not only at insert: writers add images while
+  // drafting and describe them when the piece settles, and an image dropped
+  // into the body never passed through the insert prompt at all.
+  function setAlt() {
+    if (!editor.isActive("image")) {
+      onNoImageSelected();
+      return;
+    }
+    const current = (editor.getAttributes("image").alt as string | undefined) ?? "";
+    const alt = window.prompt(ALT_PROMPT, current);
+    if (alt === null) return;
+    editor.chain().focus().updateAttributes("image", { alt: alt.trim() || null }).run();
   }
 
   return (
@@ -135,6 +157,12 @@ export function EditorToolbar({
         ariaLabel="Insert link"
         isActive={editor.isActive("link")}
         onClick={setLink}
+      />
+      <ToolbarButton
+        label="ALT"
+        ariaLabel="Describe the selected image"
+        isActive={editor.isActive("image")}
+        onClick={setAlt}
       />
     </div>
   );

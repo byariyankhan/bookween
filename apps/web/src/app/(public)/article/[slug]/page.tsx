@@ -4,6 +4,9 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { languageTagFor, textDirectionFor } from "@/lib/languages";
+import { isRenderableInOgCard } from "@/server/og-fonts";
+import { jsonLdScript } from "@/lib/site-identity";
+import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { articleCoverAlt } from "@/lib/media-keys";
 import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembersOnlyArticle } from "@/components/article/members-only-article";
@@ -40,6 +43,7 @@ async function getPublishedPost(rawSlug: string) {
       "post.slug",
       "post.title",
       "post.subtitle",
+      "post.excerpt",
       "post.content",
       "post.categoryTags",
       "post.coverImageUrl",
@@ -97,6 +101,11 @@ export async function generateMetadata({
   }
 
   const displayTitle = truncateForMetadata(post.title);
+  // A subtitle is optional, and an article without one had no meta
+  // description at all — leaving Google to compose one from whatever text it
+  // finds first. The excerpt is already computed and stored at publish, so
+  // there is a real first paragraph to use instead of nothing.
+  const description = post.subtitle ?? post.excerpt ?? undefined;
 
   return {
     // Root layout's title.template ("%s - bookween") appends the site name
@@ -104,7 +113,7 @@ export async function generateMetadata({
     // bookween" in the actual <title> tag (a pre-existing bug, not
     // introduced by the truncation above; fixed while in this code).
     title: displayTitle,
-    description: post.subtitle ?? undefined,
+    description,
     // The canonical URL, so ?src=profile (the profile-entry locked view)
     // never indexes as a duplicate of the article itself.
     alternates: { canonical: `/article/${post.slug}` },
@@ -116,13 +125,40 @@ export async function generateMetadata({
       // it a Bengali article is previewed as if it were English.
       locale: languageTagFor(post.language),
       title: displayTitle,
-      description: post.subtitle ?? undefined,
+      description,
       type: "article",
-      // Only the article's own cover image — no generic placeholder banner
-      // exists to fall back to yet.
-      images: post.coverImageUrl ? [{ url: post.coverImageUrl }] : undefined,
+      images: [ogImageFor(post)],
     },
+    // Without this X renders a small thumbnail beside the text instead of
+    // the full-width card, however good the image is.
+    twitter: { card: "summary_large_image", title: displayTitle, images: [ogImageFor(post).url] },
   };
+}
+
+// Which image a shared link shows, in order of what is actually best:
+//
+// 1. the article's own cover, when it has one;
+// 2. a generated card with its title, author and badge — but only when the
+//    text it would draw is in a script satori renders correctly. It does no
+//    complex shaping, so Bengali and every other Indic script come out with
+//    the vowels in the wrong place (see og-fonts.ts, and the render that
+//    caught it);
+// 3. the brand image.
+//
+// Before this, articles with no cover were shared with NO image at all:
+// generateMetadata replaces the whole openGraph object, so the site-wide
+// fallback in layout.tsx never reached them.
+function ogImageFor(post: {
+  slug: string;
+  coverImageUrl: string | null;
+  title: string;
+  authorName: string;
+}): { url: string } {
+  if (post.coverImageUrl) return { url: post.coverImageUrl };
+  if (isRenderableInOgCard(post.title, post.authorName)) {
+    return { url: `/og/article/${encodeURIComponent(post.slug)}` };
+  }
+  return { url: "/bookween-og-image.png" };
 }
 
 // schema.org Article JSON-LD. `isAccessibleForFree: false` + the
@@ -133,6 +169,7 @@ function articleJsonLd(post: {
   slug: string;
   title: string;
   subtitle: string | null;
+  excerpt: string | null;
   coverImageUrl: string | null;
   publishedAt: Date | null;
   updatedAt: Date | null;
@@ -149,7 +186,7 @@ function articleJsonLd(post: {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: post.title,
-    description: post.subtitle ?? undefined,
+    description: post.subtitle ?? post.excerpt ?? undefined,
     image: post.coverImageUrl ? [post.coverImageUrl] : undefined,
     datePublished: post.publishedAt ? new Date(post.publishedAt).toISOString() : undefined,
     mainEntityOfPage: `${siteUrl}/article/${encodeURIComponent(post.slug)}`,
@@ -206,11 +243,32 @@ export default async function ArticleRoute({
       })
     : null;
 
+  // The trail Google draws under a result instead of the raw URL. Only two
+  // rungs, because there is honestly only one: an article's category page
+  // does not exist to link to, so inventing a middle step would point at a
+  // 404 and Google drops the whole breadcrumb when a rung does not resolve.
+  const breadcrumbJsonLd = jsonLdScript({
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Bookween", item: PUBLIC_SITE_URL },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: post.title,
+        item: `${PUBLIC_SITE_URL}/article/${encodeURIComponent(post.slug)}`,
+      },
+    ],
+  });
+
   const jsonLd = (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: articleJsonLd(post) }}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: articleJsonLd(post) }}
+      />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: breadcrumbJsonLd }} />
+    </>
   );
 
   // The writer already told us the language when they published; the page
