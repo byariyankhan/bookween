@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { MobileMonetizationPage } from "@/components/monetization/mobile-monetization-page";
+import { MonetizationRouter } from "@/components/monetization/monetization-router";
 
 export const metadata: Metadata = {
   title: "Monetization | bookween",
-  description: "View Bookween monetization and payout information.",
+  description: "Memberships, Bookween Rewards and your earnings balance.",
 };
 
 export default function MonetizationPage() {
-  return <MobileMonetizationPage />;
+  return <MonetizationRouter />;
 }

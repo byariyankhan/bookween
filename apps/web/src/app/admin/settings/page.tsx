@@ -5,10 +5,8 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { SecuritySettings } from "@/components/admin/security-settings";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { BDT_PER_USD } from "@/lib/currency";
-import {
-  MONETIZATION_MIN_FOLLOWERS,
-  MONETIZATION_MIN_QUALIFIED_VIEWS,
-} from "@/lib/earnings";
+import { formatUsdCents } from "@/lib/earnings";
+import { MIN_WITHDRAWAL_USD_CENTS, PAYOUT_WINDOW_LABEL } from "@/server/earnings";
 import { LANGUAGES } from "@/lib/languages";
 import { countUnusedRecoveryCodes, requireAdminPage } from "@/server/admin-auth";
 import { db } from "@/server/db/client";
@@ -94,9 +92,18 @@ export default async function AdminSettingsPage() {
             facts={[
               {
                 label: "Eligibility",
-                value: `${MONETIZATION_MIN_FOLLOWERS.toLocaleString("en-US")} followers · ${MONETIZATION_MIN_QUALIFIED_VIEWS.toLocaleString("en-US")} qualified views`,
+                value: "Verified Publisher — no follower or view threshold",
               },
-              { label: "Approval", value: "Always a manual decision in this dashboard" },
+              {
+                label: "Earning",
+                value: "Memberships (writer sets the price) and Bookween Rewards",
+              },
+              {
+                label: "Rewards",
+                value: "Judged per run in Payouts & Rewards; no published formula",
+              },
+              { label: "Minimum withdrawal", value: formatUsdCents(MIN_WITHDRAWAL_USD_CENTS) },
+              { label: "Payout window", value: PAYOUT_WINDOW_LABEL },
               { label: "bKash reference rate", value: `৳${BDT_PER_USD} per US$1 (lib/currency.ts)` },
               { label: "Payouts", value: "Not live — no payment provider yet", muted: true },
             ]}

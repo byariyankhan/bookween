@@ -1,0 +1,168 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { formatUsdCents } from "@/lib/earnings";
+import { MobileMonetizationShell } from "./mobile-monetization-shell";
+import type { EarningsPayload } from "./use-earnings";
+
+type PayoutAccount = { id: string; kind: string; label: string; last4: string | null };
+
+// Requesting a withdrawal (Figma 596:2). The screen states plainly that the
+// amount is reserved immediately — that is the part writers are most likely
+// to be surprised by, and finding out afterwards feels like money vanishing.
+export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
+  const router = useRouter();
+  const available = data.balance?.availableUsdCents ?? 0;
+  const minimum = data.minWithdrawalUsdCents ?? 0;
+
+  const [amount, setAmount] = useState((available / 100).toFixed(2));
+  const [accounts, setAccounts] = useState<PayoutAccount[]>([]);
+  const [accountId, setAccountId] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      const response = await fetch("/api/monetization/payout-accounts");
+      if (!response.ok) return;
+      const body = (await response.json()) as { accounts: PayoutAccount[] };
+      setAccounts(body.accounts);
+      if (body.accounts[0]) setAccountId(body.accounts[0].id);
+    })();
+  }, []);
+
+  async function submit() {
+    const dollars = Number(amount);
+    if (!Number.isFinite(dollars) || dollars <= 0) {
+      setError("Enter an amount.");
+      return;
+    }
+    // Rounded, not truncated: 137.00 is not exactly representable and
+    // truncating would ask for one cent less than the writer typed.
+    const cents = Math.round(dollars * 100);
+    setIsSubmitting(true);
+    setError(null);
+    const response = await fetch("/api/monetization/withdrawals", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amountUsdCents: cents, payoutAccountId: accountId || undefined }),
+    });
+    setIsSubmitting(false);
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      setError(body.error ?? "That didn't work.");
+      return;
+    }
+    router.replace("/monetization/withdraw/requested");
+  }
+
+  return (
+    <MobileMonetizationShell backHref="/monetization" title="Withdraw Funds" className="pb-28">
+      <div className="px-4 pt-4 md:px-0 md:pt-0">
+        <section className="rounded-[14px] border border-border bg-canvas px-4 py-4">
+          <div className="flex items-start justify-between">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.8px] text-text-muted">
+              Available balance
+            </p>
+            {available >= minimum ? (
+              <span className="rounded-pill bg-surface px-2 py-1 text-[10px] font-semibold uppercase text-accent-bright">
+                Ready
+              </span>
+            ) : null}
+          </div>
+          <p className="mt-1 text-[29px] font-extrabold leading-9 text-text">
+            {formatUsdCents(available)}
+          </p>
+          <p className="mt-1 text-[11px] text-text-muted">
+            Minimum withdrawal: {formatUsdCents(minimum)}
+          </p>
+        </section>
+
+        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.8px] text-text-muted">
+          Withdrawal amount
+        </p>
+        <div className="mt-2 flex items-center gap-2 rounded-[12px] border border-border bg-input px-4 py-3">
+          <span className="text-lg font-bold text-text">$</span>
+          <input
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            inputMode="decimal"
+            aria-label="Withdrawal amount in US dollars"
+            className="min-w-0 flex-1 bg-transparent text-lg font-bold text-text outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setAmount((available / 100).toFixed(2))}
+            className="shrink-0 text-[11px] font-semibold uppercase text-accent-bright"
+          >
+            All available
+          </button>
+        </div>
+
+        <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.8px] text-text-muted">
+          Payout method
+        </p>
+        <section className="mt-2 rounded-[12px] border border-border bg-canvas px-4 py-4">
+          {accounts.length === 0 ? (
+            // Honest rather than aspirational: no payment provider is chosen
+            // yet, so there is nothing to connect to. The request still goes
+            // through and staff arrange it directly.
+            <p className="text-xs leading-5 text-text-muted">
+              No payout account yet. Bookween has not finished choosing a payout provider — you
+              can still request a withdrawal, and staff will arrange the transfer with you
+              directly.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {accounts.map((account) => (
+                <label key={account.id} className="flex items-center gap-3 text-sm text-text">
+                  <input
+                    type="radio"
+                    name="payout-account"
+                    checked={accountId === account.id}
+                    onChange={() => setAccountId(account.id)}
+                  />
+                  <span>
+                    {account.label}
+                    {account.last4 ? ` ····${account.last4}` : ""}{" "}
+                    <span className="text-text-muted">({account.kind})</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="mt-4 rounded-[12px] border border-border bg-chrome px-4 py-4">
+          <p className="text-[11px] font-bold uppercase tracking-[0.7px] text-text-muted">
+            Monthly payout window
+          </p>
+          <p className="mt-2 text-sm font-bold text-text">{data.payoutWindowLabel}</p>
+          <p className="mt-2 text-[11px] leading-4 text-text-muted">
+            Withdrawal requests reserve the requested amount immediately. Approved payouts are
+            processed in Bookween&apos;s monthly payout window.
+          </p>
+        </section>
+
+        <p className="mt-4 text-[11px] leading-4 text-text-muted">
+          The amount shown as Available is calculated from the earnings ledger after pending
+          periods, refunds and adjustments.
+        </p>
+
+        {error ? <p className="mt-3 text-xs text-error">{error}</p> : null}
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 py-3 md:static md:mt-8 md:border-0 md:bg-transparent md:px-0">
+        <button
+          type="button"
+          onClick={submit}
+          disabled={isSubmitting || available < minimum}
+          className="h-12 w-full rounded-pill bg-accent text-sm font-bold text-accent-contrast disabled:opacity-50 md:max-w-[343px]"
+        >
+          Request withdrawal
+        </button>
+      </div>
+    </MobileMonetizationShell>
+  );
+}

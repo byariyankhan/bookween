@@ -20,6 +20,11 @@
   --color-accent: #0f6b57;
   --color-accent-hover: #15816a;
   --color-accent-contrast: #edeee9;
+  /* The monetization screens' chips, status badges and inline links. The
+     button green (--color-accent) is deliberately dark for large filled
+     surfaces; at 11-12px on canvas it drops below a readable contrast, so
+     the Figma uses a brighter green for exactly those small elements. */
+  --color-accent-bright: #1fe056;
 
   --color-gold: #c9956b;
   --color-error: #e53e3e;
@@ -100,6 +105,7 @@
   --color-accent: var(--color-accent);
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-contrast: var(--color-accent-contrast);
+  --color-accent-bright: var(--color-accent-bright);
 
   --color-gold: var(--color-gold);
   --color-error: var(--color-error);

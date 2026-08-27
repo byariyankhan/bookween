@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { CategoryBadge } from "@/components/verification/category-badge";
-import { MembershipBlockedSheet } from "@/components/profile/membership-blocked-sheet";
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { FollowButton } from "@/components/profile/follow-button";
 import { MessageButton } from "@/components/profile/message-button";
@@ -50,7 +49,6 @@ export function DesktopWriterProfile({
   isFollowing,
   followerCount,
   membershipPriceUsdCents,
-  isMonetized,
   badge,
   posts,
   services,
@@ -70,7 +68,6 @@ export function DesktopWriterProfile({
   isFollowing: boolean;
   followerCount: number;
   membershipPriceUsdCents: number | null;
-  isMonetized: boolean;
   badge: { slug: string; label: string; meaning: string };
   posts: PostPreview[];
   services: WriterServiceItem[];
@@ -80,7 +77,6 @@ export function DesktopWriterProfile({
 }) {
   const [activeTab, setActiveTab] = useState<Tab>("Articles");
   const [showMembershipSettings, setShowMembershipSettings] = useState(false);
-  const [showMembershipBlocked, setShowMembershipBlocked] = useState(false);
   const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
   const { toast, showToast } = useToast();
 
@@ -235,8 +231,7 @@ export function DesktopWriterProfile({
                 window.alert("Memberships aren't available yet.");
                 return;
               }
-              if (isMonetized) setShowMembershipSettings(true);
-              else setShowMembershipBlocked(true);
+              setShowMembershipSettings(true);
             }}
             className="flex w-full items-center justify-between rounded-xl border border-text-muted/15 bg-[#161b22] px-4 py-3.5 text-left transition-colors hover:border-text-muted/30 focus-visible:ring-2 focus-visible:ring-accent"
           >
@@ -253,9 +248,7 @@ export function DesktopWriterProfile({
               </span>
               <span className="text-xs text-text-muted">
                 {isOwnProfile
-                  ? isMonetized
-                    ? "Manage your membership price"
-                    : "Unlocks once you're an approved monetized publisher"
+                  ? "Manage your membership price"
                   : "Unlock exclusive articles by this writer"}
               </span>
             </span>
@@ -320,9 +313,6 @@ export function DesktopWriterProfile({
           initialPriceUsdCents={membershipPriceUsdCents}
           onClose={() => setShowMembershipSettings(false)}
         />
-      )}
-      {showMembershipBlocked && (
-        <MembershipBlockedSheet onClose={() => setShowMembershipBlocked(false)} />
       )}
       {editingField && (
         <ProfileFieldSheet

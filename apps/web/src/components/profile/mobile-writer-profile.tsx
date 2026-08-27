@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { CategoryBadge } from "@/components/verification/category-badge";
-import { MembershipBlockedSheet } from "@/components/profile/membership-blocked-sheet";
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
 import { FollowButton } from "@/components/profile/follow-button";
@@ -69,7 +68,6 @@ export function MobileWriterProfile({
   isFollowing,
   followerCount,
   membershipPriceUsdCents,
-  isMonetized,
   badge,
   posts,
   services,
@@ -92,11 +90,6 @@ export function MobileWriterProfile({
   followerCount: number;
   // The writer's own membership price (null = membership off).
   membershipPriceUsdCents: number | null;
-  // Whether staff approved this writer's monetization application
-  // (profile.monetizedAt) — the owner's membership tap opens the real
-  // settings sheet only when true; otherwise the membership-blocked
-  // popup explains what's missing.
-  isMonetized: boolean;
   // The writer's category-specific verification badge — slug keys the
   // icon (verification-badges.tsx); label/meaning come from the
   // DB-managed category row.
@@ -112,7 +105,6 @@ export function MobileWriterProfile({
   // Tap-to-edit: which owner field is being edited (photo/bio/location).
   const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
   const [showMembershipSettings, setShowMembershipSettings] = useState(false);
-  const [showMembershipBlocked, setShowMembershipBlocked] = useState(false);
 
   function goBack() {
     if (window.history.length > 1) {
@@ -269,7 +261,7 @@ export function MobileWriterProfile({
               type="button"
               aria-label="Membership settings"
               onClick={() =>
-                isMonetized ? setShowMembershipSettings(true) : setShowMembershipBlocked(true)
+                setShowMembershipSettings(true)
               }
               className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-[#161B22] px-4 py-3.5 text-left transition-colors hover:border-text-muted/40 focus-visible:ring-2 focus-visible:ring-accent"
             >
@@ -283,9 +275,7 @@ export function MobileWriterProfile({
                 <p className="mt-1.5 text-xs leading-4 text-text-muted">
                   {membershipPriceUsdCents !== null
                     ? "Tap to change your price or turn membership off"
-                    : isMonetized
-                      ? "Tap to set a monthly price for your readers"
-                      : "Unlocks once you're an approved monetized publisher"}
+                    : "Tap to set a monthly price for your readers"}
                 </p>
               </div>
               <span className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-white">
@@ -420,10 +410,6 @@ export function MobileWriterProfile({
           initialPriceUsdCents={membershipPriceUsdCents}
           onClose={() => setShowMembershipSettings(false)}
         />
-      )}
-
-      {showMembershipBlocked && (
-        <MembershipBlockedSheet onClose={() => setShowMembershipBlocked(false)} />
       )}
 
       {editingField && (

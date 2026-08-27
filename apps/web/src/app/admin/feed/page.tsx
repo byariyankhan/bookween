@@ -95,7 +95,7 @@ export default async function AdminFeedPage() {
         </div>
         <nav className="flex gap-3 text-sm">
           <Link href="/admin/verification" className="text-accent hover:underline">Verification</Link>
-          <Link href="/admin/monetization" className="text-accent hover:underline">Monetization</Link>
+          <Link href="/admin/monetization" className="text-accent hover:underline">Payouts & Rewards</Link>
           <Link href="/admin/users" className="text-accent hover:underline">Users</Link>
         </nav>
       </header>

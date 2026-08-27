@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { MobileWithdrawBankDetailsPage } from "@/components/monetization/mobile-withdraw-bank-details-page";
+import { WithdrawRoute } from "@/components/monetization/withdraw-route";
 
 export const metadata: Metadata = {
   title: "Withdraw Funds | bookween",
-  description: "Add bank details to withdraw Bookween earnings.",
+  description: "Request a withdrawal from your Bookween earnings balance.",
 };
 
 export default function WithdrawFundsPage() {
-  return <MobileWithdrawBankDetailsPage />;
+  return <WithdrawRoute />;
 }
