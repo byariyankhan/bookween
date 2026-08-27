@@ -164,22 +164,6 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
       .executeTakeFirstOrThrow(),
   ]);
 
-  // Only the owner's own profile shows Following (Figma 04.02) — a
-  // visitor never sees it, which is the founder's standing rule. So the
-  // query only runs when it will be rendered.
-  const followingCount =
-    session?.user.id === profile.id
-      ? Number(
-          (
-            await db
-              .selectFrom("follow")
-              .select((eb) => eb.fn.countAll<string>().as("count"))
-              .where("followerId", "=", profile.id)
-              .executeTakeFirstOrThrow()
-          ).count,
-        )
-      : null;
-
   const isFollowing = session
     ? Boolean(
         await db
@@ -298,7 +282,6 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
           isOwnProfile={isOwnProfile}
           isFollowing={isFollowing}
           followerCount={Number(followerCount.count)}
-          followingCount={followingCount}
           membershipPriceUsdCents={profile.membershipPriceUsdCents}
           badge={badge}
           posts={posts}

@@ -27,11 +27,10 @@ import type { SeriesSummary } from "@/server/series";
 // asked two questions. What genuinely differs, and does so in both frames:
 //
 // - The owner's header reads "My Profile"; a visitor's reads the name.
-// - The owner's stats sit in a full-width card UNDER the bio and include
-//   Following; a visitor's sit beside the avatar and are Articles and
-//   Followers only. How many people a writer follows stays private from
-//   everyone else — the founder's rule, unchanged; the owner may see their
-//   own count.
+// - The owner's stats sit in a full-width card UNDER the bio; a visitor's
+//   sit beside the avatar. Both are Articles and Followers. 04.02 draws a
+//   Following count and it is deliberately NOT built: the founder has now
+//   removed that number three times, most recently from his own profile.
 // - A visitor gets Follow + Message and the Become a Member card; the owner
 //   gets the membership card as the way into their own price settings.
 //
@@ -61,7 +60,6 @@ export function WriterProfile({
   isOwnProfile,
   isFollowing,
   followerCount,
-  followingCount,
   membershipPriceUsdCents,
   badge,
   posts,
@@ -83,8 +81,6 @@ export function WriterProfile({
   isOwnProfile: boolean;
   isFollowing: boolean;
   followerCount: number;
-  // Only queried for, and only shown on, your own profile (04.02).
-  followingCount: number | null;
   // The writer's own price. null = membership off.
   membershipPriceUsdCents: number | null;
   // The category-specific badge: the icon SHAPE says why this person is
@@ -259,8 +255,6 @@ export function WriterProfile({
               <Stat value={formatCompactCount(posts.length)} label="Articles" />
               <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
               <Stat value={formatCompactCount(followerCount)} label="Followers" />
-              <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-              <Stat value={formatCompactCount(followingCount ?? 0)} label="Following" />
             </dl>
           )}
 

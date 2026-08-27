@@ -20,7 +20,7 @@ export function ReadingActivityCard({ stats }: { stats: ReadingActivityStats }) 
       <h2 className="text-xs font-semibold uppercase tracking-[0.45px] text-text-muted">
         Reading Activity
       </h2>
-      <div className="mt-3 rounded-[18px] border border-border bg-surface p-4 md:max-w-[560px]">
+      <div className="mt-3 rounded-[18px] border border-border bg-card p-4 md:max-w-[560px]">
         <div className="flex items-stretch gap-4">
           <PeriodColumn
             label="This month"
@@ -62,7 +62,7 @@ function PeriodColumn({
     <div className="min-w-0 flex-1">
       <p
         className={`inline-flex rounded-pill px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.3px] ${
-          highlighted ? "bg-accent/20 text-accent-soft" : "bg-surface-hover text-text-muted"
+          highlighted ? "bg-accent/20 text-accent-soft" : "bg-surface text-text-muted"
         }`}
       >
         {label}
