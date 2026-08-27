@@ -3,27 +3,23 @@
 import { useEffect, useId, useState } from "react";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 import { FlagIcon } from "@/components/ui/icons";
-
-const reasons = [
-  "Spam or misleading",
-  "Harassment or hate speech",
-  "Inappropriate content",
-  "Copyright violation",
-  "False information",
-  "Other",
-] as const;
+// The reasons list is imported, not copied. lib/report-reasons.ts calls
+// itself the single source of truth and this file had its own identical
+// literal beside it — two lists that only agreed because nobody had
+// edited either one yet.
+import { REPORT_REASONS, type ReportReason, type ReportTargetType } from "@/lib/report-reasons";
 
 export function ReportArticleSheet({
   targetType,
   targetId,
   onClose,
 }: {
-  targetType: "article" | "comment";
+  targetType: ReportTargetType;
   targetId: string;
   onClose: () => void;
 }) {
   const detailsId = useId();
-  const [reason, setReason] = useState<(typeof reasons)[number] | null>(null);
+  const [reason, setReason] = useState<ReportReason | null>(null);
   const [details, setDetails] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -85,7 +81,11 @@ export function ReportArticleSheet({
             className="flex items-center gap-2 text-[18px] font-bold text-text"
           >
             <FlagIcon className="size-[18px] text-error" aria-hidden="true" />
-            {targetType === "article" ? "Report Article" : "Report Comment"}
+            {targetType === "article"
+              ? "Report Article"
+              : targetType === "conversation"
+                ? "Report Conversation"
+                : "Report Comment"}
           </h2>
           {/* The frame (253:245) promises "We review all reports within 24
               hours". There is no 24-hour review commitment — moderation is
@@ -99,7 +99,7 @@ export function ReportArticleSheet({
 
           <fieldset className="mt-5 grid grid-cols-2 gap-2">
             <legend className="sr-only">Report reason</legend>
-            {reasons.map((option) => {
+            {REPORT_REASONS.map((option) => {
               const selected = reason === option;
               return (
                 <label

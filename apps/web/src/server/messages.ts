@@ -1,5 +1,5 @@
 import { uuidv7 } from "uuidv7";
-import type { ChatMessage } from "@/lib/fixtures/messages";
+import type { ChatMessage } from "@/lib/messages";
 import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { isOnline } from "@/lib/presence";
@@ -32,6 +32,14 @@ export type ConversationSummary = {
   // Message requests (0036): true while this viewer has not accepted a
   // stranger's first contact.
   isRequest: boolean;
+  // 0063 — THIS viewer muted the thread. Per-participant, so it never
+  // reads as muted for the other person.
+  muted: boolean;
+  // Whether the caller sent the last message. The list row prefixes the
+  // preview with "You: " off this, not off `unread` — a read conversation
+  // is NOT the same as one you spoke in last, and the old guess printed
+  // "You:" over the other person's words every time you read them.
+  lastMessageFromMe: boolean;
   kind: "person";
 };
 
@@ -45,6 +53,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
       "cp.conversationId",
       "cp.lastReadAt",
       "cp.acceptedAt",
+      "cp.mutedAt",
       "other.userId as otherUserId",
       "user.name as otherName",
       "user.image as otherImage",
@@ -93,6 +102,8 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         preview: lastMessage?.body ?? "",
         unread,
         isRequest: row.acceptedAt === null,
+        muted: row.mutedAt !== null,
+        lastMessageFromMe: Boolean(lastMessage && lastMessage.senderId === userId),
         kind: "person" as const,
       },
       sortKey: lastMessageAt?.getTime() ?? 0,
@@ -121,7 +132,7 @@ export async function getMessagesForConversation(
 
   const rows = await db
     .selectFrom("message")
-    .select(["id", "senderId", "body"])
+    .select(["id", "senderId", "body", "createdAt"])
     .where("conversationId", "=", conversationId)
     .orderBy("createdAt", "asc")
     .execute();
@@ -130,6 +141,7 @@ export async function getMessagesForConversation(
     id: row.id,
     from: row.senderId === userId ? "me" : "them",
     text: row.body,
+    createdAt: new Date(row.createdAt).toISOString(),
   }));
 }
 
@@ -152,7 +164,11 @@ export async function sendMessageToConversation(
   if (other && (await isBlockedEitherWay(senderId, other.userId))) return null;
 
   const id = uuidv7();
-  await db.insertInto("message").values({ id, conversationId, senderId, body }).execute();
+  const createdAt = new Date();
+  await db
+    .insertInto("message")
+    .values({ id, conversationId, senderId, body, createdAt })
+    .execute();
 
   // Replying to a request is accepting it — a person who answers a
   // stranger has plainly chosen to talk to them.
@@ -164,7 +180,7 @@ export async function sendMessageToConversation(
     .where("acceptedAt", "is", null)
     .execute();
 
-  return { id, from: "me", text: body };
+  return { id, from: "me", text: body, createdAt: createdAt.toISOString() };
 }
 
 export async function markConversationRead(conversationId: string, userId: string): Promise<void> {
@@ -274,4 +290,21 @@ export async function respondToMessageRequest(
     await trx.deleteFrom("conversation").where("id", "=", conversationId).execute();
   });
   return true;
+}
+
+// 07.04's Mute notifications. Per-participant (0063): muting silences the
+// thread for the caller only. `muted: false` unmutes.
+export async function setConversationMuted(
+  conversationId: string,
+  userId: string,
+  muted: boolean,
+): Promise<boolean> {
+  const updated = await db
+    .updateTable("conversationParticipant")
+    .set({ mutedAt: muted ? new Date() : null })
+    .where("conversationId", "=", conversationId)
+    .where("userId", "=", userId)
+    .returning("userId")
+    .executeTakeFirst();
+  return Boolean(updated);
 }

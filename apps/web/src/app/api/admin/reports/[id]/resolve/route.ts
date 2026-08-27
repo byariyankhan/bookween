@@ -73,6 +73,12 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
           .executeTakeFirst();
         excerpt = post?.title.slice(0, 140) ?? null;
         postId = post?.id ?? null;
+      } else if (report.targetType === "conversation") {
+        // Nothing public to excerpt or link to — a private thread has no
+        // page, and quoting it back to the reporter in a notification
+        // would put someone's messages somewhere they never sent them.
+        excerpt = null;
+        postId = null;
       } else {
         const comment = await trx
           .selectFrom("comment")
@@ -101,6 +107,23 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
       return NextResponse.json({ error: "This report was already handled." }, { status: 409 });
     }
     return NextResponse.json({ status: "dismissed" });
+  }
+
+  // A conversation report has no content for staff to delete. The real
+  // action against someone using messages to harass is on the ACCOUNT
+  // (suspend, on /admin/users) — and deleting the thread would destroy
+  // the reporter's own evidence along with it. Refused explicitly rather
+  // than falling through: the branch below treats any non-comment target
+  // as a post, so a conversation id would have matched nothing, deleted
+  // nothing, and still told the reporter their report was acted on.
+  if (report.targetType === "conversation") {
+    return NextResponse.json(
+      {
+        error:
+          "A conversation can't be removed. Suspend the account from Users, then resolve this report.",
+      },
+      { status: 400 },
+    );
   }
 
   // remove — delete the content, resolve every open report on it, notify

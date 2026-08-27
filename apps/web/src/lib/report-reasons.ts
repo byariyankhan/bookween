@@ -16,7 +16,11 @@ export function isReportReason(value: string): value is ReportReason {
   return (REPORT_REASONS as readonly string[]).includes(value);
 }
 
-export const REPORT_TARGET_TYPES = ["article", "comment"] as const;
+// "conversation" is 07.04's Report conversation. The reported thing is the
+// thread, not one message: a report about a person harassing you is about
+// the exchange, and picking one line out of it loses the pattern that
+// makes it reportable.
+export const REPORT_TARGET_TYPES = ["article", "comment", "conversation"] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
 export function isReportTargetType(value: string): value is ReportTargetType {

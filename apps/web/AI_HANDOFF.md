@@ -4,6 +4,101 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-27 - Claude - 07 — Messaging: the popup and the page stopped being two different products
+
+Four frames: 07.01 Messages List (163:2), 07.02 Chat (163:98), 07.03
+Message Request (662:298), 07.04 Conversation Actions (662:328).
+
+### Every message bubble in the app said 10:32 AM
+
+`getMessagesForConversation` selected `createdAt` only to `ORDER BY` it and
+never returned it, so there was nothing for a bubble to print. Both
+surfaces had a literal `"10:32 AM"` under every message, on every message,
+forever. 07.02 draws a real time under each bubble, which is what forced
+the read.
+
+`createdAt` is on `ChatMessage` now (`lib/messages.ts`, client-safe — the
+old `lib/fixtures/messages.ts` held an unused "Sarah Ahmed" fixture
+conversation and is deleted), returned by the fetch, returned by the send,
+and carried on the optimistic bubble so a message you just typed does not
+sit blank for a beat. `MessageThread` prints it and breaks the thread with
+a day divider whenever the date changes.
+
+### The list row printed "You:" over the other person's words
+
+The rule was `unread ? preview : "You: " + preview` — so the moment you
+read someone's message, the row started attributing it to you.
+`ConversationSummary.lastMessageFromMe` is a real column now, computed
+from the last message's sender, and the row reads that.
+
+### New chat on a phone did nothing at all
+
+The mobile picker's entire body was the sentence "Search results will
+appear here." — a picker that could not pick anyone. `NewChatPicker`
+searches real people through the same `/api/search` the search page uses
+and creates the conversation through the real `POST /api/conversations`.
+
+### 07.04's six actions, and the one that needed a column
+
+Mute / View profile / Search conversation / Block / Report conversation /
+Delete conversation. Five already had something behind them. Mute did not:
+`0063` adds `conversationParticipant.mutedAt`, **per participant**, so a
+thread you muted never reads as muted for the other person.
+
+Report conversation extends the report system to a third target type. Two
+things came with it, and both were pre-existing faults the extension
+exposed rather than caused:
+
+- **The admin Remove button would have lied.** The resolve route branched
+  `if (comment) {...} else { treat it as a post }`, so a conversation
+  report hitting Remove would delete nothing and still notify the reporter
+  that the content had been removed. It returns a 400 naming the real
+  remedy instead — suspend the account from Users — and the queue draws
+  "Act on the account →" where the Remove button used to be. A conversation
+  has no content to remove, and deleting the thread would destroy the
+  reporter's own evidence.
+- **The report endpoint would have taken anyone's word for it.** The
+  conversation branch now checks the caller is actually a participant,
+  which stops both junk reports and using the endpoint to probe whether a
+  conversation id exists.
+
+The excerpt staff read is the last 20 messages with real sender names,
+oldest-first — a conversation report is unreadable as a single quoted line.
+
+### The popup and the page are one set of pieces now
+
+The navbar popup carried private copies of the row, the bubbles, the
+composer, the avatar, and the compose search — 953 lines, and the copies
+had already drifted into being a worse product: the "You:" bug, the
+hardcoded timestamp, and two of 07.04's six actions.
+
+It is 683 lines and imports `ConversationRow`, `MessageThread`,
+`MessageComposer`, `ConversationActionsSheet` and `NewChatPicker` — the
+same components the full-page screens render. The **shells** stay
+different, because a navbar popup and a page are genuinely different
+things; everything inside them is shared, so neither can quietly become
+the better one. Same pattern the notifications system already follows.
+
+Its local `ConversationSummary` mirror is gone too — the real type comes
+from `server/messages.ts` as a type-only import, which reaches no runtime
+module. The mirror existed because `server/messages.ts` imports `db`, and
+it had already fallen a field behind twice.
+
+Two smaller things fixed on the way past: "See all in Messages" was a
+button that reset the tab filter and went nowhere — it links to
+`/messages`. And the composer's paperclip is gone: there is no attachment
+upload for messages, so a button shaped like one is a promise the app
+cannot keep.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 180 tests, `next build` clean. `0063` is one
+nullable column, so nothing existing changes meaning when it applies.
+
+**Not visually checked; this environment cannot render a page.** Both
+messaging surfaces need the founder's eyes after the deploy — the navbar
+popup most of all, since every piece inside it was just replaced.
+
 ## 2026-08-27 - Claude - 04.06, 05 and 06 built from the frames — mutual friends, one engagement bar, one Save, and a series a writer can actually shape
 
 The founder's instruction was one sentence and it set the shape of the

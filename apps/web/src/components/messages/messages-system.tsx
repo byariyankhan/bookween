@@ -2,17 +2,22 @@
 
 import Link from "next/link";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ConversationActionsSheet } from "@/components/messages/conversation-actions-sheet";
+import { ConversationAvatar, ConversationRow } from "@/components/messages/conversation-row";
+import { MessageComposer } from "@/components/messages/message-composer";
+import { MessageThread } from "@/components/messages/message-thread";
+import { NewChatPicker, type ComposeWriter } from "@/components/messages/new-chat-picker";
 import {
   DotsIcon,
   EnvelopeIcon,
   PencilIcon,
   SearchIcon,
 } from "@/components/ui/icons";
-import type { ChatMessage } from "@/lib/fixtures/messages";
+import type { ChatMessage } from "@/lib/messages";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { authClient } from "@/lib/auth-client";
-import { avatarHexForId } from "@/lib/feed-format";
 import { formatLastSeen } from "@/lib/presence";
+import type { ConversationSummary } from "@/server/messages";
 import {
   announceNavPopoverOpen,
   formatBadgeCount,
@@ -25,194 +30,51 @@ import {
 const tabs = ["all", "unread", "requests"] as const;
 type MessagesTab = (typeof tabs)[number];
 
-// Mirrors src/server/messages.ts's ConversationSummary — kept as a local
-// client-safe type since that module imports `db` and can't be imported here.
-type ConversationSummary = {
-  id: string;
-  name: string;
-  initials: string;
-  color: string;
-  image: string | null;
-  profileHref: string | null;
-  badgeSlug?: string | null;
-  otherUserId?: string;
-  online: boolean;
-  lastSeenAt: string | null;
-  time: string;
-  preview: string;
-  unread: boolean;
-  // Message requests (0036): true while this viewer hasn't accepted a
-  // stranger's first contact. Optional — locally-started conversations
-  // (startConversationWith) are always the viewer's own, never requests.
-  isRequest?: boolean;
-  kind: "person" | "group";
-};
-
-type ComposeWriter = {
-  id: string;
-  name: string;
-  initials: string;
-  color: string;
-  image: string | null;
-  // Real profile code (search API's `username` field) — used to build the
-  // new conversation's `profileHref` without a second round trip.
-  profileCode: string;
-};
+// ConversationSummary comes from server/messages.ts as a TYPE-ONLY import,
+// so nothing from that module (db included) reaches the browser bundle.
+// It used to be hand-mirrored here, and the copy had already fallen a
+// field behind the real one twice.
 
 const EMPTY_CONVERSATIONS: ConversationSummary[] = [];
 const POLL_INTERVAL_MS = 4000;
 
-function AvatarBadge({
-  conversation,
-  size,
-  dotBorder,
-  showOnline = true,
-}: {
-  conversation: Pick<ConversationSummary, "initials" | "color" | "image" | "online">;
-  size: "sm" | "md" | "lg";
-  dotBorder: string;
-  showOnline?: boolean;
-}) {
-  const sizeClass = {
-    sm: "size-6 text-[9px]",
-    md: "size-[34px] text-xs",
-    lg: "size-[46px] text-[15px]",
-  }[size];
-
-  const dotClass = {
-    sm: "size-2.5 border-2",
-    md: "size-2.5 border-2",
-    lg: "size-3 border-[2.5px]",
-  }[size];
-
-  return (
-    <span className="relative inline-flex shrink-0">
-      <span
-        className={`inline-flex items-center justify-center overflow-hidden rounded-full font-semibold text-text ${sizeClass}`}
-        style={conversation.image ? undefined : { backgroundColor: conversation.color }}
-      >
-        {conversation.image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-          <img src={conversation.image} alt="" className="size-full object-cover" />
-        ) : size === "sm" ? (
-          conversation.initials.slice(0, 1)
-        ) : (
-          conversation.initials
-        )}
-      </span>
-      {showOnline && conversation.online && (
-        <span
-          aria-label="Online"
-          className={`absolute bottom-0 right-0 rounded-full bg-online ${dotClass} ${dotBorder}`}
-        />
-      )}
-    </span>
-  );
+// A conversation opened from somewhere other than the list — the New chat
+// picker, or a profile's Message button — before /api/messages has been
+// re-fetched. One builder so both entry points file the same shape, and
+// adding a field to ConversationSummary can't leave one of them behind.
+function localConversation(
+  base: Pick<
+    ConversationSummary,
+    "id" | "otherUserId" | "name" | "initials" | "color" | "image" | "profileHref"
+  >,
+): ConversationSummary {
+  return {
+    ...base,
+    badgeSlug: null,
+    online: false,
+    lastSeenAt: null,
+    time: "",
+    preview: "",
+    unread: false,
+    isRequest: false,
+    muted: false,
+    lastMessageFromMe: false,
+    kind: "person",
+  };
 }
 
-function ConversationRow({
-  conversation,
-  isSelected,
-  onSelect,
-}: {
-  conversation: ConversationSummary;
-  isSelected: boolean;
-  onSelect: (conversation: ConversationSummary) => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={`flex h-[66px] w-full items-center gap-3 px-4 text-left transition-colors hover:bg-text/3 focus-visible:ring-2 focus-visible:ring-accent ${
-        isSelected ? "bg-accent/6" : ""
-      }`}
-      onClick={() => onSelect(conversation)}
-    >
-      <AvatarBadge conversation={conversation} size="lg" dotBorder="border-popup" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-1">
-          <span
-            className={`truncate text-sm text-text ${
-              conversation.unread ? "font-bold" : "font-medium"
-            }`}
-          >
-            {conversation.name}
-          </span>
-          <WriterBadge slug={conversation.badgeSlug} className="size-3.5 shrink-0" />
-          <span
-            className={`shrink-0 text-[11px] ${
-              conversation.unread ? "text-accent" : "text-text-muted"
-            }`}
-          >
-            &middot; {conversation.time}
-          </span>
-        </span>
-        <span
-          className={`mt-1 block truncate text-xs ${
-            conversation.unread ? "text-body" : "text-text-muted"
-          }`}
-        >
-          {conversation.unread ? conversation.preview : `You: ${conversation.preview}`}
-        </span>
-      </span>
-      {conversation.unread && (
-        <span className="size-2.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-      )}
-    </button>
-  );
-}
-
-function ChatBubble({
-  conversation,
-  message,
-}: {
-  conversation: ConversationSummary;
-  message: ChatMessage;
-}) {
-  if (message.from === "me") {
-    return (
-      <div className="flex justify-end">
-        <p className="max-w-[250px] rounded-[16px] rounded-br bg-accent px-3 py-2 text-[13px] leading-[19px] text-text">
-          {message.text}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex items-end gap-2">
-      <AvatarBadge
-        conversation={conversation}
-        size="sm"
-        dotBorder="border-popup"
-        showOnline={false}
-      />
-      <p className="max-w-[250px] rounded-[16px] rounded-bl bg-surface px-3 py-2 text-[13px] leading-[19px] text-body">
-        {message.text}
-      </p>
-    </div>
-  );
-}
-
-function SendArrowIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      className="size-5"
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 18 16"
-      fill="none"
-    >
-      <path
-        d="M4 8h10M10 4l5 4-5 4"
-        stroke="currentColor"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-      />
-    </svg>
-  );
-}
-
+// The navbar's messages surface: a dropdown of conversations and a
+// floating chat window. It is a different SHELL from the full-page
+// /messages screens the 07 frames draw — but every piece inside it is the
+// same component those screens use: ConversationRow, MessageThread,
+// MessageComposer, ConversationActionsSheet, NewChatPicker.
+//
+// It used to own private copies of all of them, and the copies had already
+// drifted: this popup printed "You:" over the other person's words the
+// moment you read a thread, stamped no time under any bubble, and offered
+// two of 07.04's six actions. Sharing the pieces is what stops that
+// happening again; keeping the two shells is what keeps a navbar popup
+// from pretending to be a page.
 export function MessagesSystem() {
   const { data: session } = authClient.useSession();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -223,18 +85,15 @@ export function MessagesSystem() {
   );
   const [isMinimized, setIsMinimized] = useState(false);
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
-  const [draft, setDraft] = useState("");
   const [fetchedConversations, setFetchedConversations] = useState<ConversationSummary[]>([]);
   const [messagesByConversation, setMessagesByConversation] = useState<
     Record<string, ChatMessage[]>
   >({});
   const [isComposing, setIsComposing] = useState(false);
-  const [composeQuery, setComposeQuery] = useState("");
-  const [composeResults, setComposeResults] = useState<ComposeWriter[]>([]);
+  const [isSearchingThread, setIsSearchingThread] = useState(false);
+  const [threadQuery, setThreadQuery] = useState("");
 
   const chatRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
 
   // Derived, not stored — a logged-out visitor never has anything fetched to
   // show in the first place (see NotificationsSystem for the same pattern).
@@ -257,6 +116,15 @@ export function MessagesSystem() {
     ? conversations.find((conversation) => conversation.id === activeConversationId)
     : undefined;
 
+  const activeMessages = activeConversationId
+    ? (messagesByConversation[activeConversationId] ?? [])
+    : [];
+  const visibleMessages = threadQuery.trim()
+    ? activeMessages.filter((message) =>
+        message.text.toLowerCase().includes(threadQuery.trim().toLowerCase()),
+      )
+    : activeMessages;
+
   // Drop a conversation from the popup after delete/block and close the
   // open chat. Locally-started (not-yet-fetched) conversations just close.
   function removeActiveConversation() {
@@ -264,20 +132,6 @@ export function MessagesSystem() {
     setActiveConversationId(null);
     setIsChatMenuOpen(false);
     if (id) setFetchedConversations((current) => current.filter((c) => c.id !== id));
-  }
-
-  async function deleteActiveConversation() {
-    if (!activeConversation) return;
-    if (!window.confirm("Delete this conversation? This removes it for both people.")) return;
-    await fetch(`/api/messages/${activeConversation.id}`, { method: "DELETE" });
-    removeActiveConversation();
-  }
-
-  async function blockActiveUser() {
-    if (!activeConversation) return;
-    if (!window.confirm(`Block ${activeConversation.name}? This deletes the conversation and stops all contact.`)) return;
-    await fetch(`/api/users/${activeConversation.otherUserId}/block`, { method: "POST" });
-    removeActiveConversation();
   }
 
   const visibleConversations = useMemo(() => {
@@ -383,7 +237,7 @@ export function MessagesSystem() {
           return current;
         }
         return [
-          {
+          localConversation({
             id: detail.conversationId,
             otherUserId: detail.otherUserId,
             name: detail.name,
@@ -391,13 +245,7 @@ export function MessagesSystem() {
             color: detail.color,
             image: detail.image,
             profileHref: detail.profileHref,
-            online: false,
-            lastSeenAt: null,
-            time: "",
-            preview: "",
-            unread: false,
-            kind: "person",
-          },
+          }),
           ...current,
         ];
       });
@@ -411,13 +259,6 @@ export function MessagesSystem() {
     return () =>
       window.removeEventListener(OPEN_CONVERSATION_EVENT, handleOpenConversation);
   }, []);
-
-  useEffect(() => {
-    if (activeConversation && !isMinimized) {
-      inputRef.current?.focus();
-      messagesEndRef.current?.scrollIntoView({ block: "end" });
-    }
-  }, [activeConversation, isMinimized, messagesByConversation]);
 
   // Loads a conversation's thread on open, then polls while it stays open
   // and un-minimized — the closest approximation of live delivery without
@@ -448,42 +289,6 @@ export function MessagesSystem() {
     };
   }, [activeConversationId, isMinimized]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (!isComposing) return;
-      const trimmed = composeQuery.trim();
-      fetch(`/api/search?q=${encodeURIComponent(trimmed)}`)
-        .then((response) => (response.ok ? response.json() : null))
-        .then(
-          (
-            data: {
-              writers: { id: string; name: string; initials: string; username: string; image?: string | null }[];
-            } | null,
-          ) => {
-            if (data) {
-              setComposeResults(
-                data.writers
-                  .filter((writer) => writer.id !== session?.user.id)
-                  .map((writer) => ({
-                    id: writer.id,
-                    name: writer.name,
-                    initials: writer.initials,
-                    // The search API's `color` is the 1-12 Tailwind-class enum
-                    // (see AvatarColor), not the literal hex this inline style
-                    // needs — recomputed from the same id via the hex variant.
-                    color: avatarHexForId(writer.id),
-                    image: writer.image ?? null,
-                    profileCode: writer.username,
-                  })),
-              );
-            }
-          },
-        );
-    }, 250);
-
-    return () => window.clearTimeout(timer);
-  }, [composeQuery, isComposing, session?.user.id]);
-
   // Accept keeps the thread (moves it to All); Delete removes the whole
   // conversation server-side (declined strangers keep no thread).
   async function respondToRequest(conversationId: string, action: "accept" | "decline") {
@@ -507,7 +312,8 @@ export function MessagesSystem() {
     setIsMinimized(false);
     setIsDropdownOpen(false);
     setIsComposing(false);
-    setDraft("");
+    setIsSearchingThread(false);
+    setThreadQuery("");
 
     if (conversation.unread) {
       setFetchedConversations((current) =>
@@ -519,67 +325,51 @@ export function MessagesSystem() {
     }
   }
 
-  function startComposing() {
-    setIsComposing(true);
-    setComposeQuery("");
-    setComposeResults([]);
-  }
-
-  async function startConversationWith(writer: ComposeWriter) {
-    const response = await fetch("/api/conversations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: writer.id }),
-    });
-    if (!response.ok) return;
-
-    const data: { conversationId: string } = await response.json();
+  // The picker has already created the conversation through the real
+  // POST /api/conversations; this only files it into the open popup.
+  function handlePicked(writer: ComposeWriter, conversationId: string) {
     setIsComposing(false);
-
     setFetchedConversations((current) => {
-      if (current.some((item) => item.id === data.conversationId)) return current;
+      if (current.some((item) => item.id === conversationId)) return current;
       return [
-        {
-          id: data.conversationId,
+        localConversation({
+          id: conversationId,
           otherUserId: writer.id,
           name: writer.name,
           initials: writer.initials,
           color: writer.color,
           image: writer.image,
           profileHref: `/id/${writer.profileCode}`,
-          online: false,
-          lastSeenAt: null,
-          time: "",
-          preview: "",
-          unread: false,
-          kind: "person",
-        },
+        }),
         ...current,
       ];
     });
 
-    setActiveConversationId(data.conversationId);
+    setActiveConversationId(conversationId);
     setIsMinimized(false);
     setIsDropdownOpen(false);
-    setDraft("");
+    setIsSearchingThread(false);
+    setThreadQuery("");
   }
 
-  function sendMessage() {
-    if (!activeConversation || draft.trim().length === 0) {
+  function sendMessage(raw: string) {
+    const text = raw.trim();
+    if (!activeConversation || text.length === 0) {
       return;
     }
 
-    const text = draft.trim();
     const conversationId = activeConversation.id;
     const optimisticId = `pending-${Date.now()}`;
     setMessagesByConversation((current) => ({
       ...current,
       [conversationId]: [
         ...(current[conversationId] ?? []),
-        { id: optimisticId, from: "me", text },
+        // createdAt is real from the moment it is drawn: 07.02 prints a time
+        // under every bubble, and the server's own timestamp swaps in when
+        // the send resolves a moment later.
+        { id: optimisticId, from: "me", text, createdAt: new Date().toISOString() },
       ],
     }));
-    setDraft("");
 
     fetch(`/api/messages/${conversationId}`, {
       method: "POST",
@@ -601,13 +391,6 @@ export function MessagesSystem() {
         item.id === conversationId ? { ...item, preview: text, time: "now" } : item,
       ),
     );
-  }
-
-  function handleDraftKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      sendMessage();
-    }
   }
 
   function handleChatKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -686,22 +469,14 @@ export function MessagesSystem() {
               <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-popup shadow-[0_8px_32px_rgb(0_0_0/0.5)] md:rounded-card">
                 <header className="px-5 pt-[18px]">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-[22px] font-bold leading-7 text-text">
-                      {isComposing ? "New message" : "Chats"}
-                    </h2>
+                    <h2 className="text-[22px] font-bold leading-7 text-text">Chats</h2>
                     <button
                       type="button"
-                      aria-label={isComposing ? "Cancel new message" : "Compose message"}
+                      aria-label="New chat"
                       className="flex size-[30px] items-center justify-center rounded-full bg-message-input text-accent transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
-                      onClick={() => (isComposing ? setIsComposing(false) : startComposing())}
+                      onClick={() => setIsComposing(true)}
                     >
-                      {isComposing ? (
-                        <span aria-hidden="true" className="text-sm leading-none">
-                          x
-                        </span>
-                      ) : (
-                        <PencilIcon className="size-3" aria-hidden="true" />
-                      )}
+                      <PencilIcon className="size-3" aria-hidden="true" />
                     </button>
                   </div>
 
@@ -709,124 +484,80 @@ export function MessagesSystem() {
                     <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-text-muted" />
                     <input
                       type="search"
-                      aria-label={isComposing ? "Search writers" : "Search messages"}
-                      placeholder={isComposing ? "Search writers" : "Search messages"}
+                      aria-label="Search messages"
+                      placeholder="Search messages"
                       className="h-9 w-full rounded-pill bg-message-input pl-[34px] pr-4 text-[13px] text-text outline-none placeholder:text-text-muted/50 focus:ring-1 focus:ring-accent"
-                      value={isComposing ? composeQuery : searchTerm}
-                      onChange={(event) =>
-                        isComposing
-                          ? setComposeQuery(event.target.value)
-                          : setSearchTerm(event.target.value)
-                      }
+                      value={searchTerm}
+                      onChange={(event) => setSearchTerm(event.target.value)}
                     />
                   </div>
 
-                  {!isComposing && (
-                    <div className="mt-3 flex gap-1.5">
-                      {tabs.map((tab) => {
-                        const isActive = tab === activeTab;
-                        return (
-                          <button
-                            key={tab}
-                            type="button"
-                            className={`h-7 rounded-pill px-2.5 text-xs capitalize transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-                              isActive
-                                ? "bg-accent/12 font-semibold text-accent"
-                                : "font-medium text-text-muted hover:text-text"
-                            }`}
-                            onClick={() => setActiveTab(tab)}
-                          >
-                            {tab}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
+                  <div className="mt-3 flex gap-1.5">
+                    {tabs.map((tab) => {
+                      const isActive = tab === activeTab;
+                      return (
+                        <button
+                          key={tab}
+                          type="button"
+                          className={`h-7 rounded-pill px-2.5 text-xs capitalize transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                            isActive
+                              ? "bg-accent/12 font-semibold text-accent"
+                              : "font-medium text-text-muted hover:text-text"
+                          }`}
+                          onClick={() => setActiveTab(tab)}
+                        >
+                          {tab}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </header>
 
-                {isComposing ? (
-                  <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
-                    {composeResults.map((writer) => (
-                      <button
-                        key={writer.id}
-                        type="button"
-                        className="flex h-[58px] w-full items-center gap-3 px-4 text-left transition-colors hover:bg-text/3 focus-visible:ring-2 focus-visible:ring-accent"
-                        onClick={() => void startConversationWith(writer)}
-                      >
-                        <span
-                          className="inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-xs font-semibold text-text"
-                          style={writer.image ? undefined : { backgroundColor: writer.color }}
-                        >
-                          {writer.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element -- external R2 URL
-                            <img src={writer.image} alt="" className="size-full object-cover" />
-                          ) : (
-                            writer.initials
-                          )}
-                        </span>
-                        <span className="truncate text-sm font-medium text-text">
-                          {writer.name}
-                        </span>
-                      </button>
-                    ))}
-                    {composeResults.length === 0 && (
-                      <p className="px-5 py-10 text-center text-sm text-text-muted">
-                        {composeQuery.trim()
-                          ? "No writers found."
-                          : "Search for a writer to message."}
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <>
-                    <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
-                      {visibleConversations.map((conversation) => (
-                        <div key={conversation.id}>
-                          <ConversationRow
-                            conversation={conversation}
-                            isSelected={conversation.id === activeConversationId}
-                            onSelect={openConversation}
-                          />
-                          {activeTab === "requests" && conversation.isRequest && (
-                            <div className="flex gap-2 px-5 pb-3 pt-1">
-                              <button
-                                type="button"
-                                onClick={() => void respondToRequest(conversation.id, "accept")}
-                                className="btn-primary h-7 flex-1 rounded-pill text-[11px] font-semibold text-accent-contrast"
-                              >
-                                Accept
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void respondToRequest(conversation.id, "decline")}
-                                className="h-7 flex-1 rounded-pill border border-border text-[11px] font-semibold text-text transition-colors hover:bg-surface-hover"
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          )}
+                <div className="mt-3 min-h-0 flex-1 overflow-y-auto pb-2">
+                  {visibleConversations.map((conversation) => (
+                    <div key={conversation.id}>
+                      <ConversationRow
+                        conversation={conversation}
+                        onOpen={() => openConversation(conversation)}
+                      />
+                      {activeTab === "requests" && conversation.isRequest && (
+                        <div className="flex gap-2 px-5 pb-3 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => void respondToRequest(conversation.id, "accept")}
+                            className="btn-primary h-7 flex-1 rounded-pill text-[11px] font-semibold text-accent-contrast"
+                          >
+                            Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void respondToRequest(conversation.id, "decline")}
+                            className="h-7 flex-1 rounded-pill border border-border text-[11px] font-semibold text-text transition-colors hover:bg-surface-hover"
+                          >
+                            Delete
+                          </button>
                         </div>
-                      ))}
-                      {visibleConversations.length === 0 && (
-                        <p className="px-5 py-10 text-center text-sm text-text-muted">
-                          {activeTab === "requests"
-                            ? "No message requests yet."
-                            : "No conversations found."}
-                        </p>
                       )}
                     </div>
+                  ))}
+                  {visibleConversations.length === 0 && (
+                    <p className="px-5 py-10 text-center text-sm text-text-muted">
+                      {activeTab === "requests"
+                        ? "No message requests yet."
+                        : "No conversations found."}
+                    </p>
+                  )}
+                </div>
 
-                    <div className="px-5 pb-3 pt-2 text-center">
-                      <button
-                        type="button"
-                        className="text-[13px] font-semibold text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
-                        onClick={() => setActiveTab("all")}
-                      >
-                        See all in Messages
-                      </button>
-                    </div>
-                  </>
-                )}
+                <div className="px-5 pb-3 pt-2 text-center">
+                  <Link
+                    href="/messages"
+                    onClick={() => setIsDropdownOpen(false)}
+                    className="text-[13px] font-semibold text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    See all in Messages
+                  </Link>
+                </div>
               </div>
             </section>
           </>
@@ -845,11 +576,7 @@ export function MessagesSystem() {
           onKeyDown={handleChatKeyDown}
         >
           <header className="flex h-[52px] shrink-0 items-center gap-2.5 rounded-t-card bg-accent px-2.5">
-            <AvatarBadge
-              conversation={activeConversation}
-              size="md"
-              dotBorder="border-accent"
-            />
+            <ConversationAvatar conversation={activeConversation} size={36} />
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-sm font-semibold leading-5 text-text">
                 {activeConversation.profileHref ? (
@@ -865,26 +592,14 @@ export function MessagesSystem() {
                 {formatLastSeen(activeConversation.lastSeenAt)}
               </p>
             </div>
-            <div className="relative">
-              <button
-                type="button"
-                aria-label="Conversation options"
-                aria-expanded={isChatMenuOpen}
-                className="flex size-7 items-center justify-center rounded-full text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text"
-                onClick={() => setIsChatMenuOpen((v) => !v)}
-              >
-                <DotsIcon className="size-4" />
-              </button>
-              {isChatMenuOpen && (
-                <>
-                  <button type="button" aria-label="Close menu" onClick={() => setIsChatMenuOpen(false)} className="fixed inset-0 z-[90] cursor-default" />
-                  <div role="menu" className="absolute right-0 top-[calc(100%+6px)] z-[95] w-48 overflow-hidden rounded-card border border-border bg-surface py-1 shadow-[0_8px_24px_rgb(0_0_0/0.4)]">
-                    <button type="button" onClick={() => { setIsChatMenuOpen(false); void deleteActiveConversation(); }} className="flex w-full items-center px-4 py-2.5 text-left text-sm text-text transition-colors hover:bg-surface-hover">Delete conversation</button>
-                    <button type="button" onClick={() => { setIsChatMenuOpen(false); void blockActiveUser(); }} className="flex w-full items-center px-4 py-2.5 text-left text-sm text-error transition-colors hover:bg-error/10">Block {activeConversation.name.split(" ")[0]}</button>
-                  </div>
-                </>
-              )}
-            </div>
+            <button
+              type="button"
+              aria-label="Conversation options"
+              className="flex size-7 items-center justify-center rounded-full text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text"
+              onClick={() => setIsChatMenuOpen(true)}
+            >
+              <DotsIcon className="size-4" />
+            </button>
             <button
               type="button"
               aria-label={isMinimized ? "Expand chat" : "Minimize chat"}
@@ -907,43 +622,73 @@ export function MessagesSystem() {
 
           {!isMinimized && (
             <>
-              <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-2.5 py-2.5">
-                {(messagesByConversation[activeConversation.id] ?? []).map(
-                  (message) => (
-                    <ChatBubble
-                      key={message.id}
-                      conversation={activeConversation}
-                      message={message}
-                    />
-                  ),
-                )}
-                <div ref={messagesEndRef} />
-              </div>
-
-              <div className="flex h-[52px] shrink-0 items-center gap-2 bg-input px-3">
-                <input
-                  ref={inputRef}
-                  type="text"
-                  aria-label="Write a message"
-                  placeholder="Write a message..."
-                  className="h-9 min-w-0 flex-1 rounded-pill bg-message-input px-4 text-sm text-text outline-none placeholder:text-text-muted/40 focus:ring-1 focus:ring-accent"
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onKeyDown={handleDraftKeyDown}
-                />
-                <button
-                  type="button"
-                  aria-label="Send message"
-                  className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-text transition-colors hover:bg-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={draft.trim().length === 0}
-                  onClick={sendMessage}
-                >
-                  <SendArrowIcon />
-                </button>
-              </div>
+              {isSearchingThread && (
+                <div className="flex shrink-0 items-center gap-2 border-b border-border bg-chrome px-3 py-2">
+                  <SearchIcon className="size-4 text-text-muted" aria-hidden="true" />
+                  <input
+                    autoFocus
+                    value={threadQuery}
+                    onChange={(event) => setThreadQuery(event.target.value)}
+                    placeholder="Search this conversation"
+                    aria-label="Search this conversation"
+                    className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted"
+                  />
+                  <button
+                    type="button"
+                    aria-label="Close search"
+                    onClick={() => {
+                      setIsSearchingThread(false);
+                      setThreadQuery("");
+                    }}
+                    className="flex size-7 items-center justify-center text-text-muted"
+                  >
+                    <span aria-hidden="true" className="text-base leading-none">
+                      x
+                    </span>
+                  </button>
+                </div>
+              )}
+              <MessageThread
+                messages={visibleMessages}
+                emptyMessage={
+                  threadQuery.trim()
+                    ? "No messages match that."
+                    : "No messages yet — say something."
+                }
+              />
+              <MessageComposer
+                onSend={sendMessage}
+                placeholder="Write a message..."
+                className="h-[52px] bg-input px-3"
+              />
             </>
           )}
         </section>
+      )}
+
+      {isComposing && session && (
+        <NewChatPicker
+          currentUserId={session.user.id}
+          onClose={() => setIsComposing(false)}
+          onPicked={handlePicked}
+        />
+      )}
+
+      {isChatMenuOpen && activeConversation && (
+        <ConversationActionsSheet
+          conversation={activeConversation}
+          onClose={() => setIsChatMenuOpen(false)}
+          onSearch={() => setIsSearchingThread(true)}
+          onDeleted={removeActiveConversation}
+          onBlocked={removeActiveConversation}
+          onMuteChange={(muted) =>
+            setFetchedConversations((current) =>
+              current.map((item) =>
+                item.id === activeConversation.id ? { ...item, muted } : item,
+              ),
+            )
+          }
+        />
       )}
     </>
   );

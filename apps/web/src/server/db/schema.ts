@@ -344,7 +344,7 @@ export interface SupportTicketTable {
 export interface ReportTable {
   id: string;
   reporterId: string;
-  targetType: "article" | "comment";
+  targetType: "article" | "comment" | "conversation";
   targetId: string;
   reason: string;
   details: string;
@@ -520,6 +520,9 @@ export interface ConversationParticipantTable {
   // at creation when the parties are friends / the recipient follows the
   // sender.
   acceptedAt: Timestamp | null;
+  // 0063 — this participant muted the thread. Per-participant on purpose:
+  // one side silencing a conversation must not silence it for the other.
+  mutedAt: Timestamp | null;
 }
 
 export interface MessageTable {

@@ -5,9 +5,13 @@ export type ReportStatus = "open" | "resolved" | "dismissed";
 
 export const REPORTS_PAGE_SIZE = 10;
 
+// How much of a reported thread staff see. Enough to judge a pattern,
+// bounded so a report never becomes a window onto a whole relationship.
+export const CONVERSATION_REPORT_MESSAGE_CAP = 20;
+
 export type AdminReportListItem = {
   id: string;
-  targetType: "article" | "comment";
+  targetType: "article" | "comment" | "conversation";
   targetId: string;
   reason: string;
   details: string;
@@ -69,8 +73,11 @@ export async function listReports(
 
   const articleIds = rows.filter((r) => r.targetType === "article").map((r) => r.targetId);
   const commentIds = rows.filter((r) => r.targetType === "comment").map((r) => r.targetId);
+  const conversationIds = rows
+    .filter((r) => r.targetType === "conversation")
+    .map((r) => r.targetId);
 
-  const [articles, comments] = await Promise.all([
+  const [articles, comments, conversationMessages] = await Promise.all([
     articleIds.length > 0
       ? db
           .selectFrom("post")
@@ -86,9 +93,37 @@ export async function listReports(
           .where("comment.id", "in", commentIds)
           .execute()
       : Promise.resolve([]),
+    // A reported conversation has no page and no excerpt of its own — the
+    // reportable thing IS the exchange. Staff get the last few messages
+    // with sender names so a harassment report can actually be judged.
+    // Capped and read-only: this is the reporter asking staff to look at
+    // this specific thread, not a general licence to browse anyone's DMs.
+    conversationIds.length > 0
+      ? db
+          .selectFrom("message")
+          .innerJoin("user", "user.id", "message.senderId")
+          .select([
+            "message.conversationId",
+            "message.body",
+            "message.createdAt",
+            "user.name as senderName",
+          ])
+          .where("message.conversationId", "in", conversationIds)
+          .orderBy("message.createdAt", "desc")
+          .limit(CONVERSATION_REPORT_MESSAGE_CAP * conversationIds.length)
+          .execute()
+      : Promise.resolve([]),
   ]);
   const articleById = new Map(articles.map((a) => [a.id, a]));
   const commentById = new Map(comments.map((c) => [c.id, c]));
+  const messagesByConversation = new Map<string, typeof conversationMessages>();
+  for (const message of conversationMessages) {
+    const bucket = messagesByConversation.get(message.conversationId) ?? [];
+    if (bucket.length < CONVERSATION_REPORT_MESSAGE_CAP) {
+      bucket.push(message);
+      messagesByConversation.set(message.conversationId, bucket);
+    }
+  }
 
   const reports = rows.map((row) => {
     if (row.targetType === "article") {
@@ -101,6 +136,25 @@ export async function listReports(
         targetExcerpt: article
           ? [article.title, article.excerpt].filter(Boolean).join(" — ").slice(0, 500)
           : "(article deleted)",
+      };
+    }
+    if (row.targetType === "conversation") {
+      // Oldest-first so it reads as a conversation, not a stack.
+      const thread = [...(messagesByConversation.get(row.targetId) ?? [])].reverse();
+      return {
+        ...row,
+        createdAt: new Date(row.createdAt),
+        // No public URL exists for a private thread, by design.
+        targetHref: null,
+        targetLabel:
+          thread.length > 0 ? "Reported conversation" : "(conversation deleted)",
+        targetExcerpt:
+          thread.length > 0
+            ? thread
+                .map((message) => `${message.senderName}: ${message.body}`)
+                .join("\n")
+                .slice(0, 2000)
+            : "(conversation deleted)",
       };
     }
     const comment = commentById.get(row.targetId);

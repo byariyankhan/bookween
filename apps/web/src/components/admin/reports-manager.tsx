@@ -8,7 +8,7 @@ import { getInitials } from "@/lib/user-display";
 
 export type ReportRow = {
   id: string;
-  targetType: "article" | "comment";
+  targetType: "article" | "comment" | "conversation";
   reason: string;
   details: string;
   status: "open" | "resolved" | "dismissed";
@@ -41,6 +41,8 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
     if (action === "remove") {
       const target = reports.find((report) => report.id === reportId);
       const what = target?.targetType === "article" ? "article" : "comment";
+      // A conversation has nothing to delete — the endpoint refuses it too.
+      if (target?.targetType === "conversation") return;
       const confirmed = window.confirm(
         `Delete this reported ${what}? It's removed permanently, every open report on it is resolved, and the reporters and the author are notified. This can't be undone.`,
       );
@@ -115,7 +117,11 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
                         : "bg-admin-border text-text-muted"
                     }`}
                   >
-                    {report.targetType === "article" ? "Article" : "Comment"}
+                    {report.targetType === "article"
+                      ? "Article"
+                      : report.targetType === "conversation"
+                        ? "Conversation"
+                        : "Comment"}
                   </span>
                 </td>
                 <td className="py-4 pr-4">
@@ -251,14 +257,28 @@ export function ReportsManager({ reports }: { reports: ReportRow[] }) {
                 >
                   Dismiss
                 </button>
-                <button
-                  type="button"
-                  disabled={submitting !== null}
-                  onClick={() => void decide(selected.id, "remove")}
-                  className="rounded-lg bg-admin-danger px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-admin-danger/85 disabled:opacity-60"
-                >
-                  Remove {selected.targetType}
-                </button>
+                {/* A reported conversation has no content to remove: the
+                    real action against someone using messages to harass is
+                    suspending the account, and deleting the thread would
+                    destroy the reporter\'s own evidence. The endpoint
+                    refuses it too — this is the button not lying about it. */}
+                {selected.targetType === "conversation" ? (
+                  <a
+                    href="/admin/users"
+                    className="rounded-lg border border-admin-border px-3.5 py-2 text-[12px] font-semibold text-text hover:bg-admin-sidebar"
+                  >
+                    Act on the account →
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={submitting !== null}
+                    onClick={() => void decide(selected.id, "remove")}
+                    className="rounded-lg bg-admin-danger px-3.5 py-2 text-[12px] font-semibold text-white hover:bg-admin-danger/85 disabled:opacity-60"
+                  >
+                    Remove {selected.targetType}
+                  </button>
+                )}
               </span>
             )}
           </div>
