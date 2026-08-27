@@ -227,8 +227,12 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
   const servicesLabel =
     categoryRow?.servicesLabel?.trim() || servicesTabLabel(badge.slug);
 
-  // The writer's article series for the Series tab (0057).
-  const seriesList = isWriter ? await getSeriesSummariesForUser(profile.id) : [];
+  // The writer's article series for the Series tab (0057). A private
+  // series (0062) is the writer's own shelf, so a visitor never sees the
+  // card at all — only its owner does.
+  const seriesList = isWriter
+    ? await getSeriesSummariesForUser(profile.id, { includePrivate: isOwnProfile })
+    : [];
 
   // A profile in schema.org terms. The point of it is the credential: a
   // verified writer here is not "an account with a tick" but a person a

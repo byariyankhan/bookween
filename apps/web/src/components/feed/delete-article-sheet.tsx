@@ -11,7 +11,7 @@ export function DeleteArticleSheet({
   onCancel,
   onDelete,
   heading = "Delete Article?",
-  description = "This action cannot be undone. Your article, along with its comments and engagement data, will be permanently removed.",
+  description = "This action cannot be undone. Your article, along with all its comments and engagement data, will be permanently removed.",
 }: {
   isDeleting: boolean;
   error: string | null;
@@ -56,7 +56,7 @@ export function DeleteArticleSheet({
           <span className="mx-auto flex size-12 items-center justify-center rounded-full text-error md:bg-error/10">
             <TrashIcon className="size-6" aria-hidden="true" />
           </span>
-          <h2 id="delete-article-title" className="mt-8 text-[21px] font-bold leading-7 text-text md:mt-5 md:text-[22px]">
+          <h2 id="delete-article-title" className="mt-8 text-[20px] font-bold leading-7 text-text md:mt-5">
             {heading}
           </h2>
           <p className="mt-3 text-sm leading-5 text-text-muted">{description}</p>
@@ -69,6 +69,12 @@ export function DeleteArticleSheet({
 
         <div className="mt-6 md:mt-5">
           <div className="hidden h-px w-full bg-border md:mb-5 md:block" />
+          {/* FIGMA 06.13 (265:137) fills this button with the accent
+              green. Kept red: the same file's Edit Series screen (663:85)
+              draws a real destructive treatment — red text on a red
+              border — so a green "Delete Permanently" reads as a slip,
+              not a house style, and this is the one action here that
+              takes an article and every comment on it for good. */}
           <button
             type="button"
             disabled={isDeleting}

@@ -249,8 +249,9 @@ export async function getFollowedWritersPosts(
   return rows.map((row) => toPostPreview(row, labelMap));
 }
 
-// A series' published episodes, oldest first — a playlist reads in the
-// order the writer published it (0057).
+// A series' published episodes in the writer's saved reading order
+// (0062's seriesPosition), falling back to publish order for a series
+// nobody has reordered — which is how it read before 06.18 existed.
 export async function getPublishedPostsInSeries(seriesId: string): Promise<PostPreview[]> {
   const rows = await db
     .selectFrom("post")
@@ -259,6 +260,7 @@ export async function getPublishedPostsInSeries(seriesId: string): Promise<PostP
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.seriesId", "=", seriesId)
     .where("post.publishedAt", "is not", null)
+    .orderBy("post.seriesPosition", (ob) => ob.asc().nullsLast())
     .orderBy("post.publishedAt", "asc")
     .execute();
 

@@ -13,6 +13,7 @@ import {
   LightbulbIcon,
   LogOutIcon,
   MonetizationIcon,
+  OpenBookIcon,
   PencilIcon,
   PersonIcon,
   UsersIcon,
@@ -181,12 +182,23 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
               <DropdownLink href="/friends" icon={<UsersIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Friends
               </DropdownLink>
-              <DropdownLink href="/drafts" icon={<PencilIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
-                My Drafts
-              </DropdownLink>
-              <DropdownLink href="/monetization" icon={<MonetizationIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
-                Monetization
-              </DropdownLink>
+              {/* Writer-only, the same rule the mobile popup already
+                  follows (04.01 names these rows "Writer-only"): a reader
+                  has no drafts, no series and no earnings, so these three
+                  lead to screens that can only be empty for them. */}
+              {verifiedCategory !== null && (
+                <>
+                  <DropdownLink href="/drafts" icon={<PencilIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                    My Drafts
+                  </DropdownLink>
+                  <DropdownLink href="/series" icon={<OpenBookIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                    My Series
+                  </DropdownLink>
+                  <DropdownLink href="/monetization" icon={<MonetizationIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                    Earnings
+                  </DropdownLink>
+                </>
+              )}
             </nav>
             <div className="h-px bg-border" />
             <nav>

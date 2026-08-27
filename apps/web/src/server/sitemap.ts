@@ -57,7 +57,8 @@ export async function profileEntries(): Promise<SitemapEntry[]> {
 }
 
 // A series page lists its published episodes, so an empty one has nothing
-// to show and nothing to index.
+// to show and nothing to index. A private series (0062) is the writer's
+// own shelf and 404s for everyone else, so it never belongs here either.
 export async function seriesEntries(): Promise<SitemapEntry[]> {
   const rows = await db
     .selectFrom("series")
@@ -65,6 +66,7 @@ export async function seriesEntries(): Promise<SitemapEntry[]> {
       join.onRef("post.seriesId", "=", "series.id").on("post.publishedAt", "is not", null),
     )
     .select(["series.id as id", sql<Date | null>`max("post"."updatedAt")`.as("lastPostAt")])
+    .where("series.visibility", "=", "public")
     .groupBy("series.id")
     .execute();
 

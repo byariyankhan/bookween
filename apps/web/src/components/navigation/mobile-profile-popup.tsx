@@ -13,6 +13,7 @@ import {
   LightbulbIcon,
   LogOutIcon,
   MonetizationIcon,
+  OpenBookIcon,
   PencilIcon,
   UsersIcon,
 } from "@/components/ui/icons";
@@ -124,6 +125,13 @@ export function MobileProfilePopup({
                 icon={<PencilIcon />}
                 title="My Drafts"
                 subtitle="Unpublished articles"
+                onClick={onClose}
+              />
+              <MenuLink
+                href="/series"
+                icon={<OpenBookIcon />}
+                title="My Series"
+                subtitle="Reading collections you've built"
                 onClick={onClose}
               />
               <MenuLink

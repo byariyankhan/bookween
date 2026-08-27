@@ -1,4 +1,5 @@
 import type { ColumnType, Generated } from "kysely";
+import type { SeriesVisibility } from "@/lib/series";
 
 type Timestamp = ColumnType<Date, Date | string, Date | string>;
 // For DB-defaulted timestamp columns (`defaultTo(sql\`now()\`)` in a
@@ -378,6 +379,8 @@ export interface PostTable {
   // Optional series membership (0057) — one series per post, chosen (or
   // created) in the editor. Points at `series.id`, no FK.
   seriesId: string | null;
+  // 0062 — manual reading order inside the series; null = publish order.
+  seriesPosition: number | null;
   // Members-only publishing (0038): "members" posts' content is withheld
   // server-side from everyone but the author (no membership-purchase
   // system exists yet to unlock it for paying readers).
@@ -607,7 +610,12 @@ export interface SeriesTable {
   id: string;
   userId: string;
   title: string;
+  // 0062 — the series screens' own fields. `visibility` hides the series,
+  // never the articles in it.
+  description: string | null;
+  visibility: Generated<SeriesVisibility>;
   createdAt: GeneratedTimestamp;
+  updatedAt: GeneratedTimestamp;
 }
 
 export interface Database {

@@ -2,11 +2,20 @@ import { NextResponse } from "next/server";
 import { uuidv7 } from "uuidv7";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
-import { MAX_SERIES_PER_WRITER, MAX_SERIES_TITLE_LENGTH } from "@/server/series";
+import {
+  isSeriesVisibility,
+  MAX_SERIES_DESCRIPTION_LENGTH,
+  MAX_SERIES_PER_WRITER,
+  MAX_SERIES_TITLE_LENGTH,
+} from "@/server/series";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
-// Create a new series for the caller — the editor's "New series" flow.
-// Writer-gated the same way as draft/publish (fresh verifiedCategory read).
+// Create a new series for the caller — the editor's inline "New series"
+// flow and 06.16's Create Series screen both land here. Writer-gated the
+// same way as draft/publish (fresh verifiedCategory read).
+//
+// `description` and `visibility` are optional so the editor's inline
+// create, which only ever sends a title, keeps working unchanged.
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) {
@@ -25,8 +34,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Only verified writers can create series." }, { status: 403 });
   }
 
-  const body = await request.json().catch(() => null);
-  const rawTitle = body && typeof body === "object" ? (body as Record<string, unknown>).title : "";
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
+  const rawTitle = body?.title;
   const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
   if (!title || title.length > MAX_SERIES_TITLE_LENGTH) {
     return NextResponse.json(
@@ -34,6 +43,16 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  const rawDescription = body?.description;
+  const description =
+    typeof rawDescription === "string" ? rawDescription.trim().slice(0, MAX_SERIES_DESCRIPTION_LENGTH) : "";
+
+  const rawVisibility = body?.visibility;
+  if (rawVisibility !== undefined && !isSeriesVisibility(rawVisibility)) {
+    return NextResponse.json({ error: "Choose a visibility for the series." }, { status: 400 });
+  }
+  const visibility = isSeriesVisibility(rawVisibility) ? rawVisibility : "public";
 
   const existing = await db
     .selectFrom("series")
@@ -49,7 +68,13 @@ export async function POST(request: Request) {
 
   const series = await db
     .insertInto("series")
-    .values({ id: uuidv7(), userId: session.user.id, title })
+    .values({
+      id: uuidv7(),
+      userId: session.user.id,
+      title,
+      description: description || null,
+      visibility,
+    })
     .returning(["id", "title"])
     .executeTakeFirstOrThrow();
 
