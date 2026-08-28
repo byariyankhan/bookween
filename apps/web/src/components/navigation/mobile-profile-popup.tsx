@@ -25,10 +25,16 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 // sheet this used to be — that is what the redrawn frame shows, and it puts
 // the rows nearer the avatar that opened them.
 //
-// Every row carries a subtitle now. The frame's reason shows in the two it
-// added: "My Memberships / Writers you support" is not guessable from the
-// title alone, and "Earnings" needed "Rewards, memberships and payouts" to
-// stop reading as a number rather than a section.
+// No row descriptions (founder's call, 2026-08-28). They are gone from
+// every row here, which is what the desktop dropdown has always been, so
+// the two menus finally read as one menu at two widths. Rows stay 44px —
+// the second line sat INSIDE that height rather than adding to it, and 44
+// is the touch target, not decoration.
+//
+// The header keeps "View your profile", deliberately. It is the only line
+// here that names an AFFORDANCE rather than describing a destination: a
+// laptop learns the header is clickable from hover, and a phone has no
+// hover to learn it from.
 //
 // WRITER TOOLS is writer-only, per the frame's own layer names ("Menu Item
 // / My Drafts / Writer-only"). A reader has no drafts and no earnings, and
@@ -94,21 +100,18 @@ export function MobileProfilePopup({
             href="/bookmarks"
             icon={<BookmarkIcon />}
             title="Saved Articles"
-            subtitle="Your reading list"
             onClick={onClose}
           />
           <MenuLink
             href="/friends"
             icon={<UsersIcon />}
             title="Friends"
-            subtitle="Connections and requests"
             onClick={onClose}
           />
           <MenuLink
             href="/memberships"
             icon={<CrownIcon />}
             title="My Memberships"
-            subtitle="Writers you support"
             onClick={onClose}
           />
         </nav>
@@ -124,21 +127,18 @@ export function MobileProfilePopup({
                 href="/drafts"
                 icon={<PencilIcon />}
                 title="My Drafts"
-                subtitle="Unpublished articles"
                 onClick={onClose}
               />
               <MenuLink
                 href="/series"
                 icon={<OpenBookIcon />}
                 title="My Series"
-                subtitle="Reading collections you've built"
                 onClick={onClose}
               />
               <MenuLink
                 href="/monetization"
                 icon={<MonetizationIcon />}
                 title="Earnings"
-                subtitle="Rewards, memberships and payouts"
                 onClick={onClose}
               />
             </nav>
@@ -150,7 +150,6 @@ export function MobileProfilePopup({
           href="/settings"
           icon={<GearIcon />}
           title="Settings"
-          subtitle="Account, privacy and preferences"
           onClick={onClose}
         />
 
@@ -160,28 +159,24 @@ export function MobileProfilePopup({
             href="/help"
             icon={<HelpCircleIcon />}
             title="Help & Support"
-            subtitle="Get help or contact support"
             onClick={onClose}
           />
           <MenuLink
             href="/help/request-feature"
             icon={<LightbulbIcon />}
             title="Request a Feature"
-            subtitle="Suggest an improvement"
             onClick={onClose}
           />
           <MenuLink
             href="/help/report-problem"
             icon={<FlagIcon />}
             title="Report a Problem"
-            subtitle="Tell us what went wrong"
             onClick={onClose}
           />
           <MenuLink
             href="/about"
             icon={<InfoCircleIcon />}
             title="About Bookween"
-            subtitle="Learn about Bookween"
             onClick={onClose}
           />
         </nav>
@@ -199,9 +194,6 @@ export function MobileProfilePopup({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-error">
               {isSigningOut ? "Logging out..." : "Log out"}
-            </span>
-            <span className="block truncate text-[10px] leading-[13px] text-text-muted">
-              Sign out of Bookween
             </span>
           </span>
           <ChevronRightIcon className="size-4 shrink-0 text-error" aria-hidden="true" />
@@ -231,13 +223,11 @@ function MenuLink({
   href,
   icon,
   title,
-  subtitle,
   onClick,
 }: {
   href: string;
   icon: React.ReactNode;
   title: string;
-  subtitle: string;
   onClick: () => void;
 }) {
   return (
@@ -252,10 +242,7 @@ function MenuLink({
       >
         {icon}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold leading-[17px] text-text">{title}</span>
-        <span className="block truncate text-[10px] leading-[13px] text-text-muted">{subtitle}</span>
-      </span>
+      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{title}</span>
       <ChevronRightIcon className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
     </Link>
   );

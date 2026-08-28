@@ -8,6 +8,7 @@ import {
   ChevronRightIcon,
   FlagIcon,
   GearIcon,
+  CrownIcon,
   HelpCircleIcon,
   InfoCircleIcon,
   LightbulbIcon,
@@ -181,6 +182,15 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
               </DropdownLink>
               <DropdownLink href="/friends" icon={<UsersIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
                 Friends
+              </DropdownLink>
+              {/* /memberships was linked from exactly ONE place in the app —
+                  the mobile popup — so a laptop could not reach 08.01 at all.
+                  An unreachable page is a defect, not a design choice (the
+                  same call the home sidebar forced for /following), so it is
+                  here even though 269:1832 omits it, alongside the Friends
+                  row it also omits. */}
+              <DropdownLink href="/memberships" icon={<CrownIcon className="size-[18px] text-text-muted" aria-hidden="true" />} onNavigate={() => setIsOpen(false)}>
+                My Memberships
               </DropdownLink>
               {/* Writer-only, the same rule the mobile popup already
                   follows (04.01 names these rows "Writer-only"): a reader

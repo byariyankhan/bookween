@@ -4,6 +4,52 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The account menu's second lines are gone, and /memberships was unreachable on a laptop
+
+The founder asked whether the mobile popup's row subtitles should go, the
+way the desktop dropdown has none, and left the call to me. They are gone.
+
+The two that had a stated reason no longer have one. "Earnings /
+Rewards, memberships and payouts" was added so the word would not read as a
+number rather than a section — but the desktop dropdown has shipped bare
+"Earnings" since it was built and nobody has been confused by it. "My
+Memberships / Writers you support" is the genuinely ambiguous label, and
+renaming the row was the tempting fix — except the page it opens is titled
+My Memberships (08.01, his own frame), so a menu row that says something
+else would be a worse problem than the one it solved.
+
+**Row height did not change and that is deliberate.** The second line sat
+INSIDE a fixed 44px row rather than adding to it, so removing it shortens
+nothing — 44px is the touch target, and shrinking it to reclaim space is
+the kind of tidy-up that makes a phone menu harder to hit.
+
+**"View your profile" stays**, alone, in the header. It is the only line in
+that panel naming an AFFORDANCE rather than describing a destination: a
+laptop learns the header is clickable from hover, and a phone has no hover
+to learn it from.
+
+### The real find, from putting the two menus side by side
+
+**`/memberships` was linked from exactly ONE place in the entire app** —
+this mobile popup. On a laptop 08.01 could not be reached at all. Same
+class of defect as the home sidebar and `/following`, and the same call: an
+unreachable page is a defect, not a design choice. The desktop dropdown has
+a My Memberships row now, even though 269:1832 omits it — alongside the
+Friends row it also omits, which was already a flagged deviation for the
+same reason.
+
+Both menus now carry the identical eleven destinations, in the same order,
+as single-line rows.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean, then both
+menus opened in a real browser against a real stack: the mobile panel at
+390x844 lists all eleven single-line rows at 44px each with the Log out
+row's own second line gone, and the desktop dropdown lists the same
+eleven with the new My Memberships row resolving to `/memberships`.
+Screenshot reviewed.
+
 ## 2026-08-28 - Claude - The scrollbar was the brightest thing beside the article, and it had arrows nobody drew
 
 The founder's screenshot of the Related rail: a full-strength accent bar
