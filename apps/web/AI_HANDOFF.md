@@ -4,6 +4,48 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The scrollbar was the brightest thing beside the article, and it had arrows nobody drew
+
+The founder's screenshot of the Related rail: a full-strength accent bar
+running the height of the rail, with a small triangle at the top of it.
+
+**The triangle is the tell.** Chrome on Windows draws scrollbar STEPPER
+ARROWS on a scrollbar styled through `::-webkit-scrollbar` — and only
+through that path. A Mac or Linux browser never draws them, so this is
+invisible to anyone testing from here, and it had been shipping since the
+site-wide scrollbar rule was written. `::-webkit-scrollbar-button` is
+`display: none` now.
+
+It also settles which of the two scrollbar systems his browser is actually
+obeying, which matters: since Chrome 121 the standard `scrollbar-width` /
+`scrollbar-color` properties take precedence and the `::-webkit-scrollbar`
+rules are ignored where both are set. Arrows mean the webkit path won on
+his machine — so the width in that rule is the width he sees. **6px -> 4px**,
+and the thumb is the accent at **35%**, rising to 70% only under the
+pointer, with a transparent track instead of a canvas-coloured channel.
+
+Both systems are still set, with the same muted colour in each, so the bar
+is quieter whichever path a given browser takes. Under the standard
+properties `thin` is the floor — there is no thinner value — so on a
+browser taking that path the visible change is the colour and the missing
+arrows, not the width.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, `next build` clean, and the rule confirmed
+**in the built stylesheet** rather than the class list: `width:4px`,
+`scrollbar-button{display:none}`, and the thumb emitted twice — a solid
+accent fallback and the `color-mix` version inside `@supports`, which is
+the minifier doing the right thing. Then confirmed it reaches the real rail
+on a real page: the `<aside>`'s computed `scrollbar-color` is
+`color(srgb 0.0588 0.4196 0.3412 / 0.35) rgba(0,0,0,0)` — the accent at 35%
+on a transparent track.
+
+**What could NOT be checked here, stated plainly:** this container's
+Chromium uses overlay scrollbars, which take no layout space and paint
+nothing in a screenshot, so the bar's rendered width and colour could not
+be photographed. The founder's own browser is the check that matters.
+
 ## 2026-08-28 - Claude - Desktop 07 — Messaging: both `/messages` routes rendered nothing on a laptop
 
 Five frames in 847:8, and the first one is not a restyle. **1007:2 (07.05
