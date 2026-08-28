@@ -52,7 +52,7 @@ export function CategoryBadge({
         aria-label={label}
         aria-expanded={isPinned || isHovering}
         onClick={() => setIsPinned(true)}
-        className="flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+        className="tap-target flex size-[18px] shrink-0 items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
       >
         <CategoryBadgeIcon slug={slug} className="size-[11px]" strokeWidth={2.5} aria-hidden="true" />
       </button>

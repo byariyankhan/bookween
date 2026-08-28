@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { FilterPill } from "@/components/ui/filter-pill";
 import { useEffect, useMemo, useState } from "react";
 import type { NotificationItem } from "@/lib/fixtures/notifications";
@@ -77,13 +78,14 @@ export function NotificationsPage() {
   if (isPending || !session) return <main className="min-h-screen bg-canvas" />;
 
   return (
-    <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:hidden">
+    <>
+      <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:hidden">
       <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
         <button
           type="button"
           aria-label="Back"
           onClick={() => router.back()}
-          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
           <BackIcon />
         </button>
@@ -133,5 +135,10 @@ export function NotificationsPage() {
         <div className="h-[84px]" aria-hidden="true" />
       </div>
     </main>
+      {/* Every other destination on a phone keeps the tab bar — this one
+          dropped it, so the only way out of a full-screen notifications
+          list was the back arrow. */}
+      <MobileBottomNav />
+    </>
   );
 }

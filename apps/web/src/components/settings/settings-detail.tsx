@@ -29,7 +29,7 @@ export function SettingsDetail({ title, children }: { title: string; children: R
           type="button"
           aria-label="Back to settings"
           onClick={goBack}
-          className="-ml-1 flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target -ml-1 flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </button>

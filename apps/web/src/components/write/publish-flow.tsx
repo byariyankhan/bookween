@@ -165,7 +165,7 @@ export function PublishFlow({
           type="button"
           aria-label="Back"
           onClick={() => (step === "settings" ? router.push(`/write/${postId}`) : goTo("settings"))}
-          className="flex size-8 items-center justify-center rounded-pill text-text-muted focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-8 items-center justify-center rounded-pill text-text-muted focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </button>

@@ -162,7 +162,7 @@ export function WriterProfile({
           type="button"
           aria-label="Go back"
           onClick={goBack}
-          className="-ml-1 flex size-8 items-center justify-center rounded-full text-text hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent md:ml-0 md:size-9"
+          className="tap-target -ml-1 flex size-8 items-center justify-center rounded-full text-text hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent md:ml-0 md:size-9"
         >
           <ArrowLeftIcon className="size-6 md:size-[18px]" aria-hidden="true" />
         </button>
@@ -175,7 +175,7 @@ export function WriterProfile({
           type="button"
           aria-label="Share profile"
           onClick={() => void shareProfile()}
-          className="flex size-8 items-center justify-center rounded-full text-text hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent md:size-9"
+          className="tap-target flex size-8 items-center justify-center rounded-full text-text hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent md:size-9"
         >
           <ShareNodesIcon className="size-[22px] md:size-[18px]" aria-hidden="true" />
         </button>

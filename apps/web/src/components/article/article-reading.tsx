@@ -93,7 +93,7 @@ export function ArticleReading({
         <Link
           href="/"
           aria-label="Back to articles"
-          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </Link>

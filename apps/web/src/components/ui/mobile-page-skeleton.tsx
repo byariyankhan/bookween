@@ -26,10 +26,14 @@ import {
 // animated gradient with a static fill, which is the bug an earlier
 // implementation had — its bones never actually shimmered.
 
-const DIM = "#22222a";
-const BRIGHT = "#3a3a45";
-const DIM_HI = "#2e2e38";
-const BRIGHT_HI = "#484854";
+// Lifted with the rest of the ladder (the canvas went from L* 2.8 to 7.4):
+// a bone has to stay clearly above the ground it sits on, and these are
+// literal hexes rather than tokens because a shimmer needs a gradient, not
+// a fill. DIM is +10.9 L* over the canvas, BRIGHT +21.4.
+const DIM = "#2c2c34";
+const BRIGHT = "#43434e";
+const DIM_HI = "#383842";
+const BRIGHT_HI = "#4f4f5c";
 
 function boneStyle(emphasis: boolean): CSSProperties {
   const base = emphasis ? BRIGHT : DIM;

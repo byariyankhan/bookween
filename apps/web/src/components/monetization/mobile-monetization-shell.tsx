@@ -47,7 +47,7 @@ export function MobileMonetizationShell({
           type="button"
           aria-label="Back to monetization"
           onClick={() => router.push(backHref)}
-          className="-ml-1 flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target -ml-1 flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeftIcon className="size-6" aria-hidden="true" />
         </button>

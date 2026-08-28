@@ -63,7 +63,7 @@ export function ScreenShell({
             type="button"
             aria-label="Go back"
             onClick={goBack}
-            className="-ml-1 flex h-7 items-center pr-1 text-[30px] leading-none text-text-secondary transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+            className="tap-target -ml-1 flex h-7 items-center pr-1 text-[30px] leading-none text-text-secondary transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
           >
             &lsaquo;
           </button>

@@ -259,7 +259,7 @@ export function BookmarksPage({
           type="button"
           aria-label="Back"
           onClick={() => router.back()}
-          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </button>
@@ -269,7 +269,7 @@ export function BookmarksPage({
           aria-label="Search bookmarks"
           aria-expanded={isSearchOpen}
           onClick={() => setIsSearchOpen((current) => !current)}
-          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
           <SearchIcon className="size-5" aria-hidden="true" />
         </button>

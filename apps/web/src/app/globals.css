@@ -35,24 +35,33 @@
      had been grown around it. Presence stays its own green on purpose: it
      is a status colour, not the brand.
      ------------------------------------------------------------------ */
-  --color-canvas: #0a0a0d;
-  --color-chrome: #0f0f13;
-  --color-surface: #1a1a20;
-  --color-surface-hover: #22222a;
+  /* The ground was #0a0a0d — L* 2.8, essentially black — and the running
+     prose on it was #c3c3c8 at L* 78.9. Measured against the reading app
+     the founder held it up beside (background L* 7.7, body text L* 94.1,
+     15.5:1), ours was FIVE L* darker under text FIFTEEN L* dimmer: high
+     contrast on paper, washed out to read. The whole ladder is lifted here
+     rather than the article alone — a reading page at one darkness and a
+     feed at another would read as two products. Every rung moved together,
+     so the steps between them are the same or larger than before, and no
+     component had to change. */
+  --color-canvas: #161619;
+  --color-chrome: #1b1b1f;
+  --color-surface: #26262d;
+  --color-surface-hover: #2e2e36;
   /* Menus, popups, modals — the rung above a card. */
-  --color-raised: #24242c;
-  --color-brand-panel: #0f0f13;
-  --color-input: #121217;
-  --color-popup: #24242c;
-  --color-message-input: #121217;
-  --color-border: #33333d;
+  --color-raised: #31313a;
+  --color-brand-panel: #1b1b1f;
+  --color-input: #1f1f25;
+  --color-popup: #31313a;
+  --color-message-input: #1f1f25;
+  --color-border: #3f3f4a;
   /* For a divider that has to carry real weight (a table rule, a focused
      field) rather than whisper. */
-  --color-border-strong: #45454f;
+  --color-border-strong: #4f4f5b;
   /* The post card's surface. Same value as --color-surface today and named
      separately on purpose: they are different roles, and a later retheme
      has to be able to move one without dragging the other with it. */
-  --color-card: #1a1a20;
+  --color-card: #26262d;
 
   --color-text: #edeee9;
   /* The auth frames express secondary text as white at 68% and 50% over the
@@ -61,10 +70,14 @@
      colour twice. */
   --color-text-secondary: #b0b0b6;
   --color-text-muted: #82828a;
-  /* 2.9:1 on canvas — for a mark or a rule, NEVER for text a reader has to
+  /* ~2.9:1 on canvas — for a mark or a rule, NEVER for text a reader has to
      read. */
-  --color-text-faint: #55555c;
-  --color-body: #c3c3c8;
+  --color-text-faint: #63636c;
+  /* Running prose — an article's own text. L* 92, near-white, 14.8:1 on the
+     canvas: what the eye reads as crisp. It sits one hair under
+     --color-text so a heading still leads, and the difference between them
+     is carried by size and weight, the way print does it. */
+  --color-body: #e8e8ec;
 
   /* The fill. Unchanged: this is the founder's brand green, and white on it
      measures 5.5:1. It is a FILL colour and nothing else. */
@@ -603,4 +616,44 @@ textarea:focus {
 
 .prose-editor ol {
   list-style: decimal;
+}
+
+/* Touch targets.
+ *
+ * The icon controls in the phone's chrome — back, share, search, new chat,
+ * the account avatar, a card's dismiss ✕ — are drawn at 32px, and a few at
+ * 28 or 18. That is under every platform's minimum for a control a thumb
+ * has to hit: 44pt on iOS, 48dp on Android, and WCAG 2.5.5's 44x44.
+ *
+ * This grows the HIT AREA without moving a pixel of the drawing: a
+ * transparent pseudo element centred on the control, at least 44x44, never
+ * smaller than the control itself. Phones only — on a laptop the pointer is
+ * exact, and an invisible 44px box around every small button would start
+ * swallowing clicks meant for its neighbour.
+ *
+ * It lives in the COMPONENTS layer, and that is load-bearing rather than
+ * tidiness: `position: relative` here has to lose to a Tailwind
+ * `absolute`/`fixed` in the utilities layer, which sorts after it. Written
+ * unlayered, this rule beat every positioning utility on the elements it
+ * was added to — the feed card's dismiss ✕ lost its corner and dropped into
+ * the middle of the thumbnail. An already-positioned element is its own
+ * containing block anyway, so it needs nothing from this rule but the
+ * pseudo element.
+ */
+@layer components {
+  @media (max-width: 767px) {
+    .tap-target {
+      position: relative;
+    }
+
+    .tap-target::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+  }
 }

@@ -4,6 +4,116 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - A mobile sweep: the reading colours, a tab that took the tab bar away, and 27 controls too small for a thumb
+
+The founder asked what else on a phone had the shape of the defects he had
+been reporting. Rather than wait for the next screenshot, I measured every
+mobile route at 390px against a real signed-in account — horizontal
+overflow, elements past the right edge, boxes whose content cannot fit, and
+the hit size of every labelled control. **No route overflows horizontally.**
+Three real things came out of it, plus one the founder found in parallel.
+
+### The reading colours, measured against the app he held it up beside
+
+He said the article's background and text felt off and pointed at a reading
+app's screenshot. Sampling the dominant pixels of both images settles it —
+this was not a matter of taste:
+
+| | that app | Bookween |
+|---|---|---|
+| background | `#161718` — **L\* 7.7** | `#0a0a0d` — **L\* 2.8** |
+| body text | `#eeeeee` — **L\* 94.1** | `#c3c3c8` — **L\* 78.9** |
+| contrast | 15.5:1 | 11.3:1 |
+
+Our ground was five L\* darker under text **fifteen L\* dimmer**. That is
+the whole "washed out" feeling in two numbers — and the tell is that our own
+`--color-text` is L\* 93.9, so the article's own body was set a full step
+below the heading beside it.
+
+**The whole ladder is lifted, not the article alone.** A reading page at one
+darkness and a feed at another would read as two products. Every rung moved
+together, so the steps between them are the same or larger than before and
+**no component had to change**:
+
+    canvas  #0a0a0d -> #161619   (L*  2.8 -> 7.4)
+    chrome  #0f0f13 -> #1b1b1f          4.4 -> 9.9
+    input   #121217 -> #1f1f25          5.6 -> 12.0
+    surface #1a1a20 -> #26262d          9.5 -> 15.4
+    raised  #24242c -> #31313a         14.5 -> 20.7
+    border  #33333d -> #3f3f4a         21.6 -> 27.0
+
+And `--color-body` goes `#c3c3c8` -> **`#e8e8ec`** (L\* 92, 14.8:1) — running
+prose is near-white now, one hair under the heading colour so a heading
+still leads, with size and weight carrying the rest the way print does.
+Every text token stays above AA on the new ground; the tightest is
+`text-muted` at 4.74:1. Rendered and re-measured on the real article page:
+**background `rgb(22,22,25)`, body `rgb(232,232,236)`** — within a couple of
+units of the reference on both.
+
+The skeleton bones moved with it (they are literal hexes, not tokens — a
+shimmer needs a gradient, not a fill), so a loading card still sits +10.9
+L\* above the ground it is on.
+
+### /messages is a tab that took the tab bar away
+
+The bottom bar has five tabs and **Messages is one of them** — but the
+messages screen rendered no bar at all, so tapping that tab landed you
+somewhere the other four tabs did not exist. The only way out was the
+header's back arrow. `/notifications` had the same gap; every other
+destination on a phone (friends, bookmarks, settings, drafts) keeps its bar.
+
+Both pages had **already reserved the 84px** for it — an `h-[84px]` spacer
+sits in each — so the space was allotted and the bar simply was not there.
+
+Two things worth knowing from fixing it. The bar has to render **last**: the
+list pane is `fixed inset-0` at the same z-index, so as an earlier sibling
+the bar measured in exactly the right place and was painted over —
+invisible. And `<Navbar>` carries its own copy, so the messages page was
+about to hold two "Mobile navigation" landmarks, one of them permanently
+`display:none`; that one is dropped with `hideMobileBottomNav`. The open
+thread still has no bar on purpose — it is a sub-screen and its composer
+owns the bottom edge.
+
+### 27 controls under every platform's minimum
+
+Measured, not guessed: **every icon control in the phone's chrome is drawn
+at 32x32** — back, share, search, new chat, the account avatar — with a few
+smaller: the feed card's dismiss ✕ at 28, the verification badge at 18, and
+`ScreenShell`'s back chevron at **16x28**. iOS asks 44pt, Android 48dp, WCAG
+2.5.5 44x44.
+
+A `.tap-target` class grows the **hit area** to 44x44 with a transparent
+pseudo element centred on the control — not one pixel of the drawing moves.
+Phones only: on a laptop the pointer is exact, and invisible 44px boxes
+around small buttons start swallowing clicks meant for their neighbours.
+
+**It has to live in the `components` layer**, and that is load-bearing. Left
+unlayered it beat Tailwind's positioning utilities on the elements it was
+added to: `position: relative` overrode `absolute`, and the feed card's ✕
+lost its corner and dropped into the middle of the thumbnail. In
+`components` it sorts before `utilities`, so an already-positioned element
+keeps its position and takes only the pseudo element. Caught by looking at
+the screenshot, not the diff.
+
+**Three controls are deliberately left short**, with the reason: the
+profile's own edit affordances — the bio (350x21), the location (134x20)
+and the membership row (61x28). They are the text itself, they sit directly
+above one another, and an invisible 44px box on each would overlap the next,
+so one edit control would start swallowing taps meant for another. They fail
+on height only and are very wide, which is the easy dimension.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean; the `.tap-target`
+rule confirmed **in the built stylesheet** inside both `@layer components`
+and its `max-width: 767px` query, not by reading the class list. Then in a
+real browser at 390 against a real stack: 23 routes with **zero** horizontal
+overflow, the tab bar present and working on `/messages` (tapping Home
+really leaves) and `/notifications`, every labelled control on `/friends` and
+`/settings` at 44x44 or better, the feed ✕ back at 12,12 from its card's
+top-right corner drawn 28x28 with a 44x44 hit area, and the desktop pseudo
+element correctly `content: none`.
+
 ## 2026-08-28 - Claude - Search conversation and Report conversation removed, backend included
 
 Founder's call from 07.04's actions sheet: drop both rows, and drop their

@@ -114,7 +114,7 @@ export function FriendsPage({
             type="button"
             aria-label="Go back"
             onClick={goBack}
-            className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+            className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
           >
             <ArrowLeftIcon className="size-5" aria-hidden="true" />
           </button>
@@ -123,7 +123,7 @@ export function FriendsPage({
         <Link
           href="/search"
           aria-label="Find people"
-          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
           <UserPlusIcon className="size-[22px]" aria-hidden="true" />
         </Link>

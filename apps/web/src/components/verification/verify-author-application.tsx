@@ -137,7 +137,7 @@ export function VerifyAuthorApplication() {
           type="button"
           aria-label="Back"
           onClick={() => router.back()}
-          className="flex size-9 items-center justify-center rounded-full text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-9 items-center justify-center rounded-full text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeftIcon className="size-5" />
         </button>

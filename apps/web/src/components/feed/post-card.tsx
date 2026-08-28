@@ -220,7 +220,7 @@ export function ArticleCard({
             type="button"
             aria-label={`Not interested in ${post.title}`}
             title="Not interested"
-            className="absolute right-3 top-3 z-30 inline-flex size-7 items-center justify-center rounded-full bg-black/55 text-text-muted transition-colors hover:text-error focus-visible:ring-2 focus-visible:ring-accent"
+            className="tap-target absolute right-3 top-3 z-30 inline-flex size-7 items-center justify-center rounded-full bg-black/55 text-text-muted transition-colors hover:text-error focus-visible:ring-2 focus-visible:ring-accent"
             onClick={(event) => {
               event.preventDefault();
               event.stopPropagation();

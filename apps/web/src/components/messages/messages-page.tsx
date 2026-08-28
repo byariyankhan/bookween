@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Navbar } from "@/components/navigation/navbar";
+import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { ConversationActionsSheet } from "@/components/messages/conversation-actions-sheet";
 import { ConversationAvatar, ConversationRow } from "@/components/messages/conversation-row";
 import { MessageComposer } from "@/components/messages/message-composer";
@@ -177,8 +178,12 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
     // The desktop navbar is in the DOM at every width, so the page opts out
     // of the global mobile body offsets it would otherwise trigger.
     <div className="mobile-page-no-nav-offset">
+      {/* Navbar's own MobileBottomNav can never render here — this wrapper
+          is display:none below md, and the bar is md:hidden above it — so
+          it is dropped rather than left in the DOM as a second, dead
+          "Mobile navigation" landmark beside the real one below. */}
       <div className="hidden md:block">
-        <Navbar />
+        <Navbar hideMobileBottomNav />
       </div>
 
       <div className="md:flex md:h-[calc(100vh-var(--size-nav-height))] md:overflow-hidden">
@@ -193,7 +198,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
               type="button"
               aria-label="Back"
               onClick={() => router.back()}
-              className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden"
+              className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden"
             >
               <BackIcon />
             </button>
@@ -202,7 +207,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
               type="button"
               aria-label="New chat"
               onClick={() => setNewChatOpen(true)}
-              className="flex size-8 items-center justify-center rounded-full text-accent transition-colors focus-visible:ring-2 focus-visible:ring-accent md:size-9 md:border md:border-accent/40 md:bg-accent/10 md:hover:bg-accent/20"
+              className="tap-target flex size-8 items-center justify-center rounded-full text-accent transition-colors focus-visible:ring-2 focus-visible:ring-accent md:size-9 md:border md:border-accent/40 md:bg-accent/10 md:hover:bg-accent/20"
             >
               <PencilIcon className="size-[22px] md:size-4" />
             </button>
@@ -289,7 +294,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                   type="button"
                   aria-label="Back to chats"
                   onClick={() => router.push("/messages")}
-                  className="flex size-8 items-center justify-center text-text md:hidden"
+                  className="tap-target flex size-8 items-center justify-center text-text md:hidden"
                 >
                   <BackIcon />
                 </button>
@@ -320,7 +325,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                     type="button"
                     aria-label="Conversation actions"
                     onClick={() => setActionsOpen(true)}
-                    className="flex size-8 items-center justify-center text-text-muted focus-visible:ring-2 focus-visible:ring-accent"
+                    className="tap-target flex size-8 items-center justify-center text-text-muted focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <DotsIcon className="size-5" />
                   </button>
@@ -375,6 +380,17 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
           onMuteChange={(muted) => patchConversation({ muted })}
         />
       )}
+
+      {/* /messages IS one of the five bottom-nav tabs, so landing here must
+          not take the tab bar away — without it the only way back to Home,
+          Search or Following is the header's back arrow, which is a trap on
+          the tab you just tapped. The open THREAD keeps it hidden: that is a
+          sub-screen, and its composer owns the bottom edge.
+
+          It renders LAST on purpose. The list pane is `fixed inset-0` at the
+          same z-index, so an earlier sibling is painted over by it — the bar
+          measured in the right place and was invisible underneath. */}
+      {!hasThread && <MobileBottomNav />}
     </div>
   );
 }
