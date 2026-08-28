@@ -26,8 +26,14 @@ import type { PostPreview } from "@/lib/types";
 export const CARD_THUMB = "aspect-video";
 export const CARD_AVATAR = "size-9 text-sm";
 export const CARD_META_PADDING = "px-3 pb-3.5 pt-3";
-// The title reserves two lines whatever the title is (leading-5 x 2).
-export const CARD_TITLE_HEIGHT = "h-10";
+// The title reserves two lines whatever the title is (leading-[22px] x 2).
+//
+// 16/22 rather than the 14/20 it was: measured against YouTube's own card on
+// the same phone, our title's ink was SMALLER than theirs while our meta
+// block was two lines to their one, three of its icons accent-green. On a
+// site whose product is the writing, the title was losing to its own
+// metadata. The founder's call (2026-08-28) after seeing both side by side.
+export const CARD_TITLE_HEIGHT = "h-11";
 // The grid every real feed uses, so a skeleton grid cannot break at a
 // different width than the thing it stands in for.
 //
@@ -107,10 +113,14 @@ function CalendarIcon() {
   );
 }
 
+// One quiet line under the title, the way YouTube's meta line is quiet.
+// The icons used to default to accent green, which made the stats row as
+// loud as the title it sits under — measured at the same ink height on the
+// founder's own screenshot.
 function Stat({
   icon,
   value,
-  iconColor = "text-accent",
+  iconColor = "text-text-faint",
 }: {
   icon: ReactNode;
   value: string;
@@ -276,7 +286,7 @@ export function ArticleCard({
           ))}
 
         <div className="min-w-0 flex-1">
-          <h2 className="h-10 overflow-hidden text-[14px] font-semibold leading-5 text-text transition-colors group-hover:text-accent group-hover:underline [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
+          <h2 className="h-11 overflow-hidden text-[16px] font-semibold leading-[22px] text-text transition-colors group-hover:text-accent group-hover:underline [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
             {post.title}
           </h2>
           {showAuthor &&
@@ -295,11 +305,7 @@ export function ArticleCard({
               </Link>
             ))}
           <div className="mt-1 flex min-w-0 items-center gap-3 overflow-hidden">
-            <Stat
-              icon={<EyeIcon />}
-              value={formatCount(post.stats.views)}
-              iconColor="text-text-muted"
-            />
+            <Stat icon={<EyeIcon />} value={formatCount(post.stats.views)} />
             <Stat icon={<LikeIcon />} value={formatCount(post.stats.likes)} />
             <Stat icon={<CommentIcon />} value={formatCount(post.stats.comments)} />
             <span className="text-[11px] leading-4 text-text-muted">&middot;</span>

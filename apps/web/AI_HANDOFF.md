@@ -4,6 +4,78 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The feed card's title was losing to its own metadata
+
+The founder's read of his own feed: attention goes to the thumbnail, not the
+title, on a site whose product is the writing. He asked whether YouTube had
+the answer.
+
+### What the measurement actually said
+
+Both screenshots came off the same phone at the same scale, so their pixels
+are directly comparable. YouTube's card and ours put almost the same *share*
+of the card into the thumbnail — the difference was never the image. It was
+underneath it:
+
+| | YouTube | us (before) |
+|---|---|---|
+| title | ~16px, 2 lines | **14px**, 2 lines |
+| below the title | **one** quiet grey line | **two** lines |
+| stat icons | none | **three accent-green** |
+
+The giveaway: our stats row's ink measured **22px tall — exactly the same as
+the title's** — and three of its four icons were `text-accent`. The title was
+not being beaten by the picture; it was being beaten by the row under it.
+
+So: title **16/22** (`CARD_TITLE_HEIGHT` h-10 → h-11, which the skeleton
+reads from the same constant so it cannot drift), and `Stat`'s default icon
+colour goes from `text-accent` to `text-text-faint` — one quiet line, the
+way YouTube's meta line is quiet. The explicit `text-text-muted` override on
+views is gone with it; all four match now.
+
+`MIN_TITLE_LENGTH` 50 → **40**, the founder's call: two lines is what the
+card gives a title, and a shorter floor is what makes a short title legal at
+all.
+
+### Where a two-line title actually truncates — measured, not guessed
+
+Seeded titles at 40/50/60/65/70/80/97/100 characters and read
+`scrollHeight > clientHeight` off the real `h2` at three widths:
+
+| card | fits | truncates |
+|---|---|---|
+| mobile 412 (380 card) | up to **80** | 97+ |
+| desktop 1920, 4-up (392) | up to **80** | 97+ |
+| desktop 1440, 3-up (**369 — the narrowest**) | up to **70** | 80+ |
+
+**`MAX_TITLE_LENGTH` is still 100, so 71–100 can clip on a 1440 screen.** 70
+is the number that never truncates anywhere. Left at 100 deliberately —
+lowering the ceiling is a content-policy decision, not a layout one, and it
+is the founder's to make. Flagged to him with these numbers.
+
+### Deliberately not done
+
+The founder also asked whether to repaint the neutrals on grok.com /
+x.ai/bot's formula. Measured from his own screenshots: x.ai is pure neutral
+(S 0%, bg #0a0a0a, surfaces #151515 / #242424 / #313131, primary button
+WHITE, one orange chip); grok.com is a warm near-black (#131211, H30 S6%,
+surface #201f1d, a muted #235377 send button). Rendered both as full
+palettes against the real feed and login page — on the feed the difference
+is almost invisible, because the feed barely uses accent at all.
+
+The one number from that exercise that IS worth acting on has nothing to do
+with warm vs neutral: **our card sits 1.05:1 against the canvas** (#0e0e12 on
+#060608). x.ai's surface is 1.28:1, Grok's 1.14:1. Ours is held together by
+its 1px border, not by being a surface. `--color-card` is a FOUNDER value, so
+it was shown (#1e1e24 → 1.22:1) rather than changed, and is waiting on him.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean, then measured in
+a real browser at 412 / 1440 / 1920 against a real stack, with the cover
+images cropped out of the founder's own screenshot so the comparison is his
+actual feed.
+
 ## 2026-08-28 - Claude - The draft endpoint was erasing articles, and three smaller things the founder caught on 06
 
 Four reports off the live 06 deploy. One of them is the worst class of bug
