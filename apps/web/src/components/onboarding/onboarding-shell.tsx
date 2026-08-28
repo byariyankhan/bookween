@@ -1,53 +1,28 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
 import { ArrowLeftIcon } from "@/components/ui/icons";
 import { ONBOARDING_STEPS, type OnboardingStepKey } from "@/lib/onboarding";
 
-// The frame all three onboarding screens sit in (Figma "02 — Onboarding").
+// The frame all three onboarding screens sit in — mobile and desktop
+// ("02 — Onboarding", 847:3).
 //
-// One component for both breakpoints, like AuthShell — the mobile frames
-// are the column, and at lg the editorial panel joins it on the left. What
-// this replaced was a mobile card and a separate desktop shell rendered
-// side by side, each with its own copy of the heading, the spacing and the
-// action button, which is how the two came to disagree about which step
-// said what.
-const PANEL: Record<
-  OnboardingStepKey,
-  { kicker: string; headline: string; body: string; bullets: [string, string, string]; footer: string }
-> = {
-  interests: {
-    kicker: "YOUR READING STARTS HERE",
-    headline: "Tell Bookween what deserves your attention.",
-    body: "Your interests help shape what you discover on Bookween. Choose the subjects you genuinely care about, and we'll use them to build a more relevant reading experience from the very beginning.",
-    bullets: [
-      "Discover writing that matches your interests",
-      "Find verified voices worth following",
-      "Build a feed with less noise and more relevance",
-    ],
-    footer: "Your feed should reflect your curiosity, not compete for your attention.",
-  },
-  language: {
-    kicker: "READ IN YOUR LANGUAGE",
-    headline: "Ideas should never be limited by language.",
-    body: "Bookween is built for readers and writers across cultures. Choose the languages you understand, and we'll use them to shape the articles, voices, and perspectives you discover.",
-    bullets: [
-      "Read in the languages you know",
-      "Discover voices from different cultures",
-      "Personalize your reading experience",
-    ],
-    footer: "Different languages. Shared ideas.",
-  },
-  location: {
-    kicker: "ROOTED IN PLACE",
-    headline: "Where you are shapes what you discover.",
-    body: "Your location helps Bookween surface writing, people, and perspectives that are more relevant to where you live, without limiting you to your region.",
-    bullets: [
-      "Discover voices from your region",
-      "Find locally relevant writing",
-      "Stay connected to the wider world",
-    ],
-    footer: "Local context. Global perspective.",
-  },
+// One component for both breakpoints, like AuthShell. The desktop frames
+// are the mobile column at a wider measure and, exactly as in 01, they
+// **drop the editorial left panel**: 269:169, 269:221 and 269:276 are each
+// a single centred column on the canvas at 1920x1080. The panel's three
+// modes of hand-written copy are deleted rather than left rendering at a
+// width nobody draws.
+//
+// The measure is per step, because the frames size it to the content: the
+// interests grid needs 884px to wrap sensibly, the language grid 764px,
+// and the location form is two fields at 556px. Keyed off `step` rather
+// than a fourth prop, so a screen cannot be given a width that disagrees
+// with the frame it is built from.
+const DESKTOP_MEASURE: Record<OnboardingStepKey, string> = {
+  interests: "lg:max-w-[884px]",
+  language: "lg:max-w-[764px]",
+  location: "lg:max-w-[556px]",
 };
 
 export function OnboardingShell({
@@ -67,56 +42,48 @@ export function OnboardingShell({
   children: ReactNode;
   action: ReactNode;
 }) {
-  const panel = PANEL[step];
   const index = ONBOARDING_STEPS.findIndex((entry) => entry.key === step);
 
   return (
-    <main className="min-h-screen bg-canvas text-text lg:grid lg:grid-cols-[minmax(0,680px)_minmax(0,1fr)]">
-      <aside className="hidden bg-canvas lg:block">
-        <div className="flex h-full min-h-screen w-full flex-col justify-between p-12">
-          <div className="flex flex-col gap-6">
-            <div className="flex items-center gap-2">
-              <span className="flex size-8 items-center justify-center rounded-2xl bg-accent text-lg font-extrabold text-text">
-                B
-              </span>
-              <span className="text-xl font-bold text-text">Bookween</span>
-            </div>
-            <div className="flex flex-col gap-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent">
-                {panel.kicker}
-              </p>
-              <h2 className="max-w-[460px] text-[30px] font-bold leading-[1.25] text-text">
-                {panel.headline}
-              </h2>
-              <p className="max-w-[480px] text-sm leading-[1.6] text-text-secondary">{panel.body}</p>
-              <ul className="mt-1 flex flex-col gap-2.5">
-                {panel.bullets.map((bullet) => (
-                  <li key={bullet} className="flex items-center gap-2.5 text-sm text-text">
-                    <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-                    {bullet}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <p className="text-xs leading-normal text-text-muted">{panel.footer}</p>
-        </div>
-      </aside>
+    <main className="relative min-h-screen overflow-hidden bg-canvas text-text">
+      {/* The same background decoration the auth screens carry, for the
+          same reason and by the same instruction — the brand mark itself,
+          aria-hidden inside the component, at a few percent opacity so it
+          reads as texture. Onboarding is the screen immediately after
+          sign-up, and the two should not look like different products. */}
+      <AnimatedBookLogo className="pointer-events-none absolute -left-10 top-12 h-32 w-52 opacity-[0.06] lg:left-20 lg:top-24 lg:h-56 lg:w-80 lg:opacity-[0.04]" />
+      <AnimatedBookLogo className="pointer-events-none absolute -bottom-4 -right-12 h-40 w-52 opacity-[0.05] lg:bottom-16 lg:right-20 lg:h-64 lg:w-96 lg:opacity-[0.035]" />
 
-      <div className="flex min-h-screen flex-col px-6 py-6 lg:border-l lg:border-border lg:px-20 lg:py-10">
-        <div className="mx-auto flex w-full max-w-[327px] flex-1 flex-col md:max-w-[440px]">
-          <div className="flex items-center justify-between">
+      <div className="relative z-10 flex min-h-screen flex-col px-6 py-6 lg:justify-center lg:py-16">
+        <div
+          className={`mx-auto flex w-full max-w-[327px] flex-1 flex-col md:max-w-[440px] lg:flex-none ${DESKTOP_MEASURE[step]}`}
+        >
+          {/* Back and step indicator sit at opposite ends of a phone's
+              narrow column, which reads as one row. At the desktop measure
+              — 884px on the interests step — the same rule strands the
+              indicator alone at the far right, so at lg the two group at
+              the left edge with everything else in the column. */}
+          <div className="flex items-center justify-between lg:justify-start lg:gap-4">
             {backHref ? (
               <Link
                 href={backHref}
                 aria-label="Back to the previous step"
-                className="flex size-7 items-center justify-center rounded-full text-text hover:bg-surface"
+                className="flex size-7 items-center justify-center rounded-full text-text hover:bg-surface lg:size-11"
               >
                 <ArrowLeftIcon className="size-5" />
               </Link>
             ) : (
-              <span className="size-7" aria-hidden="true" />
+              // The spacer only exists to hold the indicator at the right
+              // edge under `justify-between`; at lg the row is left-aligned,
+              // so on the first step it would just indent the indicator
+              // past the column edge.
+              <span className="size-7 lg:hidden" aria-hidden="true" />
             )}
+            {/* The desktop frames draw no step indicator. Kept at both
+                widths anyway: it is the only thing telling someone how much
+                of a mandatory three-step gate is left, and showing it on a
+                phone but not a laptop would be the same screen answering
+                that question differently. */}
             <ol className="flex items-center gap-1.5" aria-label={`Step ${index + 1} of 3`}>
               {ONBOARDING_STEPS.map((entry, position) => (
                 <li
@@ -134,19 +101,18 @@ export function OnboardingShell({
             </ol>
           </div>
 
-          <div className="mt-10 flex flex-1 flex-col lg:mt-6">
-            <h1 className="text-[24px] font-bold leading-7 text-text lg:text-[28px] lg:leading-9">
-              {heading}
-            </h1>
-            <p className="mt-3 text-sm leading-5 text-text-secondary">{subtitle}</p>
+          <div className="mt-10 flex flex-1 flex-col lg:mt-8 lg:flex-none">
+            <h1 className="text-[24px] font-bold leading-8 text-text">{heading}</h1>
+            <p className="mt-2.5 text-sm leading-5 text-text-secondary">{subtitle}</p>
 
-            <div className="mt-7 flex-1">{children}</div>
+            <div className="mt-7 flex-1 lg:mt-[60px] lg:flex-none">{children}</div>
 
             {/* The action sits after the content and is pushed to the
                 bottom on a short list, so it is in the same place on all
                 three steps rather than wherever the content happens to
-                end. */}
-            <div className="sticky bottom-0 -mx-6 mt-8 bg-canvas px-6 pb-6 pt-4 lg:static lg:mx-0 lg:px-0 lg:pb-0">
+                end. At lg the frames put it directly under the content
+                instead, so the sticky footer is mobile-only. */}
+            <div className="sticky bottom-0 -mx-6 mt-8 bg-canvas px-6 pb-6 pt-4 lg:static lg:mx-0 lg:mt-[52px] lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0">
               {action}
             </div>
           </div>

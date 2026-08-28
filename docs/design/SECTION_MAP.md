@@ -51,6 +51,15 @@ Server: `server/auth.ts` (Better-Auth + the 7-digit OTP plugin),
 | 02.02 Language | `/onboarding/language` | `onboarding/language-form.tsx` |
 | 02.03 Location | `/onboarding/location` | `onboarding/location-form.tsx` |
 
+Shared: `onboarding/onboarding-shell.tsx`. Like 01, the desktop frames
+(847:3) drop the editorial panel — its three modes of copy are deleted, not
+hidden — and size the centred column to each step's content: 884px
+interests, 764px language, 556px location, keyed off the shell's `step`
+prop. The step indicator and the background book mark are kept at both
+widths although the frames draw neither; the frames' 48px primary action
+loses to the auth frames' 52px, because `ui/form-button.tsx` is one
+component for both sections.
+
 Shared: `onboarding/onboarding-shell.tsx`,
 `location/location-picker.tsx` (also used by Settings and the profile's
 tap-to-edit sheet), `ui/searchable-select.tsx`.

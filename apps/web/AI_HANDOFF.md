@@ -4,6 +4,71 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Desktop 02 — Onboarding: the same panel is gone, and the column is sized per step
+
+Second desktop section, and the finding is the same one 01 gave: the three
+desktop frames (847:3 — 269:169, 269:221, 269:276) are each a **centred
+column on the canvas with no editorial panel beside it**. `OnboardingShell`
+carried its own copy of that panel — three more modes of hand-written
+marketing prose, a second `PANEL` table living beside the auth one — and it
+is deleted for the same reason.
+
+### The column is a different width on each step, and that is deliberate
+
+The frames size it to the content: **884px** for interests, **764px** for
+language, **556px** for location. Measured on the built page, all three
+land exactly there, centred at 960.
+
+That width is keyed off the `step` prop the shell already takes, not a new
+prop. A screen cannot be handed a measure that disagrees with the frame it
+was built from, because there is nothing to hand.
+
+### Two things the frames do not draw, kept anyway
+
+- **The step indicator.** Onboarding is a mandatory three-step gate; the
+  dots are the only thing telling someone how much of it is left. Showing
+  that on a phone and not on a laptop would be the same screen answering
+  that question differently.
+- **The animated book mark in the background**, per the founder's standing
+  instruction. Onboarding is the screen immediately after sign-up and the
+  two should not look like different products.
+
+### What the wide measure broke, and the fix
+
+`justify-between` reads as one row on a phone. At 884px it stranded the
+indicator alone at the far right of an otherwise left-aligned column —
+caught in the screenshot, not in the diff. At lg the back button and the
+indicator group at the left edge instead, and the invisible spacer that
+existed only to hold the indicator right is `lg:hidden`, so the first step
+does not start with a 60px indent. Mobile keeps the original row exactly.
+
+### One deviation, flagged
+
+The onboarding frames draw the primary action at **48px**; the auth frames
+draw it at **52px**. `FormButton` is one shared component, so one wins:
+52px at lg, everywhere. A 4px per-section fork in the app's single primary
+button is worse than the frames disagreeing by 4px. **The founder's to
+overrule** — it is one class.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then the
+check this pass needed, which took standing up a real stack to get:
+a throwaway Postgres 16 + Redis in this container, all 65 migrations, a
+real signed-up and verified account, and the three screens driven in a
+browser at 1920 and 390 behind a real session (they are behind the
+onboarding gate; an anonymous fetch is a 307, so there was no shortcut).
+Column widths 884 / 764 / 556, 24px heading, 38px chips, 52px action —
+and mobile unchanged at 327px with a 48px action. No horizontal overflow
+at either width. Screenshots reviewed for all three desktop steps and
+mobile interests.
+
+**One thing to know:** standing that stack up meant writing
+`apps/web/.env.local`, and this container already had one, which I
+overwrote before noticing. It is gitignored so nothing reached the repo,
+and it is deleted at the end of the session — but if something in this
+container expected values there, they are gone and need re-supplying.
+
 ## 2026-08-28 - Claude - Desktop 01 — Authentication: the editorial panel is gone, and the ten screens are one column at two widths
 
 The founder's instruction was two sentences: start desktop with
