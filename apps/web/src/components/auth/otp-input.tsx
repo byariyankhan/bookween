@@ -3,9 +3,11 @@
 import { useRef, type ClipboardEvent, type KeyboardEvent } from "react";
 import { applyBoxInput, normalizeOtp, OTP_LENGTH } from "@/lib/auth-otp";
 
-// The code entry (Figma 237:87): seven 39x48 boxes, 12px radius, one digit
-// each. Extracted from email-otp-form.tsx, where the length was written out
-// five times and the "last box" index was a separate hardcoded number.
+// The code entry — Figma 237:87 on mobile, 857:131 on desktop: seven boxes
+// holding one digit each, 12px radius, 39x48 with a 9px gap on the mobile
+// frames and 52x52 with an 18px gap on the desktop ones. Extracted from
+// email-otp-form.tsx, where the length was written out five times and the
+// "last box" index was a separate hardcoded number.
 //
 // The behaviours are not decoration — a code arrives by being read off
 // another screen or pasted from an email, and both have to work:
@@ -89,7 +91,7 @@ export function OtpInput({
     <div
       role="group"
       aria-label={ariaLabel}
-      className="flex w-full items-start justify-center gap-[9px]"
+      className="flex w-full items-start justify-center gap-[9px] lg:gap-[18px]"
     >
       {digits.map((digit, index) => (
         <input
@@ -111,7 +113,7 @@ export function OtpInput({
           onPaste={(event) => handlePaste(event, index)}
           onKeyDown={(event) => handleKeyDown(event, index)}
           onChange={(event) => writeAt(index, event.target.value, digit)}
-          className={`h-12 w-[39px] rounded-[12px] border bg-input text-center text-[18px] font-bold text-text outline-none focus:border-accent disabled:opacity-60 ${
+          className={`h-12 w-[39px] rounded-[12px] border bg-input text-center text-[18px] font-bold text-text outline-none focus:border-accent disabled:opacity-60 lg:h-[52px] lg:w-[52px] lg:text-[17px] ${
             invalid ? "border-error" : "border-border"
           }`}
         />

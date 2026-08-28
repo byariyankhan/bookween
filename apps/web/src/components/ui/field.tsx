@@ -2,16 +2,23 @@
 
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 
-// The box every form control sits in (Figma 236:96): 48px tall, 12px
+// The box every form control sits in — 48px tall on the mobile frames
+// (236:96) and 52px on the desktop ones (857:2 and its siblings), 12px
 // radius, 16px inset, on the input surface with a hairline border. Stated
 // once so an input and a select on the same screen cannot end up different
 // heights — which is exactly what happened when signup carried its own
 // `inputClassName` string with a `lg:rounded-pill` fork in it.
-function boxClassName(hasError: boolean, extra: string) {
-  return `flex h-12 w-full items-center rounded-[12px] border bg-input px-4 focus-within:border-accent ${
+export function fieldBoxClassName(hasError: boolean, extra = "") {
+  return `flex h-12 w-full items-center rounded-[12px] border bg-input px-4 focus-within:border-accent lg:h-[52px] ${
     hasError ? "border-error" : "border-border"
   } ${extra}`;
 }
+
+export const FIELD_LABEL_CLASS =
+  "text-sm font-bold text-text-secondary lg:text-[11px] lg:font-semibold lg:uppercase lg:tracking-[0.04em] lg:text-text-muted";
+
+export const FIELD_INPUT_CLASS =
+  "min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted";
 
 function FieldLabel({
   htmlFor,
@@ -24,7 +31,15 @@ function FieldLabel({
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
-      <label htmlFor={htmlFor} className="text-sm font-bold text-text-secondary">
+      {/* The desktop frames set labels as an 11px uppercase eyebrow; the
+          mobile frames keep them sentence-case at 14px. One string, two
+          treatments — the label is written once at the call site in
+          sentence case, and `lg:uppercase` is what makes the desktop form
+          read the way the frames draw it. */}
+      <label
+        htmlFor={htmlFor}
+        className={FIELD_LABEL_CLASS}
+      >
         {children}
       </label>
       {accessory}
@@ -68,13 +83,13 @@ export function Field({
       <FieldLabel htmlFor={id} accessory={labelAccessory}>
         {label}
       </FieldLabel>
-      <div className={boxClassName(Boolean(error), className)}>
+      <div className={fieldBoxClassName(Boolean(error), className)}>
         <input
           {...props}
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId}
-          className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted"
+          className={FIELD_INPUT_CLASS}
         />
         {trailing}
       </div>
@@ -108,7 +123,7 @@ export function SelectField({
   return (
     <div className="flex w-full flex-col gap-2">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <div className={boxClassName(Boolean(error), "relative")}>
+      <div className={fieldBoxClassName(Boolean(error), "relative")}>
         <select
           {...props}
           id={id}

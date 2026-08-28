@@ -4,7 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useId, useState } from "react";
 import { FormButton } from "@/components/ui/form-button";
-import { Field, SelectField } from "@/components/ui/field";
+import {
+  Field,
+  FIELD_INPUT_CLASS,
+  FIELD_LABEL_CLASS,
+  fieldBoxClassName,
+  SelectField,
+} from "@/components/ui/field";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { EmailOtpForm } from "@/components/auth/email-otp-form";
 import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
@@ -294,7 +300,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
   return (
     <AuthShell
-      panel={isSignup ? "signup" : "login"}
+      wide={isSignup}
       heading={formCopy.title}
       subtitle={formCopy.subtitle}
       footer={
@@ -334,7 +340,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
 
         {isSignup && (
           <div className="flex w-full flex-col gap-2">
-            <span className="text-sm font-bold text-text-secondary">Date of birth</span>
+            <span className={FIELD_LABEL_CLASS}>Date of birth</span>
             {/* Three boxes rather than one text field: a date typed as free
                 text has to be re-parsed and corrected, and the parse is the
                 part that once shifted every birthday by a day (see
@@ -345,12 +351,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                 { id: "month", label: "Month", value: birthMonth },
                 { id: "year", label: "Year", value: birthYear },
               ].map((field) => (
-                <div
-                  key={field.id}
-                  className={`flex h-12 w-full items-center rounded-[12px] border bg-input px-4 focus-within:border-accent ${
-                    errors.dateOfBirth ? "border-error" : "border-border"
-                  }`}
-                >
+                <div key={field.id} className={fieldBoxClassName(Boolean(errors.dateOfBirth))}>
                   <input
                     id={`dateOfBirth-${field.id}`}
                     name={`dateOfBirth-${field.id}`}
@@ -361,7 +362,7 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
                     aria-describedby={
                       field.id === "year" && errors.dateOfBirth ? "dateOfBirth-error" : undefined
                     }
-                    className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted"
+                    className={FIELD_INPUT_CLASS}
                     placeholder={field.label}
                     value={field.value}
                     onChange={(event) =>

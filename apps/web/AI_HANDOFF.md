@@ -4,6 +4,94 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Desktop 01 — Authentication: the editorial panel is gone, and the ten screens are one column at two widths
+
+The founder's instruction was two sentences: start desktop with
+**01 — Authentication** (9:2), and *"bg তে mobile এর মতই আমাদের এনিমেটেট
+আইকন ইউজ করবা"* — the background carries the animated book icon, the same
+as mobile.
+
+### The load-bearing finding: the desktop frames drop the panel
+
+All ten desktop frames were read before any code was written, and every
+one of them is the **same centred column on the canvas** at 1920x1080 —
+x=712 w=496, and x=632 w=656 for sign-up alone, whose NAME row is two
+controls and DATE OF BIRTH three. There is no editorial column beside it.
+
+So `auth-brand-panel.tsx` is **deleted**, not hidden. It carried four modes
+of hand-written copy (`signup|login|verify|forgot`) that the shell took as
+a required `panel` prop, and every screen had to name one. Keeping it
+behind a breakpoint would have meant maintaining four paragraphs of
+marketing prose no frame draws.
+
+`AuthShell` now takes `wide` instead — sign-up's one real difference — and
+the whole thing is one component at both widths, per
+`RESPONSIVE_RULES.md`. Measured on the built page rather than assumed:
+the column is 496px (656 on sign-up), the heading 30px, the controls 52px,
+the labels 11px uppercase — and mobile is untouched at 327px / 20px / 48px
+with sentence-case labels.
+
+### The animated icon, at every width
+
+The frames' own background decoration (237:73) still cannot be exported —
+figma.com is unreachable from here — so the mobile answer stands and now
+covers desktop too: two `AnimatedBookLogo` instances behind the column at
+3.5–6% opacity, larger and further in at `lg`. Verified in the **built
+stylesheet**, not the class list: `opacity:.035` / `.04` / `.05` / `.06`
+all present, and every `lg:` rule sits inside `@media (min-width:64rem)`.
+That check exists because a Tailwind utility that generates no CSS fails
+silently, and this project has shipped that bug twice.
+
+### One deviation from the frames, and it is deliberate
+
+The desktop frames draw the lockup as a **30px accent square with a "B"**.
+The screens keep the animated book mark instead. A screen cannot have two
+different brand marks at two widths — mobile shows the animated book, the
+founder just asked for that same mark in the background, and the "B"
+square exists nowhere else in the app. **His to overrule**; it is one
+element in one file.
+
+### What the desktop frames settled that mobile had left neutral
+
+01.08 and 01.09 both draw the "code no longer works" card on a red-tinted
+fill with a red border. The mobile pass had shipped both on the neutral
+input surface. Taken as the correct one **at both widths**: the card *is*
+the error, and red-on-red is the house destructive treatment 663:85
+already established (`SCREEN_DANGER`). 01.08 also gains the frame's red
+alert disc; 01.09's frame draws none, so it has none.
+
+### The one duplicated field, folded back in
+
+Sign-up's date of birth is three hand-rolled boxes — it has to be, the
+parse is what once shifted every birthday by a day — and it carried its
+own copy of the field box, label and input classes. Adding a desktop
+height to `ui/field.tsx` would have left it 48px beside 52px siblings, so
+`fieldBoxClassName`, `FIELD_LABEL_CLASS` and `FIELD_INPUT_CLASS` are
+exported and it reads them. There is nothing left to drift.
+
+### Two token deltas flagged, not silently introduced
+
+The frames use `#121216` for input surfaces (`--color-input` is `#0e0e12`)
+and `#8e918e` for labels/subtitles/placeholders (the tokens are `#b0b0b6`
+/ `#82828a`). Neither was written into a screen — a one-off hex is exactly
+what the token comments forbid. Written into `SECTION_MAP.md` as the
+founder's call.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean. Then the real
+check this pass needed: the production build served and measured in a
+browser at 1920 and 390 — column widths, heading size, control heights,
+label casing all exactly as above, and no horizontal overflow at either
+width. Screenshots reviewed for login and sign-up on desktop and login on
+mobile.
+
+The OTP screens' desktop sizing (52x52 boxes, 18px gap) is verified in the
+stylesheet only — reaching 01.03/01.05/01.09 in a browser needs a real
+session and a real code, which this environment cannot produce. **Worth
+the founder's eyes on a laptop after the deploy**, along with the two
+red error cards.
+
 ## 2026-08-28 - Claude - The review-time line is back, from one place — and the Write button stopped inviting applicants to apply again
 
 Two things the founder caught in one message.

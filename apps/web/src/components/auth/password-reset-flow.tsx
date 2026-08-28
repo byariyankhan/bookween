@@ -140,7 +140,6 @@ export function PasswordResetFlow() {
   if (isCodeDead) {
     return (
       <AuthShell
-        panel="forgot"
         heading="That code no longer works"
         subtitle="Reset codes last five minutes, and stop working after three wrong tries. Send yourself a new one and it will arrive in a moment."
         footer={
@@ -149,11 +148,25 @@ export function PasswordResetFlow() {
           </Link>
         }
       >
-        <div className="rounded-[12px] border border-border bg-input px-4 py-3">
-          <p className="text-sm font-bold text-text">Code expired or already used</p>
-          <p className="mt-1 text-xs leading-[17px] text-text-muted">
-            Nothing has changed on your account, and your old password still works.
-          </p>
+        {/* The desktop frame (857:235) draws this on the file's destructive
+            treatment — a red-tinted fill on a red border — rather than the
+            neutral input surface the mobile pass shipped. Taken as the
+            correct one for both widths: this card IS the error, and the
+            same red-on-red is what 663:85 established as the house
+            destructive style. */}
+        <div className="flex items-start gap-3 rounded-[14px] border border-error bg-error/15 px-4 py-3">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-error/20 text-lg font-bold text-error"
+          >
+            !
+          </span>
+          <div>
+            <p className="text-[13px] font-semibold text-text">Code expired or already used</p>
+            <p className="mt-1 text-xs leading-[17px] text-text-muted">
+              Nothing has changed on your account, and your old password still works.
+            </p>
+          </div>
         </div>
         {error ? <p className="text-xs text-error">{error}</p> : null}
         <FormButton
@@ -174,7 +187,7 @@ export function PasswordResetFlow() {
   // 01.07 — Password reset success.
   if (step === "done") {
     return (
-      <AuthShell panel="forgot" heading="Password updated">
+      <AuthShell heading="Password updated">
         <div className="flex flex-col items-center gap-4 py-2">
           <span
             aria-hidden="true"
@@ -198,7 +211,6 @@ export function PasswordResetFlow() {
   if (step === "password") {
     return (
       <AuthShell
-        panel="forgot"
         heading="Choose a new password"
         subtitle="Pick something you have not used on Bookween before."
       >
@@ -267,7 +279,6 @@ export function PasswordResetFlow() {
   if (step === "code") {
     return (
       <AuthShell
-        panel="forgot"
         heading="Enter your reset code"
         subtitle={`We sent a ${OTP_LENGTH}-digit code to ${email}. It is good for five minutes.`}
         footer={
@@ -326,7 +337,6 @@ export function PasswordResetFlow() {
   // 01.04 — Forgot password.
   return (
     <AuthShell
-      panel="forgot"
       heading="Forgot your password?"
       subtitle="Enter the email on your account and we'll send you a code to set a new password."
       footer={

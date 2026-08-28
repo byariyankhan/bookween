@@ -24,9 +24,21 @@ host and is not numbered here.
 | 01.04–01.08 Password reset | `/forgot-password` | `auth/password-reset-flow.tsx` |
 | 01.09 Code expired | (state) | `auth/email-otp-form.tsx`, `auth/password-reset-flow.tsx` |
 
-Shared: `auth/auth-shell.tsx` (the frame all of them sit in),
-`auth/auth-brand-panel.tsx` (the lg+ editorial column),
-`auth/otp-input.tsx`, `lib/auth-otp.ts` (length, countdown, box-input rules).
+Shared: `auth/auth-shell.tsx` (the frame all of them sit in, both
+breakpoints), `auth/otp-input.tsx`, `lib/auth-otp.ts` (length, countdown,
+box-input rules), and the form controls in `ui/field.tsx` /
+`ui/form-button.tsx`.
+
+The desktop frames (847:2) are the mobile column at a wider measure — a
+centred 496px column, 656px on sign-up — and **drop the editorial left
+panel entirely**. `auth/auth-brand-panel.tsx` and its four modes of copy
+are deleted rather than left rendering at a width nobody draws; the shell
+no longer takes a `panel` prop. Two token deltas the frames introduce were
+NOT adopted, so a screen cannot grow a one-off hex: they draw input
+surfaces at `#121216` (the token is `--color-input` `#0e0e12`) and
+labels/subtitles/placeholders at `#8e918e` (the tokens are
+`--color-text-secondary` / `--color-text-muted`). Founder's call whether
+those become the real values.
 
 Server: `server/auth.ts` (Better-Auth + the 7-digit OTP plugin),
 `server/email.ts` (the two code emails), `app/api/auth/[...all]`.

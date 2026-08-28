@@ -123,7 +123,6 @@ export function EmailOtpForm({
   if (isCodeDead) {
     return (
       <AuthShell
-        panel="verify"
         heading="That code no longer works"
         subtitle={`Verification codes last five minutes, and stop working after ${OTP_MAX_ATTEMPTS} wrong tries. Send yourself a new one and it will arrive in a moment.`}
         footer={
@@ -136,8 +135,12 @@ export function EmailOtpForm({
           </button>
         }
       >
-        <div className="rounded-[12px] border border-border bg-input px-4 py-3">
-          <p className="text-sm font-bold text-text">Code expired or already used</p>
+        {/* Same destructive treatment as 01.08, for the same reason — the
+            desktop frame (857:178) draws this card red-on-red rather than
+            on the neutral input surface. It carries no alert disc, which is
+            the one difference between the two frames. */}
+        <div className="rounded-[14px] border border-error bg-error/15 px-4 py-3">
+          <p className="text-[13px] font-semibold text-text">Code expired or already used</p>
           <p className="mt-1 text-xs leading-[17px] text-text-muted">
             Your account is untouched — it just still needs verifying before you can use
             Bookween.
@@ -158,7 +161,6 @@ export function EmailOtpForm({
   // 01.03 — Verify Email.
   return (
     <AuthShell
-      panel="verify"
       heading="Check your email"
       subtitle={
         isSignup ? (
