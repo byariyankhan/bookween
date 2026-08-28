@@ -30,13 +30,15 @@ export const CARD_META_PADDING = "px-3 pb-3.5 pt-3";
 export const CARD_TITLE_HEIGHT = "h-10";
 // The grid every real feed uses, so a skeleton grid cannot break at a
 // different width than the thing it stands in for.
-// Three columns is the ceiling, not four: 03.01, 03.02 and 03.03 all draw
-// exactly three cards across at 1920 (a 1600px centred container, cards
-// ~491px wide). A fourth column at 2xl made the same card noticeably
-// narrower on a wide screen than the frames draw it, and gave the profile
-// and search grids — which already capped themselves at three — a different
-// break point than the home feed. One grid, one break, everywhere.
-export const FEED_GRID_COLUMNS = "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3";
+//
+// Four across on a wide screen is the founder's call (2026-08-28), against
+// the 03 frames, which draw three. 1536px is not a guess and not Tailwind's
+// default for its own sake: measured on the real card, four columns fit
+// without clipping from exactly 1536 up (296px cards), and below it the
+// stats row runs out of room — 272px at 1440 loses 17px of the date, 232px
+// at 1280 loses 57px. If four-up is ever wanted on a smaller screen, the
+// stats row has to give something up first.
+export const FEED_GRID_COLUMNS = "grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4";
 
 function formatCount(value: number) {
   if (value >= 1_000_000) {

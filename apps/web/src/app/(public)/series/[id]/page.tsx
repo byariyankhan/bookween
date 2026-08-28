@@ -70,7 +70,7 @@ export default async function SeriesPage({ params }: PageProps<"/series/[id]">) 
 
         <div className="mt-8">
           {posts.length > 0 ? (
-            <FeedGrid posts={posts} showAuthor={false} />
+            <FeedGrid posts={posts} maxColumns={3} showAuthor={false} />
           ) : (
             <p className="py-12 text-center text-sm text-text-muted">
               No articles in this series yet.

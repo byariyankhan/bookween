@@ -89,16 +89,22 @@ at exactly 1.4x on every measurement (radius 16.8, avatar 50.4, title
 19.6/28), a scaled paste rather than a second card design. So section 03 is
 layout only.
 
-- **Three columns is the ceiling now**, not four. `FEED_GRID_COLUMNS` lost
-  its `2xl:grid-cols-4` step and `FeedGrid`'s `maxColumns` prop is gone with
-  it — every grid on the site breaks at the same widths, which is what the
-  profile and search grids were already asking for by capping themselves.
-- **The home feed is a capped 1600px column beside the 252px rail.** 890:2
-  draws no sidebar, and the sidebar is **kept anyway** — see the navbar rule
-  below: with the bar frozen, this sidebar's "Writers you follow →" heading
-  is the only desktop way into `/following`. The frame's real change here is
-  that the feed is no longer full-bleed. Its grid starts at x=280, which is
-  03.02's own geometry.
+- **Four across on a wide screen, not the frames' three** (founder,
+  2026-08-28). `FEED_GRID_COLUMNS` keeps its `2xl:grid-cols-4` step, and
+  1536 is measured rather than inherited: four columns fit the real card
+  without clipping from exactly 1536 up (296px cards); at 1440 (272px) the
+  stats row loses 17px of the date and at 1280 (232px) it loses 57px. Four
+  on a smaller screen means the stats row has to give something up first.
+  `FeedGrid`'s `maxColumns={3}` stays for genuinely narrower containers —
+  the profile column and a series page.
+- **The home feed is unchanged from before the pass** — the 252px rail plus
+  a full-measure feed. 890:2 draws neither: no sidebar, and the feed capped
+  at a centred 1600px column. Both were tried and both were overruled
+  (founder, 2026-08-28): the rail stays because with the navbar frozen its
+  "Writers you follow →" heading is the only desktop way into `/following`,
+  and the cap came out because it left a wide screen with a large empty
+  gutter beside the cards. **So section 03's surviving change is the search
+  screen, not this one.**
 - **Search drops the Tags tab and the Related-Tags / Writers-to-Follow
   sidebar** (890:157 draws two pills and a full-measure column), and gains a
   back button, a 720px search bar and the result count on its own line.

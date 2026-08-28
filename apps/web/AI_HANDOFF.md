@@ -4,6 +4,69 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Four across, the rail back on the left, and the 1600px cap out
+
+The founder, from screenshots of the live 03 deploy: put the Following tab
+back on the left on PC, show four articles per row, and take the icon off
+the navbar. Three instructions, and together they undo most of what 03
+changed on the home feed — which is his call to make, so the frame loses.
+
+The navbar icon was already gone in the previous commit; he was looking at
+deploy #228, which predates it.
+
+### Four across, and 1536 is a measured number
+
+`FEED_GRID_COLUMNS` gets its `2xl:grid-cols-4` step back. I tried moving
+four-up down to `xl` (1280) so it would appear on a smaller laptop, then
+measured the real card at each width instead of guessing:
+
+| viewport | card | stats row |
+|---|---|---|
+| 1280 | 232px | clipped, 57px of the date lost |
+| 1366 | 254px | clipped, 35px |
+| 1440 | 272px | clipped, 17px |
+| **1536** | **296px** | **fits** |
+| 1920 | 392px | fits |
+
+So 1536 is not Tailwind's default taken on faith — it is the width where
+four columns stop breaking the card. Below it the grid stays at three.
+**If he wants four on a 1440 screen, the stats row has to give something up
+first** (the date is the obvious candidate); that is a card change, not a
+grid change, and it is his call.
+
+`maxColumns` comes back for containers that are genuinely narrower than the
+page — the profile column and a series page — and stays off for home, the
+following feed and search, which all run the full measure.
+
+### A correction I made mid-task
+
+I told him the `2xl:grid-cols-4` rule was missing from the built stylesheet
+— the exact silent-failure this project has shipped twice. **That was
+wrong.** The rule is there and always was, inside `@media
+(min-width:96rem)`. My grep missed it because CSS escapes a leading digit,
+so the selector is written `.\32 xl\:grid-cols-4`, not `.2xl\:grid-cols-4`.
+Worth writing down, because the standing advice in this file is to verify
+utilities against the built CSS, and that check silently lies for any class
+starting with a digit unless you grep for the escaped form.
+
+### The home page is back to what it was
+
+Both of 890:2's real changes are reverted: no centred 1600px cap (it left a
+wide screen with a large empty gutter beside the cards, which is what he
+reported), and the followed-writers rail stays. What survives of desktop 03
+is the **search screen** — back button, 720px bar, Articles/Writers only, no
+Related-Tags rail — and the four-column rule now being deliberate and
+measured rather than inherited.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean. Measured on a
+real stack across five viewports: 3 columns at 1280/1440, **4 at
+1600/1920/2560**, no horizontal overflow at any of them. Confirmed from the
+served HTML that the desktop bar has no `/following` link and the sidebar's
+"Writers you follow" heading is present. Screenshots reviewed at 1280 (which
+is what showed the clipping) and 1920.
+
 ## 2026-08-28 - Claude - The desktop navbar is permanent, and that is what decides the home sidebar
 
 The founder's answer to the third of the three decisions the 03 pass put to

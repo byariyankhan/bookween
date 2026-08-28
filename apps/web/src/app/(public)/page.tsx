@@ -96,21 +96,21 @@ async function HomeFeed() {
   );
 }
 
-// 03.01 Home Feed — Desktop (890:2).
+// 03.01 Home Feed — Desktop (890:2), as the founder settled it on
+// 2026-08-28 — which is **not** what the frame draws, and deliberately:
 //
-// What the frame settles: the feed is a **centred 1600px column**, three
-// cards across, rather than the full-bleed grid this page used to be.
+//   - The frame has no followed-writers sidebar. It stays. The desktop
+//     navbar is permanent (his call) and so cannot carry a Following entry,
+//     which makes this rail's "Writers you follow →" heading the only
+//     desktop way into /following.
+//   - The frame caps the feed at a centred 1600px column. It does not. The
+//     cap left a wide screen with a large empty gutter beside the cards,
+//     which is what he reported; the feed runs the full measure beside the
+//     rail, as it did before.
+//   - The frame draws three cards across. It draws four on a wide screen
+//     (FEED_GRID_COLUMNS), for the same reason.
 //
-// What it does not: 890:2 draws no followed-writers sidebar, and the
-// sidebar is **kept anyway**. The founder's call, 2026-08-28: the desktop
-// navbar is the one that was already there and that is permanent — so the
-// Following entry the section's own nav frames both draw cannot live in the
-// bar. This sidebar's heading ("Writers you follow →") is then the only way
-// into /following on a desktop; dropping it would leave a real page with no
-// desktop entry point at all. Mobile reaches it from the bottom nav.
-//
-// So the layout is 03.02's: the rail, then the capped feed column beside
-// it — which is a shape the founder did draw, on the frame next door.
+// So section 03's real surviving change is on the search screen, not here.
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-canvas">
@@ -121,7 +121,7 @@ export default function HomePage() {
           <Sidebar />
         </div>
 
-        <main className="w-full min-w-0 max-w-[1600px] flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-7 lg:py-[52px]">
+        <main className="min-w-0 flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-5 lg:py-[52px]">
           <Suspense fallback={<HomeFeedSkeleton />}>
             <HomeFeed />
           </Suspense>
