@@ -4,6 +4,77 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The draft endpoint was erasing articles, and three smaller things the founder caught on 06
+
+Four reports off the live 06 deploy. One of them is the worst class of bug
+this project has shipped.
+
+### Setting a category on the Publish Settings screen deleted the article
+
+`PUT /api/articles/[id]/draft` wrote **every column on every call**, filling
+anything the caller omitted with a default:
+
+```
+title:   typeof title === "string" ? ... : ""        -> ""
+content: content ?? emptyTiptapDoc()                 -> an empty document
+```
+
+`publish-flow.tsx` sends only the fields that screen owns — category,
+topics, language, series, cover. So **every touch of a control on Publish
+Settings wiped the title and the body**, on both widths. The founder found
+it exactly as it presents: go to the publish screen or the alt-text screen,
+come back, and what you had written is gone.
+
+The endpoint is a **partial update** now — it writes only the keys actually
+present in the request, with a defaults object used solely to complete a
+brand-new row. Category and topics still travel together (topics are
+meaningless without a primary), so a call that sends topics without a
+category resolves them against the category already on the row.
+
+Worth naming why the earlier fix missed this. When the same hazard was
+found before, the answer was to teach the *editor* to carry `coverImageAlt`
+so its autosave would not null what the publish screen had written — one
+field, one direction. The endpoint kept the property that caused it. This
+fixes it for every field and every future caller, which is the part that
+was actually missing, and the file says so where the next person will look.
+
+Proven against a real stack: a full editor save, then a publish-screen
+partial save, then an empty save — the title, the Bengali body text, the
+keywords and the credit all survive, while the partial save's own fields
+(category, topics, alt text, visibility) land.
+
+### The editor demanded alt text and gave you nowhere to type it
+
+Publishing refuses a cover image with no alt text, the sidebar's validation
+card said so — and the only place to write it was the Publish Settings
+screen. `CoverImageField` has an **Alt text** box under the credit line now,
+at both widths, rendered only when there is actually a cover.
+
+### Visibility is a chooser, not a link
+
+269:1066's row navigated away to the publish screen. It is a real
+Public / Members-only picker now. It is still not a second source of truth:
+it writes the same `visibility` field through the same draft endpoint the
+publish screen writes (which now persists it too), and publish re-checks
+that the writer's membership is open before a member-only article goes
+live. When it isn't, the option is **disabled with the reason** rather than
+hidden.
+
+### The topic menu opened underneath the editor
+
+`position: sticky` creates a stacking context, so the sidebar's `z-[80]`
+dropdown was sealed inside a context with `z-index: auto` — and the writing
+column's formatting dock, a later sibling at `z-10`, painted over the whole
+sidebar. The sidebar is `wide:z-20` now. Verified by hit-testing three
+points inside the open menu: all three return the menu.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean, then a real
+browser against a real stack at 1920 and 390: alt text present and holding
+the value the publish screen wrote, the visibility picker changing and
+persisting through autosave, the topic menu on top, no horizontal overflow.
+
 ## 2026-08-28 - Claude - Desktop 06 — Writing & Publishing, a wider related rail, and the shared style constants that were never applying
 
 Three things in one message: widen the desktop Related Articles cards, thin

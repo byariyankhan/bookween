@@ -28,7 +28,7 @@ export default async function WriteEditorRoute({
 
   const profile = await db
     .selectFrom("profile")
-    .select(["verifiedCategory"])
+    .select(["verifiedCategory", "membershipPriceUsdCents"])
     .where("userId", "=", session.user.id)
     .executeTakeFirst();
 
@@ -80,6 +80,10 @@ export default async function WriteEditorRoute({
       postId={id}
       initial={initial}
       seriesOptions={seriesOptions}
+      // Member-only is only offerable if the writer's membership is
+      // actually open. The publish endpoint re-checks it either way; this
+      // is what lets the editor say WHY instead of failing at publish.
+      canPublishMembersOnly={profile.membershipPriceUsdCents != null}
     />
   );
 }

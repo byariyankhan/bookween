@@ -4,24 +4,29 @@ import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { ImageIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
+import { MAX_COVER_ALT_LENGTH } from "@/lib/publish-validation";
 
 export function CoverImageField({
   coverImageUrl,
   coverImageCredit,
+  coverImageAlt,
   onCoverImageChange,
   onCoverImageCreditChange,
+  onCoverImageAltChange,
   size = "sidebar",
   articleId,
   title,
 }: {
   coverImageUrl: string | null;
   coverImageCredit: string | null;
+  coverImageAlt: string | null;
   // Passed to the upload so the stored object can be named after the
   // article rather than after whatever the uploader's file was called.
   articleId: string;
   title: string;
   onCoverImageChange: (url: string | null) => void;
   onCoverImageCreditChange: (credit: string | null) => void;
+  onCoverImageAltChange: (alt: string | null) => void;
   // "sidebar" matches the desktop settings panel's fixed small box;
   // "inline" fills the mobile content column width.
   size?: "sidebar" | "inline";
@@ -140,6 +145,27 @@ export function CoverImageField({
           className="min-w-0 flex-1 bg-transparent text-[11px] text-body outline-none placeholder:text-text-muted focus-visible:ring-2 focus-visible:ring-accent"
         />
       </label>
+
+      {/* Alt text lives with the picture it describes. Publishing REFUSES a
+          cover with no alt text, and until now the only place to type it
+          was the Publish Settings screen — so the editor showed the
+          refusal with no way to answer it (founder, 2026-08-28). Only
+          rendered when there IS a cover: alt text for no image is nothing. */}
+      {coverImageUrl && (
+        <label className="mt-2 block">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Alt text
+          </span>
+          <textarea
+            value={coverImageAlt ?? ""}
+            onChange={(event) => onCoverImageAltChange(event.target.value || null)}
+            placeholder="Describe the image for a reader who can't see it"
+            maxLength={MAX_COVER_ALT_LENGTH}
+            rows={2}
+            className="mt-1 w-full resize-none rounded-control border border-border bg-input px-3 py-2 text-[13px] leading-5 text-text outline-none transition-colors placeholder:text-text-muted focus:border-accent"
+          />
+        </label>
+      )}
       <Toast message={toast} />
     </div>
   );

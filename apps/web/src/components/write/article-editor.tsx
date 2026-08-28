@@ -14,7 +14,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
 import { Toast, useToast } from "@/components/ui/toast";
-import { ArrowLeftIcon, ChevronRightIcon, ImageIcon, LinkIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ImageIcon, LinkIcon } from "@/components/ui/icons";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
 import { publishIssues } from "@/lib/publish-validation";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
@@ -29,6 +29,7 @@ import { EditorToolbar } from "./editor-toolbar";
 import { KeywordsField } from "./keywords-field";
 import { LanguageField, normalizeLanguageValue } from "./language-field";
 import { SeriesField, type SeriesPickerOption } from "./series-field";
+import { VisibilityField } from "./visibility-field";
 
 export type InitialArticleState = {
   title: string;
@@ -56,9 +57,14 @@ export function ArticleEditor({
   postId,
   initial,
   seriesOptions: initialSeriesOptions = [],
+  canPublishMembersOnly = false,
 }: {
   postId: string;
   initial: InitialArticleState;
+  // Whether the writer's membership is open. Member-only is offered but
+  // disabled with the reason when it isn't, rather than hidden — a control
+  // that vanishes reads as "this product can't do that".
+  canPublishMembersOnly?: boolean;
   // The writer's existing series for the optional picker (server-fetched).
   seriesOptions?: SeriesPickerOption[];
 }) {
@@ -73,11 +79,11 @@ export function ArticleEditor({
   const [keywords, setKeywords] = useState(initial.keywords);
   const [language, setLanguage] = useState(normalizeLanguageValue(initial.language));
   const [coverImageUrl, setCoverImageUrl] = useState(initial.coverImageUrl);
-  // Never edited here — 06.08 owns it — but it MUST ride along in the
-  // autosave body: the draft endpoint replaces every field it is sent,
-  // so an editor save that omitted this would silently null the alt
-  // text a writer had just typed on the Publish Settings screen.
-  const [coverImageAlt] = useState(initial.coverImageAlt);
+  // Editable here as well as on 06.08. Publishing refuses a cover with no
+  // alt text, and until the founder reported it the editor showed that
+  // refusal with nowhere to answer it.
+  const [coverImageAlt, setCoverImageAlt] = useState(initial.coverImageAlt);
+  const [visibility, setVisibility] = useState(initial.visibility);
   const [coverImageCredit, setCoverImageCredit] = useState(initial.coverImageCredit);
   const [seriesId, setSeriesId] = useState(initial.seriesId);
   const [seriesOptions, setSeriesOptions] = useState(initialSeriesOptions);
@@ -104,10 +110,10 @@ export function ArticleEditor({
   // Fields the debounced/manual save reads at fire time, kept current after
   // every render so a save triggered from a stale closure (the timer, a
   // keyboard shortcut) still sends the latest values.
-  const latest = useRef({ title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId });
+  const latest = useRef({ title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId, visibility });
   useEffect(() => {
-    latest.current = { title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId };
-  }, [title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId]);
+    latest.current = { title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId, visibility };
+  }, [title, subtitle, categoryTags, topicTags, keywords, language, coverImageUrl, coverImageCredit, coverImageAlt, seriesId, visibility]);
 
   // The title field auto-grows to fit wrapped text (see the textarea below)
   // instead of scrolling off-screen — recalculated on every value change,
@@ -194,6 +200,7 @@ export function ArticleEditor({
         coverImageCredit: latest.current.coverImageCredit,
         coverImageAlt: latest.current.coverImageAlt,
         seriesId: latest.current.seriesId,
+        visibility: latest.current.visibility,
       }),
     }).catch(() => {});
     setSaveStatus("saved");
@@ -435,7 +442,7 @@ export function ArticleEditor({
           <hr className="mt-2 hidden border-border md:block" />
           </div>
 
-          <aside className="wide:sticky wide:top-8 wide:col-start-2 wide:row-span-2 wide:row-start-1 wide:rounded-card wide:border wide:border-border wide:bg-card wide:p-[30px]">
+          <aside className="wide:sticky wide:top-8 wide:z-20 wide:col-start-2 wide:row-span-2 wide:row-start-1 wide:rounded-card wide:border wide:border-border wide:bg-card wide:p-[30px]">
             <div className="hidden wide:block">
               <h2 className="text-[20px] font-bold text-text">Publish Settings</h2>
               <p className="mt-1 text-[13px] leading-5 text-text-muted">
@@ -443,22 +450,22 @@ export function ArticleEditor({
               </p>
             </div>
 
-            {/* The frame's Visibility row. It reports the setting and opens
-                the screen that owns it (06.03) rather than being a second
-                control for it — two places to set one value is how they end
-                up disagreeing. */}
-            <Link
-              href={`/write/${postId}/publish`}
-              className="mt-5 hidden min-h-[56px] items-center justify-between gap-4 border-b border-border text-[13px] transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent wide:flex"
-            >
-              <span className="shrink-0 font-medium text-text-secondary">Visibility</span>
-              <span className="inline-flex items-center gap-1.5 rounded-pill bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-text-muted">
-                {initial.visibility === "members" ? "Members only" : "Public"}
-                <ChevronRightIcon aria-hidden="true" className="size-3" />
-              </span>
-            </Link>
-
-          <div className="mt-3 flex flex-wrap gap-6 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5 wide:mt-0 wide:block">
+          <div className="mt-3 flex flex-wrap gap-6 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5 wide:mt-5 wide:block">
+            {/* 269:1066's Visibility row — a real chooser, not a link out.
+                It writes the same `visibility` field the publish screen
+                does, through the same draft endpoint, so the two cannot
+                disagree; publish still re-checks that membership is open
+                before a member-only article goes live. */}
+            <div className="md:col-span-2">
+              <VisibilityField
+                visibility={visibility}
+                canPublishMembersOnly={canPublishMembersOnly}
+                onVisibilityChange={(next) => {
+                  setVisibility(next);
+                  scheduleSave();
+                }}
+              />
+            </div>
             <CategoryField
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
@@ -520,6 +527,7 @@ export function ArticleEditor({
               title={title}
               coverImageUrl={coverImageUrl}
               coverImageCredit={coverImageCredit}
+              coverImageAlt={coverImageAlt}
               onCoverImageChange={(url) => {
                 setCoverImageUrl(url);
                 if (!url) setCoverImageCredit(null);
@@ -527,6 +535,10 @@ export function ArticleEditor({
               }}
               onCoverImageCreditChange={(credit) => {
                 setCoverImageCredit(credit);
+                scheduleSave();
+              }}
+              onCoverImageAltChange={(alt) => {
+                setCoverImageAlt(alt);
                 scheduleSave();
               }}
               size="inline"

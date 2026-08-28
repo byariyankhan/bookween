@@ -44,7 +44,7 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
   const { id } = await params;
   const existing = await db
     .selectFrom("post")
-    .select(["authorId"])
+    .select(["authorId", "primaryCategory", "topicTags"])
     .where("id", "=", id)
     .executeTakeFirst();
 
@@ -57,21 +57,88 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { title, subtitle, content, categoryTags, topicTags, keywords, coverImageUrl, coverImageCredit, coverImageAlt, language, seriesId } =
-    body as Record<string, unknown>;
+  const patch = body as Record<string, unknown>;
+  const sent = (key: string) => Object.prototype.hasOwnProperty.call(patch, key);
+
+  // THIS ENDPOINT IS A PARTIAL UPDATE, and it has to be.
+  //
+  // It used to write every column on every call, filling anything the
+  // caller omitted with a default — so the Publish Settings screen, which
+  // sends only the fields it owns (category, topics, language, series,
+  // cover), silently reset `title` to "" and `content` to an empty
+  // document. A writer who set a category after typing their article got
+  // the article back blank. That was live on both widths; it is the bug
+  // the founder reported on 2026-08-28.
+  //
+  // The earlier fix for the same hazard went the other way — the editor
+  // was taught to carry `coverImageAlt` so its autosave would not null
+  // what the publish screen had written. That only patched one field in
+  // one direction. Writing only what was actually sent fixes it for every
+  // field and every future caller, which is the property that was missing.
+  const values: Record<string, unknown> = {};
+
+  if (sent("title")) {
+    values.title = typeof patch.title === "string" ? patch.title.slice(0, 300) : "";
+  }
+  if (sent("subtitle")) {
+    values.subtitle =
+      typeof patch.subtitle === "string" && patch.subtitle.trim() !== ""
+        ? patch.subtitle.slice(0, 500)
+        : null;
+  }
+  if (sent("content")) {
+    values.content = patch.content ?? emptyTiptapDoc();
+  }
+  if (sent("keywords")) {
+    values.keywords = asStringArray(patch.keywords, MAX_TAGS);
+  }
+  if (sent("coverImageUrl")) {
+    values.coverImageUrl = typeof patch.coverImageUrl === "string" ? patch.coverImageUrl : null;
+  }
+  if (sent("coverImageCredit")) {
+    values.coverImageCredit =
+      typeof patch.coverImageCredit === "string" && patch.coverImageCredit.trim() !== ""
+        ? patch.coverImageCredit.trim().slice(0, 240)
+        : null;
+  }
+  // 06.08 — what the picture shows, for a reader who cannot see it.
+  // Distinct from the credit line, which says who made it.
+  if (sent("coverImageAlt")) {
+    values.coverImageAlt =
+      typeof patch.coverImageAlt === "string" && patch.coverImageAlt.trim() !== ""
+        ? patch.coverImageAlt.trim().slice(0, MAX_COVER_ALT_LENGTH)
+        : null;
+  }
+  if (sent("language")) {
+    values.language =
+      typeof patch.language === "string" && patch.language.trim() !== ""
+        ? patch.language.trim()
+        : null;
+  }
+  // Public or member-only, chosen in the editor's Publish Settings sidebar
+  // (269:1066) as well as on the publish screen. Both write it here, so
+  // the two cannot disagree; the publish endpoint still re-checks that the
+  // writer's membership is actually open before a member-only article goes
+  // live.
+  if (sent("visibility")) {
+    values.visibility = patch.visibility === "members" ? "members" : "public";
+  }
 
   // Optional series membership (0057) — the id must be one of the CALLER's
   // own series, re-checked per save, so no client can attach a post to
   // another writer's series. Anything unknown/foreign saves as null.
-  let resolvedSeriesId: string | null = null;
-  if (typeof seriesId === "string" && /^[0-9a-f-]{36}$/i.test(seriesId)) {
-    const ownSeries = await db
-      .selectFrom("series")
-      .select("id")
-      .where("id", "=", seriesId)
-      .where("userId", "=", session.user.id)
-      .executeTakeFirst();
-    resolvedSeriesId = ownSeries?.id ?? null;
+  if (sent("seriesId")) {
+    let resolvedSeriesId: string | null = null;
+    if (typeof patch.seriesId === "string" && /^[0-9a-f-]{36}$/i.test(patch.seriesId)) {
+      const ownSeries = await db
+        .selectFrom("series")
+        .select("id")
+        .where("id", "=", patch.seriesId)
+        .where("userId", "=", session.user.id)
+        .executeTakeFirst();
+      resolvedSeriesId = ownSeries?.id ?? null;
+    }
+    values.seriesId = resolvedSeriesId;
   }
 
   // Canonical taxonomy — DB-backed since 0055 (server/taxonomy.ts): the
@@ -83,34 +150,45 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
   // else is dropped server-side, so no client can attach off-category
   // topics to game matching. categoryTags is written as a [primary label]
   // mirror so older display surfaces keep working.
-  const rawPrimary = asStringArray(categoryTags, MAX_TAGS)[0] ?? null;
-  const resolvedPrimary = await resolveActivePrimary(rawPrimary);
-  const primarySlug = resolvedPrimary?.slug ?? null;
-  const topicSlugs = primarySlug
-    ? [...new Set(await filterActiveTopicsOf(primarySlug, asStringArray(topicTags, MAX_TOPIC_TAGS)))]
-    : [];
+  //
+  // The two travel together: topics are only meaningful against a primary,
+  // so a call that sends topics without a category is resolved against the
+  // category already on the row.
+  if (sent("categoryTags") || sent("topicTags")) {
+    let primarySlug: string | null;
+    if (sent("categoryTags")) {
+      const rawPrimary = asStringArray(patch.categoryTags, MAX_TAGS)[0] ?? null;
+      const resolvedPrimary = await resolveActivePrimary(rawPrimary);
+      primarySlug = resolvedPrimary?.slug ?? null;
+      values.categoryTags = resolvedPrimary ? [resolvedPrimary.label] : [];
+      values.primaryCategory = primarySlug;
+    } else {
+      primarySlug = existing?.primaryCategory ?? null;
+    }
 
-  const values = {
-    title: typeof title === "string" ? title.slice(0, 300) : "",
-    subtitle: typeof subtitle === "string" && subtitle.trim() !== "" ? subtitle.slice(0, 500) : null,
-    content: content ?? emptyTiptapDoc(),
-    categoryTags: resolvedPrimary ? [resolvedPrimary.label] : [],
-    primaryCategory: primarySlug,
-    topicTags: topicSlugs,
-    keywords: asStringArray(keywords, MAX_TAGS),
-    coverImageUrl: typeof coverImageUrl === "string" ? coverImageUrl : null,
-    coverImageCredit:
-      typeof coverImageCredit === "string" && coverImageCredit.trim() !== ""
-        ? coverImageCredit.trim().slice(0, 240)
-        : null,
-    // 06.08 — what the picture shows, for a reader who cannot see it.
-    // Distinct from the credit line, which says who made it.
-    coverImageAlt:
-      typeof coverImageAlt === "string" && coverImageAlt.trim() !== ""
-        ? coverImageAlt.trim().slice(0, MAX_COVER_ALT_LENGTH)
-        : null,
-    language: typeof language === "string" && language.trim() !== "" ? language.trim() : null,
-    seriesId: resolvedSeriesId,
+    const rawTopics = sent("topicTags")
+      ? asStringArray(patch.topicTags, MAX_TOPIC_TAGS)
+      : (existing?.topicTags ?? []);
+    values.topicTags = primarySlug
+      ? [...new Set(await filterActiveTopicsOf(primarySlug, rawTopics))]
+      : [];
+  }
+
+  // A brand-new row still needs a complete set of columns; only the ones
+  // the caller did not send fall back to these.
+  const insertDefaults = {
+    title: "",
+    subtitle: null,
+    content: emptyTiptapDoc(),
+    categoryTags: [] as string[],
+    primaryCategory: null,
+    topicTags: [] as string[],
+    keywords: [] as string[],
+    coverImageUrl: null,
+    coverImageCredit: null,
+    coverImageAlt: null,
+    language: null,
+    seriesId: null,
   };
 
   // Atomic upsert, not a select-then-branch — the editor can fire overlapping
@@ -131,6 +209,7 @@ export async function PUT(request: Request, { params }: RouteContext<"/api/artic
       slug: `draft-${id}`,
       excerpt: null,
       publishedAt: null,
+      ...insertDefaults,
       ...values,
     })
     .onConflict((oc) =>

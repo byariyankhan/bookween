@@ -118,6 +118,7 @@ export function PublishFlow({
         seriesId: next.seriesId,
         coverImageUrl: next.coverImageUrl,
         coverImageAlt: next.coverImageAlt,
+        visibility: next.visibility,
       }),
     });
     setIsSaving(false);
