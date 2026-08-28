@@ -102,6 +102,26 @@ above one another, and an invisible 44px box on each would overlap the next,
 so one edit control would start swallowing taps meant for another. They fail
 on height only and are very wide, which is the easy dimension.
 
+### The profile's tab row was evenly spaced and looked wrong
+
+Founder, from his own profile: the gaps between Articles / Member-only /
+Series / Books / About are not equal. They were not — and the cause is that
+the maths WAS even. Every tab is `flex-1`, so the five **columns** are the
+same width and each label is centred in its own column. "Member-only" fills
+most of its share while "About" leaves air on both sides, so the space
+between the words — which is the only space the eye measures — comes out
+different every time.
+
+Intrinsic widths with `justify-between` put the equal space where it is
+actually seen. Measured at 390: gaps **34, 35, 34, 35** (one value, rounded
+two ways), the row spanning its full 20-370 measure. The `gap-3` is a floor
+rather than the spacing, so a staff-renamed Services label long enough to
+fill the row shrinks and truncates instead of letting two labels touch.
+
+The active indicator was a fixed **24px pill centred under a word of any
+length** — it pointed at the middle of a tab rather than marking it. It is
+the label's own width now: 42px under a 42px "Articles".
+
 ### Verified
 
 `tsc --noEmit`, `eslint src`, 194 tests, `next build` clean; the `.tap-target`
@@ -111,8 +131,13 @@ real browser at 390 against a real stack: 23 routes with **zero** horizontal
 overflow, the tab bar present and working on `/messages` (tapping Home
 really leaves) and `/notifications`, every labelled control on `/friends` and
 `/settings` at 44x44 or better, the feed ✕ back at 12,12 from its card's
-top-right corner drawn 28x28 with a 44x44 hit area, and the desktop pseudo
-element correctly `content: none`.
+top-right corner drawn 28x28 with a 44x44 hit area, the desktop pseudo
+element correctly `content: none`, and the profile tab gaps measured equal
+with the indicator matching its label.
+
+**Deploy note:** the first attempt at this batch (#246) failed on four SSH
+connection timeouts to the VPS — no code involved, the host was unreachable
+for the whole six-minute window. Re-run rather than re-pushed.
 
 ## 2026-08-28 - Claude - Search conversation and Report conversation removed, backend included
 

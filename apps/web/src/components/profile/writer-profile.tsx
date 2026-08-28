@@ -389,7 +389,19 @@ export function WriterProfile({
           )}
         </div>
 
-        <div className="mt-6 flex items-center md:justify-start md:gap-4" role="tablist" aria-label="Profile sections">
+        {/* Each tab used to be `flex-1`, which makes the COLUMNS equal and
+            the visible gaps unequal: "Member-only" fills most of its share
+            while "About" leaves air on both sides, so the row reads as
+            badly spaced even though the maths is even. Intrinsic widths
+            with justify-between put the equal space where the eye actually
+            measures it — between the words. The gap is the floor, so a
+            long staff-renamed Services label shrinks and truncates instead
+            of letting two labels touch. */}
+        <div
+          className="mt-6 flex items-end justify-between gap-3 md:justify-start md:gap-4"
+          role="tablist"
+          aria-label="Profile sections"
+        >
           {tabs.map((tab) => {
             const isActive = tab === activeTab;
             const label = tab === "Services" ? servicesLabel : tab;
@@ -400,7 +412,7 @@ export function WriterProfile({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab)}
-                className="flex flex-1 flex-col items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent md:flex-none md:items-start md:gap-2"
+                className="flex min-w-0 flex-col items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent md:items-start md:gap-2"
               >
                 <span
                   className={`truncate text-[11px] md:text-sm ${
@@ -410,7 +422,11 @@ export function WriterProfile({
                   {label}
                 </span>
                 <span
-                  className={`h-0.5 w-6 rounded-full md:w-10 ${isActive ? "bg-accent" : "bg-transparent"}`}
+                  /* The indicator is the label's own width now. It was a
+                     fixed 24px pill centred under words of every length,
+                     which pointed at the middle of a tab rather than
+                     marking it. */
+                  className={`h-0.5 w-full rounded-full ${isActive ? "bg-accent" : "bg-transparent"}`}
                   aria-hidden="true"
                 />
               </button>
