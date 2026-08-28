@@ -10,7 +10,7 @@ import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
 import { MessageThread } from "@/components/messages/message-thread";
 import { NewChatPicker } from "@/components/messages/new-chat-picker";
-import { DotsIcon, PencilIcon, SearchIcon, XIcon } from "@/components/ui/icons";
+import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import type { ChatMessage } from "@/lib/messages";
 import { formatLastSeen } from "@/lib/presence";
@@ -53,8 +53,6 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
   // messages for a frame on the way in.
   const [thread, setThread] = useState<{ id: string; items: ChatMessage[] } | null>(null);
   const [actionsOpen, setActionsOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [threadQuery, setThreadQuery] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -116,12 +114,6 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
   const conversation = conversationId
     ? (conversations.find((item) => item.id === conversationId) ?? null)
     : null;
-
-  const visibleMessages = useMemo(() => {
-    const query = threadQuery.trim().toLowerCase();
-    if (!query) return messages;
-    return messages.filter((message) => message.text.toLowerCase().includes(query));
-  }, [messages, threadQuery]);
 
   async function send(text: string) {
     if (!conversationId) return;
@@ -347,39 +339,11 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                 </div>
               ) : (
                 <>
-                  {searchOpen && (
-                    <div className="flex shrink-0 items-center gap-2 border-b border-border bg-chrome px-3 py-2 md:px-6 md:py-2.5">
-                      <SearchIcon className="size-4 text-text-muted" aria-hidden="true" />
-                      <input
-                        autoFocus
-                        value={threadQuery}
-                        onChange={(event) => setThreadQuery(event.target.value)}
-                        placeholder="Search this conversation"
-                        aria-label="Search this conversation"
-                        className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Close search"
-                        onClick={() => {
-                          setSearchOpen(false);
-                          setThreadQuery("");
-                        }}
-                        className="flex size-7 items-center justify-center text-text-muted"
-                      >
-                        <XIcon className="size-4" />
-                      </button>
-                    </div>
-                  )}
                   <MessageThread
-                    messages={visibleMessages}
+                    messages={messages}
                     className="md:px-10 md:py-7"
                     bubbleClassName="md:max-w-[520px]"
-                    emptyMessage={
-                      threadQuery.trim()
-                        ? "No messages match that."
-                        : "No messages yet — say something."
-                    }
+                    emptyMessage="No messages yet — say something."
                   />
                   <MessageComposer
                     onSend={send}
@@ -406,7 +370,6 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
         <ConversationActionsSheet
           conversation={conversation}
           onClose={() => setActionsOpen(false)}
-          onSearch={() => setSearchOpen(true)}
           onDeleted={() => router.push("/messages")}
           onBlocked={() => router.push("/messages")}
           onMuteChange={(muted) => patchConversation({ muted })}

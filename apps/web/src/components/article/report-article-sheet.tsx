@@ -84,11 +84,7 @@ export function ReportArticleSheet({
             {/* The phone frame leads with the red flag; 963:104 drops it and
                 lets the title carry the weight instead. */}
             <FlagIcon className="size-[18px] text-error md:hidden" aria-hidden="true" />
-            {targetType === "article"
-              ? "Report Article"
-              : targetType === "conversation"
-                ? "Report Conversation"
-                : "Report Comment"}
+            {targetType === "article" ? "Report Article" : "Report Comment"}
           </h2>
           {/* The frame (253:245) promises "within 24 hours" — a stronger,
               different commitment nobody has confirmed. What the founder

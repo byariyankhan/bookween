@@ -3,21 +3,24 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
-import { ReportArticleSheet } from "@/components/article/report-article-sheet";
 import type { ConversationSummary } from "@/server/messages";
 
 // 07.04 Conversation Actions. Every row here does the thing it says:
 //
 //   Mute notifications   -> POST .../mute, per-participant (0063)
 //   View profile         -> the other person's real /id/{code}
-//   Search conversation  -> filters the thread already loaded on screen
 //   Block user           -> the existing block, which also ends the thread
-//   Report conversation  -> a real report, targetType "conversation"
 //   Delete conversation  -> the existing delete, for both people
 //
-// Nothing is drawn here that has no backing. The frame's row set happened
-// to be exactly buildable; a row that had not been would have been left
-// out rather than shipped inert.
+// Nothing is drawn here that has no backing. A row that had none would be
+// left out rather than shipped inert.
+//
+// Search conversation and Report conversation were removed at the founder's
+// request (2026-08-28), backend included: the in-thread filter and its UI,
+// and the conversation branch of the report system. Blocking already ends
+// the thread and deleting already removes it, which is what someone
+// actually reaches for here. Reporting still exists for articles and
+// comments.
 //
 // 1010:323 draws it as a 330 popover hanging under the kebab INSIDE the
 // floating chat window, not as a centred dialog — so `variant="anchored"`
@@ -27,7 +30,6 @@ import type { ConversationSummary } from "@/server/messages";
 export function ConversationActionsSheet({
   conversation,
   onClose,
-  onSearch,
   onDeleted,
   onBlocked,
   onMuteChange,
@@ -35,14 +37,12 @@ export function ConversationActionsSheet({
 }: {
   conversation: ConversationSummary;
   onClose: () => void;
-  onSearch: () => void;
   onDeleted: () => void;
   onBlocked: () => void;
   onMuteChange: (muted: boolean) => void;
   variant?: "modal" | "anchored";
 }) {
   const [busy, setBusy] = useState(false);
-  const [reportOpen, setReportOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const firstName = conversation.name.split(" ")[0];
 
@@ -154,25 +154,8 @@ export function ConversationActionsSheet({
               </span>
             )}
 
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onSearch();
-              }}
-              className={rowClass}
-            >
-              <span>Search conversation</span>
-              <span className="shrink-0 text-xs text-accent">&rsaquo;</span>
-            </button>
-
             <button type="button" disabled={busy} onClick={() => void blockUser()} className={rowClass}>
               <span>Block {firstName}</span>
-              <span className="shrink-0 text-xs text-accent">&rsaquo;</span>
-            </button>
-
-            <button type="button" onClick={() => setReportOpen(true)} className={rowClass}>
-              <span>Report conversation</span>
               <span className="shrink-0 text-xs text-accent">&rsaquo;</span>
             </button>
           </div>
@@ -193,14 +176,6 @@ export function ConversationActionsSheet({
           </button>
         </MobileBottomSheet>
       </div>
-
-      {reportOpen && (
-        <ReportArticleSheet
-          targetType="conversation"
-          targetId={conversation.id}
-          onClose={() => setReportOpen(false)}
-        />
-      )}
     </>
   );
 }

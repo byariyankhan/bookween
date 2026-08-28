@@ -91,8 +91,6 @@ export function MessagesSystem() {
     Record<string, ChatMessage[]>
   >({});
   const [isComposing, setIsComposing] = useState(false);
-  const [isSearchingThread, setIsSearchingThread] = useState(false);
-  const [threadQuery, setThreadQuery] = useState("");
 
   const chatRef = useRef<HTMLDivElement>(null);
 
@@ -120,11 +118,6 @@ export function MessagesSystem() {
   const activeMessages = activeConversationId
     ? (messagesByConversation[activeConversationId] ?? [])
     : [];
-  const visibleMessages = threadQuery.trim()
-    ? activeMessages.filter((message) =>
-        message.text.toLowerCase().includes(threadQuery.trim().toLowerCase()),
-      )
-    : activeMessages;
 
   // Drop a conversation from the popup after delete/block and close the
   // open chat. Locally-started (not-yet-fetched) conversations just close.
@@ -313,8 +306,6 @@ export function MessagesSystem() {
     setIsMinimized(false);
     setIsDropdownOpen(false);
     setIsComposing(false);
-    setIsSearchingThread(false);
-    setThreadQuery("");
 
     if (conversation.unread) {
       setFetchedConversations((current) =>
@@ -349,8 +340,6 @@ export function MessagesSystem() {
     setActiveConversationId(conversationId);
     setIsMinimized(false);
     setIsDropdownOpen(false);
-    setIsSearchingThread(false);
-    setThreadQuery("");
   }
 
   function sendMessage(raw: string) {
@@ -647,39 +636,9 @@ export function MessagesSystem() {
 
           {!isMinimized && !activeConversation.isRequest && (
             <>
-              {isSearchingThread && (
-                <div className="flex shrink-0 items-center gap-2 border-b border-border bg-chrome px-3 py-2">
-                  <SearchIcon className="size-4 text-text-muted" aria-hidden="true" />
-                  <input
-                    autoFocus
-                    value={threadQuery}
-                    onChange={(event) => setThreadQuery(event.target.value)}
-                    placeholder="Search this conversation"
-                    aria-label="Search this conversation"
-                    className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-text-muted"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Close search"
-                    onClick={() => {
-                      setIsSearchingThread(false);
-                      setThreadQuery("");
-                    }}
-                    className="flex size-7 items-center justify-center text-text-muted"
-                  >
-                    <span aria-hidden="true" className="text-base leading-none">
-                      x
-                    </span>
-                  </button>
-                </div>
-              )}
               <MessageThread
-                messages={visibleMessages}
-                emptyMessage={
-                  threadQuery.trim()
-                    ? "No messages match that."
-                    : "No messages yet — say something."
-                }
+                messages={activeMessages}
+                emptyMessage="No messages yet — say something."
               />
               <MessageComposer
                 onSend={sendMessage}
@@ -696,7 +655,6 @@ export function MessagesSystem() {
               variant="anchored"
               conversation={activeConversation}
               onClose={() => setIsChatMenuOpen(false)}
-              onSearch={() => setIsSearchingThread(true)}
               onDeleted={removeActiveConversation}
               onBlocked={removeActiveConversation}
               onMuteChange={(muted) =>

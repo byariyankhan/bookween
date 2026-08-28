@@ -4,6 +4,48 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Search conversation and Report conversation removed, backend included
+
+Founder's call from 07.04's actions sheet: drop both rows, and drop their
+APIs with them. Four rows left — Mute notifications, View profile, Block,
+Delete conversation — which is what someone actually reaches for here:
+blocking already ends the thread, deleting already removes it for both
+people.
+
+### What went with each
+
+**Search conversation** was never an endpoint — it filtered the thread
+already on screen. So the whole feature is gone, not just its entry point:
+the `onSearch` prop, the `searchOpen`/`isSearchingThread` state, the search
+bar and its filtered-empty-state copy, in **both** shells (the page and the
+navbar popup). The conversation LIST search is untouched — that is a
+different control and still works.
+
+**Report conversation** had a real backend. `"conversation"` is out of
+`REPORT_TARGET_TYPES`, so `POST /api/reports` now answers **400 Invalid
+report target** for one, and the participant-membership check that branch
+carried is deleted with it. Article and comment reporting are unchanged —
+confirmed by asking the endpoint for all three: `article` and `comment`
+still reach their real existence check (404 on a made-up id), `conversation`
+never gets that far.
+
+### One thing deliberately left in place
+
+The **admin side still understands a conversation report**. `report.targetType`
+is a plain text column, so any row already filed against a thread is still
+in the table — and staff must still be able to read and resolve it. Removing
+the queue's rendering of that type would have made an existing report
+invisible rather than gone. Nothing can create a new one; the old ones stay
+resolvable. `report-reasons.ts` says so where the next reader will look.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then two real
+accounts, a real conversation and a real message against a real stack: the
+sheet renders exactly `Mute notifications / View profile / Block Riyadh /
+Delete conversation`, a conversation report is refused **400** with **zero**
+rows written, and article/comment reports still reach their own checks.
+
 ## 2026-08-28 - Claude - The account menu had no way out on screen
 
 The founder, from his own phone: open the account menu and there is

@@ -16,11 +16,13 @@ export function isReportReason(value: string): value is ReportReason {
   return (REPORT_REASONS as readonly string[]).includes(value);
 }
 
-// "conversation" is 07.04's Report conversation. The reported thing is the
-// thread, not one message: a report about a person harassing you is about
-// the exchange, and picking one line out of it loses the pattern that
-// makes it reportable.
-export const REPORT_TARGET_TYPES = ["article", "comment", "conversation"] as const;
+// What a reader can file a report against. "conversation" was here for
+// 07.04's Report conversation row and was removed with it (founder's call,
+// 2026-08-28) — blocking already ends a thread and deleting already removes
+// it. Reports already stored against a conversation keep their own type in
+// the database and stay readable and resolvable in the admin queue; this
+// list is what NEW reports are validated against.
+export const REPORT_TARGET_TYPES = ["article", "comment"] as const;
 export type ReportTargetType = (typeof REPORT_TARGET_TYPES)[number];
 
 export function isReportTargetType(value: string): value is ReportTargetType {

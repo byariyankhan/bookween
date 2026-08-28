@@ -60,20 +60,6 @@ export async function POST(request: Request) {
       .where("publishedAt", "is not", null)
       .executeTakeFirst();
     if (!post) return NextResponse.json({ error: "Article not found." }, { status: 404 });
-  } else if (body.targetType === "conversation") {
-    // Anchored to the caller's own participant row, not just the
-    // conversation's existence: without that, anyone could file a report
-    // against a thread they are not in — junk for staff, and a way to
-    // learn that a given conversation id is real.
-    const participant = await db
-      .selectFrom("conversationParticipant")
-      .select("conversationId")
-      .where("conversationId", "=", body.targetId)
-      .where("userId", "=", session.user.id)
-      .executeTakeFirst();
-    if (!participant) {
-      return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
-    }
   } else {
     const comment = await db
       .selectFrom("comment")
