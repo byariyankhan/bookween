@@ -48,6 +48,13 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 // phone, and a close button that scrolls out of reach is the bug being
 // fixed, one screen further down.
 //
+// It hangs from the header and runs to the three other edges (founder's
+// call, 2026-08-28): rounded and bordered along the TOP only, square and
+// flush left, right and bottom. A floating card with a margin all the way
+// round left the list short enough to clip Log out halfway on a phone,
+// and the panel reads as a surface that dropped from the header rather
+// than a box sitting on top of the page.
+//
 // WRITER TOOLS is writer-only, per the frame's own layer names ("Menu Item
 // / My Drafts / Writer-only"). A reader has no drafts and no earnings, and
 // showing the rows anyway sent them to a page that could only tell them so.
@@ -95,7 +102,7 @@ export function MobileProfilePopup({
       <div
         role="dialog"
         aria-label="Your profile menu"
-        className="absolute inset-x-4 top-[72px] flex max-h-[calc(100dvh-88px)] flex-col rounded-xl border border-border bg-surface p-4 shadow-[0_10px_28px_rgb(0_0_0/0.35)]"
+        className="absolute inset-x-0 bottom-0 top-[72px] flex flex-col rounded-t-xl border-t border-border bg-surface px-4 pt-4 shadow-[0_-10px_28px_rgb(0_0_0/0.35)]"
       >
         <div className="flex shrink-0 items-center gap-3">
           {profileCode ? (
@@ -121,7 +128,7 @@ export function MobileProfilePopup({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto pb-[calc(12px+env(safe-area-inset-bottom))]">
         <Divider />
         <nav aria-label="Profile actions">
           <MenuLink

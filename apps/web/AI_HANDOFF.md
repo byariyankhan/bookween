@@ -73,6 +73,14 @@ would announce the same action twice and put a tab stop before the dialog's
 own content. It is `aria-hidden` with `tabIndex={-1}`: still a tap target,
 no longer a duplicate.
 
+**And then the shape, on the founder's next look:** it hangs from the
+header and runs to the three other edges — rounded and bordered along the
+**top only**, square and flush left, right and bottom. It was a floating
+card with a margin all the way round, which on a phone left the list short
+enough to clip **Log out halfway**, and read as a box sitting on the page
+rather than a surface that dropped out of the header. Measured at 390x700
+after: panel `top: 72`, `height: 628` — the exact remaining viewport.
+
 ### Verified
 
 `tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then in a real
