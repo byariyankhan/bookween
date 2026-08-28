@@ -4,6 +4,82 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Desktop 07 — Messaging: both `/messages` routes rendered nothing on a laptop
+
+Five frames in 847:8, and the first one is not a restyle. **1007:2 (07.05
+Full Messages Page) had no desktop implementation at all** — the list and
+the chat were two components, `MessagesListPage` and `MessagesChatPage`,
+and BOTH were `md:hidden` at their top level. A laptop opening `/messages`
+or `/messages/{id}` got an empty page. The navbar popup was the only
+desktop messaging surface the site had.
+
+### One screen, because the frame is one screen
+
+1007:2 draws the 420 sidebar and the 1500 thread side by side; the phone
+frames draw two places you navigate between. That is one component whose
+panes are shown by breakpoint x selection, not two components — so
+`MessagesScreen({ conversationId })` replaces both, and the two routes
+render the same thing. On a phone the sidebar is the whole screen until a
+conversation is chosen and the thread takes over; at `md` they sit beside
+each other and the sidebar marks the open thread with an accent bar.
+
+Measured at 1920: sidebar **420**, panel **1500**, rows **78**, thread
+header **76**, composer field **46** and send **46** — 1007:2's own
+numbers. A laptop arriving at `/messages` with nothing selected gets a
+line saying so rather than half an empty screen.
+
+### The other four frames were sizes, and one was a real gap
+
+- **07.01 (1010:2)** — the navbar popup goes **380x620 to 720x900**, right
+  anchored off the bell like the notifications panel, with the frame's
+  **132**-tall rows and 68 avatars. Height is `min(900px, viewport)` auto,
+  same reasoning as 05: eight drawn rows should not become 900px of empty
+  popup for an account with two.
+- **07.02 (1010:120)** — the floating chat goes **350x480 to 560x780**,
+  header 52 to **88**, composer field **62** and send **52**.
+- **07.03 (1010:223)** — the real one. Opening a message request from the
+  navbar popup gave you **an ordinary chat with a composer** — and
+  replying IS accepting, server-side. The window renders the same
+  `MessageRequestPanel` the page does now: Accept / Delete side by side at
+  the frame's measure, no composer, no actions menu, and the header says
+  "Message request". Verified end to end: the real POST, the row's
+  `acceptedAt` set, the window flipping to a normal chat.
+- **07.04 (1010:323)** — the actions sheet is a **330 popover anchored
+  under the kebab inside the window** at desktop, not a centred dialog. It
+  is a `variant`, not a second component: rendered as a child of the
+  window (a fixed element is a containing block, so `absolute` resolves
+  against it). Measured 330 wide, 92 below the window top, hit-testable.
+
+### One colour change, from the frame
+
+1007:2 fills the **sent bubble with solid accent** rather than a wash of
+it. Taken for both shells — one bubble, so the popup and the page cannot
+drift into two products. Measured: `rgb(15,107,87)` on
+`--color-accent-contrast`, capped at the frame's **520**.
+
+### A cascading render, fixed rather than suppressed
+
+The new screen cleared its message list in an effect when the conversation
+changed. The thread is keyed by the id it belongs to now and the empty
+state is DERIVED — which also removed a real flash of the previous
+person's messages on the way into a new thread.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then a real
+browser against a real stack (throwaway Postgres 16 + Redis, all 65
+migrations, a real verified account, two accepted conversations with real
+Bengali-inflected messages and one unanswered request). Every number above
+is from that run, at 1920 and 390, with a zero-horizontal-overflow check at
+both. A message sent through the real composer landed. Screenshots
+reviewed for the page, the popup, the window, the actions popover, the
+request window and mobile.
+
+**One deliberate deviation:** 1010:2 hangs the popup 50px from the canvas
+edge; ours hangs off the **bell's** right edge, which is where the
+notifications panel already hangs. Two navbar panels anchoring to different
+things would read as a bug. The founder's to overrule — it is one class.
+
 ## 2026-08-28 - Claude - The feed card's title was losing to its own metadata
 
 The founder's read of his own feed: attention goes to the thumbnail, not the

@@ -18,6 +18,12 @@ import type { ConversationSummary } from "@/server/messages";
 // Nothing is drawn here that has no backing. The frame's row set happened
 // to be exactly buildable; a row that had not been would have been left
 // out rather than shipped inert.
+//
+// 1010:323 draws it as a 330 popover hanging under the kebab INSIDE the
+// floating chat window, not as a centred dialog — so `variant="anchored"`
+// is a position, not a second component. It is rendered as a child of the
+// window (a fixed element is a containing block, so `absolute` resolves
+// against it), and the phone keeps the same bottom sheet either way.
 export function ConversationActionsSheet({
   conversation,
   onClose,
@@ -25,6 +31,7 @@ export function ConversationActionsSheet({
   onDeleted,
   onBlocked,
   onMuteChange,
+  variant = "modal",
 }: {
   conversation: ConversationSummary;
   onClose: () => void;
@@ -32,6 +39,7 @@ export function ConversationActionsSheet({
   onDeleted: () => void;
   onBlocked: () => void;
   onMuteChange: (muted: boolean) => void;
+  variant?: "modal" | "anchored";
 }) {
   const [busy, setBusy] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -87,23 +95,37 @@ export function ConversationActionsSheet({
     }
   }
 
+  const anchored = variant === "anchored";
+
   const rowClass =
     "flex h-8 w-full items-center justify-between gap-3 text-left text-[13px] font-medium text-text";
   const valueClass = "shrink-0 text-xs text-text-muted";
 
   return (
     <>
-      <div className="fixed inset-0 z-[220] md:flex md:items-center md:justify-center">
+      <div
+        className={`fixed inset-0 z-[220] ${
+          anchored
+            ? "md:absolute md:inset-auto md:right-7 md:top-[92px] md:z-[120]"
+            : "md:flex md:items-center md:justify-center"
+        }`}
+      >
         <button
           type="button"
           aria-label="Close conversation actions"
           onClick={onClose}
-          className="absolute inset-0 bg-black/55"
+          className={`absolute inset-0 bg-black/55 ${
+            anchored ? "md:fixed md:inset-0 md:bg-transparent" : ""
+          }`}
         />
         <MobileBottomSheet
           ariaLabelledBy="conversation-actions-title"
           onClose={onClose}
-          className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-canvas px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 md:static md:w-[420px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-6"
+          className={`absolute inset-x-0 bottom-0 rounded-t-[28px] bg-canvas px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 md:static md:max-w-[calc(100vw-4rem)] md:border md:border-border ${
+            anchored
+              ? "md:w-[330px] md:rounded-[20px] md:p-5 md:shadow-[0_12px_36px_rgb(0_0_0/0.5)]"
+              : "md:w-[420px] md:rounded-[24px] md:p-6"
+          }`}
         >
           <h2
             id="conversation-actions-title"

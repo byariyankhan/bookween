@@ -14,11 +14,18 @@ export function MessageComposer({
   // bottom of a phone; the navbar popup is a floating window that has no
   // safe area to clear. The field and the send button stay identical.
   className = "bg-chrome px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 shadow-[0_-1px_4px_rgb(0_0_0/0.2)]",
+  // 1007:2 draws the same two controls far larger than a phone does — a
+  // 46-tall field and a 46 send button. They are props rather than a second
+  // composer: the bar, the trim rule and the empty-disable are one thing.
+  fieldClassName = "",
+  sendClassName = "",
 }: {
   onSend: (text: string) => void | Promise<void>;
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  fieldClassName?: string;
+  sendClassName?: string;
 }) {
   const [draft, setDraft] = useState("");
 
@@ -41,13 +48,13 @@ export function MessageComposer({
         onChange={(event) => setDraft(event.target.value)}
         placeholder={placeholder}
         aria-label="Message"
-        className="h-[37px] min-w-0 flex-1 rounded-full bg-message-input px-4 text-sm text-text outline-none placeholder:text-text-muted disabled:opacity-60"
+        className={`h-[37px] min-w-0 flex-1 rounded-full bg-message-input px-4 text-sm text-text outline-none placeholder:text-text-muted disabled:opacity-60 ${fieldClassName}`}
       />
       <button
         type="submit"
         aria-label="Send message"
         disabled={disabled || !draft.trim()}
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-contrast transition-opacity disabled:opacity-40"
+        className={`flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-contrast transition-opacity disabled:opacity-40 ${sendClassName}`}
       >
         <svg viewBox="0 0 20 20" className="size-4" aria-hidden="true" fill="none">
           <path
