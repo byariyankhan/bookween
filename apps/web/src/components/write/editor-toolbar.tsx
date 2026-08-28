@@ -1,6 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { ImageIcon, LinkIcon } from "@/components/ui/icons";
 import { ALT_PROMPT } from "@/lib/alt-text";
@@ -22,7 +23,7 @@ function ToolbarButton({
       aria-label={ariaLabel}
       aria-pressed={isActive}
       onClick={onClick}
-      className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded text-sm font-medium transition-colors ${
+      className={`inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-control text-sm font-medium transition-colors ${
         isActive ? "bg-accent/[0.15] text-accent" : "text-text-muted hover:bg-white/[0.04]"
       }`}
     >
@@ -44,6 +45,8 @@ export function EditorToolbar({
   onInsertImage: () => void;
   onNoImageSelected: () => void;
 }) {
+  const [showMore, setShowMore] = useState(false);
+
   function setLink() {
     const previousUrl = (editor.getAttributes("link").href as string | undefined) ?? "";
     const url = window.prompt("Link URL", previousUrl || "https://");
@@ -77,16 +80,16 @@ export function EditorToolbar({
   }
 
   return (
-    <div className="fixed inset-x-3 bottom-0 z-nav flex h-11 items-center gap-0.5 overflow-x-auto rounded-t-card border border-b-0 border-border bg-surface px-1.5 shadow-[0_-10px_24px_rgb(0_0_0/0.2)] md:relative md:inset-auto md:z-auto md:mb-8 md:h-12 md:w-full md:max-w-[720px] md:rounded-control md:border-0 md:bg-surface md:px-2 md:shadow-none">
-      <ToolbarButton
-        label="H1"
-        ariaLabel="Heading 1"
-        isActive={editor.isActive("heading", { level: 1 })}
-        onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-      />
+    <div className="fixed inset-x-3 bottom-0 z-nav flex min-h-11 flex-wrap items-center gap-0.5 rounded-t-card border border-b-0 border-border bg-surface px-1.5 shadow-[0_-10px_24px_rgb(0_0_0/0.2)] md:relative md:inset-auto md:z-auto md:mb-8 md:h-12 md:flex-nowrap md:w-full md:max-w-[720px] md:rounded-control md:border-0 md:bg-surface md:px-2 md:shadow-none">
+      {/* The body starts at H2, not H1. The article's TITLE is the page's
+          <h1> — a heading inside the body set to level 1 puts a second <h1>
+          in the document, which is wrong for document structure, wrong for a
+          screen reader walking the outline, and wrong for search. Old
+          articles that already contain an h1 still render; the toolbar just
+          stops making new ones. */}
       <ToolbarButton
         label="H2"
-        ariaLabel="Heading 2"
+        ariaLabel="Heading"
         isActive={editor.isActive("heading", { level: 2 })}
         onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
       />
@@ -103,18 +106,6 @@ export function EditorToolbar({
         isActive={editor.isActive("italic")}
         onClick={() => editor.chain().focus().toggleItalic().run()}
       />
-      <ToolbarButton
-        label={<span className="underline">U</span>}
-        ariaLabel="Underline"
-        isActive={editor.isActive("underline")}
-        onClick={() => editor.chain().focus().toggleUnderline().run()}
-      />
-      <ToolbarButton
-        label={<span className="line-through">S</span>}
-        ariaLabel="Strikethrough"
-        isActive={editor.isActive("strike")}
-        onClick={() => editor.chain().focus().toggleStrike().run()}
-      />
       <ToolbarDivider />
       <ToolbarButton
         label="❝"
@@ -123,35 +114,12 @@ export function EditorToolbar({
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
       />
       <ToolbarButton
-        label="—"
-        ariaLabel="Horizontal rule"
-        onClick={() => editor.chain().focus().setHorizontalRule().run()}
-      />
-      <ToolbarDivider />
-      <ToolbarButton
         label="•"
         ariaLabel="Bullet list"
         isActive={editor.isActive("bulletList")}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
       />
-      <ToolbarButton
-        label="1."
-        ariaLabel="Ordered list"
-        isActive={editor.isActive("orderedList")}
-        onClick={() => editor.chain().focus().toggleOrderedList().run()}
-      />
-      <ToolbarButton
-        label="</>"
-        ariaLabel="Code block"
-        isActive={editor.isActive("codeBlock")}
-        onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-      />
       <ToolbarDivider />
-      <ToolbarButton
-        label={<ImageIcon className="size-4" aria-hidden="true" />}
-        ariaLabel="Insert image"
-        onClick={onInsertImage}
-      />
       <ToolbarButton
         label={<LinkIcon className="size-4" aria-hidden="true" />}
         ariaLabel="Insert link"
@@ -159,11 +127,66 @@ export function EditorToolbar({
         onClick={setLink}
       />
       <ToolbarButton
-        label="ALT"
-        ariaLabel="Describe the selected image"
-        isActive={editor.isActive("image")}
-        onClick={setAlt}
+        label={<ImageIcon className="size-4" aria-hidden="true" />}
+        ariaLabel="Insert image"
+        onClick={onInsertImage}
       />
+
+      {/* The rest. A phone fits about eight of these; there were FOURTEEN in
+          a horizontally scrolling strip, so half the toolbar sat off the
+          right edge behind a scroll most people never discover. The common
+          ones stay out; these open on demand, and a desktop — which has the
+          room — simply shows them all. */}
+      <span
+        className={`items-center gap-0.5 ${showMore ? "flex" : "hidden"} md:flex`}
+      >
+        <ToolbarDivider />
+        <ToolbarButton
+          label="H3"
+          ariaLabel="Subheading"
+          isActive={editor.isActive("heading", { level: 3 })}
+          onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+        />
+        <ToolbarButton
+          label={<span className="line-through">S</span>}
+          ariaLabel="Strikethrough"
+          isActive={editor.isActive("strike")}
+          onClick={() => editor.chain().focus().toggleStrike().run()}
+        />
+        <ToolbarButton
+          label="1."
+          ariaLabel="Ordered list"
+          isActive={editor.isActive("orderedList")}
+          onClick={() => editor.chain().focus().toggleOrderedList().run()}
+        />
+        <ToolbarButton
+          label="</>"
+          ariaLabel="Code block"
+          isActive={editor.isActive("codeBlock")}
+          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+        />
+        <ToolbarButton
+          label="—"
+          ariaLabel="Horizontal rule"
+          onClick={() => editor.chain().focus().setHorizontalRule().run()}
+        />
+        <ToolbarButton
+          label="ALT"
+          ariaLabel="Describe the selected image"
+          isActive={editor.isActive("image")}
+          onClick={setAlt}
+        />
+      </span>
+
+      <button
+        type="button"
+        aria-label={showMore ? "Fewer formatting options" : "More formatting options"}
+        aria-expanded={showMore}
+        onClick={() => setShowMore((current) => !current)}
+        className="ml-auto inline-flex h-8 w-10 shrink-0 items-center justify-center rounded-control text-lg leading-none text-text-muted transition-colors hover:bg-white/[0.04] md:hidden"
+      >
+        {showMore ? "\u2212" : "+"}
+      </button>
     </div>
   );
 }

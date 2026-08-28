@@ -1,5 +1,7 @@
 "use client";
 
+import { Switch } from "@/components/ui/switch";
+
 import { useEffect, useState } from "react";
 import { Toast, useToast } from "@/components/ui/toast";
 import {
@@ -60,7 +62,7 @@ export function NotificationSettingsForm() {
         Choose what Bookween tells you about. Everything is on until you turn it off.
       </p>
 
-      <div className="divide-y divide-border rounded-2xl border border-border bg-card">
+      <div className="divide-y divide-border rounded-card border border-border bg-card">
         {MUTABLE_NOTIFICATION_TYPES.map((type) => {
           const label = NOTIFICATION_PREF_LABELS[type];
           const isOn = !muted.includes(type);
@@ -72,24 +74,12 @@ export function NotificationSettingsForm() {
                   {label.body}
                 </span>
               </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isOn}
-                aria-label={label.title}
+              <Switch
+                checked={isOn}
+                onChange={() => void toggle(type)}
+                label={label.title}
                 disabled={!isLoaded || busy !== null}
-                onClick={() => void toggle(type)}
-                className={`relative h-6 w-11 shrink-0 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50 ${
-                  isOn ? "bg-accent" : "bg-surface-hover"
-                }`}
-              >
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-1 size-4 rounded-full bg-text transition-transform ${
-                    isOn ? "translate-x-6" : "translate-x-1"
-                  }`}
-                />
-              </button>
+              />
             </div>
           );
         })}

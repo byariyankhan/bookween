@@ -1,13 +1,25 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MobileBottomSheet } from "@/components/ui/mobile-bottom-sheet";
 
 // 10.01 Verification Entry — Dialog (260:2). The gate a reader meets when
 // they try to write: what verification is, and the way into applying for
 // it. Mobile draws a bottom sheet, md+ a centered modal — one component.
-export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
+//
+// `signedOut` keeps the same explanation and changes only the way out of
+// it. A visitor with no account cannot apply — verification is a review of
+// a real account — so they are offered an account first, not a form that
+// would refuse them at the end.
+export function VerifyAuthorSheet({
+  onClose,
+  signedOut = false,
+}: {
+  onClose: () => void;
+  signedOut?: boolean;
+}) {
   const router = useRouter();
 
   useEffect(() => {
@@ -51,24 +63,48 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
             <p>
               If you have something thoughtful and valuable to contribute, apply for verification and become a verified publisher on Bookween.
             </p>
+            {signedOut && (
+              <p className="text-text">
+                Verification is reviewed against a Bookween account, so start with one — log in, or create an account, and you can apply from there.
+              </p>
+            )}
           </div>
         </div>
 
         <div className="absolute inset-x-7 bottom-[calc(34px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-3 md:static md:mt-10">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 rounded-control border border-border text-sm font-semibold text-text transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            Dismiss
-          </button>
-          <button
-            type="button"
-            onClick={() => router.push("/verify-author")}
-            className="h-12 rounded-control bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            Apply Now
-          </button>
+          {signedOut ? (
+            <>
+              <Link
+                href="/login"
+                className="flex h-12 items-center justify-center rounded-control border border-border text-sm font-semibold text-text transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Log in
+              </Link>
+              <Link
+                href="/signup"
+                className="flex h-12 items-center justify-center rounded-control bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Sign up
+              </Link>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-12 rounded-control border border-border text-sm font-semibold text-text transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Dismiss
+              </button>
+              <button
+                type="button"
+                onClick={() => router.push("/verify-author")}
+                className="h-12 rounded-control bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Apply Now
+              </button>
+            </>
+          )}
         </div>
       </MobileBottomSheet>
     </div>

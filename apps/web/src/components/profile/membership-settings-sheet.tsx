@@ -1,5 +1,7 @@
 "use client";
 
+import { Switch } from "@/components/ui/switch";
+
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { XIcon } from "@/components/ui/icons";
@@ -129,12 +131,10 @@ export function MembershipSettingsSheet({
                 : "Readers won't see a membership option on your profile"}
             </p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={membershipOn}
-            aria-label="Membership"
-            onClick={() => {
+          <Switch
+            checked={membershipOn}
+            label="Membership"
+            onChange={() => {
               setMembershipOn((current) => {
                 // Switching membership off clears the price rather than
                 // leaving a number in a field that no longer applies — the
@@ -145,17 +145,7 @@ export function MembershipSettingsSheet({
               });
               setError(null);
             }}
-            className={`relative h-6 w-10 shrink-0 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-              membershipOn ? "bg-accent" : "bg-surface-hover"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 size-5 rounded-full bg-white transition-[left] ${
-                membershipOn ? "left-[18px]" : "left-0.5"
-              }`}
-              aria-hidden="true"
-            />
-          </button>
+          />
         </div>
 
         {error && <p className="text-xs text-error">{error}</p>}

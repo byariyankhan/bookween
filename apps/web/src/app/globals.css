@@ -520,8 +520,18 @@ textarea:focus {
   margin-bottom: 14px;
 }
 
+.prose-editor h3 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--color-text);
+  margin-top: 32px;
+  margin-bottom: 12px;
+}
+
 .prose-editor h1:first-child,
-.prose-editor h2:first-child {
+.prose-editor h2:first-child,
+.prose-editor h3:first-child {
   margin-top: 0;
 }
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SettingsDetail } from "@/components/settings/settings-detail";
 import { AccountSettingsForm } from "@/components/settings/account-settings-form";
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function AccountSettingsRoute() {
-  return <AccountSettingsForm />;
+  return (
+    <SettingsDetail title="Account">
+      <AccountSettingsForm />
+    </SettingsDetail>
+  );
 }

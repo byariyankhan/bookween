@@ -2,13 +2,22 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useMountedSession } from "@/lib/use-mounted-session";
 
 // The one client-side Write gate, shared by every Write entry point
-// (desktop navbar button + mobile bottom-nav tab). Three answers, in the
-// order the account's own state decides them: a verified writer goes to
-// /write, someone whose application is still pending goes to the pending
-// screen, and everyone else gets the apply-for-verification sheet.
+// (desktop navbar button + mobile bottom-nav tab). Four answers, in the
+// order the account's own state decides them: a signed-out visitor gets
+// the same explanation with a way to sign in or create an account, a
+// verified writer goes to /write, someone whose application is still
+// pending goes to the pending screen, and everyone else gets the
+// apply-for-verification sheet.
 // Checked on tap, not on mount — these controls render on every page.
+//
+// The signed-out branch is a fix: pressing Write while logged out used to
+// show "Publishing on Bookween is earned. Apply Now" and send the visitor
+// into the verification form — asking someone with no account at all to
+// apply to have that account verified. Verification is reviewed against a
+// real account, so an account comes first.
 //
 // The pending branch is a fix, not a nicety: the gate used to ask only
 // whether the account was verified, so an applicant who had already
@@ -23,11 +32,18 @@ import { useState } from "react";
 // regardless of what the UI shows.
 export function useWriteGate() {
   const router = useRouter();
+  const { data: session, isPending } = useMountedSession();
   const [isVerifyOpen, setIsVerifyOpen] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
 
   async function openWrite() {
     if (isChecking) return;
+    // No session — the verification endpoint would only answer 401, and
+    // the sheet has its own signed-out shape. Ask nothing.
+    if (!isPending && !session) {
+      setIsVerifyOpen(true);
+      return;
+    }
     setIsChecking(true);
     try {
       // Verification, not monetization, is what decides this. The gate used
@@ -69,6 +85,7 @@ export function useWriteGate() {
   return {
     openWrite,
     isVerifyOpen,
+    isSignedOut: !isPending && !session,
     closeVerify: () => setIsVerifyOpen(false),
   };
 }

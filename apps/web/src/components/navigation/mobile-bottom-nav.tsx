@@ -37,7 +37,7 @@ export function MobileBottomNav({ profileHref }: { profileHref?: string } = {}) 
   // The shared Write gate (also used by the desktop navbar's Write
   // button): verified writers go straight to /write, everyone else gets
   // the apply-for-verification sheet.
-  const { openWrite, isVerifyOpen, closeVerify } = useWriteGate();
+  const { openWrite, isVerifyOpen, isSignedOut, closeVerify } = useWriteGate();
   const tabs = profileHref
     ? [
         ...defaultTabs.slice(0, 4),
@@ -131,7 +131,7 @@ export function MobileBottomNav({ profileHref }: { profileHref?: string } = {}) 
         })}
       </div>
       <div className="h-5" aria-hidden="true" />
-      {isVerifyOpen && <VerifyAuthorSheet onClose={closeVerify} />}
+      {isVerifyOpen && <VerifyAuthorSheet onClose={closeVerify} signedOut={isSignedOut} />}
     </nav>
   );
 }

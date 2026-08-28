@@ -4,6 +4,80 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Three screens the founder asked me to judge: a doubled header, a broken switch, a toolbar half off the phone — and a Write button that asked strangers to get verified
+
+The founder asked whether these designs were right and whether I would have
+kept them. Four things were wrong; none of them was a matter of taste.
+
+### The settings screens had two headers
+
+Measured on `/settings/notifications` at 390: **`h1s: ["Account","Account",
+"Notifications","Notifications"]`, four back buttons.** `SettingsShell`
+wrapped every non-hub route in a `SettingsDetail` titled `"Account"` while
+three of those pages render their own `SettingsDetail` inside it. So
+Notifications, Blocked and Data & Privacy each showed a header saying
+**Account** above their own real title, with two back chevrons.
+
+The shell renders `children` now; `/settings/profile` and
+`/settings/account` — the two pages that were relying on the shell's
+wrapper — got their own. Re-measured: one header, one back button.
+
+### The toggle's knob was outside its track
+
+`track {w:44, h:24, right:333}`, `knob {w:16, h:16, right:351}` —
+**18px past the right edge of the thing it slides in.** The cause is one
+line: `absolute top-1 size-4` with no `left`. An absolutely positioned
+element with no inset uses its *static* position, which here was after the
+track, not inside it.
+
+Three screens had hand-built switches with the same bug. There is one
+`ui/switch.tsx` now, with the arithmetic written down: 44 − 20 − (2×2) =
+**20px of travel**. Re-measured: `knobOverflowsPx: -2` — the knob sits
+inside the track with 2px to spare.
+
+### The editor toolbar put half its buttons off the screen
+
+**Fourteen buttons in a 354px horizontally-scrolling strip.** About seven
+were reachable; the rest sat behind a scroll nobody discovers, on the
+screen where a writer actually writes.
+
+- **H1 is gone, H2 and H3 are in.** The article's title is the page's
+  `<h1>`; a heading inside the body set to level 1 puts a second one in the
+  document — wrong for the outline, wrong for a screen reader, wrong for
+  search. Old articles that already contain one still render.
+- **Underline is gone.** On the web an underline means a link. `.prose-editor`
+  underlines every link in the body, so the two were indistinguishable.
+- The common eight stay out; the rest open on a `+`, and a **desktop shows
+  everything** (`md:flex`), because it has the room.
+- The strip wraps instead of scrolling, so nothing can hide off the edge.
+
+Measured at 390: 9 controls in a **366×67** bar, no horizontal overflow;
+expanded, all 15 fit — still no overflow.
+
+### The Write button asked signed-out visitors to get verified
+
+The founder caught this one: pressing **Write** while logged out showed
+"Publishing on Bookween is earned. **Apply Now**" and sent the visitor into
+the verification form. Verification is a review of a real account — asking
+someone with no account to apply to have it verified is backwards, and the
+submit endpoint would have refused them at the very end anyway, after they
+had chosen a category, uploaded a document and written a note.
+
+The sheet keeps its explanation and changes only the way out: **Log in /
+Sign up**, with a line saying why. And `/verify-author` is session-gated
+now — a signed-out visitor who types the URL lands on `/login` instead of a
+form that cannot succeed. A signed-in unverified reader still gets
+Dismiss / Apply Now, unchanged.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured
+in a real browser at 390 against a real stack: one header per settings
+screen, the knob inside its track, the toolbar wrapping with no overflow
+collapsed or expanded, the signed-out sheet offering only `/login` and
+`/signup`, `/verify-author` redirecting to `/login` while signed out, and
+the signed-in gate still offering Apply Now.
+
 ## 2026-08-28 - Claude - A serif for the reading, a shape rule for the buttons, and a Tailwind class that was never emitted
 
 Three things from the founder, plus one bug found on the way. He also said

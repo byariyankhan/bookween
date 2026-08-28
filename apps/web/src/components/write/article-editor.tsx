@@ -670,8 +670,9 @@ function DesktopEditorDock({ editor, onInsertImage }: { editor: Editor; onInsert
 
   return (
     <div className="flex w-full items-center gap-3 rounded-card border border-border bg-message-input p-3 shadow-[0_10px_28px_rgb(0_0_0/0.35)]">
-      <DockButton boxed label="H1" ariaLabel="Heading 1" isActive={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} />
-      <DockButton boxed label="H2" ariaLabel="Heading 2" isActive={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} />
+      {/* H2/H3, not H1/H2 — the article title is the page's only <h1>. */}
+      <DockButton boxed label="H2" ariaLabel="Heading" isActive={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} />
+      <DockButton boxed label="H3" ariaLabel="Subheading" isActive={editor.isActive("heading", { level: 3 })} onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()} />
       <DockButton boxed label={<span className="font-bold">B</span>} ariaLabel="Bold" isActive={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()} />
       <DockButton boxed label={<span className="italic">I</span>} ariaLabel="Italic" isActive={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()} />
       <DockButton boxed label={<span className="underline">U</span>} ariaLabel="Underline" isActive={editor.isActive("underline")} onClick={() => editor.chain().focus().toggleUnderline().run()} />

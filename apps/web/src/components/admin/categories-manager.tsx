@@ -1,5 +1,7 @@
 "use client";
 
+import { Switch } from "@/components/ui/switch";
+
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CategoryBadgeIcon } from "@/components/verification/verification-badges";
@@ -389,29 +391,18 @@ function SettingSwitch({
   return (
     <div className="flex items-center justify-between">
       <span className="text-[13px] text-text">{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={localOn}
-        aria-label={label}
+      <Switch
+        checked={localOn}
+        label={label}
         disabled={disabled}
-        onClick={() => {
+        onChange={() => {
           const next = !localOn;
           setLocalOn(next);
           void onToggle(next).then((ok) => {
             if (!ok) setLocalOn(!next);
           });
         }}
-        className={`relative h-5 w-9 rounded-full transition-colors disabled:opacity-60 ${
-          localOn ? "bg-accent" : "bg-admin-border"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 size-4 rounded-full bg-white transition-transform ${
-            localOn ? "translate-x-[18px]" : "translate-x-0.5"
-          }`}
-        />
-      </button>
+      />
     </div>
   );
 }

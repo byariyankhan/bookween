@@ -4,7 +4,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 import { Navbar } from "@/components/navigation/navbar";
 import { useMountedSession } from "@/lib/use-mounted-session";
-import { SettingsDetail } from "./settings-detail";
 import { SettingsHub } from "./settings-hub";
 
 export function SettingsShell({ children }: { children: ReactNode }) {
@@ -26,8 +25,13 @@ export function SettingsShell({ children }: { children: ReactNode }) {
     );
   }
 
-  const detailTitle = pathname === "/settings/profile" ? "Edit Profile" : "Account";
-
+  // The shell does NOT wrap the detail routes any more. It used to render a
+  // SettingsDetail titled "Account" around whatever the route returned —
+  // and /settings/notifications, /blocked and /data-privacy each render
+  // their OWN SettingsDetail, so those three screens shipped with two
+  // stacked headers, two back buttons, and the outer one titled "Account"
+  // (measured: four <h1> and four back buttons in one document; the
+  // founder's screenshot). A page knows its own title; the shell does not.
   return (
     <div className="min-h-screen bg-canvas">
       <div className="hidden md:block">
@@ -40,7 +44,7 @@ export function SettingsShell({ children }: { children: ReactNode }) {
           image={session.user.image}
         />
       ) : (
-        <SettingsDetail title={detailTitle}>{children}</SettingsDetail>
+        children
       )}
     </div>
   );
