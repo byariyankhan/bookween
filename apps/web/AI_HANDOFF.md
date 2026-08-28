@@ -4,6 +4,46 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The card has no background now, and the title got the padding back
+
+The founder, after three rounds of trying to find a card colour that sits
+well on the lifted ground: should we do it like YouTube — no card
+background at all? Rendered all three against the real feed at 390 rather
+than argue it in words: the filled card as it was, a borderless row, and
+YouTube's full-bleed thumbnail.
+
+**Borderless, but not YouTube.** The card fill is gone — a card that IS the
+ground cannot clash with it, which is the root of the last three reports
+rather than another attempt at the symptom. What it also buys is the
+padding: with no box to sit inside, the headline runs the full measure.
+Titles that truncated at 390 now fit — and on a site whose product is the
+writing, that is the right thing to spend the space on.
+
+**Full-bleed is refused, deliberately.** It makes the image the loudest
+thing on the page, which is the opposite of `PRINCIPLES.md`'s "writing
+outranks the picture" — and it is the exact complaint that produced the
+bigger-title pass earlier. It also assumes every row has a cover; plenty
+here do not, and those rows would collapse into floating text with nothing
+holding them. The thumbnail keeps its 14px radius, so the feed reads as a
+reading app rather than a video app.
+
+**Rows are separated by a hairline on a phone only** (`sm:border-b-0`): at
+`sm` the grid goes multi-column and the columns separate themselves, where
+a rule under every card would draw a stray grid line.
+
+The hover shadow went with the fill. With no card edge for it to fall from
+it read as a smudge under the text; the 2px lift and the title's own hover
+colour carry the affordance.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, `next build` clean — then measured on the real
+feed: card background `rgba(0,0,0,0)`, a 1px `rgb(58,58,69)` rule under each
+phone row, thumbnail radius 14px, and the title 312px wide where the card's
+padding used to take 24 of it. Screenshotted at 390 with covers, at 390
+with NO covers (the case full-bleed would have broken), and at 1440 to
+confirm the multi-column grid draws no stray rules.
+
 ## 2026-08-28 - Claude - A mobile sweep: the reading colours, a tab that took the tab bar away, and 27 controls too small for a thumb
 
 The founder asked what else on a phone had the shape of the defects he had

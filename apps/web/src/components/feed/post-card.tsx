@@ -25,7 +25,10 @@ import type { PostPreview } from "@/lib/types";
 // shorter than the real one for months.
 export const CARD_THUMB = "aspect-video";
 export const CARD_AVATAR = "size-9 text-sm";
-export const CARD_META_PADDING = "px-3 pb-3.5 pt-3";
+// No horizontal inset any more: with the fill gone there is no box to sit
+// inside, so the text aligns with the thumbnail's own edges and the title
+// gets the full measure.
+export const CARD_META_PADDING = "pt-3";
 // The title reserves two lines whatever the title is (leading-[22px] x 2).
 //
 // 16/22 rather than the 14/20 it was: measured against YouTube's own card on
@@ -187,8 +190,21 @@ export function ArticleCard({
   };
 
   return (
+    // No card fill (founder's call, 2026-08-28). Three rounds of chasing a
+    // card colour that sits well on the ground ended at the obvious answer:
+    // a card that IS the ground cannot clash with it. It also buys the
+    // title the padding back — on a phone the headline now runs the full
+    // measure, which is the right trade on a site whose product is the
+    // writing rather than the picture.
+    //
+    // Not YouTube's full-bleed thumbnail, though, and deliberately: that
+    // makes the image the loudest thing on the page, and plenty of posts
+    // here have no cover at all — those rows would collapse into floating
+    // text with nothing holding them. The thumbnail keeps its radius and a
+    // hairline separates rows on a phone; at sm the grid goes multi-column
+    // and the columns do the separating themselves.
     <article
-      className="article-card group relative w-full overflow-hidden rounded-card bg-card hover:bg-surface"
+      className="article-card group relative w-full border-b border-border pb-5 sm:border-b-0 sm:pb-0"
     >
       <Link
         href={`/p/${post.id}`}
@@ -197,7 +213,7 @@ export function ArticleCard({
       />
 
       <div
-        className={`relative flex w-full items-center justify-center overflow-hidden bg-cover bg-center ${CARD_THUMB}`}
+        className={`relative flex w-full items-center justify-center overflow-hidden rounded-card bg-cover bg-center ${CARD_THUMB}`}
         style={thumbnailStyle}
       >
         {!post.thumbnailUrl && <ImagePlaceholderIcon />}

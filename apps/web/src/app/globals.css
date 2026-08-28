@@ -456,8 +456,10 @@ input[type="search"]::-webkit-search-decoration {
   transition: transform 200ms ease, box-shadow 200ms ease, background-color 200ms ease;
 }
 
+/* The lift stays; the shadow does not. With no card fill there is no edge
+   for a drop shadow to fall from — it read as a smudge under the text. The
+   title's own hover colour carries the affordance. */
 .article-card:hover {
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
   transform: translateY(-2px);
 }
 
