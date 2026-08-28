@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { DraftsList, type DraftListItem } from "@/components/drafts/drafts-list";
 import { MobilePageHeader } from "@/components/layout/mobile-page-header";
+import { Navbar } from "@/components/navigation/navbar";
 import { formatRelativeTime } from "@/lib/feed-format";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -46,9 +47,14 @@ export default async function MyDraftsPage() {
   }));
 
   return (
-    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-10">
-      <MobilePageHeader title="My Drafts" fallbackHref="/" />
-      <main className="mx-auto w-full max-w-[560px] px-5 pt-5">
+    <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-10 md:pb-20">
+      {/* 948:2 draws the drafts column under the site navbar, not on its
+          own bare page. */}
+      <div className="hidden md:block">
+        <Navbar />
+      </div>
+      <MobilePageHeader title="My Drafts" fallbackHref="/" desktop="column" />
+      <main className="mx-auto w-full max-w-[560px] px-5 pt-5 md:max-w-[1048px] md:px-6 md:pt-4">
         <DraftsList initialDrafts={drafts} />
       </main>
     </div>

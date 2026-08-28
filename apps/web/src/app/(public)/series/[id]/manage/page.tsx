@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { ScreenShell } from "@/components/ui/screen-shell";
 import {
   SCREEN_CARD,
   SCREEN_PRIMARY,
@@ -9,8 +10,7 @@ import {
   SCREEN_ROW_LABEL,
   SCREEN_ROW_VALUE,
   SCREEN_SECONDARY,
-  ScreenShell,
-} from "@/components/ui/screen-shell";
+} from "@/components/ui/screen-styles";
 import { auth } from "@/server/auth";
 import { getOwnedSeries, getSeriesArticles } from "@/server/series";
 
@@ -50,36 +50,49 @@ export default async function SeriesDetailPage({ params }: PageProps<"/series/[i
         series.visibility === "public" ? "Public series" : "Private series"
       }`}
       fallbackHref="/series"
+      desktop="page"
     >
       {series.description && (
-        <p className="text-[13px] leading-5 text-text-secondary">{series.description}</p>
+        <p className="text-[13px] leading-5 text-text-secondary md:max-w-[680px]">
+          {series.description}
+        </p>
       )}
 
-      <div className={SCREEN_CARD}>
-        {articles.length === 0 ? (
-          <p className="py-2 text-[13px] leading-5 text-text-muted">
-            Nothing in this series yet. Add your own articles and set the order readers follow.
-          </p>
-        ) : (
-          articles.map((article, index) => (
-            <div key={article.id} className={SCREEN_ROW}>
-              <span className={`${SCREEN_ROW_LABEL} min-w-0 truncate`}>
-                {index + 1}. {article.title}
-              </span>
-              <span className={`${SCREEN_ROW_VALUE} shrink-0`}>
-                {article.isPublished ? "Published" : "Draft"}
-              </span>
-            </div>
-          ))
-        )}
-        <Link href={`/series/${series.id}/articles`} className={`${SCREEN_SECONDARY} mt-1`}>
-          Manage articles
-        </Link>
-      </div>
+      {/* 950:170: the reading order runs 680 wide with the two actions in
+          their own 260 column beside it. One tree — the grid collapses to
+          the phone's stack below md. */}
+      <div className="flex flex-col gap-3.5 md:grid md:grid-cols-[minmax(0,680px)_260px] md:items-start md:gap-x-10">
+        <div className={`${SCREEN_CARD} md:p-5`}>
+          {articles.length === 0 ? (
+            <p className="py-2 text-[13px] leading-5 text-text-muted">
+              Nothing in this series yet. Add your own articles and set the order readers follow.
+            </p>
+          ) : (
+            articles.map((article, index) => (
+              <div key={article.id} className={`${SCREEN_ROW} md:h-[62px] md:border-b md:border-border md:last:border-b-0`}>
+                <span className={`${SCREEN_ROW_LABEL} min-w-0 truncate md:text-sm`}>
+                  {index + 1}. {article.title}
+                </span>
+                <span className={`${SCREEN_ROW_VALUE} shrink-0 md:text-[13px]`}>
+                  {article.isPublished ? "Published" : "Draft"}
+                </span>
+              </div>
+            ))
+          )}
+        </div>
 
-      <Link href={`/series/${series.id}/edit`} className={SCREEN_PRIMARY}>
-        Edit series
-      </Link>
+        <div className="flex flex-col gap-3.5 md:gap-4">
+          <Link
+            href={`/series/${series.id}/articles`}
+            className={`${SCREEN_SECONDARY} md:h-[46px]`}
+          >
+            Manage articles
+          </Link>
+          <Link href={`/series/${series.id}/edit`} className={`${SCREEN_PRIMARY} md:h-[46px]`}>
+            Edit series
+          </Link>
+        </div>
+      </div>
     </ScreenShell>
   );
 }

@@ -11,7 +11,7 @@ import {
   SCREEN_PRIMARY,
   SCREEN_ROW,
   SCREEN_ROW_LABEL,
-} from "@/components/ui/screen-shell";
+} from "@/components/ui/screen-styles";
 import { DeleteArticleSheet } from "@/components/feed/delete-article-sheet";
 import {
   MAX_SERIES_DESCRIPTION_LENGTH,

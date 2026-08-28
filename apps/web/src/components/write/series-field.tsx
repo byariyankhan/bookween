@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronRightIcon } from "@/components/ui/icons";
+import { FIELD_LABEL, FIELD_MENU_ALIGN, FIELD_ROW } from "./field-row";
 
 export type SeriesPickerOption = { id: string; title: string };
 
@@ -59,8 +60,8 @@ export function SeriesField({
   }
 
   return (
-    <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+    <div className={FIELD_ROW}>
+      <p className={FIELD_LABEL}>
         Series <span className="font-normal normal-case tracking-normal">(optional)</span>
       </p>
       <div className="relative inline-block">
@@ -81,7 +82,7 @@ export function SeriesField({
           <ul
             role="listbox"
             aria-label="Series"
-            className="absolute left-0 top-full z-20 mt-1.5 max-h-64 w-64 overflow-y-auto rounded-card border border-border bg-surface py-1 shadow-[0_12px_32px_rgb(0_0_0/0.4)]"
+            className={`absolute left-0 top-full z-20 mt-1.5 max-h-64 w-64 overflow-y-auto rounded-card border border-border bg-surface py-1 shadow-[0_12px_32px_rgb(0_0_0/0.4)] ${FIELD_MENU_ALIGN}`}
           >
             <li>
               <button

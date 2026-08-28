@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import { LEGACY_CATEGORY_TO_PRIMARY } from "@/lib/taxonomy";
 import { useTaxonomy } from "@/lib/use-taxonomy";
+import { FIELD_LABEL, FIELD_MENU_ALIGN, FIELD_ROW } from "./field-row";
 
 // The article's one PRIMARY CATEGORY — a broad slug from the canonical
 // taxonomy, now founder-editable in the DB (/admin/categories) and read
@@ -33,8 +34,8 @@ export function CategoryField({
     : null;
 
   return (
-    <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Category</p>
+    <div className={FIELD_ROW}>
+      <p className={FIELD_LABEL}>Category</p>
       <div className="relative inline-block">
         <button
           type="button"
@@ -59,7 +60,7 @@ export function CategoryField({
             />
             <ul
               role="listbox"
-              className="absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-48 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"
+              className={`absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-48 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card ${FIELD_MENU_ALIGN}`}
             >
               {categories.map((option) => (
                 <li key={option.slug}>

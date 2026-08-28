@@ -56,7 +56,7 @@ export function DraftsList({ initialDrafts }: { initialDrafts: DraftListItem[] }
           drafts are autosaved across devices, which is true — a draft is
           a row, not a local file, so any device signed into the account
           picks it up where it was left. */}
-      <p className="text-xs text-text-secondary">
+      <p className="text-xs text-text-secondary md:text-[13px]">
         {drafts.length} {drafts.length === 1 ? "draft" : "drafts"}
         <span className="px-1">·</span>autosaved across devices
       </p>
@@ -69,23 +69,24 @@ export function DraftsList({ initialDrafts }: { initialDrafts: DraftListItem[] }
           </p>
         </div>
       ) : (
-        <ul className="mt-5 flex flex-col gap-4">
+        // 948:2 draws the drafts two across, 470x108 with a 20px gutter.
+        <ul className="mt-5 flex flex-col gap-4 md:grid md:grid-cols-2 md:gap-5">
           {drafts.map((draft) => (
             <li
               key={draft.id}
-              className="relative rounded-card border border-border bg-card px-3.5 py-3"
+              className="relative rounded-card border border-border bg-card px-3.5 py-3 md:min-h-[108px] md:px-[18px] md:py-[18px]"
             >
               <Link href={`/write/${draft.id}`} className="block pr-10">
                 {draft.title ? (
-                  <p className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-text">
+                  <p className="line-clamp-2 min-h-10 text-sm font-bold leading-5 text-text md:text-base md:leading-6">
                     {draft.title}
                   </p>
                 ) : (
-                  <p className="min-h-10 text-sm font-bold italic leading-5 text-text-muted">
+                  <p className="min-h-10 text-sm font-bold italic leading-5 text-text-muted md:text-base md:leading-6">
                     Untitled draft
                   </p>
                 )}
-                <p className="mt-2 text-[11px] text-text-secondary">
+                <p className="mt-2 text-[11px] text-text-secondary md:text-xs">
                   Edited {draft.editedLabel}
                   <span className="px-1">·</span>Draft
                 </p>
@@ -137,7 +138,7 @@ export function DraftsList({ initialDrafts }: { initialDrafts: DraftListItem[] }
 
       <Link
         href="/write"
-        className="mt-6 flex h-12 w-full items-center justify-center rounded-card bg-accent text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90"
+        className="mt-6 flex h-12 w-full items-center justify-center rounded-card bg-accent text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 md:mt-8 md:h-[46px] md:w-[260px]"
       >
         New Article
       </Link>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import { LANGUAGES } from "@/lib/languages";
+import { FIELD_LABEL, FIELD_MENU_ALIGN, FIELD_ROW } from "./field-row";
 
 // The full 16-language list from src/lib/languages.ts — the same ids
 // reader profiles store (profile.languages), which is what makes the
@@ -36,8 +37,8 @@ export function LanguageField({
   const selectedLabel = LANGUAGES.find((option) => option.id === selectedId)?.label ?? null;
 
   return (
-    <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Language</p>
+    <div className={FIELD_ROW}>
+      <p className={FIELD_LABEL}>Language</p>
       <div className="relative inline-block">
         <button
           type="button"
@@ -62,7 +63,7 @@ export function LanguageField({
             />
             <ul
               role="listbox"
-              className="absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-56 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"
+              className={`absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-56 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card ${FIELD_MENU_ALIGN}`}
             >
               {LANGUAGES.map((option) => (
                 <li key={option.id}>

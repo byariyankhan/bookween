@@ -4,6 +4,105 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Desktop 06 — Writing & Publishing, a wider related rail, and the shared style constants that were never applying
+
+Three things in one message: widen the desktop Related Articles cards, thin
+the site scrollbar, build desktop 06 — then deploy everything, 05 included.
+
+### The related rail: 304 was the bare minimum and it had nothing left over
+
+The 05 pass widened the rail from the frame's 280 to 304 because the shared
+post card's stats row clips the date below ~296. That was the card's own
+requirement measured in isolation — and it left no room for the rail's
+scrollbar and gutter, which eat back into the card. The founder's
+screenshot shows the result: **"27 Aug 202"**, one character short.
+
+The rail is **360** now (`--size-related-sidebar`), and the article's cap
+is 1200 (752 + 40 + 360 + its own 48). Measured on a real page: rail 360,
+card 360, right edge on the column, **nothing clipped anywhere in the
+rail** — the check now sweeps every descendant for `scrollWidth >
+clientWidth` rather than looking at the date by eye.
+
+The scrollbar is **6px**, down from 8.
+
+### 06.02: one grid, one settings panel, and a breakpoint that had to be named
+
+269:1066 moves Category / Language / Series / Topics / Keywords / Cover out
+of the writing column into a 520px Publish Settings sidebar. The phone
+frames stack the same fields between the title and the body. That is one
+node in two places — so the panel is a single `<aside>` moved by explicit
+grid placement, and the fields are **responsive**, not duplicated: the
+stacked label becomes a 56px label→value row through a shared class set in
+`write/field-row.ts`.
+
+**The breakpoint cost two rounds of the same lesson.** `min-[1440px]:block`
+lost to `md:grid` in the built stylesheet — Tailwind emits arbitrary
+min-width variants *before* the named breakpoints. Naming it
+`--breakpoint-wide: 1440px` still lost: it emits px-valued breakpoints
+before the rem-valued ones. **90rem** sorts between xl and 2xl and wins.
+Both were caught by byte offset in `.next/static/chunks/*.css`, which is
+the check this file has recommended for a year and which would have passed
+a naive "is the class there" grep every time.
+
+Measured at 1920: canvas **1040 at x=160**, sidebar **520 at x=1240** — the
+frame's own geometry. At 1280 it is one column again, unchanged.
+
+Two frame elements are deliberately not second controls: **Visibility** is
+a row that *reports* the setting and opens the screen that owns it, and
+**Publish** hands over to the same `/write/[id]/publish` flow the header
+button always did. The **validation card** is real — it reads
+`lib/publish-validation`, the same rule set the publish endpoint enforces,
+so the sidebar cannot report ready for an article the server will refuse.
+
+### The real bug this pass found: the shared style constants never applied
+
+`ui/screen-shell.tsx` is `"use client"`, and the `SCREEN_CARD` /
+`SCREEN_ROW` / `SCREEN_PRIMARY` constants lived in it. Every export of a
+client module becomes a client **reference** when a server component
+imports one — so `/series` and `/series/[id]/manage` were rendering
+
+```
+class="function(){throw Error(&quot;Attempted to call SCREEN_CARD() from the server...
+```
+
+as their class list. No border, no card, no row height, no truncation, on
+two live screens, for as long as those pages have existed. It surfaced only
+because the mobile sweep measured `/series/[id]/manage` at **706px wide in
+a 390 viewport** — `SCREEN_ROW`'s truncation was never there.
+
+They live in `ui/screen-styles.ts` now, a plain module. The rule worth
+keeping: **anything a server component imports for its class names must
+come from a file with no `"use client"`.**
+
+### The rest of 06, measured
+
+- **06.01 My Drafts** — column **1000 at x=460** under the navbar (it had
+  none at desktop), cards **2 x 490** with the frame's 20px gutter, 110
+  tall against the frame's 108, New Article **260**.
+- **06.04 Series Library** — column 1000, cards **490 x 230** exactly, two
+  across, Create new series **280**. The card shows the series' own
+  description now; `SeriesLibraryItem` gained the field.
+- **06.05 Series Detail** — rows **680**, the two actions in their own
+  **260 column at x=720**, rows **62** tall. Exactly 950:170.
+- **06.03 Article Preview** already rendered through the real reading page
+  and inherits its column; nothing to rebuild.
+
+`ScreenShell` gained `desktop="page"` rather than being widened for
+everyone — the two forms it also serves (create/edit series) and 08.11's
+cancel screen keep the phone column, because a 1000px-wide text input is
+not an improvement.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured
+in a real browser against a real stack (throwaway Postgres 16 + Redis, all
+65 migrations, a verified writer, four published articles including a
+Bengali-titled one, a real series with two episodes, one unpublished
+draft). Every number above is from that run, at 1920, 1280 and 390, with a
+zero-horizontal-overflow check on all five screens at 390 — which is what
+caught the 706px row. Screenshots reviewed for the editor, the article, the
+drafts grid and the series detail.
+
 ## 2026-08-28 - Claude - Desktop 05 — Reading & Engagement, on the founder's redrawn frames (committed, NOT deployed)
 
 He stopped the first attempt mid-read to redraw the section, and the redraw

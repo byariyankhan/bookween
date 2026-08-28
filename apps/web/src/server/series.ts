@@ -31,6 +31,9 @@ export type SeriesSummary = {
 export type SeriesLibraryItem = {
   id: string;
   title: string;
+  // 950:128's shelf card is 230 tall and has room for the series' own
+  // one-line description; the phone's row does not and doesn't show it.
+  description: string | null;
   articleCount: number;
   visibility: SeriesVisibility;
   updatedAt: Date;
@@ -122,6 +125,7 @@ export async function getSeriesLibraryForUser(userId: string): Promise<SeriesLib
     .select((eb) => [
       "series.id",
       "series.title",
+      "series.description",
       "series.visibility",
       "series.updatedAt",
       eb
@@ -137,6 +141,7 @@ export async function getSeriesLibraryForUser(userId: string): Promise<SeriesLib
   return rows.map((row) => ({
     id: row.id,
     title: row.title,
+    description: row.description,
     articleCount: Number(row.articleCount ?? 0),
     visibility: row.visibility,
     updatedAt: new Date(row.updatedAt),

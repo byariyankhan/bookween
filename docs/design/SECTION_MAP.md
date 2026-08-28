@@ -276,6 +276,50 @@ Server: `server/comments.ts`, `server/notifications.ts`.
 |---|---|---|
 | Editor | `/write`, `/write/[id]` | `write/article-editor.tsx` |
 | Drafts | `/drafts` | `drafts/drafts-list.tsx` |
+| Publish Settings | `/write/[id]/publish` | `write/publish-flow.tsx` |
+| Article Preview | `/write/[id]/preview` | renders the real `article/article-reading.tsx` |
+| Series Library | `/series` | `app/(public)/series/page.tsx` |
+| Series Detail | `/series/[id]/manage` | `app/(public)/series/[id]/manage/page.tsx` |
+| Manage Articles | `/series/[id]/articles` | `series/manage-series-articles.tsx` |
+
+### Desktop geometry (847:7)
+
+| | frame | measured |
+|---|---|---|
+| 06.01 My Drafts | 948:2 | column **1000 at x=460**, cards 2 x 490, 20px gutter |
+| 06.02 Write Editor | 269:1066 | canvas **1040**, sidebar **520**, 40px gutter, from 1440 up |
+| 06.03 Article Preview | 948:394 | the reading page's own column, no related rail |
+| 06.04 Series Library | 950:128 | column 1000, cards **490 x 230**, 2 across |
+| 06.05 Series Detail | 950:170 | rows **680**, actions **260 at x=720** |
+
+The editor's two-column split is gated on **`wide` (90rem / 1440px)**, a
+named breakpoint added in `globals.css`. Two ordering traps behind that,
+both found by byte offset in the built stylesheet rather than by reading
+the class list: Tailwind emits `min-[...]` arbitrary min-width variants
+*before* the named breakpoints, and it emits px-valued named breakpoints
+before the rem-valued ones — so both `min-[1440px]:block` and a
+`--breakpoint-wide: 1440px` lost to `md:grid` at 1440. 90rem sorts where
+it belongs.
+
+**`SCREEN_*` style constants live in `ui/screen-styles.ts`, not in
+`ui/screen-shell.tsx`.** The shell is `"use client"`, and every export of a
+client module becomes a client *reference* when a server component imports
+it — `className={SCREEN_CARD}` in a server page rendered the text of a
+thrown-error function as the class list. Anything a server component
+imports for its class names must come from a module with no `"use client"`.
+
+Deliberately not built from the frames, and why:
+
+- **06.02's Visibility row is a link, not a second control.** The row shows
+  the article's current visibility and opens the Publish Settings screen,
+  which owns it. Two controls for one value is how they end up disagreeing.
+- **06.02.01 / 06.02.02 (Publish Confirmation / Success) stay steps, not
+  dialogs.** `publish-flow.tsx` is a `?step=` URL flow on purpose — every
+  step is linkable and the validation list links back into the step that
+  fixes each issue. Converting the last two into modals would break that
+  for a shape change.
+- **06.04.01 / 06.05.01 / 06.05.02 stay pages, not dialogs/drawers.** They
+  are already the frames' own widths (560), and they are reachable by URL.
 
 ## 07 — Messaging
 

@@ -82,10 +82,10 @@ export function ArticleReading({
 }) {
   return (
     <main
-      // 752 + 40 + 304, plus the 48 of its own padding — so the reading
+      // 752 + 40 + 360, plus the 48 of its own padding — so the reading
       // column and the rail sit centred the way 519:26 draws them, instead
       // of leaving slack on the right of a wider cap.
-      className="pb-10 md:mx-auto md:max-w-[1144px] md:px-6 md:py-12"
+      className="pb-10 md:mx-auto md:max-w-[1200px] md:px-6 md:py-12"
     >
       {/* Phones have no navbar on this route (the page hides it below md),
           so the article carries its own chrome. */}
@@ -239,7 +239,7 @@ export function ArticleReading({
             pb clears the fixed mobile comment composer (~56px + safe area)
             so See more / the last card never sit under it. */}
         {suggestedPosts.length > 0 && (
-          <aside className="w-full px-4 pb-24 pt-2 md:px-0 md:pb-12 min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pb-0 min-[1180px]:pr-1 min-[1180px]:pt-0">
+          <aside className="w-full px-4 pb-24 pt-2 md:px-0 md:pb-12 min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pb-0 min-[1180px]:pr-2 min-[1180px]:pt-0">
             <RelatedArticles posts={suggestedPosts} />
           </aside>
         )}

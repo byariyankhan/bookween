@@ -83,13 +83,17 @@
   /* 519:49 draws the reading column as an 800px frame with 24px of inner
      padding, so the text measure the reader actually gets is 752. */
   --size-article-content: 752px;
-  /* 519:28 draws the rail at 280. It is 304 here because the related list
+  /* 519:28 draws the rail at 280. It is 360 here because the related list
      renders the site's ONE shared post card (the founder's rule, restated
-     2026-08-28) and that card's stats row starts clipping the date below
-     ~296px — the same measurement the 03 pass took when it settled the
-     four-across breakpoint. A rail too narrow for the card it holds is a
-     defect; 24px is the cheapest way to keep one card everywhere. */
-  --size-related-sidebar: 304px;
+     2026-08-28), and the rail has to hold that card whole. 304 was the bare
+     minimum the card's stats row needs (~296px before the date clips) and
+     it left nothing over: the rail's own scrollbar and padding eat back
+     into the card, so the date still lost its last character on a real
+     page — the founder's screenshot, 2026-08-28. 360 gives the card ~346
+     after the scrollbar and gutter, which is the same measure it gets in a
+     four-across feed. A rail too narrow for the card it holds is a defect;
+     widening the rail is the cheapest way to keep one card everywhere. */
+  --size-related-sidebar: 360px;
 
   /* Spacing */
   --space-page-x: 48px;
@@ -157,6 +161,23 @@
   --color-admin-warning: var(--color-admin-warning);
   --color-admin-danger: var(--color-admin-danger);
   --color-admin-positive: var(--color-admin-positive);
+
+  /* 06.02 (269:1066) is the one screen that needs a breakpoint between
+     Tailwind's xl (1280) and 2xl (1536): the editor's writing canvas and
+     its 520px Publish Settings sidebar first fit side by side, with a
+     gutter, at 1440. It is a NAMED breakpoint rather than a `min-[1440px]:`
+     arbitrary variant because Tailwind emits arbitrary min-width variants
+     BEFORE the named ones — so `min-[1440px]:block` lost to `md:grid` in
+     the built stylesheet even though it should win at that width. Verified
+     by byte offset in .next/static/chunks/*.css, not by reading the class
+     list.
+
+     It is 90rem rather than 1440px for the same reason, one layer down:
+     Tailwind's own breakpoints are in rem and it emits the px-valued ones
+     as a separate, earlier group — a px breakpoint here still lost to md.
+     90rem is exactly 1440 at the default root size and sorts where it
+     belongs, between xl (80rem) and 2xl (96rem). */
+  --breakpoint-wide: 90rem;
 
   --spacing-nav: var(--size-nav-height);
   --spacing-sidebar: var(--size-sidebar-width);
@@ -236,8 +257,8 @@ input[type="search"]::-webkit-search-decoration {
   scrollbar-color: var(--color-accent) var(--color-canvas);
 }
 *::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 *::-webkit-scrollbar-track {
   background: var(--color-canvas);

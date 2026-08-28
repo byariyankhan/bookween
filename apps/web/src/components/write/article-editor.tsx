@@ -14,8 +14,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { AnimatedBookLogo } from "@/components/navigation/animated-book-logo";
 import { Toast, useToast } from "@/components/ui/toast";
-import { ArrowLeftIcon, ImageIcon, LinkIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ChevronRightIcon, ImageIcon, LinkIcon } from "@/components/ui/icons";
 import { MAX_TITLE_LENGTH, MIN_TITLE_LENGTH } from "@/lib/article-title";
+import { publishIssues } from "@/lib/publish-validation";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { extractImageUrls, extractPlainText, tiptapExtensions } from "@/lib/tiptap-content";
 import { CategoryField } from "./category-field";
@@ -229,6 +230,16 @@ export function ArticleEditor({
     void handlePublish();
   }
 
+  // 269:1066's Preview Article, beside Publish in the sidebar. It flushes
+  // the draft first for the same reason Publish does: a preview rendered
+  // from the last autosave is a preview of an older article.
+  async function handlePreview() {
+    if (!editor || isPublishing) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    await save();
+    router.push(`/write/${postId}/preview`);
+  }
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const isMeta = event.metaKey || event.ctrlKey;
@@ -298,6 +309,17 @@ export function ArticleEditor({
   const statusDotClass = saveStatus === "saved" ? "bg-online" : "bg-text-faint";
   const titleLength = title.trim().length;
   const isTitleLengthValid = titleLength >= MIN_TITLE_LENGTH && titleLength <= MAX_TITLE_LENGTH;
+  // 269:1066 draws a validation card in the sidebar. It reads the SAME
+  // rule set the publish endpoint enforces (lib/publish-validation), so
+  // the sidebar cannot report ready for an article the server will refuse.
+  const openIssues = publishIssues({
+    title,
+    primaryCategory: normalizeCategoryValue(categoryTags[0] ?? null),
+    topicTags,
+    language,
+    coverImageUrl,
+    coverImageAlt,
+  });
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas">
@@ -321,7 +343,11 @@ export function ArticleEditor({
           <AnimatedBookLogo className="mr-1 h-9 w-11" />
           <span>Bookween</span>
         </Link>
-        <div className="flex items-center gap-3">
+        {/* The frame draws no chrome on the right at all: at that width the
+            status sits under the brand line, above the title, and Publish
+            lives in the sidebar. Below 1440 there is no sidebar, so this
+            bar keeps both. */}
+        <div className="flex items-center gap-3 wide:hidden">
           <span className="flex items-center gap-2 rounded-pill border border-border bg-message-input px-3 py-2 text-sm font-medium text-text-muted">
             <span>Draft</span>
             <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
@@ -363,7 +389,15 @@ export function ArticleEditor({
       </div>
 
       <div className="flex flex-col pb-20 pt-6 md:items-center md:pb-12 md:pt-12">
-        <div className="w-full px-5 sm:px-6 md:max-w-[848px] md:px-6">
+        {/* One tree, two arrangements. 269:1066 sets a 1040 writing canvas
+            beside a 520 Publish Settings sidebar; the phone frames stack
+            title -> metadata -> cover -> body, which is this grid's own
+            source order. So the settings panel is the SAME node at both
+            widths, moved by explicit grid placement rather than rendered
+            twice — the split-tree pattern this project spent a pass
+            deleting. `wide` (1440) is where 1040 + 40 + 520 first fits
+            with a gutter; below it the editor stays one column. */}
+        <div className="w-full px-5 sm:px-6 md:max-w-[848px] md:px-6 wide:grid wide:max-w-[1664px] wide:grid-cols-[minmax(0,1fr)_520px] wide:grid-rows-[auto_1fr] wide:items-start wide:gap-x-10 wide:px-8">
           <input
             ref={imageInputRef}
             type="file"
@@ -371,6 +405,13 @@ export function ArticleEditor({
             className="hidden"
             onChange={handleInsertImage}
           />
+
+          <div className="wide:col-start-1 wide:row-start-1">
+          <p className="mb-4 hidden items-center gap-2 text-[13px] text-text-muted wide:flex">
+            <span>Draft</span>
+            <span aria-hidden="true" className={`size-1.5 rounded-full ${statusDotClass}`} />
+            <span>{statusLabel}</span>
+          </p>
 
           <textarea
             ref={titleRef}
@@ -392,8 +433,32 @@ export function ArticleEditor({
             {titleLength}/{MAX_TITLE_LENGTH} characters (minimum {MIN_TITLE_LENGTH})
           </p>
           <hr className="mt-2 hidden border-border md:block" />
+          </div>
 
-          <div className="mt-3 flex flex-wrap gap-6 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5">
+          <aside className="wide:sticky wide:top-8 wide:col-start-2 wide:row-span-2 wide:row-start-1 wide:rounded-card wide:border wide:border-border wide:bg-card wide:p-[30px]">
+            <div className="hidden wide:block">
+              <h2 className="text-[20px] font-bold text-text">Publish Settings</h2>
+              <p className="mt-1 text-[13px] leading-5 text-text-muted">
+                Everything needed to publish this article.
+              </p>
+            </div>
+
+            {/* The frame's Visibility row. It reports the setting and opens
+                the screen that owns it (06.03) rather than being a second
+                control for it — two places to set one value is how they end
+                up disagreeing. */}
+            <Link
+              href={`/write/${postId}/publish`}
+              className="mt-5 hidden min-h-[56px] items-center justify-between gap-4 border-b border-border text-[13px] transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent wide:flex"
+            >
+              <span className="shrink-0 font-medium text-text-secondary">Visibility</span>
+              <span className="inline-flex items-center gap-1.5 rounded-pill bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-text-muted">
+                {initial.visibility === "members" ? "Members only" : "Public"}
+                <ChevronRightIcon aria-hidden="true" className="size-3" />
+              </span>
+            </Link>
+
+          <div className="mt-3 flex flex-wrap gap-6 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5 wide:mt-0 wide:block">
             <CategoryField
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
@@ -428,7 +493,7 @@ export function ArticleEditor({
                 the Reach Engine matches against reader interests — dropping
                 the picker would silently untag every new desktop article.
                 Deliberate addition, full-width like Keywords. */}
-            <div className="md:col-span-2">
+            <div className="md:col-span-2 wide:mt-5">
               <TopicTagsField
                 primaryCategory={normalizeCategoryValue(categoryTags[0] ?? null)}
                 topicTags={topicTags}
@@ -438,7 +503,7 @@ export function ArticleEditor({
                 }}
               />
             </div>
-            <div className="md:col-span-2">
+            <div className="md:col-span-2 wide:mt-5">
               <KeywordsField
                 keywords={keywords}
                 onKeywordsChange={(next) => {
@@ -468,6 +533,39 @@ export function ArticleEditor({
             />
           </div>
 
+            <div
+              className={`mt-6 hidden rounded-card border px-4 py-3 text-[13px] leading-5 wide:block ${
+                openIssues.length === 0
+                  ? "border-accent/40 bg-accent/10 text-accent-soft"
+                  : "border-error/40 bg-error/10 text-error"
+              }`}
+            >
+              {openIssues.length === 0
+                ? "All required publishing fields are complete."
+                : `Still needed before publishing: ${openIssues.map((issue) => issue.title).join(" · ")}`}
+            </div>
+
+            <div className="mt-5 hidden gap-5 wide:flex">
+              <button
+                type="button"
+                onClick={() => void handlePreview()}
+                disabled={isPublishing}
+                className="flex h-[38px] flex-1 items-center justify-center rounded-pill border border-border bg-surface text-sm font-semibold text-text transition-colors hover:border-text-muted/40 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Preview Article
+              </button>
+              <button
+                type="button"
+                onClick={onPublishClick}
+                disabled={isPublishing}
+                className="btn-primary h-[38px] flex-1 rounded-pill text-sm font-semibold text-text disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isPublishing ? "Publishing…" : initial.isPublished ? "Update" : "Publish"}
+              </button>
+            </div>
+          </aside>
+
+          <div className="wide:col-start-1 wide:row-start-2">
           <p className="mt-6 hidden text-xs font-semibold uppercase tracking-wide text-text-muted md:block">
             Body
           </p>
@@ -485,6 +583,7 @@ export function ArticleEditor({
 
           <div className="sticky bottom-4 z-10 mt-8 hidden md:block">
             <DesktopEditorDock editor={editor} onInsertImage={() => imageInputRef.current?.click()} />
+          </div>
           </div>
         </div>
       </div>

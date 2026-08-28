@@ -8,7 +8,7 @@ import {
   SCREEN_PRIMARY,
   SCREEN_ROW_LABEL,
   SCREEN_SECONDARY,
-} from "@/components/ui/screen-shell";
+} from "@/components/ui/screen-styles";
 import { ChevronDownIcon, XIcon } from "@/components/ui/icons";
 import type { SeriesArticle } from "@/server/series";
 

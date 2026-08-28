@@ -9,7 +9,7 @@ import {
   SCREEN_ROW_LABEL,
   SCREEN_ROW_VALUE,
   SCREEN_SECONDARY,
-} from "@/components/ui/screen-shell";
+} from "@/components/ui/screen-styles";
 import { formatUsdCents } from "@/lib/currency";
 
 // 08.11 Cancel Membership Confirmation (664:2). Three facts, then the two
