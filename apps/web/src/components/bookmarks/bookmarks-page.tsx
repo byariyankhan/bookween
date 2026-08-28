@@ -303,14 +303,9 @@ export function BookmarksPage({
         />
       </div>
 
-      <main className="px-4 pb-16 md:mx-auto md:w-full md:max-w-[1720px] md:px-10 md:pt-10 lg:px-20">
+      <main className="px-4 pb-16 md:mx-auto md:w-full md:max-w-[1048px] md:px-6 md:pt-9">
         <div className="hidden flex-col gap-5 md:flex md:flex-row md:items-center md:justify-between">
-          <div>
-            <h1 className="text-[28px] font-bold leading-tight text-text">Bookmarks</h1>
-            <p className="mt-1.5 text-sm leading-5 text-text-muted">
-              {posts.length} saved articles
-            </p>
-          </div>
+          <h1 className="text-[28px] font-bold leading-tight text-text">Bookmarks</h1>
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
@@ -339,8 +334,8 @@ export function BookmarksPage({
           })}
         </div>
 
-        <div className="flex items-center justify-between pb-3 pt-2.5 md:pt-6">
-          <p className="text-xs text-text-muted md:hidden">{posts.length} saved articles</p>
+        <div className="flex items-center justify-between pb-3 pt-2.5 md:pt-5">
+          <p className="text-xs text-text-muted md:text-sm">{posts.length} saved articles</p>
           <button
             type="button"
             onClick={() => setIsCreateOpen(true)}
@@ -348,13 +343,13 @@ export function BookmarksPage({
           >
             + New folder
           </button>
-          <label className="relative ml-auto flex items-center text-xs text-text-muted">
+          <label className="relative ml-auto flex items-center text-xs text-text-muted md:text-sm">
             <span className="mr-1">Sort by</span>
             <select
               aria-label="Sort saved articles"
               value={sortOrder}
               onChange={(event) => setSortOrder(event.target.value as SortOrder)}
-              className="appearance-none bg-transparent py-1 pr-5 text-xs text-text-muted outline-none"
+              className="appearance-none bg-transparent py-1 pr-5 text-xs text-text-muted outline-none md:text-sm"
             >
               <option value="recent">Recent</option>
               <option value="oldest">Oldest</option>

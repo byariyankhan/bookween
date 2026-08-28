@@ -35,7 +35,7 @@ export function NotificationTypeBadge({
     size === "compact"
       ? "size-[18px] text-xs"
       : isUnread
-        ? "size-5 text-[14px]"
+        ? "size-5 text-[14px] md:size-[22px] md:text-base"
         : "size-[18px] text-xs";
   const kind = notificationKinds[type];
 

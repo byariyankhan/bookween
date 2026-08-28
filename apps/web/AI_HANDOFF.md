@@ -4,6 +4,104 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Desktop 05 — Reading & Engagement, on the founder's redrawn frames (committed, NOT deployed)
+
+He stopped the first attempt mid-read to redraw the section, and the redraw
+changed the job completely: 05 went from **two** desktop frames to **five**.
+The founder also settled the one open question in the same message — *"রিলিটেড
+কন্টেন্ট সেইম আমাদের শেয়ারেড আর্টিকেল"* — related content is the shared feed
+card. His new frames say the same thing by omission: 519:28 is now just the
+"Related Articles" heading with **no cards drawn**, and 963:218 is a bookmarks
+page with **no cards drawn**. The card was already decided, so he stopped
+drawing it.
+
+### What the five frames settled
+
+| | frame | column |
+|---|---|---|
+| 05.01 Article | 519:4 | reading **752** + rail **304**, centred |
+| 05.02 Comments | 963:2 (new) | the article's own column; the frame is the row spec |
+| 05.03 Report | 963:104 (redrawn) | **620** dialog, six single-column 46px rows |
+| 05.04 Notifications | 975:2 (new) | **820x920** panel off the bell's right edge |
+| 05.05 Saved | 963:218 (new) | **1000** column at x=460 |
+
+### The rail is 304, not the frame's 280, and that is the founder's own rule winning
+
+At 280 the shared card's stats row **clips the date** — measured in the
+browser, and the same threshold the 03 pass established when it settled
+four-across (the card needs ~296px before the stats row stops losing the
+date). A rail too narrow for the card it is required to hold is a defect, so
+the rail is 304 and the card is untouched. 24px is the cheapest way to keep
+one card everywhere.
+
+The reading layout is also **centred** now: it was capped at 1200 while the
+content measured 1096, so 56px of slack sat at the right and the whole block
+read as off-centre. The cap is the content's own width plus its padding.
+
+### 975:83 — Save and Share move onto the desktop byline
+
+The new frame puts the pair at the right of the author row, where a phone has
+only the sticky header. `mobile-article-toolbar.tsx` was already exactly that
+pair, so it is **`article-actions.tsx` / `ArticleActions`** now — the same
+rename reasoning as `mobile-support-header` in 04: a component named after
+where it happens to be rendered is the name that goes wrong the moment a
+second frame draws it somewhere else. Both instances share one bookmark state
+through `useArticleBookmark`, so the two Saves on one page cannot disagree.
+
+### 963:2 — the comments composer moves to the bottom
+
+The frame puts the input **after** the list, which is also where the phone's
+fixed composer sits relative to the thread. It had been at the top on desktop
+only. Row anatomy follows the frame too: 42px avatar, 14px gap so the body
+starts at 56, and the reply thread's 2px rule hangs from that same 56.
+
+Two real faults fixed while in there: the comment body **shrank** from 14px on
+a phone to 13px on a laptop, which is backwards for the wider screen (15/22
+now), and the comment rows still carried **`#192330`** — the stale pre-01 blue
+the 03 pass took out of the search page, in two more places.
+
+### 975:2 — the notifications panel more than doubles
+
+400x680 → **820x920**. At that width it can no longer be centred on the bell
+without running off the right edge, so it hangs from the bell's right edge
+with the pointer over the bell. Height is `min(920px, viewport)` **auto**, not
+a fixed 920 — the frame draws eight rows filling the panel, and an account
+with five would otherwise get 300px of empty popup. Verified the `min()`
+actually emits in the built stylesheet rather than trusting the class list.
+
+### Three things the frames ask for that are deliberately not built
+
+- **Share and Report out of the engagement row.** 519:99 draws Like / Dislike
+  / Comment and Save only. They stay: a phone reaches them from the article's
+  own header, a desktop has no such header, and that exact gap once left a
+  laptop reader unable to report a comment at all.
+- **"We review all reports within 24 hours."** 963:106 promises it again. No
+  one has confirmed a 24-hour commitment; the dialog states the founder's real
+  turnaround from `lib/review-sla.ts` instead. Same call as the first pass.
+- **The comments sort control.** 963:2 draws none. Kept — it works, and
+  sorting a long thread is a real thing to want. His to remove.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured in
+a real browser against a real stack (throwaway Postgres 16 + Redis, all 65
+migrations, three verified accounts, a seeded article with a cover and credit,
+six comments including two reply threads and Bengali text, five bookmarks,
+five notifications):
+
+- Article: reading column **752 at x=412**, rail **304**, right edge **1508** —
+  left and right margins equal, and **no clipping anywhere in the rail**.
+- Report dialog: **620 wide, 6 rows, 46px each, 1 column**.
+- Notifications: **820 wide**, 630 tall on five rows, right edge on the bell.
+- Bookmarks: `main` **1048 at x=436** → content **1000 at x=460**, exactly the
+  frame, three shared cards across.
+- Mobile 390: article and bookmarks unchanged, no horizontal overflow.
+
+Screenshots reviewed for the article (desktop + mobile), the report dialog, the
+notifications panel and bookmarks.
+
+**Not deployed** — the founder asked for the report first.
+
 ## 2026-08-28 - Claude - Desktop 04 — Profile & Account: four frames, two components, and one grid that moves the stats
 
 The founder's instruction was the whole design of this pass: *"এখানে

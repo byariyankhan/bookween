@@ -8,7 +8,7 @@ import { FollowButton } from "@/components/relationships/follow-button";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { MembersOnlyBadge } from "./members-only-badge";
-import { MobileArticleToolbar } from "./mobile-article-toolbar";
+import { ArticleActions } from "./article-actions";
 import { RelatedArticles } from "./related-articles";
 
 // 05.01 Article Reading — ONE component for both breakpoints.
@@ -81,7 +81,12 @@ export function ArticleReading({
   suggestedPosts: PostPreview[];
 }) {
   return (
-    <main className="pb-10 md:mx-auto md:max-w-[1200px] md:px-6 md:py-12">
+    <main
+      // 752 + 40 + 304, plus the 48 of its own padding — so the reading
+      // column and the rail sit centred the way 519:26 draws them, instead
+      // of leaving slack on the right of a wider cap.
+      className="pb-10 md:mx-auto md:max-w-[1144px] md:px-6 md:py-12"
+    >
       {/* Phones have no navbar on this route (the page hides it below md),
           so the article carries its own chrome. */}
       <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4 md:hidden">
@@ -93,7 +98,7 @@ export function ArticleReading({
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </Link>
         <div className="flex items-center gap-3">
-          <MobileArticleToolbar
+          <ArticleActions
             postId={post.id}
             initiallyBookmarked={initiallyBookmarked}
             shareUrl={shareUrl}
@@ -157,9 +162,21 @@ export function ArticleReading({
                   {readMinutes} min read
                 </p>
               </div>
-              {/* Phones put this in the sticky header instead, beside
-                  save/share — there is no room for it on the byline. */}
-              <span className="hidden md:block">{ownerMenu}</span>
+              {/* 975:83: the desktop byline closes with Save + Share, then
+                  the author's own menu. A phone has no room on this row and
+                  carries the identical pair in its sticky header instead —
+                  the same component, and one shared bookmark state, so only
+                  one of the two is ever on screen. */}
+              <span className="hidden shrink-0 items-center gap-3 md:flex">
+                <ArticleActions
+                  postId={post.id}
+                  initiallyBookmarked={initiallyBookmarked}
+                  shareUrl={shareUrl}
+                  shareTitle={post.title}
+                  gap="roomy"
+                />
+                {ownerMenu}
+              </span>
             </div>
 
             {post.coverImageUrl && (

@@ -80,8 +80,16 @@
   --size-home-content: 1160px;
   /* Figma desktop-article-reading (519:4): 800px article column,
      280px related rail. */
-  --size-article-content: 800px;
-  --size-related-sidebar: 280px;
+  /* 519:49 draws the reading column as an 800px frame with 24px of inner
+     padding, so the text measure the reader actually gets is 752. */
+  --size-article-content: 752px;
+  /* 519:28 draws the rail at 280. It is 304 here because the related list
+     renders the site's ONE shared post card (the founder's rule, restated
+     2026-08-28) and that card's stats row starts clipping the date below
+     ~296px — the same measurement the 03 pass took when it settled the
+     four-across breakpoint. A rail too narrow for the card it holds is a
+     defect; 24px is the cheapest way to keep one card everywhere. */
+  --size-related-sidebar: 304px;
 
   /* Spacing */
   --space-page-x: 48px;

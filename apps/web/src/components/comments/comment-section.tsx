@@ -110,9 +110,12 @@ function renderInlineMarkdown(text: string) {
   return parts;
 }
 
+// 963:37 sets the comment body at the article's own reading size, not below
+// it — this used to SHRINK from 14px on a phone to 13px on a laptop, which is
+// backwards for the wider screen.
 function MarkdownText({ text }: { text: string }) {
   return (
-    <p className="whitespace-pre-wrap text-[14px] leading-5 text-body md:text-[13px]">
+    <p className="whitespace-pre-wrap text-[14px] leading-5 text-body md:text-[15px] md:leading-[22px]">
       {renderInlineMarkdown(text)}
     </p>
   );
@@ -362,7 +365,7 @@ function CommentRow({
 
   return (
     <div>
-      <div className="group/comment flex items-start gap-3">
+      <div className="group/comment flex items-start gap-3 md:gap-3.5">
         {comment.user.profileHref ? (
           <Link href={comment.user.profileHref} aria-label={`${comment.user.name}'s profile`} className="shrink-0">
             <UserAvatar
@@ -370,7 +373,7 @@ function CommentRow({
               image={comment.user.image}
               initials={comment.user.initials}
               color={comment.user.color}
-              className={isReply ? "size-8 text-xs" : "size-10 text-sm"}
+              className={isReply ? "size-8 text-xs md:size-[34px]" : "size-10 text-sm md:size-[42px]"}
             />
           </Link>
         ) : (
@@ -379,7 +382,7 @@ function CommentRow({
             image={comment.user.image}
             initials={comment.user.initials}
             color={comment.user.color}
-            className={isReply ? "size-8 text-xs" : "size-10 text-sm"}
+            className={isReply ? "size-8 text-xs md:size-[34px]" : "size-10 text-sm md:size-[42px]"}
           />
         )}
         <div className="min-w-0 flex-1">
@@ -631,7 +634,7 @@ export function CommentSection({
     <section
       id="comments"
       aria-labelledby="comments-heading"
-      className="mx-auto mt-0 w-full max-w-none border-0 pb-20 pt-0 md:mt-16 md:max-w-[760px] md:border-t md:border-border md:pb-0 md:pt-8"
+      className="mx-auto mt-0 w-full max-w-none border-0 pb-20 pt-0 md:mt-10 md:border-t md:border-border md:pb-0 md:pt-8"
     >
       <div className="hidden items-center justify-between gap-4 md:flex">
         <h2 id="comments-heading" className="text-xl font-bold text-text">
@@ -671,22 +674,7 @@ export function CommentSection({
         </div>
       </div>
 
-      <div className="mt-8 hidden h-px bg-border md:block" />
-
-      <div className="hidden py-6 md:block">
-        {currentUser ? (
-          <CommentInput user={currentUser} onSubmit={handlePostComment} />
-        ) : (
-          <p className="text-[13px] text-text-muted">
-            <Link href="/login" className="text-accent hover:underline">
-              Log in
-            </Link>{" "}
-            to leave a comment.
-          </p>
-        )}
-      </div>
-
-      <div className="hidden h-px bg-border md:block" />
+      <div className="mt-6 hidden h-px bg-border md:block" />
 
       {currentUser ? (
         <CommentInput
@@ -707,7 +695,7 @@ export function CommentSection({
       {visibleComments.length > 0 ? (
         <div>
           {visibleComments.map((comment) => (
-            <article key={comment.id} className="px-4 py-5 md:border-b md:border-[#192330] md:px-0 md:py-6">
+            <article key={comment.id} className="px-4 py-5 md:border-b md:border-border md:px-0 md:py-6">
               <CommentRow
                 comment={comment}
                 threadId={comment.id}
@@ -731,7 +719,7 @@ export function CommentSection({
               />
 
               {comment.replies.length > 0 && (
-                <div className="ml-4 mt-5 space-y-5 border-l-[1.5px] border-surface-hover pl-3 md:mt-6 md:space-y-6">
+                <div className="ml-4 mt-5 space-y-5 border-l-[1.5px] border-surface-hover pl-3 md:ml-14 md:mt-6 md:space-y-6 md:border-l-2 md:pl-[18px]">
                   {comment.replies.map((reply) => (
                     <CommentRow
                       key={reply.id}
@@ -797,7 +785,7 @@ export function CommentSection({
           )}
         </div>
       ) : (
-        <div className="flex min-h-60 flex-col items-center justify-center border-b border-[#192330] px-4 py-12 text-center">
+        <div className="flex min-h-60 flex-col items-center justify-center border-b border-border px-4 py-12 text-center">
           <CommentBubbleIcon />
           <p className="mt-4 text-base font-medium text-text">No comments yet</p>
           <p className="mt-1 text-[13px] text-text-muted">
@@ -805,6 +793,21 @@ export function CommentSection({
           </p>
         </div>
       )}
+
+      {/* 963:75: the composer closes the list rather than opening it — the
+          same place the phone's fixed bar sits relative to the thread. */}
+      <div className="hidden pt-6 md:block">
+        {currentUser ? (
+          <CommentInput user={currentUser} onSubmit={handlePostComment} />
+        ) : (
+          <p className="text-[13px] text-text-muted">
+            <Link href="/login" className="text-accent hover:underline">
+              Log in
+            </Link>{" "}
+            to leave a comment.
+          </p>
+        )}
+      </div>
 
       {reportCommentId && (
         <ReportArticleSheet

@@ -231,9 +231,38 @@ Server: `server/friends.ts`, `app/api/follow/[userId]`,
 | 05.06 Report content | (sheet) | `article/report-article-sheet.tsx` |
 | 05.07 My reports | `/reports` | `app/(public)/reports/page.tsx` |
 
+Save + Share: `article/article-actions.tsx` — one component, two placements.
+234:16 puts the pair in the phone's own sticky header, 975:83 puts it at the
+right of the desktop byline; both instances share one bookmark state through
+`lib/use-article-bookmark.ts`, so the two Saves on a page cannot disagree.
+(It was `mobile-article-toolbar.tsx` until the desktop frame drew it too.)
+
 Engagement bar: `article/engagement-bar.tsx` + `article/engagement-icons.tsx`
 — **the only place article action icons are drawn**, so mobile and desktop
 cannot disagree about them.
+
+### Desktop geometry (847:6, redrawn 2026-08-28)
+
+| Screen | Frame | Column |
+|---|---|---|
+| 05.01 Article | 519:4 | reading column **752** + rail **304**, centred |
+| 05.02 Comments | 963:2 | the article's own column; 963:2 is the row spec |
+| 05.03 Report | 963:104 | **620** dialog, six single-column 46px rows |
+| 05.04 Notifications | 975:2 | **820x920** panel hanging off the bell's right edge |
+| 05.05 Saved | 963:218 | **1000** column at x=460 |
+
+Three things the frames deliberately leave out, because they are already
+decided: the **related cards** and the **bookmark cards** (both are the site's
+one shared post card — the founder restated this on 2026-08-28, and the rail
+is 304 rather than the frame's 280 because that card's stats row clips the
+date below ~296), and **Share + Report in the engagement row** (519:99 draws
+neither; they stay, because a desktop reader has no article header to reach
+them from — that gap once left a laptop unable to report a comment at all).
+
+Also kept against the frames: the comments **sort** control (963:2 draws none,
+but it works and sorting a long thread is real), and the report dialog's own
+turnaround line — 963:106 promises "within 24 hours", which nobody has
+confirmed, so the dialog states `lib/review-sla.ts`'s real number instead.
 Reading measurement: `article/read-progress-tracker.tsx` (the ladder:
 open → meaningful → completed) and `article/view-tracker.tsx`.
 Notification badges: `notifications/notification-type-badge.tsx` +
