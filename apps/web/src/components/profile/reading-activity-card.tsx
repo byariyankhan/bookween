@@ -14,21 +14,27 @@ export type ReadingActivityStats = {
 //
 // Public on every profile, not only your own — the founder's reason is that
 // letting friends see and compare what they read is why it is shown at all.
+//
+// Desktop is 921:2/921:4 — the same card at the full 1100px measure, with the
+// two periods on a true half-and-half split (the frame puts its divider at
+// x=550 of 1100) instead of the phone's tighter side-by-side. Same tree, wider
+// numbers: the cap that used to hold it to 560px is gone, because at desktop
+// this card IS the column.
 export function ReadingActivityCard({ stats }: { stats: ReadingActivityStats }) {
   return (
     <section>
-      <h2 className="text-xs font-semibold uppercase tracking-[0.45px] text-text-muted">
+      <h2 className="text-xs font-semibold uppercase tracking-[0.45px] text-text-muted md:text-[13px]">
         Reading Activity
       </h2>
-      <div className="mt-3 rounded-[18px] border border-border bg-card p-4 md:max-w-[560px]">
-        <div className="flex items-stretch gap-4">
+      <div className="mt-3 rounded-[18px] border border-border bg-card p-4 md:mt-4 md:rounded-[20px] md:p-[18px]">
+        <div className="flex items-stretch gap-4 md:gap-0">
           <PeriodColumn
             label="This month"
             highlighted
             articlesRead={stats.thisMonth.articlesRead}
             avgMinutes={stats.thisMonth.avgMinutes}
           />
-          <span className="w-px shrink-0 self-stretch bg-border" aria-hidden="true" />
+          <span className="w-px shrink-0 self-stretch bg-border md:mr-[18px]" aria-hidden="true" />
           <PeriodColumn
             label="Lifetime"
             highlighted={false}
@@ -36,9 +42,9 @@ export function ReadingActivityCard({ stats }: { stats: ReadingActivityStats }) 
             avgMinutes={stats.lifetime.avgMinutes}
           />
         </div>
-        <span className="mt-4 block h-px w-full bg-border" aria-hidden="true" />
-        <p className="mt-3 flex items-center gap-2 text-[11px] font-medium text-text-muted">
-          <span className="size-1.5 shrink-0 rounded-full bg-accent-soft" aria-hidden="true" />
+        <span className="mt-4 block h-px w-full bg-border md:mt-5" aria-hidden="true" />
+        <p className="mt-3 flex items-center gap-2 text-[11px] font-medium text-text-muted md:mt-4 md:text-[13px]">
+          <span className="size-1.5 shrink-0 rounded-full bg-accent-soft md:size-[7px]" aria-hidden="true" />
           {stats.readingDaysThisMonth} reading day
           {stats.readingDaysThisMonth === 1 ? "" : "s"} this month
         </p>
@@ -59,21 +65,21 @@ function PeriodColumn({
   avgMinutes: number;
 }) {
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 md:basis-1/2">
       <p
-        className={`inline-flex rounded-pill px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.3px] ${
+        className={`inline-flex rounded-pill px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.3px] md:px-[9px] md:py-[6px] md:text-[11px] ${
           highlighted ? "bg-accent/20 text-accent-soft" : "bg-surface text-text-muted"
         }`}
       >
         {label}
       </p>
       <Metric
-        icon={<OpenBookIcon className="size-[18px] text-accent-soft" aria-hidden="true" />}
+        icon={<OpenBookIcon className="size-[18px] text-accent-soft md:size-5" aria-hidden="true" />}
         value={String(articlesRead)}
         label="articles read"
       />
       <Metric
-        icon={<ClockIcon className="size-[18px] text-accent-soft" aria-hidden="true" />}
+        icon={<ClockIcon className="size-[18px] text-accent-soft md:size-5" aria-hidden="true" />}
         // An account that has read nothing has no average to state, and a
         // fabricated "0.0 min" would read as a measurement.
         value={avgMinutes > 0 ? `${avgMinutes.toFixed(1)} min` : "—"}
@@ -93,18 +99,18 @@ function Metric({
   label: string;
 }) {
   return (
-    <div className="mt-3 flex min-w-0 items-center gap-2.5">
+    <div className="mt-3 flex min-w-0 items-center gap-2.5 md:mt-4 md:gap-[14px]">
       <span
-        className="flex size-[30px] shrink-0 items-center justify-center rounded-[15px] bg-accent/20"
+        className="flex size-[30px] shrink-0 items-center justify-center rounded-[15px] bg-accent/20 md:size-[34px] md:rounded-[17px]"
         aria-hidden="true"
       >
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-xl font-semibold leading-tight text-text">
+        <span className="block truncate text-xl font-semibold leading-tight text-text md:text-3xl">
           {value}
         </span>
-        <span className="block truncate text-[11px] text-text-muted">{label}</span>
+        <span className="block truncate text-[11px] text-text-muted md:text-[13px]">{label}</span>
       </span>
     </div>
   );

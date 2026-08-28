@@ -141,10 +141,43 @@ Server: `server/post-preview.ts` (every DB row → card shape),
 | — Your own profile | `/me` | redirects to `/id/{your code}` |
 
 Each profile screen is ONE component answering two questions: the owner's
-view (header "My Profile", Following count, no action buttons) and a
-visitor's (the person's name, Follow+Message or Add Friend+Message). The
-Figma numbering splits them into separate frames; the code does not, because
-everything below the buttons is identical in both.
+view (header "My Profile", no action buttons) and a visitor's (the person's
+name, Follow+Message or Add Friend+Message). The Figma numbering splits them
+into separate frames; the code does not, because everything below the
+buttons is identical in both.
+
+**The desktop frames prove that outright.** 04.02/04.04 are 909:123 /
+269:1254 and 04.03/04.05 are 909:325 / 442:27 — within each pair the
+`profile-main-scroll` column is byte-identical (writer 900 at x=510, reader
+1100 at x=410), and the owner frames mark `actions`, `membership-cta-card`
+and the third `stat-item` (Following) `hidden="true"` rather than redrawing
+the screen without them. Four frames, two screens, two states.
+
+Desktop geometry, measured on the built pages, not assumed:
+
+| | reader | writer |
+|---|---|---|
+| column | 1100 at x=410 | 900 at x=510 |
+| title row | 60px, 32px under the nav | 36px, 16px under the nav |
+| avatar | 160px | 120px |
+| stats | — | beside the avatar, Articles + Followers |
+| actions | 141 + 127, right edge of the column | 92 + 110, right edge |
+
+The writer header is a **grid**, not a stack: on a phone the owner's stats
+are a card under the bio and a visitor's sit beside the photo, while both
+desktop frames put them beside the photo. That is one node moved by
+`order`/explicit placement, never two copies of the same two numbers — the
+split-tree pattern this project spent a whole pass deleting.
+
+`main` is capped at the frame width **plus its own 48px of padding**
+(1148 / 948 with `md:px-6`), so the content column measures exactly what the
+frame draws while a 800-1100px window still gets a gutter.
+
+04.01 has no desktop frame of its own — 680:2 is the mobile sheet, and the
+desktop account menu is the navbar's own dropdown (269:1832, built in an
+earlier pass). 04.07 Services — Desktop (557:8 / 557:67) was drawn as an
+explicit draft ("take the idea") and `writer-services-tab` was built from it
+then; it renders correctly at the 900px measure and was not redrawn here.
 
 Writer tabs: `profile/writer-series-tab.tsx`,
 `profile/writer-services-tab.tsx`.
@@ -168,6 +201,14 @@ Server: `server/verification-admin.ts`, `server/verification-storage.ts`
 |---|---|---|
 | 04.06.01 Friends list | `/friends` | `relationships/friends-page.tsx` |
 | 04.06.02 Unfriend | (sheet) | `relationships/unfriend-sheet.tsx` |
+
+909:438 is the desktop friends screen: a 1200px column at x=360 holding the
+title row, a full-width search bar, and then **two panels side by side** —
+requests at 520, the friends list at 620, 60px apart. Below md they stack,
+which is the phone frame. Two things the frame draws that are deliberately
+absent: a "See All" on the requests header (every pending request renders
+inline, so there is no second page for it to lead to) and `@handle` lines
+under each name (Bookween has no handle concept).
 
 The three relationship actions live here too — `follow-button`,
 `friend-button`, `message-button`. They used to sit in `profile/`, which is

@@ -23,17 +23,30 @@ import type { SeriesSummary } from "@/server/series";
 
 // The profile of an account approved in a verification category.
 //
-// Figma 04.02 (My Profile — Writer, 363:4) and 04.04 (Writer Profile —
-// Visitor View, 368:121) in one component, because they are one screen
-// asked two questions. What genuinely differs, and does so in both frames:
+// Figma 04.02 (My Profile — Writer) and 04.04 (Writer Profile — Visitor
+// View): mobile 363:4 / 368:121, desktop 909:123 / 269:1254. Four frames,
+// one screen asked two questions — and the desktop pair says so outright,
+// because they share the same 900px column at x=510 and the owner frame
+// marks `actions`, `membership-cta-card` and the THIRD `stat-item`
+// (Following) hidden rather than redrawing the screen without them.
+//
+// What genuinely differs, in all four:
 //
 // - The owner's header reads "My Profile"; a visitor's reads the name.
-// - The owner's stats sit in a full-width card UNDER the bio; a visitor's
-//   sit beside the avatar. Both are Articles and Followers. 04.02 draws a
-//   Following count and it is deliberately NOT built: the founder has now
-//   removed that number three times, most recently from his own profile.
 // - A visitor gets Follow + Message and the Become a Member card; the owner
 //   gets the membership card as the way into their own price settings.
+// - Where the stats sit. On a phone the owner's are a card under the bio
+//   and a visitor's sit beside the avatar; at desktop BOTH frames put them
+//   beside the avatar. That is a position change, not a second copy of the
+//   numbers, so the header is one grid and the stats are one <dl> that
+//   `order-last` pushes below the bio on an owner's phone and `md:order-none`
+//   returns to the avatar's row. Rendering the same two numbers twice in
+//   one document is the split-tree pattern this project spent a pass
+//   deleting; a grid can move a node, a breakpoint fork can only copy it.
+//
+// 909:123 draws a Following count and it is deliberately NOT built: the
+// founder has removed that number three times — and the frame's own layer
+// is hidden, so the frame agrees.
 //
 // ONE component for both breakpoints too (docs/design/RESPONSIVE_RULES.md).
 // A writer cannot receive friend requests, so Add Friend never appears here.
@@ -135,37 +148,52 @@ export function WriterProfile({
 
   return (
     <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-24 text-text md:pb-0">
-      <header className="flex h-14 items-center border-b border-border bg-canvas px-5 md:hidden">
+      <div className="hidden md:block">
+        <Navbar />
+      </div>
+
+      {/* One title row, not two. 909:152 draws the same back / title / share
+          row the phone does, only 36px tall inside the 900px column instead
+          of a full-width bar — so this is the same element with its chrome
+          dropped at md, and the Navbar sits above it so the desktop order
+          comes out right. */}
+      <header className="flex h-14 items-center border-b border-border bg-canvas px-5 md:mx-auto md:mt-4 md:h-9 md:w-full md:max-w-[948px] md:border-0 md:px-6 md:py-0">
         <button
           type="button"
           aria-label="Go back"
           onClick={goBack}
-          className="-ml-1 flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="-ml-1 flex size-8 items-center justify-center rounded-full text-text hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent md:ml-0 md:size-9"
         >
-          <ArrowLeftIcon className="size-6" aria-hidden="true" />
+          <ArrowLeftIcon className="size-6 md:size-[18px]" aria-hidden="true" />
         </button>
-        <p className="ml-3 min-w-0 flex-1 truncate text-base font-bold text-text">
+        {/* The frames title this "My Profile" for the owner and the person's
+            name for a visitor — the same screen answering "whose is this". */}
+        <p className="ml-3 min-w-0 flex-1 truncate text-base font-bold text-text md:ml-0 md:text-center md:text-lg">
           {isOwnProfile ? "My Profile" : name}
         </p>
         <button
           type="button"
           aria-label="Share profile"
           onClick={() => void shareProfile()}
-          className="flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="flex size-8 items-center justify-center rounded-full text-text hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent md:size-9"
         >
-          <ShareNodesIcon className="size-[22px]" aria-hidden="true" />
+          <ShareNodesIcon className="size-[22px] md:size-[18px]" aria-hidden="true" />
         </button>
       </header>
 
-      <div className="hidden md:block">
-        <Navbar />
-      </div>
-
-      <main className="px-5 pt-6 md:mx-auto md:w-full md:max-w-[900px] md:px-6 md:pb-20 md:pt-8">
+      <main className="px-5 pt-6 md:mx-auto md:w-full md:max-w-[948px] md:px-6 md:pb-20 md:pt-3">
         <div className="flex flex-col gap-4">
-          {/* The owner's avatar stands alone (04.02); a visitor's shares its
-              row with the stats (04.04). */}
-          <div className={isOwnProfile ? "" : "flex items-center gap-4"}>
+          {/* 909:160 / 269:1254: at desktop the photo, the stats and (for a
+              visitor) the actions share one row, with name, place and bio on
+              full-width rows under it. On a phone the owner's stats drop
+              below the bio as a card and a visitor's stay beside the photo —
+              which is a placement difference, so this is a grid with one
+              stats node moved by `order`, not two stats blocks. */}
+          <div
+            className={`grid items-center gap-4 md:gap-x-4 md:gap-y-3 ${
+              isOwnProfile ? "grid-cols-[auto_1fr]" : "grid-cols-[auto_1fr] md:grid-cols-[auto_1fr_auto]"
+            }`}
+          >
             {isOwnProfile ? (
               <button
                 type="button"
@@ -178,112 +206,124 @@ export function WriterProfile({
                   image={image}
                   isOnline={isOnline}
                   indicatorSize="profile"
-                  className="size-20 border-2 border-border text-[28px] md:size-[104px] md:text-4xl"
+                  className="size-20 border-2 border-border text-[28px] md:size-[120px] md:text-[40px]"
                 />
               </button>
             ) : (
-              <>
-                <UserAvatar
+              <UserAvatar
+                name={name}
+                image={image}
+                isOnline={isOnline}
+                indicatorSize="profile"
+                className="size-20 shrink-0 border-2 border-border text-[28px] md:size-[120px] md:text-[40px]"
+              />
+            )}
+
+            {/* ONE stats block for both states. The owner's phone frame draws
+                it as a card under the bio, so `order-last` puts it there;
+                every other frame puts it beside the photo. */}
+            <dl
+              className={`flex items-center md:order-none md:col-start-2 md:row-start-1 md:justify-start md:gap-6 md:rounded-none md:bg-transparent md:p-0 ${
+                isOwnProfile
+                  ? "order-last col-span-2 justify-between rounded-[12px] bg-card py-3"
+                  : "min-w-0 gap-3"
+              }`}
+            >
+              <Stat value={formatCompactCount(posts.length)} label="Articles" />
+              <span className="h-6 w-px shrink-0 bg-border md:hidden" aria-hidden="true" />
+              <Stat value={formatCompactCount(followerCount)} label="Followers" />
+            </dl>
+
+            {!isOwnProfile && (
+              // 909:173 closes the row with these at the right edge (92 + 110
+              // at x=686); on a phone they are a full-width two-up grid.
+              <div className="order-last col-span-2 grid grid-cols-2 gap-3 md:order-none md:col-span-1 md:col-start-3 md:row-start-1 md:flex md:shrink-0">
+                <FollowButton
+                  userId={userId}
+                  initiallyFollowing={isFollowing}
+                  variant="profile"
+                  className="shrink-0 md:w-[92px]"
+                />
+                <MessageButton
+                  userId={userId}
                   name={name}
                   image={image}
-                  isOnline={isOnline}
-                  indicatorSize="profile"
-                  className="size-20 shrink-0 border-2 border-border text-[28px] md:size-[104px] md:text-4xl"
+                  profileHref={`/id/${code}`}
+                  className="h-10 w-full shrink-0 text-sm md:w-[110px]"
                 />
-                <dl className="flex min-w-0 flex-1 items-center gap-3">
-                  <Stat value={formatCompactCount(posts.length)} label="Articles" />
-                  <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-                  <Stat value={formatCompactCount(followerCount)} label="Followers" />
-                </dl>
-              </>
+              </div>
             )}
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            <h1 className="min-w-0 truncate text-[22px] font-bold leading-tight text-text md:text-[28px]">
-              {name}
-            </h1>
-            <CategoryBadge slug={badge.slug} label={badge.label} meaning={badge.meaning} />
-          </div>
+            <div
+              className={`col-span-2 flex items-center gap-1.5 md:gap-2 ${
+                isOwnProfile ? "md:col-span-2" : "md:col-span-3"
+              }`}
+            >
+              <h1 className="min-w-0 truncate text-[22px] font-bold leading-tight text-text md:text-[28px]">
+                {name}
+              </h1>
+              <CategoryBadge slug={badge.slug} label={badge.label} meaning={badge.meaning} />
+            </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-muted">
+            <div
+              className={`col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-muted ${
+                isOwnProfile ? "md:col-span-2" : "md:col-span-3"
+              }`}
+            >
+              {isOwnProfile ? (
+                <button
+                  type="button"
+                  aria-label="Edit or remove location"
+                  onClick={() => setEditingField("location")}
+                  className="inline-flex items-center gap-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent md:gap-1.5"
+                >
+                  <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
+                  {location || <span className="italic">Add location</span>}
+                </button>
+              ) : (
+                location && (
+                  <span className="inline-flex items-center gap-1 md:gap-1.5">
+                    <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
+                    {location}
+                  </span>
+                )
+              )}
+              {/* 909:182 draws no divider at desktop — the presence reading is
+                  its own chip there instead. */}
+              {(location || isOwnProfile) && (
+                <span className="h-3 w-px bg-border md:hidden" aria-hidden="true" />
+              )}
+              <span
+                className={`inline-flex items-center gap-[5px] font-medium md:gap-1.5 md:rounded-pill md:bg-surface md:px-2.5 md:py-1 ${
+                  isOnline ? "text-online" : "text-text-muted"
+                }`}
+              >
+                <span
+                  className={`size-1.5 rounded-full md:size-2 ${isOnline ? "bg-online" : "bg-text-muted"}`}
+                  aria-hidden="true"
+                />
+                {activityText}
+              </span>
+            </div>
+
             {isOwnProfile ? (
               <button
                 type="button"
-                aria-label="Edit or remove location"
-                onClick={() => setEditingField("location")}
-                className="inline-flex items-center gap-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                aria-label="Edit or remove bio"
+                onClick={() => setEditingField("bio")}
+                className="col-span-2 block w-full text-left text-sm leading-[1.5] text-body focus-visible:ring-2 focus-visible:ring-accent md:col-span-2"
               >
-                <MapPinIcon className="size-3" aria-hidden="true" />
-                {location || <span className="italic">Add location</span>}
+                {bio || <span className="italic text-text-muted">Add a bio</span>}
               </button>
             ) : (
-              location && (
-                <span className="inline-flex items-center gap-1">
-                  <MapPinIcon className="size-3" aria-hidden="true" />
-                  {location}
-                </span>
-              )
+              <p className="col-span-2 text-sm leading-[1.5] text-body md:col-span-3">
+                {bio || "No bio yet."}
+              </p>
             )}
-            {(location || isOwnProfile) && (
-              <span className="h-3 w-px bg-border" aria-hidden="true" />
-            )}
-            <span
-              className={`inline-flex items-center gap-[5px] font-medium ${
-                isOnline ? "text-online" : "text-text-muted"
-              }`}
-            >
-              <span
-                className={`size-1.5 rounded-full ${isOnline ? "bg-online" : "bg-text-muted"}`}
-                aria-hidden="true"
-              />
-              {activityText}
-            </span>
           </div>
 
-          {isOwnProfile ? (
-            <button
-              type="button"
-              aria-label="Edit or remove bio"
-              onClick={() => setEditingField("bio")}
-              className="block w-full text-left text-sm leading-[1.5] text-body focus-visible:ring-2 focus-visible:ring-accent md:max-w-[640px]"
-            >
-              {bio || <span className="italic text-text-muted">Add a bio</span>}
-            </button>
-          ) : (
-            <p className="text-sm leading-[1.5] text-body md:max-w-[640px]">
-              {bio || "No bio yet."}
-            </p>
-          )}
-
-          {/* Own profile: the three-stat card under the bio (04.02). */}
-          {isOwnProfile && (
-            <dl className="flex items-center justify-between rounded-[12px] bg-card py-3 md:max-w-[520px]">
-              <Stat value={formatCompactCount(posts.length)} label="Articles" />
-              <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-              <Stat value={formatCompactCount(followerCount)} label="Followers" />
-            </dl>
-          )}
-
-          {!isOwnProfile && (
-            <div className="grid grid-cols-2 gap-3 md:max-w-[420px]">
-              <FollowButton
-                userId={userId}
-                initiallyFollowing={isFollowing}
-                variant="profile"
-              />
-              <MessageButton
-                userId={userId}
-                name={name}
-                image={image}
-                profileHref={`/id/${code}`}
-                className="h-10 w-full text-sm"
-              />
-            </div>
-          )}
-
           {showMembershipCard && (
-            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-card px-4 py-3.5 md:max-w-[560px]">
+            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-card px-4 py-3.5">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />
@@ -349,7 +389,7 @@ export function WriterProfile({
           )}
         </div>
 
-        <div className="mt-6 flex items-center" role="tablist" aria-label="Profile sections">
+        <div className="mt-6 flex items-center md:justify-start md:gap-4" role="tablist" aria-label="Profile sections">
           {tabs.map((tab) => {
             const isActive = tab === activeTab;
             const label = tab === "Services" ? servicesLabel : tab;
@@ -360,7 +400,7 @@ export function WriterProfile({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(tab)}
-                className="flex flex-1 flex-col items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent"
+                className="flex flex-1 flex-col items-center gap-1.5 focus-visible:ring-2 focus-visible:ring-accent md:flex-none md:items-start md:gap-2"
               >
                 <span
                   className={`truncate text-[11px] md:text-sm ${
@@ -370,7 +410,7 @@ export function WriterProfile({
                   {label}
                 </span>
                 <span
-                  className={`h-0.5 w-6 rounded-full ${isActive ? "bg-accent" : "bg-transparent"}`}
+                  className={`h-0.5 w-6 rounded-full md:w-10 ${isActive ? "bg-accent" : "bg-transparent"}`}
                   aria-hidden="true"
                 />
               </button>
@@ -475,9 +515,9 @@ export function WriterProfile({
 
 function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-1">
-      <dd className="text-lg font-bold leading-none text-text">{value}</dd>
-      <dt className="text-xs text-text-muted">{label}</dt>
+    <div className="flex min-w-0 flex-1 flex-col items-center gap-1 md:flex-none md:items-start md:gap-2">
+      <dd className="text-lg font-bold leading-none text-text md:text-base">{value}</dd>
+      <dt className="text-xs text-text-muted md:text-sm">{label}</dt>
     </div>
   );
 }

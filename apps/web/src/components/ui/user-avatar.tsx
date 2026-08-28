@@ -46,7 +46,10 @@ export function UserAvatar({
   );
 
   return (
-    <span className="relative inline-block shrink-0 align-top">
+    // w-fit, not just inline-block: as a flex or grid item this wrapper is
+    // blockified and stretches on the cross axis, which in a flex-col puts
+    // the presence dot at the far right of the row instead of on the photo.
+    <span className="relative inline-block w-fit shrink-0 align-top">
       {avatar}
       {isOnline && (
         <span

@@ -129,19 +129,19 @@ export function FriendsPage({
         </Link>
       </header>
 
-      <main className="mx-auto max-w-[640px] px-4 pt-4 md:pt-28">
+      <main className="mx-auto max-w-[640px] px-4 pt-4 md:max-w-[1248px] md:px-6 md:pt-8">
         <div className="mb-5 hidden items-center justify-between md:flex">
-          <h1 className="text-2xl font-bold text-text">Friends</h1>
+          <h1 className="text-[28px] font-bold text-text">Friends</h1>
           <Link
             href="/search"
             aria-label="Find people"
-            className="flex size-9 items-center justify-center rounded-control text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex size-[42px] items-center justify-center rounded-control border border-border text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
           >
             <UserPlusIcon className="size-[22px]" aria-hidden="true" />
           </Link>
         </div>
 
-        <label className="flex h-[42px] items-center gap-2.5 rounded-[12px] border border-border bg-input px-3.5">
+        <label className="flex h-[42px] items-center gap-2.5 rounded-[12px] border border-border bg-input px-3.5 md:h-12">
           <SearchIcon className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
           <input
             type="search"
@@ -152,8 +152,19 @@ export function FriendsPage({
           />
         </label>
 
+        {/* 909:473 / 909:495 put requests and the friends list side by side
+            at desktop — 520 and 620 of the 1200 column, 60px apart. Below md
+            they stack, which is the phone frame. The grid columns are
+            proportional rather than fixed so the pair still fits a 900px
+            window without a horizontal scrollbar.
+
+            The frame's "See All" on the requests header is not built: every
+            pending request renders inline, so there is no second page for it
+            to lead to. Nor are the frame's @handles — Bookween has no handle
+            concept, only the profile code in the URL. */}
+        <div className="md:mt-6 md:grid md:grid-cols-[minmax(0,520fr)_minmax(0,620fr)] md:items-start md:gap-[60px]">
         {requests.length > 0 && (
-          <section className="mt-5" aria-label="Friend requests">
+          <section className="mt-5 md:mt-0" aria-label="Friend requests">
             <h2 className="flex items-baseline gap-1.5">
               <span className="text-[15px] font-bold text-text">Friend Requests</span>
               <span className="text-[13px] font-medium text-text-muted">({openRequests.length})</span>
@@ -164,13 +175,13 @@ export function FriendsPage({
                 return (
                   <div
                     key={request.requesterId}
-                    className="flex flex-col gap-3.5 rounded-card border border-border bg-canvas p-4"
+                    className="flex flex-col gap-3.5 rounded-card border border-border bg-canvas p-4 md:gap-[18px]"
                   >
                     <Link
                       href={request.profileHref ?? "#"}
                       className="flex items-center gap-3 focus-visible:ring-2 focus-visible:ring-accent"
                     >
-                      <UserAvatar name={request.name} image={request.image} className="size-11 text-sm" />
+                      <UserAvatar name={request.name} image={request.image} className="size-11 text-sm md:size-12" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[15px] font-bold text-text">{request.name}</p>
                         {request.mutualCount > 0 && (
@@ -220,11 +231,11 @@ export function FriendsPage({
                 );
               })}
             </div>
-            <div className="mt-5 h-px bg-border" aria-hidden="true" />
+            <div className="mt-5 h-px bg-border md:hidden" aria-hidden="true" />
           </section>
         )}
 
-        <section className="mt-5" aria-label="All friends">
+        <section className="mt-5 md:mt-0" aria-label="All friends">
           <h2 className="flex items-baseline gap-1.5">
             <span className="text-[15px] font-bold text-text">All Friends</span>
             <span className="text-[13px] font-medium text-text-muted">({friends.length})</span>
@@ -242,7 +253,7 @@ export function FriendsPage({
           ) : (
             <ul className="mt-1.5">
               {visibleFriends.map((friend) => (
-                <li key={friend.id} className="flex items-center gap-3 py-2.5">
+                <li key={friend.id} className="flex items-center gap-3 py-2.5 md:gap-3.5 md:py-3">
                   <Link
                     href={friend.profileHref ?? "#"}
                     className="flex min-w-0 flex-1 items-center gap-3 focus-visible:ring-2 focus-visible:ring-accent"
@@ -251,7 +262,7 @@ export function FriendsPage({
                       name={friend.name}
                       image={friend.image}
                       isOnline={friend.isOnline}
-                      className="size-12 text-sm"
+                      className="size-12 text-sm md:size-[42px]"
                     />
                     <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px] font-bold text-text">
                       <span className="truncate">{friend.name}</span>
@@ -271,6 +282,7 @@ export function FriendsPage({
             </ul>
           )}
         </section>
+        </div>
       </main>
 
       {unfriendTarget && (

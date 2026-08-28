@@ -4,6 +4,114 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Desktop 04 — Profile & Account: four frames, two components, and one grid that moves the stats
+
+The founder's instruction was the whole design of this pass: *"এখানে
+প্রফাইল ডিজাইন ৪ টা, কিন্তু তোমার মোবাইল এর উপদেশ এর মত ২ টা করে ফেল্বা"* —
+four profile designs, but make them two components, the way I preferred on
+mobile.
+
+### The frames say the same thing, in their own layer data
+
+04.02/04.04 are **909:123 / 269:1254** and 04.03/04.05 are **909:325 /
+442:27**. Within each pair the `profile-main-scroll` column is byte-identical
+— writer **900 at x=510**, reader **1100 at x=410** — and the owner frames
+mark `actions`, `membership-cta-card` and the third `stat-item` (Following)
+`hidden="true"` rather than redrawing the screen without them. So the four
+frames are two screens x two states, which is exactly what the two shipped
+components already are. Nothing had to be split; the desktop half had to be
+built.
+
+Worth noting the founder's own rule holding on his own frame: **909:170,
+the Following stat, is hidden.** That number has been removed three times by
+hand, and the design now agrees.
+
+### The one real structural problem, and why it is a grid
+
+On a phone the writer owner's stats are a card under the bio and a visitor's
+sit beside the photo. **Both desktop frames put them beside the photo.**
+That is a position change, and a per-breakpoint fork would have meant
+rendering the same two numbers twice in one document — the split-tree
+pattern this project spent a whole pass deleting.
+
+So the writer header is one CSS grid with **one** `<dl>`: `order-last` drops
+it under the bio on an owner's phone, `md:order-none` plus explicit
+placement returns it to the photo's row. A grid can move a node; a
+breakpoint fork can only copy it. That also removed a real duplication that
+was already there — the file had two `<dl>` blocks with the same two Stats
+behind a ternary.
+
+### Measured, not assumed
+
+| | reader | writer |
+|---|---|---|
+| column | **1100 at x=410** | **900 at x=510** |
+| title row | 60px, 32px under the nav | 36px, 16px under the nav |
+| avatar | 160px | 120px |
+| actions | 141 + 127, flush to the column's right edge | 92 + 110, flush right |
+
+All four verified in a browser against a real stack. `main` is capped at the
+frame width **plus its own 48px of padding** (1148 / 948 with `md:px-6`), so
+the content column measures exactly what the frame draws while an 800-1100px
+window still gets a gutter rather than text against the edge.
+
+Both frames also draw a **title row at desktop** — the same back / title /
+share row the phone has, inside the column instead of as a full-width bar.
+So the header is no longer `md:hidden`; it is the same element with its
+chrome dropped, with the Navbar moved above it so the order comes out right.
+
+### 04.06.01 Friends List — Desktop (909:438), and the 112px hole in it
+
+The frame is a 1200px column at x=360 with requests (520) and the friends
+list (620) **side by side**, 60px apart. The page was a 640px phone column
+with `md:pt-28` — **112px of empty space under the navbar**, the same bug the
+02 pass found on the profile header. Both fixed.
+
+Two things the frame draws that are deliberately absent: **"See All"** on the
+requests header (every pending request renders inline — there is no second
+page for it to lead to) and the **`@handle`** under each name, which is the
+design tool re-inventing a concept this product does not have.
+
+### A real bug found on the way, older than this pass
+
+The mobile reader visitor's **presence dot rendered at the far right of the
+row instead of on the photo.** `UserAvatar`'s wrapper is `inline-block`, but
+as a flex item it is blockified and stretches on the cross axis, so in a
+`flex-col` its positioning box was the full row width. `w-fit` on that
+wrapper fixes it everywhere at once. Pre-existing, not introduced here — but
+it was on a screen this pass touches, so it is fixed rather than filed.
+
+Also: `MessageButton`'s `w-full` was surviving into the desktop row and
+shrinking it to 65px against the frame's 110. Both action buttons are
+`shrink-0` with the frame's own widths now, and were measured to confirm
+(92 + 110 landing exactly on the column's right edge, no clipping).
+
+### Not redrawn, and why
+
+**04.01** has no desktop frame — 680:2 is the mobile sheet, and the desktop
+account menu is the navbar's own dropdown (269:1832, done in an earlier
+pass). **04.07 Services — Desktop** (557:8 / 557:67) was supplied as an
+explicit draft ("take the idea") and `writer-services-tab` was built from it
+then; checked at the 900px measure this pass and left alone.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured
+in a real browser against a real stack (throwaway Postgres 16 + Redis in this
+container, all 65 migrations, three real verified accounts, six published
+posts including a member-only one, real follows, real reads, a real pending
+friend request and a real friendship):
+
+- Reader: `main` **1148 at x=386** → content **1100 at x=410**, avatar 160,
+  actions 141 + 127 ending at **1510** = the column's right edge.
+- Writer: `main` **948 at x=486** → content **900 at x=510**, avatar 120,
+  stats beside it, actions 92 + 110 ending at **1410** = the right edge.
+- Friends: content **360..1560** = the frame's 1200 at x=360, two panels.
+- Mobile 390: all four states unchanged, no horizontal overflow anywhere.
+
+Screenshots reviewed for reader owner/visitor, writer owner/visitor, friends,
+and the writer's Books/Series/About tabs, at 1920, 1440 and 390.
+
 ## 2026-08-28 - Claude - Four across, the rail back on the left, and the 1600px cap out
 
 The founder, from screenshots of the live 03 deploy: put the Following tab
