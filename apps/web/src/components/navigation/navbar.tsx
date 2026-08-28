@@ -32,7 +32,7 @@ export function Navbar({
   hideMobileBottomNav = false,
 }: NavbarProps = {}) {
   const isBookmarksActive = activeItem === "bookmarks";
-  const { openWrite, isVerifyOpen, isSignedOut, closeVerify } = useWriteGate();
+  const { openWrite, isVerifyOpen, closeVerify } = useWriteGate();
   const router = useRouter();
 
   return (
@@ -107,7 +107,7 @@ export function Navbar({
           <ProfileMenu mobile />
         </div>
       </nav>
-      {isVerifyOpen && <VerifyAuthorSheet onClose={closeVerify} signedOut={isSignedOut} />}
+      {isVerifyOpen && <VerifyAuthorSheet onClose={closeVerify} />}
       {!hideMobileBottomNav && <MobileBottomNav />}
     </header>
   );

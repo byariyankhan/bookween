@@ -6,18 +6,20 @@ import { useMountedSession } from "@/lib/use-mounted-session";
 
 // The one client-side Write gate, shared by every Write entry point
 // (desktop navbar button + mobile bottom-nav tab). Four answers, in the
-// order the account's own state decides them: a signed-out visitor gets
-// the same explanation with a way to sign in or create an account, a
-// verified writer goes to /write, someone whose application is still
-// pending goes to the pending screen, and everyone else gets the
+// order the account's own state decides them: a signed-out visitor goes to
+// /login, a verified writer goes to /write, someone whose application is
+// still pending goes to the pending screen, and everyone else gets the
 // apply-for-verification sheet.
 // Checked on tap, not on mount — these controls render on every page.
 //
 // The signed-out branch is a fix: pressing Write while logged out used to
 // show "Publishing on Bookween is earned. Apply Now" and send the visitor
 // into the verification form — asking someone with no account at all to
-// apply to have that account verified. Verification is reviewed against a
-// real account, so an account comes first.
+// apply to have that account verified. It goes straight to /login instead:
+// a visitor with no account has nothing to decide here, and reading a page
+// about why publishing is earned is not what they asked for by pressing
+// Write. They meet that page after they have an account, which is the only
+// point at which it is actionable.
 //
 // The pending branch is a fix, not a nicety: the gate used to ask only
 // whether the account was verified, so an applicant who had already
@@ -39,9 +41,9 @@ export function useWriteGate() {
   async function openWrite() {
     if (isChecking) return;
     // No session — the verification endpoint would only answer 401, and
-    // the sheet has its own signed-out shape. Ask nothing.
+    // there is nothing to gate yet. Ask nothing, go get an account.
     if (!isPending && !session) {
-      setIsVerifyOpen(true);
+      router.push("/login");
       return;
     }
     setIsChecking(true);
@@ -85,7 +87,6 @@ export function useWriteGate() {
   return {
     openWrite,
     isVerifyOpen,
-    isSignedOut: !isPending && !session,
     closeVerify: () => setIsVerifyOpen(false),
   };
 }

@@ -63,20 +63,32 @@ someone with no account to apply to have it verified is backwards, and the
 submit endpoint would have refused them at the very end anyway, after they
 had chosen a category, uploaded a document and written a note.
 
-The sheet keeps its explanation and changes only the way out: **Log in /
-Sign up**, with a line saying why. And `/verify-author` is session-gated
-now — a signed-out visitor who types the URL lands on `/login` instead of a
-form that cannot succeed. A signed-in unverified reader still gets
-Dismiss / Apply Now, unchanged.
+**Signed out, Write now goes straight to `/login`.** My first attempt kept
+the sheet and swapped its buttons for Log in / Sign up; the founder's call
+was that the sheet has no reason to be there at all, and he is right — a
+visitor with no account has nothing to decide on that screen, and pressing
+Write is not a request to read about why publishing is earned. They meet
+that page after they have an account, which is the only point at which it
+is actionable. The login screen already carries "Don't have an account?
+Sign up", so both ways in are one tap away.
+
+His screenshot also caught what that first attempt broke: the sheet's
+button row is `absolute`, so the extra explanatory line ran underneath
+Log in / Sign up. A reminder that adding copy to a fixed-height sheet is
+a layout change, not a copy change.
+
+`/verify-author` is session-gated either way — a signed-out visitor who
+types the URL lands on `/login` instead of a form that cannot succeed. A
+signed-in unverified reader still gets Dismiss / Apply Now, unchanged.
 
 ### Verified
 
 `tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured
 in a real browser at 390 against a real stack: one header per settings
 screen, the knob inside its track, the toolbar wrapping with no overflow
-collapsed or expanded, the signed-out sheet offering only `/login` and
-`/signup`, `/verify-author` redirecting to `/login` while signed out, and
-the signed-in gate still offering Apply Now.
+collapsed or expanded, Write landing on `/login` with no sheet rendered at
+all while signed out, `/verify-author` redirecting to `/login` while signed
+out, and the signed-in gate still offering Apply Now.
 
 ## 2026-08-28 - Claude - A serif for the reading, a shape rule for the buttons, and a Tailwind class that was never emitted
 
