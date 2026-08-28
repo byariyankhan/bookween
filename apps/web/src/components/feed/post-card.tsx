@@ -25,10 +25,10 @@ import type { PostPreview } from "@/lib/types";
 // shorter than the real one for months.
 export const CARD_THUMB = "aspect-video";
 export const CARD_AVATAR = "size-9 text-sm";
-// No horizontal inset any more: with the fill gone there is no box to sit
-// inside, so the text aligns with the thumbnail's own edges and the title
-// gets the full measure.
-export const CARD_META_PADDING = "pt-3";
+// The text keeps its own gutter on a phone because the row around it does
+// not have one any more; in the grid at sm the cell's own edges are the
+// gutter, so it goes back to none.
+export const CARD_META_PADDING = "px-4 pt-3 sm:px-0";
 // The title reserves two lines whatever the title is (leading-[22px] x 2).
 //
 // 16/22 rather than the 14/20 it was: measured against YouTube's own card on
@@ -203,8 +203,25 @@ export function ArticleCard({
     // text with nothing holding them. The thumbnail keeps its radius and a
     // hairline separates rows on a phone; at sm the grid goes multi-column
     // and the columns do the separating themselves.
+    // Full-bleed on a phone, the founder's pick out of three rendered
+    // options. The ROW bleeds, not just the thumbnail: the link overlay is
+    // inset-0 on this element, so bleeding only the image would leave its
+    // outermost strip un-tappable. The bleed is done off the viewport
+    // (left-1/2 / w-screen / -translate-x-1/2) rather than a negative
+    // margin, because the pages that render a feed do not share a gutter —
+    // home is px-4, the profile px-5 — and a hardcoded -mx-4 would leave a
+    // sliver on one of them. At sm the grid goes multi-column and the row
+    // is an ordinary grid cell again.
+    //
+    // Negative margins, NOT `left-1/2 -translate-x-1/2`: a transform is
+    // paint-only, so the first attempt left a 100vw-wide element sitting in
+    // the flow inside a px-4 container and the article page gained exactly
+    // 32px of horizontal overflow — its body text ran off the right edge.
+    // `margin-inline: calc(50% - 50vw)` takes the row out of the flow by
+    // the container's own half-gutter, so it lands on the viewport edges
+    // whatever the page's padding happens to be.
     <article
-      className="article-card group relative w-full border-b border-border pb-5 sm:border-b-0 sm:pb-0"
+      className="article-card group relative w-screen max-w-none [margin-inline:calc(50%_-_50vw)] sm:w-full sm:[margin-inline:0]"
     >
       <Link
         href={`/p/${post.id}`}
@@ -213,7 +230,7 @@ export function ArticleCard({
       />
 
       <div
-        className={`relative flex w-full items-center justify-center overflow-hidden rounded-card bg-cover bg-center ${CARD_THUMB}`}
+        className={`relative flex w-full items-center justify-center overflow-hidden bg-cover bg-center sm:rounded-card ${CARD_THUMB}`}
         style={thumbnailStyle}
       >
         {!post.thumbnailUrl && <ImagePlaceholderIcon />}

@@ -56,26 +56,37 @@
 
      One consequence had to be paid for: on a softer card, muted text at
      #82828a fell to 4.20:1, under AA. --color-text-muted is #96969f now,
-     which clears 4.5 on the canvas (6.16), the card (5.45) AND a popup
-     (4.65) — the three grounds it is ever set on. */
-  --color-canvas: #161619;
-  --color-chrome: #1c1c21;
-  --color-surface: #212128;
-  --color-surface-hover: #292930;
+     which clears 4.5 on every ground it is set on.
+
+     RE-BASED ON BLACK, same day, founder's call: match YouTube's ground.
+     The canvas is its #0f0f0f (L* 4.3) and the neutral cast is dropped —
+     these are true greys now, not the faintly cool ones the palette
+     carried. That the reading page survives going darker is entirely
+     because of the OTHER half of the earlier fix: the washed-out feeling
+     was the body text at L* 78.9, not the ground, and with body now at
+     L* 92 the article measures 15.7:1 on this black — slightly BETTER
+     than the app the founder held it up beside (15.5:1). The rungs keep
+     their order and their gentle spacing: card is +6.0 L* over the
+     canvas, and `raised` lands on YouTube's own chip grey (#272727), the
+     border on its own divider (#303030). */
+  --color-canvas: #0f0f0f;
+  --color-chrome: #161616;
+  --color-surface: #1c1c1c;
+  --color-surface-hover: #232323;
   /* Menus, popups, modals — the rung above a card. */
-  --color-raised: #2d2d36;
-  --color-brand-panel: #1c1c21;
-  --color-input: #1a1a1f;
-  --color-popup: #2d2d36;
-  --color-message-input: #1a1a1f;
-  --color-border: #3a3a45;
+  --color-raised: #272727;
+  --color-brand-panel: #161616;
+  --color-input: #131313;
+  --color-popup: #272727;
+  --color-message-input: #131313;
+  --color-border: #303030;
   /* For a divider that has to carry real weight (a table rule, a focused
      field) rather than whisper. */
-  --color-border-strong: #4a4a56;
+  --color-border-strong: #3f3f3f;
   /* The post card's surface. Same value as --color-surface today and named
      separately on purpose: they are different roles, and a later retheme
      has to be able to move one without dragging the other with it. */
-  --color-card: #212128;
+  --color-card: #1c1c1c;
 
   --color-text: #edeee9;
   /* The auth frames express secondary text as white at 68% and 50% over the

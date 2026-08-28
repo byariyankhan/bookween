@@ -4,7 +4,7 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
-## 2026-08-28 - Claude - The card has no background now, and the title got the padding back
+## 2026-08-28 - Claude - The feed is YouTube-shaped now, on YouTube's black
 
 The founder, after three rounds of trying to find a card colour that sits
 well on the lifted ground: should we do it like YouTube — no card
@@ -12,37 +12,61 @@ background at all? Rendered all three against the real feed at 390 rather
 than argue it in words: the filled card as it was, a borderless row, and
 YouTube's full-bleed thumbnail.
 
-**Borderless, but not YouTube.** The card fill is gone — a card that IS the
-ground cannot clash with it, which is the root of the last three reports
-rather than another attempt at the symptom. What it also buys is the
-padding: with no box to sit inside, the headline runs the full measure.
-Titles that truncated at 390 now fit — and on a site whose product is the
-writing, that is the right thing to spend the space on.
+**The card fill is gone** — a card that IS the ground cannot clash with it,
+which is the root of the last three reports rather than another attempt at
+the symptom.
 
-**Full-bleed is refused, deliberately.** It makes the image the loudest
-thing on the page, which is the opposite of `PRINCIPLES.md`'s "writing
-outranks the picture" — and it is the exact complaint that produced the
-bigger-title pass earlier. It also assumes every row has a cover; plenty
-here do not, and those rows would collapse into floating text with nothing
-holding them. The thumbnail keeps its 14px radius, so the feed reads as a
-reading app rather than a video app.
+**And full-bleed after all: the founder picked it.** I had shipped the
+middle option (rounded thumbnail, 16px inset, a hairline between rows) and
+argued against full-bleed — it makes the image the loudest thing on the
+page, against `PRINCIPLES.md`'s "writing outranks the picture", and it
+assumes every row has a cover when plenty here do not. He looked at the
+three renders and chose it anyway. His call, and it is built as drawn: the
+thumbnail runs edge to edge with square corners on a phone, the text keeps
+its own 16px gutter, and at `sm` the grid goes multi-column and the row is
+an ordinary rounded cell again.
 
-**Rows are separated by a hairline on a phone only** (`sm:border-b-0`): at
-`sm` the grid goes multi-column and the columns separate themselves, where
-a rule under every card would draw a stray grid line.
+**The ROW bleeds, not just the thumbnail.** The link overlay is `inset-0`
+on that element, so bleeding only the image would leave its outermost strip
+un-tappable.
+
+**And the ground is YouTube's black**, his second ask in the same message.
+`--color-canvas` is `#0f0f0f` and the palette's faint cool cast is dropped
+for true greys; `raised` lands on YouTube's own chip grey `#272727` and the
+border on its divider `#303030`. That the reading page survives going
+darker is entirely down to the OTHER half of the earlier fix: the
+washed-out feeling was the body text at L\* 78.9, not the ground. With body
+at L\* 92 the article measures **15.7:1** on this black — slightly better
+than the app he originally held it up beside (15.5:1).
 
 The hover shadow went with the fill. With no card edge for it to fall from
 it read as a smudge under the text; the 2px lift and the title's own hover
 colour carry the affordance.
 
+### The bug the first attempt shipped into the article page
+
+The bleed was written as `left-1/2 w-screen -translate-x-1/2`, the trick
+everyone reaches for. **A transform is paint-only** — the element still
+occupies its 100vw in the flow — so inside the article page's `px-4`
+container the row measured 390 and the container measured **422**. The
+article's own body text ran off the right edge. Caught in the screenshot,
+then measured: exactly 32px of overflow, twice the gutter.
+
+`margin-inline: calc(50% - 50vw)` is the version that works: a negative
+margin really does take the row out of the flow, by the container's own
+half-gutter, so it lands on the viewport edges whatever the page's padding
+happens to be — which matters here because the pages that render a feed do
+not share one (home is `px-4`, the profile `px-5`).
+
 ### Verified
 
-`tsc --noEmit`, `eslint src`, `next build` clean — then measured on the real
-feed: card background `rgba(0,0,0,0)`, a 1px `rgb(58,58,69)` rule under each
-phone row, thumbnail radius 14px, and the title 312px wide where the card's
-padding used to take 24 of it. Screenshotted at 390 with covers, at 390
-with NO covers (the case full-bleed would have broken), and at 1440 to
-confirm the multi-column grid draws no stray rules.
+`tsc --noEmit`, `eslint src`, `next build` clean — then measured on a real
+stack at 390: the feed row at **left 0, width 390** (the full viewport),
+thumbnail radius **0**, canvas `rgb(15,15,15)`, article body
+`rgb(232,232,236)`, and **zero horizontal overflow on all five
+feed-bearing routes** — home, search, bookmarks, a profile and the article
+page — plus zero at 1440. Screenshotted the feed, the article and the
+desktop grid.
 
 ## 2026-08-28 - Claude - A mobile sweep: the reading colours, a tab that took the tab bar away, and 27 controls too small for a thumb
 
