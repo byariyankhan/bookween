@@ -6,10 +6,10 @@ import type { SearchTab } from "@/lib/fixtures/search-results";
 
 export const metadata: Metadata = {
   title: "Search | bookween",
-  description: "Search articles, writers, and tags on bookween.",
+  description: "Search articles and writers on bookween.",
 };
 
-const validTabs: SearchTab[] = ["articles", "writers", "tags"];
+const validTabs: SearchTab[] = ["articles", "writers"];
 
 function getParam(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;

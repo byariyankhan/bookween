@@ -1,6 +1,8 @@
 import type { AvatarColor } from "@/lib/types";
 
-export type SearchTab = "articles" | "writers" | "tags";
+// 03.03 (890:167) draws two filter pills. A legacy ?tab=tags URL is not
+// an error — the /search route falls it through to articles.
+export type SearchTab = "articles" | "writers";
 
 export type SearchWriterResult = {
   id: string;
@@ -23,11 +25,6 @@ export type SearchTagResult = {
   followerCount: number;
 };
 
-export const searchTotals: Record<SearchTab, number> = {
-  articles: 142,
-  writers: 18,
-  tags: 9,
-};
 
 export const searchWriterResults: SearchWriterResult[] = [
   {

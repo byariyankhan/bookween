@@ -42,7 +42,7 @@ export default async function FollowingPage() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <Navbar />
+      <Navbar activeItem="following" />
       <div className="flex">
         {/* At lg the followed writers are the sidebar; below that they are
             the avatar strip inside the column. */}
@@ -50,7 +50,7 @@ export default async function FollowingPage() {
           <Sidebar />
         </div>
 
-        <main className="min-w-0 flex-1 pb-20 lg:px-5 lg:py-[52px]">
+        <main className="min-w-0 flex-1 pb-20 lg:px-7 lg:py-[52px]">
           <FollowedWritersStrip />
 
           <section aria-labelledby="following-feed-title" className="mt-6 px-4 lg:mt-0 lg:px-0">

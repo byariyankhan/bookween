@@ -8,14 +8,18 @@ import { useFollowedWriters } from "@/lib/use-followed-writers";
 export function Sidebar() {
   const writers = useFollowedWriters();
 
+  // 03.02's Followed Writers Sidebar (896:25): 252 wide, its content inset
+  // 16 from the edge, 52px rows on a 60px pitch. The rows and the heading
+  // carry a -mx-2/px-2 so their hover fill is wider than the text without
+  // pushing the text past the frame's 16px inset.
   return (
-    <aside className="w-[270px] shrink-0 bg-transparent px-4 pt-4">
+    <aside className="w-[252px] shrink-0 bg-transparent px-4 pt-7">
       {/* The heading links to /following (the desktop-following-feed
           frame's "Following →" header) — the desktop entry point to the
           following feed, which mobile reaches from its bottom nav. */}
       <Link
         href="/following"
-        className="group flex h-10 items-center justify-between rounded-control px-3 transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+        className="group -mx-2 flex h-10 items-center justify-between rounded-control px-2 transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
       >
         <h2 className="text-base font-semibold text-text">Writers you follow</h2>
         <span
@@ -27,16 +31,16 @@ export function Sidebar() {
       </Link>
 
       {writers.length === 0 ? (
-        <p className="px-3 py-2 text-[13px] text-text-muted">
+        <p className="py-2 text-[13px] text-text-muted">
           Writers you follow will show up here.
         </p>
       ) : (
-        <ul className="flex flex-col gap-0">
+        <ul className="mt-2 flex flex-col gap-2">
           {writers.map((writer) => {
             const row = (
               <div
                 aria-label={`${writer.name}${writer.unreadPosts > 0 ? `, ${writer.unreadPosts} new posts` : ""}${writer.isOnline ? ", online" : ""}`}
-                className="writer-row flex h-[52px] items-center gap-3 rounded-control px-3 text-[13px] text-text"
+                className="writer-row -mx-2 flex h-[52px] items-center gap-3 rounded-control px-2 text-[13px] text-text"
               >
                 <span className="relative inline-flex size-9 shrink-0 overflow-visible">
                   <UserAvatar

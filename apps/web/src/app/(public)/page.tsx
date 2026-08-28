@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { FeedGrid } from "@/components/feed/feed-grid";
 import { HomeFeedGrid } from "@/components/feed/home-feed-grid";
 import { LanguagePromptBanner } from "@/components/feed/language-prompt-banner";
-import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
 import { PencilIcon } from "@/components/ui/icons";
 import { HomeFeedSkeleton } from "@/components/ui/mobile-page-skeleton";
@@ -96,22 +95,29 @@ async function HomeFeed() {
   );
 }
 
+// 03.01 Home Feed — Desktop (890:2).
+//
+// The frame draws a single centred column on the canvas: the content sits
+// at x=160 in a 1920 canvas, 1600 wide, three cards across. There is **no
+// followed-writers sidebar** — it belongs to 03.02 (Following Feed), where
+// the frame gives it its own 252px rail, and the navbar's Following entry
+// is how a reader gets there.
+//
+// So the sidebar is removed from home rather than hidden at a breakpoint,
+// the same call the desktop auth and onboarding frames forced for their
+// editorial panels. It is the founder's to reverse — one element in one
+// file — but it is what 890:2 draws, and the feed was previously
+// full-bleed, which is not.
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-canvas">
       <Navbar />
 
-      <div className="flex">
-        <div className="sticky top-nav hidden h-[calc(100vh-var(--size-nav-height))] lg:block">
-          <Sidebar />
-        </div>
-
-        <main className="min-w-0 flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-5 lg:py-[52px]">
-          <Suspense fallback={<HomeFeedSkeleton />}>
-            <HomeFeed />
-          </Suspense>
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-5 lg:py-[52px]">
+        <Suspense fallback={<HomeFeedSkeleton />}>
+          <HomeFeed />
+        </Suspense>
+      </main>
     </div>
   );
 }

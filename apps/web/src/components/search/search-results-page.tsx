@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Navbar } from "@/components/navigation/navbar";
-import { SearchIcon, XIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, SearchIcon, XIcon } from "@/components/ui/icons";
 import { FeedGrid } from "@/components/feed/feed-grid";
 import type { PostPreview } from "@/lib/types";
 import type {
@@ -32,10 +32,14 @@ const EMPTY_RESULTS: SearchResponse = {
   suggestedWriters: [],
 };
 
+// 03.03 (890:167) draws two filter pills, Articles and Writers. Tags is
+// gone: it had no destination of its own — a tag "result" only ever ran the
+// same search again with the tag as the query — and the articles tab already
+// matches a tag typed into the box. `searchTags` and the API's `tags` field
+// are left alone; nothing renders them now.
 const tabs: Array<{ value: SearchTab; label: string }> = [
   { value: "articles", label: "Articles" },
   { value: "writers", label: "Writers" },
-  { value: "tags", label: "Tags" },
 ];
 
 function formatCount(value: number) {
@@ -83,15 +87,18 @@ function LargeSearchBar({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="relative">
-      <SearchIcon className="pointer-events-none absolute left-5 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+    // 890:160: 720px wide, 48px tall, 12px radius, on the card surface with
+    // a hairline border. It used to run the full width of the page and sat
+    // on a stale pre-01 blue (#1E2A3A / message-input).
+    <form onSubmit={handleSubmit} className="relative w-full max-w-[720px]">
+      <SearchIcon className="pointer-events-none absolute left-[14px] top-1/2 size-[18px] -translate-y-1/2 text-text-muted" />
       <input
         ref={inputRef}
         type="search"
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         placeholder="Search articles, writers, tags..."
-        className="h-12 w-full rounded-xl border border-[#1E2A3A] bg-message-input pl-[52px] pr-12 text-base font-medium text-text placeholder:text-text-muted outline-none transition-colors focus:border-accent sm:h-[52px]"
+        className="h-12 w-full rounded-[12px] border border-border bg-card pl-[42px] pr-12 text-sm text-text placeholder:text-text-muted outline-none transition-colors focus:border-accent"
       />
       {query && (
         <button
@@ -141,7 +148,7 @@ function WriterResultRow({
   onFollowToggle: (writerId: string) => void;
 }) {
   return (
-    <article className="flex items-center justify-between gap-4 border-b border-[#192330] py-5 transition-colors hover:bg-white/[0.02]">
+    <article className="flex items-center justify-between gap-4 border-b border-border py-5 transition-colors hover:bg-white/[0.02]">
       <Link
         href={`/id/${writer.username}`}
         className="flex min-w-0 items-center gap-3 rounded-control focus-visible:ring-2 focus-visible:ring-accent"
@@ -166,93 +173,9 @@ function WriterResultRow({
   );
 }
 
-function TagResultRow({ tag }: { tag: SearchTagResult }) {
-  return (
-    <Link
-      href={getSearchHref(tag.name, "tags")}
-      className="flex items-center justify-between gap-4 border-b border-[#192330] py-5 transition-colors hover:bg-white/[0.02] focus-visible:ring-2 focus-visible:ring-accent"
-    >
-      <div>
-        <h2 className="text-base font-semibold text-accent">{tag.displayName}</h2>
-        <p className="mt-1 text-[13px] text-body">
-          {tag.articleCount} articles about {tag.name}
-        </p>
-      </div>
-      <p className="shrink-0 text-[11px] text-text-muted">
-        {formatCount(tag.followerCount)} followers
-      </p>
-    </Link>
-  );
-}
-
-function RelatedTagsCard({ tags }: { tags: string[] }) {
-  return (
-    <section className="rounded-card bg-surface p-5">
-      <h2 className="text-[15px] font-semibold text-text">Related Tags</h2>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {tags.map((tag) => (
-          <Link
-            key={tag}
-            href={getSearchHref(tag, "tags")}
-            className="rounded-pill bg-message-input px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            #{tag}
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function WritersToFollowCard({
-  writers,
-  followingMap,
-  onFollowToggle,
-}: {
-  writers: SearchWriterResult[];
-  followingMap: Record<string, boolean>;
-  onFollowToggle: (writerId: string) => void;
-}) {
-  return (
-    <section className="rounded-card bg-surface p-5">
-      <h2 className="text-[15px] font-semibold text-text">Writers to Follow</h2>
-      <div className="mt-4 space-y-4">
-        {writers.map((writer) => (
-          <div key={writer.id} className="flex items-center justify-between gap-3">
-            <Link
-              href={`/id/${writer.username}`}
-              className="flex min-w-0 items-center gap-2.5 rounded-control focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              <UserAvatar
-          name={writer.name}
-          image={writer.image}
-          initials={writer.initials}
-          color={writer.color}
-          className="size-9 text-sm"
-        />
-              <div className="min-w-0">
-                <p className="flex min-w-0 items-center gap-1 text-[13px] font-semibold text-text">
-                  <span className="truncate">{writer.name}</span>
-                  <WriterBadge slug={writer.badgeSlug} className="size-3" />
-                </p>
-                <p className="truncate text-[11px] text-text-muted">{writer.bio}</p>
-              </div>
-            </Link>
-            <FollowButton
-              writer={writer}
-              isFollowing={followingMap[writer.id] ?? writer.isFollowing}
-              onToggle={onFollowToggle}
-            />
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function EmptyState({ query }: { query: string }) {
   return (
-    <section className="flex min-h-[360px] flex-col items-center justify-center border-b border-[#192330] px-4 text-center">
+    <section className="flex min-h-[360px] flex-col items-center justify-center border-b border-border px-4 text-center">
       <SearchIcon className="size-10 text-text-muted" aria-hidden="true" />
       <h2 className="mt-4 text-base font-medium text-text">
         No results for &quot;{query}&quot;
@@ -305,12 +228,7 @@ export function SearchResultsPage({
     };
   }, [debouncedQuery]);
 
-  const activeResults =
-    activeTab === "articles"
-      ? results.articles
-      : activeTab === "writers"
-        ? results.writers
-        : results.tags;
+  const activeResults = activeTab === "articles" ? results.articles : results.writers;
   const visibleResults = activeResults.slice(0, visibleLimit);
   const hasMore = visibleLimit < activeResults.length;
   const count = activeResults.length;
@@ -324,7 +242,6 @@ export function SearchResultsPage({
     const nextFollowing = !(
       followingMap[writerId] ??
       results.writers.find((writer) => writer.id === writerId)?.isFollowing ??
-      results.suggestedWriters.find((writer) => writer.id === writerId)?.isFollowing ??
       false
     );
 
@@ -341,94 +258,98 @@ export function SearchResultsPage({
     <div className="min-h-screen bg-canvas">
       <Navbar hideSearch />
 
-      <main className="mx-auto w-full max-w-[1440px] px-4 pb-20 pt-10 sm:px-10 lg:px-20">
-        <LargeSearchBar
-          query={query}
-          onQueryChange={setQuery}
-          onSubmit={handleSubmit}
-        />
+      {/* 03.03 Search & Explore — Desktop (890:156). The frame is a single
+          centred column: 1560 wide at x=180 in a 1920 canvas, with a back
+          button above a 720px search bar, the result count and the filter
+          pills stacked under it, and three result cards across.
+          It draws **no Related Tags / Writers to Follow sidebar** — the
+          column runs the full measure. Dropped rather than hidden at a
+          breakpoint, the same call 03.01 forces for the home sidebar; the
+          founder's to reverse. */}
+      <main className="mx-auto w-full max-w-[1640px] px-4 pb-20 pt-6 sm:px-8 lg:px-10 lg:pt-10">
+        <button
+          type="button"
+          onClick={() => router.back()}
+          aria-label="Back"
+          className="-ml-2 flex size-9 items-center justify-center rounded-full text-text transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <ArrowLeftIcon className="size-5" aria-hidden="true" />
+        </button>
 
-        <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-text-muted">
-            {count} results for &quot;{debouncedQuery}&quot;
-          </p>
-
-          <div className="flex gap-2 overflow-x-auto">
-            {tabs.map((tab) => {
-              const isActive = activeTab === tab.value;
-
-              return (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => handleTabChange(tab.value)}
-                  className={`shrink-0 rounded-pill px-4 py-2 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-                    isActive
-                      ? "bg-accent font-semibold text-accent-contrast"
-                      : "bg-surface font-medium text-text-muted hover:bg-surface-hover"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+        <div className="mt-4">
+          <LargeSearchBar
+            query={query}
+            onQueryChange={setQuery}
+            onSubmit={handleSubmit}
+          />
         </div>
 
-        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_260px]">
-          <section aria-label="Search results" className="min-w-0">
-            {visibleResults.length > 0 ? (
-              <>
-                {/* The same card the feed uses. This was a bespoke
-                    horizontal row with no cover image, so the same post
-                    looked like a different thing here than anywhere else. */}
-                {activeTab === "articles" && (
-                  <FeedGrid posts={visibleResults as PostPreview[]} maxColumns={3} />
-                )}
+        {/* The frame stacks these: the count on its own line, the pills
+            under it — not opposite ends of one row, which at the 1560px
+            measure stranded the pills at the far right. */}
+        <p className="mt-5 text-[13px] text-text-muted">
+          {count} results for &quot;{debouncedQuery}&quot;
+        </p>
 
-                {activeTab === "writers" &&
-                  (visibleResults as SearchWriterResult[]).map((writer) => (
-                    <WriterResultRow
-                      key={writer.id}
-                      writer={writer}
-                      isFollowing={followingMap[writer.id] ?? writer.isFollowing}
-                      onFollowToggle={handleFollowToggle}
-                    />
-                  ))}
+        <div className="mt-4 flex gap-2 overflow-x-auto">
+          {tabs.map((tab) => {
+            const isActive = activeTab === tab.value;
 
-                {activeTab === "tags" &&
-                  (visibleResults as SearchTagResult[]).map((tag) => (
-                    <TagResultRow key={tag.name} tag={tag} />
-                  ))}
-
-                {hasMore && (
-                  <div className="pt-6 text-center">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setVisibleLimit((currentLimit) => currentLimit + 5)
-                      }
-                      className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
-                    >
-                      Load more results
-                    </button>
-                  </div>
-                )}
-              </>
-            ) : (
-              <EmptyState query={debouncedQuery} />
-            )}
-          </section>
-
-          <aside className="hidden space-y-8 sm:block">
-            <RelatedTagsCard tags={results.relatedTags} />
-            <WritersToFollowCard
-              writers={results.suggestedWriters}
-              followingMap={followingMap}
-              onFollowToggle={handleFollowToggle}
-            />
-          </aside>
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                onClick={() => handleTabChange(tab.value)}
+                className={`shrink-0 rounded-pill px-4 py-2 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
+                  isActive
+                    ? "bg-card text-text"
+                    : "border border-border text-text-muted hover:bg-surface"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
+
+        <section aria-label="Search results" className="mt-9 min-w-0">
+          {visibleResults.length > 0 ? (
+            <>
+              {/* The same card the feed uses. This was a bespoke
+                  horizontal row with no cover image, so the same post
+                  looked like a different thing here than anywhere else. */}
+              {activeTab === "articles" && (
+                <FeedGrid posts={visibleResults as PostPreview[]} />
+              )}
+
+              {activeTab === "writers" &&
+                (visibleResults as SearchWriterResult[]).map((writer) => (
+                  <WriterResultRow
+                    key={writer.id}
+                    writer={writer}
+                    isFollowing={followingMap[writer.id] ?? writer.isFollowing}
+                    onFollowToggle={handleFollowToggle}
+                  />
+                ))}
+
+              {hasMore && (
+                <div className="pt-6 text-center">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVisibleLimit((currentLimit) => currentLimit + 5)
+                    }
+                    className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    Load more results
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <EmptyState query={debouncedQuery} />
+          )}
+        </section>
       </main>
     </div>
   );

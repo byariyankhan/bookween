@@ -4,6 +4,112 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - Desktop 03 — Home & Discovery: the card is unchanged, everything around it moved
+
+Third desktop section, and the first one where the finding was **not** a
+deleted panel. The frames change the layout; they do not touch the card.
+
+### The card in the frames is the mobile card at 140%
+
+890:29 measures 491.4 wide, 16.8 radius, a 50.4 avatar, a 19.6/28 title —
+exactly 1.4x the shipped card's 12 radius, size-9 avatar and 14/leading-5
+title, on every single measurement. That is a scaled paste, not a second
+design, so `post-card.tsx` is untouched. Which is also what the standing
+"ONE card site-wide" rule requires: a per-breakpoint restyle here would be
+the fork that rule exists to prevent.
+
+### Three columns is the ceiling now, and there is one grid
+
+All three frames draw exactly three cards across at 1920. The feed was
+going to four at 2xl, so on a wide screen the site's own card was narrower
+than the frames draw it — while the profile and search grids, which had
+already capped themselves at three via a `maxColumns` prop, broke at a
+different width than the feed they stand beside.
+
+`FEED_GRID_COLUMNS` lost its `2xl:grid-cols-4` step and the `maxColumns`
+prop is deleted with its four call sites. One grid, one break, everywhere —
+including the skeleton, which reads the same constant.
+
+### The home feed lost its followed-writers sidebar
+
+890:2 is a centred column: content at x=160 in a 1920 canvas, 1600 wide,
+no rail beside it. The followed-writers sidebar belongs to **03.02**, which
+gives it its own 252px rail — and 03.02's own frame is where the frames put
+it. The feed had been full-bleed, which no frame draws either.
+
+**This is the loudest thing in this pass and it is the founder's to
+reverse** — one element in one file. It is removed rather than hidden at a
+breakpoint, the same call 01 and 02 forced for their editorial panels, but
+unlike those it is a real feature with real data behind it, not marketing
+prose. What replaces the entry point: **Following in the navbar** (below).
+
+### The two desktop nav frames disagree with each other
+
+890:3 draws five centre text links and no search box. 896:2 draws a 360px
+search box and no links. Neither is the bar this app actually has — which
+carries search, messages, notifications, bookmarks, a gated Write and the
+profile menu — so the navbar was not rebuilt to either.
+
+What it gained is the one destination **both** frames name and it did not
+have: **Following**. Until now the only way there on desktop was the arrow
+on the home sidebar's heading, which 03.01 deletes — so without this the
+following feed would have had no desktop entry point at all.
+
+### Search: 890:157 drops the Tags tab and the sidebar
+
+The frame draws two pills, a back button, a 720px search bar, the result
+count on its own line, and a full-measure three-column grid. So:
+
+- **Tags is gone.** It had no destination of its own — a tag "result" only
+  ever ran the same search again with the tag as the query — and the
+  articles tab already matches a tag typed into the box. `SearchTab` is
+  narrowed to the two the frame draws; a legacy `?tab=tags` URL is not an
+  error, the route falls it through to articles (checked: 200, not 404).
+- **The Related-Tags / Writers-to-Follow sidebar is gone**, so the column
+  runs the full 1560. `searchTags` and the API's `tags` field are left
+  alone; nothing renders them. **Also the founder's to reverse.**
+- The count and the pills were one `justify-between` row; at 1560 that
+  stranded the pills at the far right. The frame stacks them.
+
+Two stale pre-01 blues came out with it — the search bar was on
+`#1E2A3A`/`message-input` and the writer rows on `#192330`. Both are the
+real tokens now. The frame's own `#1c1c24` border reads as
+`--color-border` (`#24242b`); the exact value exists as a token but under
+`--color-surface-hover`, and a border is not that role.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured
+in a real browser at 1920 and 390 against a live stack (throwaway Postgres +
+Redis in this container, all migrations, a real session past the onboarding
+gate, six seeded published posts and a real follow, since an empty feed
+proves nothing about a grid):
+
+- Home: main **1600 at x=160** — the frame's exact geometry — grid 1560,
+  three cards per row, no aside.
+- Following: aside **252**, feed at **x=252 w=1668**, grid at x=280 —
+  again the frame's exact numbers — three per row.
+- Search: content spans **180..1740** (the frame's x=180 w=1560), search bar
+  **720x48**, tabs exactly `["Articles","Writers"]`, back button present,
+  no sidebar.
+- Mobile 390: single column on all three, no horizontal overflow anywhere.
+- Regression: the writers tab still renders (border now `rgb(36,36,43)` =
+  the real token), and the profile grid still fills three columns after
+  losing its `maxColumns` prop.
+
+Checked in the **built stylesheet**, not the class list: `max-width:1600px`,
+`max-width:1640px`, `max-width:720px` and `width:252px` all emit,
+`xl:grid-cols-3` sits inside `@media (min-width:80rem)`, and **no
+`grid-cols-4` rule exists anywhere** — the four-column step is really gone,
+not just unreferenced.
+
+Screenshots reviewed for home, following, search and the profile at 1920,
+and search at 390.
+
+**Three decisions for the founder**, all one-liners: the home sidebar, the
+search sidebar + Tags tab, and which of the two nav frames is the real
+desktop nav — because as drawn they cannot both be.
+
 ## 2026-08-28 - Claude - Desktop 02 — Onboarding: the same panel is gone, and the column is sized per step
 
 Second desktop section, and the finding is the same one 01 gave: the three

@@ -389,7 +389,7 @@ export function WriterProfile({
               <FeedGrid
                 posts={publicPosts}
                 showAuthor={false}
-                maxColumns={3}
+               
                 showManageActions={isOwnProfile}
               />
             ) : (
@@ -401,7 +401,7 @@ export function WriterProfile({
               <FeedGrid
                 posts={memberPosts}
                 showAuthor={false}
-                maxColumns={3}
+               
                 showManageActions={isOwnProfile}
               />
             ) : (

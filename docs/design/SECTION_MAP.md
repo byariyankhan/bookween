@@ -73,14 +73,40 @@ from every page. Data: `lib/geo.ts`, `server/geo.ts`, `lib/geo/*.json`.
 | Screen | Route | Component |
 |---|---|---|
 | 03.01 Home feed | `/` | `feed/home-feed-grid.tsx` |
-| 03.02 Search | `/search` | `search/search-results-page.tsx` |
-| 03.03 Following feed | `/following` | `app/(public)/following/page.tsx` + `feed/followed-writers-strip.tsx` + `feed/feed-grid.tsx` |
+| 03.02 Search | `/search` | `search/search-results-page.tsx` (03.03 on the desktop page) |
+| 03.03 Following feed | `/following` | `app/(public)/following/page.tsx` + `feed/followed-writers-strip.tsx` + `feed/feed-grid.tsx` (03.02 on the desktop page) |
 | 03.04 Series | `/series/[id]` | `feed/feed-grid.tsx` |
 
 The card is `feed/post-card.tsx` — **one card for the whole site** (founder,
 2026-08-27): home, search, bookmarks, suggestions, profile grids. Its
 loading placeholder is `ui/mobile-page-skeleton.tsx`, which has to match its
 measurements.
+
+**Desktop (847:4).** The desktop frames number these differently — 03.01 is
+the home feed, 03.02 the *following* feed, 03.03 search — and they change
+the layout around the card, never the card itself: 890:29 is the mobile card
+at exactly 1.4x on every measurement (radius 16.8, avatar 50.4, title
+19.6/28), a scaled paste rather than a second card design. So section 03 is
+layout only.
+
+- **Three columns is the ceiling now**, not four. `FEED_GRID_COLUMNS` lost
+  its `2xl:grid-cols-4` step and `FeedGrid`'s `maxColumns` prop is gone with
+  it — every grid on the site breaks at the same widths, which is what the
+  profile and search grids were already asking for by capping themselves.
+- **The home feed is a centred 1600px column with no sidebar** (890:2 draws
+  the content at x=160, w=1600, and no rail beside it). The followed-writers
+  sidebar now lives only on `/following`, which 03.02 gives its own 252px
+  rail. **The founder's to reverse** — one element in `app/(public)/page.tsx`.
+- **Search drops the Tags tab and the Related-Tags / Writers-to-Follow
+  sidebar** (890:157 draws two pills and a full-measure column), and gains a
+  back button, a 720px search bar and the result count on its own line.
+  `searchTags` and the API's `tags` field are untouched; nothing renders
+  them. **Also the founder's to reverse.**
+- **The two nav frames disagree with each other.** 890:3 draws five centre
+  text links (Home / Search / Write / Messages / Following) and no search
+  box; 896:2 draws a 360px search box and no links. Neither is the bar this
+  app has, so the navbar was not rebuilt to either — it gained the one
+  destination both name and it lacked: **Following**.
 
 Also here: `feed/language-prompt-banner.tsx`, `layout/sidebar.tsx` (writers
 you follow), `feed/post-manage-menu.tsx` and `feed/delete-article-sheet.tsx`
