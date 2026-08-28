@@ -120,7 +120,7 @@ export default async function MembershipsPage() {
 
         <Link
           href="/"
-          className="mt-5 flex h-12 w-full items-center justify-center rounded-pill bg-accent text-[13px] font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+          className="mt-5 flex h-12 w-full items-center justify-center rounded-control bg-accent text-[13px] font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
         >
           Explore more writers
         </Link>

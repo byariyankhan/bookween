@@ -139,7 +139,7 @@ export function ProfileFieldSheet({
               <UserAvatar name={name} image={image} className="size-20 text-2xl" />
             </div>
             <label
-              className={`btn-primary flex h-11 w-full items-center justify-center rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 ${isBusy ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+              className={`btn-primary flex h-11 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 ${isBusy ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
             >
               {isBusy ? "Working…" : "Update Photo"}
               <input type="file" accept="image/*" className="hidden" disabled={isBusy} onChange={handlePhotoChange} />
@@ -149,7 +149,7 @@ export function ProfileFieldSheet({
                 type="button"
                 disabled={isBusy}
                 onClick={() => void removePhoto()}
-                className="h-11 w-full rounded-pill border border-error/50 text-sm font-semibold text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
+                className="h-11 w-full rounded-control border border-error/50 text-sm font-semibold text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Remove Photo
               </button>
@@ -172,7 +172,7 @@ export function ProfileFieldSheet({
               type="button"
               disabled={isBusy || bio.trim() === (initialBio ?? "")}
               onClick={() => void patchProfile({ bio })}
-              className="btn-primary h-11 w-full rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-primary h-11 w-full rounded-control text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isBusy ? "Saving…" : "Update Bio"}
             </button>
@@ -181,7 +181,7 @@ export function ProfileFieldSheet({
                 type="button"
                 disabled={isBusy}
                 onClick={() => void patchProfile({ bio: "" })}
-                className="h-11 w-full rounded-pill border border-error/50 text-sm font-semibold text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
+                className="h-11 w-full rounded-control border border-error/50 text-sm font-semibold text-error transition-colors hover:bg-error/10 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Remove Bio
               </button>
@@ -201,7 +201,7 @@ export function ProfileFieldSheet({
                   regionCode: place.regionCode!,
                 })
               }
-              className="btn-primary h-11 w-full rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-primary h-11 w-full rounded-control text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isBusy ? "Saving…" : "Update Location"}
             </button>

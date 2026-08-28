@@ -18,7 +18,7 @@ export function RequestFeatureSuccess() {
         </p>
         <Link
           href="/"
-          className="btn-primary mt-10 flex h-12 w-full items-center justify-center rounded-pill text-sm font-semibold text-accent-contrast md:h-11 md:w-auto md:px-5"
+          className="btn-primary mt-10 flex h-12 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast md:h-11 md:w-auto md:px-5"
         >
           Back to Home
         </Link>

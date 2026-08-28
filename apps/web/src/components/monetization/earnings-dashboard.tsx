@@ -105,7 +105,7 @@ export function EarningsDashboard({ data }: { data: EarningsPayload }) {
         {canWithdraw ? (
           <Link
             href="/monetization/withdraw"
-            className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-bold text-accent-contrast md:max-w-[343px]"
+            className="flex h-12 w-full items-center justify-center rounded-control bg-accent text-sm font-bold text-accent-contrast md:max-w-[343px]"
           >
             Withdraw funds
           </Link>
@@ -116,7 +116,7 @@ export function EarningsDashboard({ data }: { data: EarningsPayload }) {
             <button
               type="button"
               disabled
-              className="h-12 w-full rounded-pill bg-accent text-sm font-bold text-accent-contrast opacity-50"
+              className="h-12 w-full rounded-control bg-accent text-sm font-bold text-accent-contrast opacity-50"
             >
               Withdraw funds
             </button>

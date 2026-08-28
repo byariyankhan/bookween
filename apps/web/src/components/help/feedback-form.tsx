@@ -103,7 +103,7 @@ export function FeedbackForm({ kind }: { kind: FeedbackKind }) {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="btn-primary mt-5 flex h-12 w-full items-center justify-center rounded-pill text-sm font-semibold text-accent-contrast disabled:cursor-not-allowed disabled:opacity-60"
+        className="btn-primary mt-5 flex h-12 w-full items-center justify-center rounded-control text-sm font-semibold text-accent-contrast disabled:cursor-not-allowed disabled:opacity-60"
       >
         {isSubmitting ? "Submitting…" : content.submit}
       </button>

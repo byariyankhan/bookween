@@ -79,7 +79,7 @@ export function WithdrawalRequested({ payoutWindowLabel }: { payoutWindowLabel: 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 py-3 md:static md:mt-8 md:border-0 md:bg-transparent md:px-0">
         <Link
           href="/monetization"
-          className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-bold text-accent-contrast md:max-w-[343px]"
+          className="flex h-12 w-full items-center justify-center rounded-control bg-accent text-sm font-bold text-accent-contrast md:max-w-[343px]"
         >
           Back to earnings
         </Link>

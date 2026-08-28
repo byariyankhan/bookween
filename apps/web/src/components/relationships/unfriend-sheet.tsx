@@ -60,7 +60,7 @@ export function UnfriendSheet({
             type="button"
             onClick={onCancel}
             disabled={isRemoving}
-            className="h-11 flex-1 rounded-pill border-[1.5px] border-border text-sm font-bold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 flex-1 rounded-control border-[1.5px] border-border text-sm font-bold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancel
           </button>
@@ -71,7 +71,7 @@ export function UnfriendSheet({
             type="button"
             onClick={() => void handleConfirm()}
             disabled={isRemoving}
-            className="h-11 flex-1 rounded-pill bg-accent text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-11 flex-1 rounded-control bg-accent text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isRemoving ? "Removing…" : "Unfriend"}
           </button>

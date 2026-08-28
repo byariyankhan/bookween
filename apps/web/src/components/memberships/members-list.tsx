@@ -127,7 +127,7 @@ export function MembersList() {
             profile, not in Edit Profile. */}
         <Link
           href="/me"
-          className="mt-5 flex h-11 w-full items-center justify-center rounded-pill bg-accent text-[13px] font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+          className="mt-5 flex h-11 w-full items-center justify-center rounded-control bg-accent text-[13px] font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
         >
           Membership settings
         </Link>

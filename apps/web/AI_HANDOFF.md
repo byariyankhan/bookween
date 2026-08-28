@@ -4,6 +4,93 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - A serif for the reading, a shape rule for the buttons, and a Tailwind class that was never emitted
+
+Three things from the founder, plus one bug found on the way. He also said
+the thing that changes how the rest of this project should be read:
+**he drew the Figma frames himself, not as a designer — to communicate
+options.** They are intent, not a spec. Deferring to a frame's exact number
+over a measured typographic rule was the wrong instinct and stops here.
+
+### The font
+
+Bookween exists to bring people back to long-form reading, and the single
+strongest typographic signal for "this is something to read, not an app
+screen" is a serif body. **Source Serif 4** for the article's title and
+body; Inter keeps everything that is interface. The rule, stated so it can
+be applied without asking again: **writing is set in the serif, interface
+is set in Inter.**
+
+Source Serif rather than a bookish revival because Adobe drew it FOR
+screens — real optical sizing, a true italic, and proportions close enough
+to Inter that the two do not fight where they meet. **Noto Serif Bengali**
+ships with it so a Bengali article gets the same treatment instead of
+falling back to the sans while the English ones get the serif.
+
+The serif has a smaller x-height than Inter, so the body went 19 -> **20px**
+desktop / 18 mobile to hold the same apparent size. Column unchanged at 680
+(~72 CPL). Feed card titles stay sans deliberately: at 16px, wrapped in
+stats rows and buttons, a serif competes with the chrome instead of reading
+as writing.
+
+### The shape, which the founder was right about
+
+He asked whether the radii looked professional. They did not, and the
+reason is a rule the system had never stated: **radius belongs to the SIZE
+of the thing.** A pill says "small self-contained token" — a chip, a tag, a
+count. Put it on a 48px full-width button and the button reads as a
+lozenge, which is what a consumer app looked like in 2016.
+
+**31 tall, full-width or flex-1 buttons were wearing pill radius.** They
+are `rounded-control` (10px) now. The shared `FormButton` and `field`
+followed, so buttons and inputs are 10 and containers are 14 — one line
+each way. Pills are left only where they belong: filter chips, tags,
+badges, counts, avatars.
+
+### The gap he saw, which was two mistakes stacked
+
+An article with no comments opened a hole on a phone most of a screen tall.
+
+1. The empty state carried **`min-h-60` — 240px reserved** for one icon and
+   two short lines. Gone; it takes the room its own words need (185px).
+2. `#comments` carried **80px of bottom padding** as clearance for the
+   fixed composer — but Related Articles renders BELOW it, so that
+   clearance sat in the MIDDLE of the page while the real bottom of the
+   document cleared the bar again with its own 96px. The clearance is on
+   the grid now, so whatever ends up last owns it.
+
+Gap between the comments and Related Articles: **120px -> 40px**, and the
+empty state is 55px shorter.
+
+### The bug: a Tailwind class that was silently never generated
+
+`md:text-[20px]` did not exist in the built stylesheet. The class sat at
+the end of a template literal butted straight against an interpolation:
+
+```
+`... md:mt-9 md:text-[20px]${isMembersOnly ? " paywalled-content" : ""}`
+```
+
+Tailwind scans raw text for candidates, so it read
+`md:text-[20px]${isMembersOnly` and emitted nothing — **silently, with a
+green build**, which is the exact failure mode this file has warned about
+three times. The fix is one space before `${`.
+
+Worth knowing how old this is: the class that previously sat in that
+position was **`md:leading-[1.8]`**, which means the desktop article body
+almost certainly never had its intended line-height either, for as long as
+that line has existed. Swept the whole tree for the same pattern
+afterwards: this was the only one.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured
+in a real browser: desktop body **20px Source Serif 4**, h1 **42px** serif,
+nav still **Inter**, `md:text-[20px]` present in the built CSS (checked by
+grep, not by reading the class list), the Explore button **10px radius at
+48px tall**, the comments-to-related gap **40px**, and zero horizontal
+overflow at 390.
+
 ## 2026-08-28 - Claude - "It doesn't feel professional": the greys were never designed, and the reading column was 94 characters wide
 
 The founder asked whether we were making a colour mistake. We were, but not

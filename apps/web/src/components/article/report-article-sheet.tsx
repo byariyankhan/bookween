@@ -162,14 +162,14 @@ export function ReportArticleSheet({
             <button
               type="button"
               onClick={onClose}
-              className="flex h-11 items-center justify-center rounded-pill border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover"
+              className="flex h-11 items-center justify-center rounded-control border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover"
             >
               {isDone ? "Close" : "Cancel"}
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
-              className="flex h-11 items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
+              className="flex h-11 items-center justify-center rounded-control bg-accent text-sm font-semibold text-accent-contrast transition-opacity disabled:cursor-not-allowed disabled:opacity-45"
             >
               {isSubmitting ? "Submitting…" : isDone ? "Submitted" : "Submit Report"}
             </button>

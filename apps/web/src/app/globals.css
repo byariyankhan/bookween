@@ -113,7 +113,7 @@
      puts comfortable reading at 60-75; past about 80 the eye loses the
      start of the next line and long-form reading gets tiring, which on a
      product whose whole purpose is deep reading is not a small thing.
-     680 at the new 19px body is ~72 CPL. This is the frame's number
+     680 at the 20px serif body is ~72 CPL. This is the frame's number
      overruled on purpose. */
   --size-article-content: 680px;
   /* 519:28 draws the rail at 280. It is 360 here because the related list
@@ -255,6 +255,11 @@
   --color-avatar-12: var(--color-avatar-12);
 
   --font-sans: var(--font-inter), var(--font-bengali);
+  /* The reading face. Used ONLY where the page is a piece of writing — the
+     article's title and its body. Everything that is interface (nav, cards,
+     buttons, forms, settings) stays on the sans, and that split is the rule:
+     writing is set in the serif, interface is set in Inter. */
+  --font-serif: var(--font-source-serif), var(--font-bengali-serif), Georgia, "Times New Roman", serif;
 }
 
 body {

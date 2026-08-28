@@ -41,14 +41,14 @@ export function NonPublisherGate() {
         <div className="mt-8 space-y-3">
           <Link
             href="/verify-author"
-            className="flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-bold text-accent-contrast md:max-w-[343px]"
+            className="flex h-12 w-full items-center justify-center rounded-control bg-accent text-sm font-bold text-accent-contrast md:max-w-[343px]"
           >
             Apply for Verification
           </Link>
           <button
             type="button"
             onClick={() => router.back()}
-            className="h-12 w-full rounded-pill border border-border text-sm font-semibold text-text md:max-w-[343px]"
+            className="h-12 w-full rounded-control border border-border text-sm font-semibold text-text md:max-w-[343px]"
           >
             Not Now
           </button>

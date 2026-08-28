@@ -114,7 +114,7 @@ export function BookweenRewards({ joined }: { joined: boolean }) {
             type="button"
             onClick={join}
             disabled={isSubmitting}
-            className="h-12 w-full rounded-pill bg-accent text-sm font-bold text-accent-contrast disabled:opacity-60 md:max-w-[343px]"
+            className="h-12 w-full rounded-control bg-accent text-sm font-bold text-accent-contrast disabled:opacity-60 md:max-w-[343px]"
           >
             Join Bookween Rewards
           </button>

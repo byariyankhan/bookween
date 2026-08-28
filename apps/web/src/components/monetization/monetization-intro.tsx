@@ -96,7 +96,7 @@ export function MonetizationIntro({
           type="button"
           onClick={continueToEarnings}
           disabled={isSubmitting}
-          className="h-12 w-full rounded-pill bg-accent text-sm font-bold text-accent-contrast disabled:opacity-60 md:max-w-[343px]"
+          className="h-12 w-full rounded-control bg-accent text-sm font-bold text-accent-contrast disabled:opacity-60 md:max-w-[343px]"
         >
           Continue to Earnings
         </button>

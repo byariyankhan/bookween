@@ -60,7 +60,7 @@ export function HelpPage() {
         </h2>
         <a
           href="mailto:support@bookween.com"
-          className="flex h-14 items-center gap-3 px-5 text-sm text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:inline-flex md:h-11 md:rounded-pill md:bg-accent md:px-5 md:font-semibold md:text-accent-contrast md:hover:bg-accent-hover"
+          className="flex h-14 items-center gap-3 px-5 text-sm text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent md:inline-flex md:h-11 md:rounded-control md:bg-accent md:px-5 md:font-semibold md:text-accent-contrast md:hover:bg-accent-hover"
         >
           <EnvelopeIcon className="size-5 md:hidden" aria-hidden="true" />
           <span className="flex-1 md:flex-none">Email Support</span>

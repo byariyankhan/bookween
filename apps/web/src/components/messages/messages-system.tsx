@@ -500,7 +500,7 @@ export function MessagesSystem() {
                         <button
                           key={tab}
                           type="button"
-                          className={`h-7 rounded-pill px-2.5 text-xs capitalize transition-colors focus-visible:ring-2 focus-visible:ring-accent md:h-11 md:px-6 md:text-[15px] ${
+                          className={`h-7 rounded-control px-2.5 text-xs capitalize transition-colors focus-visible:ring-2 focus-visible:ring-accent md:h-11 md:px-6 md:text-[15px] ${
                             isActive
                               ? "bg-accent/12 font-semibold text-accent"
                               : "font-medium text-text-muted hover:text-text"

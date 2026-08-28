@@ -5,7 +5,7 @@ import {
   SITE_DESCRIPTION,
   webSiteJsonLd,
 } from "@/lib/site-identity";
-import { Inter, Noto_Sans_Bengali } from "next/font/google";
+import { Inter, Noto_Sans_Bengali, Noto_Serif_Bengali, Source_Serif_4 } from "next/font/google";
 import { AnalyticsGate } from "@/components/analytics/analytics-gate";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import "./globals.css";
@@ -29,6 +29,36 @@ const inter = Inter({
 const notoSansBengali = Noto_Sans_Bengali({
   variable: "--font-bengali",
   subsets: ["bengali"],
+});
+
+// The reading face.
+//
+// Bookween exists to bring people back to long-form reading, and the single
+// strongest typographic signal for "this is something to read, not an app
+// screen" is a serif body. Every serious reading product makes this move.
+//
+// Source Serif 4 rather than a bookish revival: Adobe drew it FOR screens,
+// it has real optical sizing and a true italic, and its proportions sit
+// close enough to Inter that the two do not fight where they meet. It is
+// warm without being quaint — this is a place for essays, not a pastiche of
+// a printed book.
+//
+// Noto Serif Bengali comes with it because a Bengali article has to get the
+// same treatment, not fall back to the sans while the English ones get the
+// serif. Bengali has no serif/sans split the way Latin does, but Noto's
+// serif cut carries the same slightly more formal, higher-contrast feel,
+// and — the part that actually matters — it is metrically sane, which is
+// what stopped Bengali titles rendering at wild sizes in the first place.
+const sourceSerif = Source_Serif_4({
+  variable: "--font-source-serif",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const notoSerifBengali = Noto_Serif_Bengali({
+  variable: "--font-bengali-serif",
+  subsets: ["bengali"],
+  display: "swap",
 });
 
 // GA measurement IDs are meant to be public (they're visible in every page's
@@ -81,7 +111,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${inter.variable} ${notoSansBengali.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${notoSansBengali.variable} ${sourceSerif.variable} ${notoSerifBengali.variable} h-full antialiased`}
+    >
       <body className="min-h-full flex flex-col">
         {/* Who publishes here, stated once for the whole site. The About page
             says the same thing in prose for people (and for AI systems, which

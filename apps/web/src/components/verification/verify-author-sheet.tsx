@@ -58,14 +58,14 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="h-12 rounded-pill border border-border text-sm font-semibold text-text transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-accent"
+            className="h-12 rounded-control border border-border text-sm font-semibold text-text transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-accent"
           >
             Dismiss
           </button>
           <button
             type="button"
             onClick={() => router.push("/verify-author")}
-            className="h-12 rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
+            className="h-12 rounded-control bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
           >
             Apply Now
           </button>

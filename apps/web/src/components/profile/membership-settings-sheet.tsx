@@ -164,7 +164,7 @@ export function MembershipSettingsSheet({
           <button
             type="button"
             onClick={onClose}
-            className="h-11 flex-1 rounded-pill border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+            className="h-11 flex-1 rounded-control border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
           >
             Cancel
           </button>
@@ -172,7 +172,7 @@ export function MembershipSettingsSheet({
             type="button"
             disabled={isSaving}
             onClick={() => void handleSave()}
-            className="btn-primary h-11 flex-1 rounded-pill text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+            className="btn-primary h-11 flex-1 rounded-control text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSaving ? "Saving…" : "Save"}
           </button>

@@ -229,7 +229,7 @@ export function VerifyAuthorApplication() {
           <button
             type="submit"
             disabled={isSubmitting || isUploading}
-            className="mt-7 flex h-12 w-full items-center justify-center rounded-pill bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-7 flex h-12 w-full items-center justify-center rounded-control bg-accent text-sm font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? "Submitting…" : "Submit Application"}
           </button>

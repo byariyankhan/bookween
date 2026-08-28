@@ -13,7 +13,7 @@ export function FormButton({
   return (
     <button
       {...props}
-      className={`flex h-12 w-full items-center justify-center rounded-card bg-gradient-to-b from-accent to-accent-gradient-to text-[15px] font-bold text-accent-contrast shadow-[0_10px_12px_rgba(15,107,87,0.2)] transition-opacity hover:opacity-95 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-60 lg:h-[52px] ${className}`}
+      className={`flex h-12 w-full items-center justify-center rounded-control bg-gradient-to-b from-accent to-accent-gradient-to text-[15px] font-bold text-accent-contrast shadow-[0_10px_12px_rgba(15,107,87,0.2)] transition-opacity hover:opacity-95 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas disabled:cursor-not-allowed disabled:opacity-60 lg:h-[52px] ${className}`}
     >
       {children}
     </button>

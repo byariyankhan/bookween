@@ -21,7 +21,7 @@ export function SignOutButton() {
         router.push("/login");
         router.refresh();
       }}
-      className="h-11 w-full rounded-pill border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+      className="h-11 w-full rounded-control border border-border text-sm font-semibold text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
     >
       {isSigningOut ? "Signing out…" : "Log out"}
     </button>

@@ -108,10 +108,14 @@ export function ArticleReading({
         </div>
       </header>
 
-      <div className="grid items-start gap-10 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)]">
+      {/* pb clears the fixed mobile comment composer for whatever ends up
+          last on the page — the related rail, or the comments when a post has
+          no related articles. It used to be reserved inside the comment
+          section, which put it in the MIDDLE of the page. */}
+      <div className="grid items-start gap-8 pb-20 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)] min-[1180px]:gap-10 md:pb-0">
         <div className="mx-auto w-full min-w-0 md:max-w-[var(--size-article-content)] min-[1180px]:mx-0">
           <article className="px-4 pb-6 pt-7 md:px-0 md:pb-0 md:pt-0">
-            <h1 className="text-[26px] font-bold leading-[1.25] tracking-[-0.02em] text-text md:text-[40px] md:leading-[1.15]">
+            <h1 className="font-serif text-[28px] font-bold leading-[1.25] tracking-[-0.015em] text-text md:text-[42px] md:leading-[1.14]">
               {post.title}
             </h1>
             {/* Subtitle is no longer an editable field, so only posts
@@ -207,7 +211,12 @@ export function ArticleReading({
             <div className="relative">
               <div
                 data-article-body
-                className={`prose-editor mt-6 text-[17px] leading-[1.75] text-body md:mt-9 md:text-[19px]${isMembersOnly ? " paywalled-content" : ""}`}
+                // The space before ${...} is load-bearing. Tailwind scans raw text for
+                // candidates, so a class butted straight against an interpolation
+                // ends up as `md:text-[20px]${isMembersOnly` and is never emitted —
+                // silently, with a green build. The old `md:leading-[1.8]` sat in
+                // exactly this position and had the same problem.
+                className={`prose-editor font-serif mt-6 text-[18px] leading-[1.75] text-body md:mt-9 md:text-[20px] ${isMembersOnly ? "paywalled-content" : ""}`}
                 dangerouslySetInnerHTML={{ __html: html }}
               />
               {/* The fade (Figma 633:301/302) over the last of the teaser, so
@@ -239,7 +248,7 @@ export function ArticleReading({
             pb clears the fixed mobile comment composer (~56px + safe area)
             so See more / the last card never sit under it. */}
         {suggestedPosts.length > 0 && (
-          <aside className="w-full px-4 pb-24 pt-2 md:px-0 md:pb-12 min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pb-0 min-[1180px]:pr-2 min-[1180px]:pt-0">
+          <aside className="w-full px-4 pt-2 md:px-0 md:pb-12 min-[1180px]:sticky min-[1180px]:top-[104px] min-[1180px]:max-h-[calc(100vh-128px)] min-[1180px]:overflow-y-auto min-[1180px]:pb-0 min-[1180px]:pr-2 min-[1180px]:pt-0">
             <RelatedArticles posts={suggestedPosts} />
           </aside>
         )}

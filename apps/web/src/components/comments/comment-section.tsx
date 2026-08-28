@@ -634,7 +634,12 @@ export function CommentSection({
     <section
       id="comments"
       aria-labelledby="comments-heading"
-      className="mx-auto mt-0 w-full max-w-none border-0 pb-20 pt-0 md:mt-10 md:border-t md:border-border md:pb-0 md:pt-8"
+      // No bottom padding on a phone. The 80px here was clearance for the
+      // fixed composer bar — but Related Articles renders BELOW this section,
+      // so the clearance sat in the middle of the page as dead space (the
+      // founder's screenshot) while the real bottom of the document cleared
+      // the bar again. The page's last element owns that job now.
+      className="mx-auto mt-0 w-full max-w-none border-0 pt-0 md:mt-10 md:border-t md:border-border md:pt-8"
     >
       <div className="hidden items-center justify-between gap-4 md:flex">
         <h2 id="comments-heading" className="text-xl font-bold text-text">
@@ -785,7 +790,11 @@ export function CommentSection({
           )}
         </div>
       ) : (
-        <div className="flex min-h-60 flex-col items-center justify-center border-b border-border px-4 py-12 text-center">
+        // No min-height. It used to reserve 240px, so an article with no
+        // comments yet opened a hole most of a phone screen tall between the
+        // thread and Related Articles — the founder's screenshot. An empty
+        // state should take the room its own words need.
+        <div className="flex flex-col items-center justify-center border-b border-border px-4 py-10 text-center">
           <CommentBubbleIcon />
           <p className="mt-4 text-base font-medium text-text">No comments yet</p>
           <p className="mt-1 text-[13px] text-text-muted">

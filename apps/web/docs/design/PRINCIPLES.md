@@ -70,6 +70,32 @@ it is readable (8:1) and is the one used for links, chips and anything set
 in type. Two greens, one hue. Presence (`--color-online`) stays its own
 green because it is a status colour, not the brand.
 
+## Type
+
+**Writing is set in the serif. Interface is set in Inter.** Source Serif 4
+(with Noto Serif Bengali) carries the article's title and body — the places
+a reader is actually reading. Everything else — nav, cards, buttons, forms,
+settings — is Inter. A serif on a 16px card title wrapped in stats and
+buttons competes with the chrome instead of reading as writing, so feed
+cards stay sans on purpose.
+
+## Shape
+
+**Radius belongs to the size of the thing.** A pill means "small,
+self-contained token": a chip, a tag, a count, an avatar. On a 48px
+full-width button it reads as a lozenge. Buttons and inputs are
+`rounded-control` (10px), containers are `rounded-card` (14px), sheets are
+`rounded-xl` (20px), and a radius that is not on the scale in `globals.css`
+is a bug.
+
+## A note on the Figma frames
+
+The founder drew them himself, to communicate options — he is not a
+designer and has said so. They are **intent, not a specification.** Where a
+frame's number loses to a measured rule (the 800px reading column against
+characters-per-line, for one), the rule wins and the deviation gets written
+down.
+
 ## Where the rest of the system lives
 
 - Colour ladder, radius scale, type: `apps/web/src/app/globals.css`, at the

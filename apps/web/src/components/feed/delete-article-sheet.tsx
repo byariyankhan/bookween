@@ -79,7 +79,7 @@ export function DeleteArticleSheet({
             type="button"
             disabled={isDeleting}
             onClick={() => void onDelete()}
-            className="flex h-12 w-full items-center justify-center rounded-pill bg-error text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:rounded-xl md:text-[15px]"
+            className="flex h-12 w-full items-center justify-center rounded-control bg-error text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:rounded-xl md:text-[15px]"
           >
             {isDeleting ? "Deleting..." : "Delete Permanently"}
           </button>
