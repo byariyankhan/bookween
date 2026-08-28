@@ -4,6 +4,41 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The account menu had no way out on screen
+
+The founder, from his own phone: open the account menu and there is
+nothing visible that closes it. He is right, and he named the cause — it
+used to be a bottom sheet, and a bottom sheet's drag handle IS the visible
+"this can be dismissed" mark. The redraw made it an **anchored panel**
+under the header, and the handle went with the sheet. What was left was
+tapping the dim, which nothing on screen says.
+
+**A close button, not the handle back.** The panel hangs from the TOP of
+the screen, so a drag-down handle would point the wrong way — down is the
+direction this thing opens. A 36px ✕ at the top-right of the identity row
+is the affordance that matches the shape it actually is.
+
+**The header does not scroll any more.** The panel is a flex column now: a
+fixed identity + ✕ row, and the menu list scrolling under it. On a 700px
+phone the list really does scroll (measured), and a close button that
+scrolls out of reach would have been the same bug one screen further down.
+Measured before and after scrolling the list to the bottom: the ✕ sits at
+**y=97 both times**.
+
+**The dim stopped being a second control.** It was a `<button>` labelled
+"Close profile menu" — with a real ✕ now carrying that name, assistive tech
+would announce the same action twice and put a tab stop before the dialog's
+own content. It is `aria-hidden` with `tabIndex={-1}`: still a tap target,
+no longer a duplicate.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then in a real
+browser at **390x700** against a real stack, signed in as a writer so the
+list is at its longest: one visible close control (36x36, top-right), the
+list scrolling under a header that does not move, the ✕ still on screen
+after scrolling to Log out, and the button really closing the panel.
+
 ## 2026-08-28 - Claude - Three screens the founder asked me to judge: a doubled header, a broken switch, a toolbar half off the phone — and a Write button that asked strangers to get verified
 
 The founder asked whether these designs were right and whether I would have

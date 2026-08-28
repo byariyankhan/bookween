@@ -16,6 +16,7 @@ import {
   OpenBookIcon,
   PencilIcon,
   UsersIcon,
+  XIcon,
 } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
 
@@ -35,6 +36,17 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 // here that names an AFFORDANCE rather than describing a destination: a
 // laptop learns the header is clickable from hover, and a phone has no
 // hover to learn it from.
+//
+// It also carries a real close button (founder's report, 2026-08-28). The
+// bottom sheet this replaced had a drag handle, which was the visible "you
+// can dismiss this" mark; an anchored panel lost it, leaving tapping the
+// dim as the only way out and nothing on screen saying so. A drag-down
+// handle would be wrong here — this panel hangs from the top, so down is
+// the direction it OPENS — so the affordance is an X instead.
+//
+// The header does not scroll. The list is long enough to scroll on a short
+// phone, and a close button that scrolls out of reach is the bug being
+// fixed, one screen further down.
 //
 // WRITER TOOLS is writer-only, per the frame's own layer names ("Menu Item
 // / My Drafts / Writer-only"). A reader has no drafts and no earnings, and
@@ -69,31 +81,47 @@ export function MobileProfilePopup({
 
   return (
     <div className="fixed inset-0 z-[220] md:hidden">
+      {/* The dim is a tap target, not a second control: the panel now has
+          a real Close button, so exposing this to assistive tech as a
+          second "Close profile menu" would announce the same action
+          twice and put a tab stop before the dialog's own content. */}
       <button
         type="button"
-        aria-label="Close profile menu"
+        aria-hidden="true"
+        tabIndex={-1}
         onClick={onClose}
         className="absolute inset-0 bg-black/50"
       />
       <div
         role="dialog"
         aria-label="Your profile menu"
-        className="absolute inset-x-4 top-[72px] max-h-[calc(100dvh-88px)] overflow-y-auto rounded-xl border border-border bg-surface p-4 shadow-[0_10px_28px_rgb(0_0_0/0.35)]"
+        className="absolute inset-x-4 top-[72px] flex max-h-[calc(100dvh-88px)] flex-col rounded-xl border border-border bg-surface p-4 shadow-[0_10px_28px_rgb(0_0_0/0.35)]"
       >
-        {profileCode ? (
-          <Link
-            href={`/id/${profileCode}`}
+        <div className="flex shrink-0 items-center gap-3">
+          {profileCode ? (
+            <Link
+              href={`/id/${profileCode}`}
+              onClick={onClose}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-card focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <Identity name={name} image={image} />
+            </Link>
+          ) : (
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <Identity name={name} image={image} />
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label="Close profile menu"
             onClick={onClose}
-            className="flex items-center gap-3 rounded-card focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border text-text-muted transition-colors hover:bg-surface-hover hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <Identity name={name} image={image} />
-          </Link>
-        ) : (
-          <div className="flex items-center gap-3">
-            <Identity name={name} image={image} />
-          </div>
-        )}
+            <XIcon className="size-4" aria-hidden="true" />
+          </button>
+        </div>
 
+        <div className="min-h-0 flex-1 overflow-y-auto">
         <Divider />
         <nav aria-label="Profile actions">
           <MenuLink
@@ -198,6 +226,7 @@ export function MobileProfilePopup({
           </span>
           <ChevronRightIcon className="size-4 shrink-0 text-error" aria-hidden="true" />
         </button>
+        </div>
       </div>
     </div>
   );
