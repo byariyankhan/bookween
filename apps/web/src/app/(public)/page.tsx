@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { FeedGrid } from "@/components/feed/feed-grid";
 import { HomeFeedGrid } from "@/components/feed/home-feed-grid";
 import { LanguagePromptBanner } from "@/components/feed/language-prompt-banner";
+import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
 import { PencilIcon } from "@/components/ui/icons";
 import { HomeFeedSkeleton } from "@/components/ui/mobile-page-skeleton";
@@ -97,27 +98,35 @@ async function HomeFeed() {
 
 // 03.01 Home Feed — Desktop (890:2).
 //
-// The frame draws a single centred column on the canvas: the content sits
-// at x=160 in a 1920 canvas, 1600 wide, three cards across. There is **no
-// followed-writers sidebar** — it belongs to 03.02 (Following Feed), where
-// the frame gives it its own 252px rail, and the navbar's Following entry
-// is how a reader gets there.
+// What the frame settles: the feed is a **centred 1600px column**, three
+// cards across, rather than the full-bleed grid this page used to be.
 //
-// So the sidebar is removed from home rather than hidden at a breakpoint,
-// the same call the desktop auth and onboarding frames forced for their
-// editorial panels. It is the founder's to reverse — one element in one
-// file — but it is what 890:2 draws, and the feed was previously
-// full-bleed, which is not.
+// What it does not: 890:2 draws no followed-writers sidebar, and the
+// sidebar is **kept anyway**. The founder's call, 2026-08-28: the desktop
+// navbar is the one that was already there and that is permanent — so the
+// Following entry the section's own nav frames both draw cannot live in the
+// bar. This sidebar's heading ("Writers you follow →") is then the only way
+// into /following on a desktop; dropping it would leave a real page with no
+// desktop entry point at all. Mobile reaches it from the bottom nav.
+//
+// So the layout is 03.02's: the rail, then the capped feed column beside
+// it — which is a shape the founder did draw, on the frame next door.
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-canvas">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1600px] px-4 pb-10 pt-4 sm:px-6 lg:px-5 lg:py-[52px]">
-        <Suspense fallback={<HomeFeedSkeleton />}>
-          <HomeFeed />
-        </Suspense>
-      </main>
+      <div className="flex">
+        <div className="sticky top-nav hidden h-[calc(100vh-var(--size-nav-height))] lg:block">
+          <Sidebar />
+        </div>
+
+        <main className="w-full min-w-0 max-w-[1600px] flex-1 px-4 pb-10 pt-4 sm:px-6 lg:px-7 lg:py-[52px]">
+          <Suspense fallback={<HomeFeedSkeleton />}>
+            <HomeFeed />
+          </Suspense>
+        </main>
+      </div>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BookmarkFilledIcon, PencilIcon, UsersIcon } from "@/components/ui/icons";
+import { BookmarkFilledIcon, PencilIcon } from "@/components/ui/icons";
 import { MessagesSystem } from "@/components/messages/messages-system";
 import { NotificationsSystem } from "@/components/notifications/notifications-system";
 import { VerifyAuthorSheet } from "@/components/verification/verify-author-sheet";
@@ -17,7 +17,7 @@ type NavbarProps = {
   searchValue?: string;
   onSearchChange?: (value: string) => void;
   hideSearch?: boolean;
-  activeItem?: "bookmarks" | "following";
+  activeItem?: "bookmarks";
   // The write/editor page renders its own fixed mobile toolbar in this
   // space instead of the usual 5-tab bottom nav.
   hideMobileBottomNav?: boolean;
@@ -32,7 +32,6 @@ export function Navbar({
   hideMobileBottomNav = false,
 }: NavbarProps = {}) {
   const isBookmarksActive = activeItem === "bookmarks";
-  const isFollowingActive = activeItem === "following";
   const { openWrite, isVerifyOpen, closeVerify } = useWriteGate();
   const router = useRouter();
 
@@ -77,23 +76,6 @@ export function Navbar({
 
           <MessagesSystem />
           <NotificationsSystem />
-          {/* Section 03's two nav frames disagree with each other — 890:3
-              draws five centre text links and no search box, 896:2 a 360px
-              search box and no links — but both name **Following**, and the
-              desktop navbar had no entry for it at all: the only way there
-              was the arrow on the home sidebar's heading, which 03.01 then
-              deletes. Added here rather than rebuilding the bar to either
-              frame, since neither is the bar this app actually has. */}
-          <Link
-            href="/following"
-            aria-label="Following"
-            aria-current={isFollowingActive ? "page" : undefined}
-            className={`hidden size-10 items-center justify-center rounded-control transition-colors hover:text-accent focus-visible:ring-2 focus-visible:ring-accent md:inline-flex ${
-              isFollowingActive ? "text-accent" : "text-text"
-            }`}
-          >
-            <UsersIcon className="size-[18px]" aria-hidden="true" />
-          </Link>
           <Link
             href="/bookmarks"
             aria-label="Bookmarks"

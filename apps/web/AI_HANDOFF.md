@@ -4,6 +4,56 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The desktop navbar is permanent, and that is what decides the home sidebar
+
+The founder's answer to the third of the three decisions the 03 pass put to
+him: *"Desktop navbar একটাই থাকবে যেটা আগে ছিল। এটাই পার্মানেন্ট।"* — there
+is one desktop navbar, the one that was already there, and it is permanent.
+
+So `navbar.tsx` is reverted to exactly what it was before the 03 pass —
+verified as a byte-identical diff against `e5305e3`, not just "looks the
+same". The Following entry I had added is gone with it, along with the
+`activeItem: "following"` variant.
+
+### That decision reaches further than the navbar, and this is why
+
+The 03 pass had removed the followed-writers sidebar from the home feed,
+because 890:2 draws none. That was safe only because the navbar had just
+gained a Following entry. With the bar frozen, the two changes could not
+both stand: `/following` would have had **no desktop entry point at all** —
+its only two links in the whole app were the navbar item and that sidebar's
+own "Writers you follow →" heading. (Mobile is fine; the bottom nav has
+had a Following tab all along.)
+
+An unreachable page is a defect, not a design choice, so **the home sidebar
+is back**. This is not me overruling the frame — it is the frame's own
+sidebar-less home depending on an entry point the founder has now ruled
+out. If he wants the sidebar-less home from 890:2, he has to name where
+Following lives instead, and that answer is his.
+
+What the frame *does* still settle on that page stands: the feed is no
+longer full-bleed. It is a 1600px-capped column beside the 252px rail, and
+its grid starts at x=280 — which is **03.02's own geometry**, a shape he
+did draw, on the frame next door.
+
+The rest of the 03 pass is untouched: three columns everywhere, the search
+screen's back button / 720px bar / two tabs / no rail, and the two stale
+pre-01 blues that came out of it.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean, then measured
+in the browser again on a real stack: home is aside **252** + main at
+**x=252** with the grid starting at **x=280**, three cards per row, no
+horizontal overflow; mobile 390 unchanged at one column. Confirmed from the
+**served HTML** that the desktop bar carries no `/following` link any more —
+the only remaining match is the mobile bottom nav, which is `md:hidden` and
+was never in scope.
+
+(One self-inflicted detour worth not repeating: `pkill -f "next-server"`
+killed my own shell again — exit 144. Kill the pid, never the pattern. It
+is written down twice now.)
+
 ## 2026-08-28 - Claude - Desktop 03 — Home & Discovery: the card is unchanged, everything around it moved
 
 Third desktop section, and the first one where the finding was **not** a

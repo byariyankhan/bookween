@@ -42,7 +42,7 @@ export default async function FollowingPage() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <Navbar activeItem="following" />
+      <Navbar />
       <div className="flex">
         {/* At lg the followed writers are the sidebar; below that they are
             the avatar strip inside the column. */}

@@ -93,20 +93,25 @@ layout only.
   its `2xl:grid-cols-4` step and `FeedGrid`'s `maxColumns` prop is gone with
   it — every grid on the site breaks at the same widths, which is what the
   profile and search grids were already asking for by capping themselves.
-- **The home feed is a centred 1600px column with no sidebar** (890:2 draws
-  the content at x=160, w=1600, and no rail beside it). The followed-writers
-  sidebar now lives only on `/following`, which 03.02 gives its own 252px
-  rail. **The founder's to reverse** — one element in `app/(public)/page.tsx`.
+- **The home feed is a capped 1600px column beside the 252px rail.** 890:2
+  draws no sidebar, and the sidebar is **kept anyway** — see the navbar rule
+  below: with the bar frozen, this sidebar's "Writers you follow →" heading
+  is the only desktop way into `/following`. The frame's real change here is
+  that the feed is no longer full-bleed. Its grid starts at x=280, which is
+  03.02's own geometry.
 - **Search drops the Tags tab and the Related-Tags / Writers-to-Follow
   sidebar** (890:157 draws two pills and a full-measure column), and gains a
   back button, a 720px search bar and the result count on its own line.
   `searchTags` and the API's `tags` field are untouched; nothing renders
   them. **Also the founder's to reverse.**
-- **The two nav frames disagree with each other.** 890:3 draws five centre
-  text links (Home / Search / Write / Messages / Following) and no search
-  box; 896:2 draws a 360px search box and no links. Neither is the bar this
-  app has, so the navbar was not rebuilt to either — it gained the one
-  destination both name and it lacked: **Following**.
+- **The navbar is settled and is not a design question any more.** The two
+  frames disagree with each other — 890:3 draws five centre text links
+  (Home / Search / Write / Messages / Following) and no search box; 896:2 a
+  360px search box and no links. **Founder, 2026-08-28: the desktop navbar
+  is the one that was already there, and that is permanent.** So `navbar.tsx`
+  follows neither frame and takes no new entries — including the Following
+  entry both frames name. That is what keeps the home sidebar alive above:
+  the bar cannot carry the link, so the rail has to.
 
 Also here: `feed/language-prompt-banner.tsx`, `layout/sidebar.tsx` (writers
 you follow), `feed/post-manage-menu.tsx` and `feed/delete-article-sheet.tsx`
