@@ -75,10 +75,13 @@ both. A message sent through the real composer landed. Screenshots
 reviewed for the page, the popup, the window, the actions popover, the
 request window and mobile.
 
-**One deliberate deviation:** 1010:2 hangs the popup 50px from the canvas
-edge; ours hangs off the **bell's** right edge, which is where the
-notifications panel already hangs. Two navbar panels anchoring to different
-things would read as a bug. The founder's to overrule — it is one class.
+**One deliberate deviation, and the founder has settled it (2026-08-28):**
+1010:2 hangs the popup 50px from the canvas edge; ours hangs off the
+**envelope icon's** right edge, which is where the notifications panel
+already hangs off the bell. His call, in his words: consistency matters
+more here than the frame's exact offset — two navbar panels anchoring to
+different things would read as a bug. **Not to be "corrected" back to the
+frame later.** 07 is final as built.
 
 ## 2026-08-28 - Claude - The feed card's title was losing to its own metadata
 
