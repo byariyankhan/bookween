@@ -58,7 +58,7 @@ export function VerificationStatusDialog({
           type="button"
           disabled={primary.disabled}
           onClick={primary.onClick}
-          className="flex h-12 w-full items-center justify-center rounded-[24px] bg-accent text-[15px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-12 w-full items-center justify-center rounded-xl bg-accent text-[15px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
         >
           {primary.label}
         </button>
@@ -88,7 +88,7 @@ export function VerificationStatusDialog({
       </div>
       <section
         aria-label={ariaLabel}
-        className="hidden w-[420px] max-w-[calc(100vw-4rem)] flex-col overflow-hidden rounded-[24px] border border-border bg-canvas pb-7 pt-6 shadow-[0_12px_12px_rgb(0_0_0/0.4)] md:flex"
+        className="hidden w-[420px] max-w-[calc(100vw-4rem)] flex-col overflow-hidden rounded-xl border border-border bg-canvas pb-7 pt-6 shadow-[0_12px_12px_rgb(0_0_0/0.4)] md:flex"
       >
         {content}
       </section>

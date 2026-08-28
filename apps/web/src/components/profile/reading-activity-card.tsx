@@ -26,7 +26,7 @@ export function ReadingActivityCard({ stats }: { stats: ReadingActivityStats }) 
       <h2 className="text-xs font-semibold uppercase tracking-[0.45px] text-text-muted md:text-[13px]">
         Reading Activity
       </h2>
-      <div className="mt-3 rounded-[18px] border border-border bg-card p-4 md:mt-4 md:rounded-[20px] md:p-[18px]">
+      <div className="mt-3 rounded-card border border-border bg-card p-4 md:mt-4 md:rounded-xl md:p-[18px]">
         <div className="flex items-stretch gap-4 md:gap-0">
           <PeriodColumn
             label="This month"
@@ -101,7 +101,7 @@ function Metric({
   return (
     <div className="mt-3 flex min-w-0 items-center gap-2.5 md:mt-4 md:gap-[14px]">
       <span
-        className="flex size-[30px] shrink-0 items-center justify-center rounded-[15px] bg-accent/20 md:size-[34px] md:rounded-[17px]"
+        className="flex size-[30px] shrink-0 items-center justify-center rounded-card bg-accent/20 md:size-[34px] md:rounded-card"
         aria-hidden="true"
       >
         {icon}

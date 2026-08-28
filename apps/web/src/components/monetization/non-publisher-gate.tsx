@@ -60,10 +60,10 @@ export function NonPublisherGate() {
 
 function Method({ glyph, title, body }: { glyph: string; title: string; body: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-[14px] border border-border bg-canvas px-4 py-4">
+    <div className="flex items-start gap-3 rounded-card border border-border bg-canvas px-4 py-4">
       <span
         aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-surface text-[19px] font-bold text-accent-bright"
+        className="flex size-10 shrink-0 items-center justify-center rounded-card bg-surface text-[19px] font-bold text-accent-bright"
       >
         {glyph}
       </span>

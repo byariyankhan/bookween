@@ -3,56 +3,83 @@
 :root {
   /* Brand colors.
      ------------------------------------------------------------------
-     Retheme, 2026-08-27 (founder: "new colours everywhere, make it the
-     shared system"). The dark ramp was blue-tinted (#0a0f1a and up); it is
-     neutral near-black now. Accent and text are UNCHANGED, so this is a
-     tonal shift rather than a rebrand.
+     ELEVATION PASS, 2026-08-28 (founder: the site does not feel
+     professional). The measurement that explains why: every surface in the
+     app sat between L* 1.7 and L* 7.2 — canvas to card was +2.4 L*, and a
+     step under about 4 L* is invisible. Nothing was raised; every panel was
+     held together by its 1px border rather than by being a surface, which
+     is exactly what makes a dark UI read as amateur.
 
-     Values marked FIGMA are read straight from the "01 — Authentication"
-     frames (641:2). The rest are DERIVED: same lightness step as the colour
-     they replace, hue removed. They are derived because the retheme has only
-     been drawn for auth so far — when a section gets redesigned, replace the
-     derived value with the real one rather than nudging it by eye.
+     Five tokens were also the SAME colour: card, input and brand-panel were
+     all #0e0e12, with popup and message-input inside 1 L* of them. That is
+     not a ladder, it is noise — a step nobody can see cannot carry
+     hierarchy, so those tokens now sit on real, separated rungs. The names
+     are unchanged so no component had to move.
+
+     The ladder, in perceptual lightness rather than WCAG ratio (which
+     compresses to meaninglessness this near black):
+
+        canvas   L* 2.8
+        chrome   L* 4.4   (+1.6, the nav — deliberately close to canvas)
+        input    L* 5.6   (+1.2, sunken below the surface it sits on)
+        surface  L* 9.5   (+3.9, cards and panels)
+        raised   L* 14.5  (+5.0, menus, popups, modals)
+        border   L* 21.6  (+7.1)
+
+     GREEN: there were FOUR, at four different hues — 167 (buttons), 137
+     (chips), 166 (links), 132 (presence). A brand colour drifting 30 hue
+     degrees across one page reads as unfinished. There are two now, both at
+     the brand's own 167: the fill, unchanged, and one bright green for
+     everything set in type. The reason there were three in the first place
+     is that #0f6b57 measures 3.1:1 as text — unreadable — so two patches
+     had been grown around it. Presence stays its own green on purpose: it
+     is a status colour, not the brand.
      ------------------------------------------------------------------ */
-  --color-canvas: #060608;         /* FIGMA */
-  --color-chrome: #0b0b0e;         /* derived from #0c121c */
-  --color-surface: #161616;        /* FIGMA (04.01 panel 680:8) */
-  --color-surface-hover: #1c1c24;  /* FIGMA (the OTP box's filled border) */
-  --color-brand-panel: #0e0e12;    /* derived from #101a20 */
-  --color-input: #0e0e12;          /* FIGMA */
-  --color-popup: #101014;          /* derived from #101622 */
-  --color-message-input: #121218;  /* derived from #121926 */
-  --color-border: #24242b;         /* FIGMA */
-  /* The post card's surface, behind the title/author/stats strip (founder,
-     2026-08-27). Same value as --color-input today, and named separately on
-     purpose: they are different roles, and a later retheme has to be able to
-     move one without dragging the other with it. */
-  --color-card: #0e0e12;           /* FOUNDER */
+  --color-canvas: #0a0a0d;
+  --color-chrome: #0f0f13;
+  --color-surface: #1a1a20;
+  --color-surface-hover: #22222a;
+  /* Menus, popups, modals — the rung above a card. */
+  --color-raised: #24242c;
+  --color-brand-panel: #0f0f13;
+  --color-input: #121217;
+  --color-popup: #24242c;
+  --color-message-input: #121217;
+  --color-border: #33333d;
+  /* For a divider that has to carry real weight (a table rule, a focused
+     field) rather than whisper. */
+  --color-border-strong: #45454f;
+  /* The post card's surface. Same value as --color-surface today and named
+     separately on purpose: they are different roles, and a later retheme
+     has to be able to move one without dragging the other with it. */
+  --color-card: #1a1a20;
 
   --color-text: #edeee9;
   /* The auth frames express secondary text as white at 68% and 50% over the
      canvas. Flattened to solid tokens here: a token can be reasoned about
      and reused, and alpha over an unknown parent surface is not the same
      colour twice. */
-  --color-text-secondary: #b0b0b6; /* FIGMA, white 68% over canvas */
-  --color-text-muted: #82828a;     /* FIGMA, white 50% over canvas */
-  --color-text-faint: #55555c;     /* derived from #4c5a5e */
-  --color-body: #c3c3c8;           /* derived from #c3c8c3 */
+  --color-text-secondary: #b0b0b6;
+  --color-text-muted: #82828a;
+  /* 2.9:1 on canvas — for a mark or a rule, NEVER for text a reader has to
+     read. */
+  --color-text-faint: #55555c;
+  --color-body: #c3c3c8;
 
+  /* The fill. Unchanged: this is the founder's brand green, and white on it
+     measures 5.5:1. It is a FILL colour and nothing else. */
   --color-accent: #0f6b57;
   --color-accent-hover: #15816a;
   --color-accent-contrast: #edeee9;
   /* The auth primary button is a vertical gradient, not a flat fill. */
-  --color-accent-gradient-to: #0a8b6e; /* FIGMA */
-  /* The monetization screens' chips, status badges and inline links. The
-     button green (--color-accent) is deliberately dark for large filled
-     surfaces; at 11-12px on canvas it drops below a readable contrast, so
-     the Figma uses a brighter green for exactly those small elements. */
-  --color-accent-bright: #1fe056;
-  /* FIGMA (04.03/04.05 reading-activity card): accent text legible on a
-     dark tinted pill. --color-accent is a fill colour — as text on
-     bg-accent/20 it is nearly unreadable. */
-  --color-accent-soft: #62b9a5;
+  --color-accent-gradient-to: #0a8b6e;
+  /* The brand green set in TYPE — links, chips, badges, inline accents.
+     Same hue as the fill (167), lifted until it is actually readable:
+     8.0:1 on canvas against the fill's 3.1:1. This one value replaces both
+     the old #1fe056 (a 137-hue green that clashed with every other green on
+     the page) and #62b9a5. */
+  --color-accent-bright: #1eb897;
+  --color-accent-soft: #1eb897;
 
   --color-gold: #c9956b;
   --color-error: #e53e3e;
@@ -81,8 +108,14 @@
   /* Figma desktop-article-reading (519:4): 800px article column,
      280px related rail. */
   /* 519:49 draws the reading column as an 800px frame with 24px of inner
-     padding, so the text measure the reader actually gets is 752. */
-  --size-article-content: 752px;
+     padding, so the text measure the reader actually got was 752 — and at
+     the old 16px body that is ~94 CHARACTERS PER LINE. Typographic practice
+     puts comfortable reading at 60-75; past about 80 the eye loses the
+     start of the next line and long-form reading gets tiring, which on a
+     product whose whole purpose is deep reading is not a small thing.
+     680 at the new 19px body is ~72 CPL. This is the frame's number
+     overruled on purpose. */
+  --size-article-content: 680px;
   /* 519:28 draws the rail at 280. It is 360 here because the related list
      renders the site's ONE shared post card (the founder's rule, restated
      2026-08-28), and the rail has to hold that card whole. 304 was the bare
@@ -99,9 +132,16 @@
   --space-page-x: 48px;
   --space-card: 20px;
 
-  /* Radius */
-  --radius-control: 10px;
-  --radius-card: 12px;
+  /* Radius.
+     There were THIRTEEN different hand-written radii across the components
+     (6, 8, 10, 12, 14, 15, 16, 17, 18, 20, 22, 24px) — a shape system
+     nobody chose. Five rungs now, and every arbitrary value was swept onto
+     the nearest one. A radius that is not on this scale is a bug. */
+  --radius-xs: 6px;    /* chips, code, tags */
+  --radius-sm: 8px;    /* small controls, thumbnails */
+  --radius-control: 10px; /* buttons, inputs, menu rows */
+  --radius-card: 14px; /* cards, panels, dialogs */
+  --radius-xl: 20px;   /* sheets, large modals */
   --radius-pill: 999px;
 
   /* Borders and shadows */
@@ -134,8 +174,10 @@
   --color-brand-panel: var(--color-brand-panel);
   --color-input: var(--color-input);
   --color-popup: var(--color-popup);
+  --color-raised: var(--color-raised);
   --color-message-input: var(--color-message-input);
   --color-border: var(--color-border);
+  --color-border-strong: var(--color-border-strong);
   --color-card: var(--color-card);
 
   --color-text: var(--color-text);
@@ -187,8 +229,11 @@
   --container-article: var(--size-article-content);
   --container-related: var(--size-related-sidebar);
 
+  --radius-xs: var(--radius-xs);
+  --radius-sm: var(--radius-sm);
   --radius-control: var(--radius-control);
   --radius-card: var(--radius-card);
+  --radius-xl: var(--radius-xl);
   --radius-pill: var(--radius-pill);
 
   --shadow-card: var(--shadow-card);
@@ -439,33 +484,54 @@ textarea:focus {
   caret-color: var(--color-accent);
 }
 
+/* The reading body. 19px/1.75 is the size a long-form reader actually
+   settles into — the old 16px/1.75 was UI text doing an article's job, and
+   at the old column width it ran ~94 characters a line. Paragraph spacing
+   is roughly 1.4 lines so paragraphs read as units without drifting apart. */
 .prose-editor p {
-  margin-bottom: 24px;
+  margin-bottom: 26px;
 }
 
+/* Headings inside the body, sized against a 19px body rather than against
+   nothing. Top margin is larger than bottom on purpose: a heading belongs
+   to the text UNDER it, and equal margins make it float between sections. */
 .prose-editor h1 {
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
   color: var(--color-text);
+  margin-top: 44px;
   margin-bottom: 16px;
 }
 
 .prose-editor h2 {
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 700; /* FIGMA 05.01 (234:43) — section headings are bold */
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   color: var(--color-text);
-  margin-bottom: 16px;
+  margin-top: 40px;
+  margin-bottom: 14px;
 }
 
+.prose-editor h1:first-child,
+.prose-editor h2:first-child {
+  margin-top: 0;
+}
+
+/* A pulled quote is meant to be READ, so it is not muted and not italic:
+   muted drops it to 5:1 and a long italic passage is measurably slower to
+   read. The accent rule already says it is a quote. */
 .prose-editor blockquote {
-  border-left: 3px solid var(--color-accent);
-  padding-left: 16px;
-  color: var(--color-text-muted);
-  font-style: italic;
+  border-left: 3px solid var(--color-accent-bright);
+  padding-left: 20px;
+  margin: 32px 0;
+  color: var(--color-text);
 }
 
 .prose-editor pre {
-  background: var(--color-message-input);
+  background: var(--color-surface);
   padding: 16px;
   border-radius: var(--radius-control);
   font-family: ui-monospace, monospace;
@@ -474,9 +540,9 @@ textarea:focus {
 }
 
 .prose-editor code {
-  background: var(--color-message-input);
+  background: var(--color-surface);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-family: ui-monospace, monospace;
 }
 
@@ -487,21 +553,33 @@ textarea:focus {
 
 .prose-editor img {
   max-width: 100%;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-card);
+  margin: 32px 0;
 }
 
+/* --color-accent is a FILL: as text on the reading surface it measures
+   3.1:1, so every link inside every published article was below readable.
+   The bright green is the same hue at 8:1. The underline is always on —
+   inside a paragraph, colour alone is not a link affordance. */
 .prose-editor a {
-  color: var(--color-accent);
+  color: var(--color-accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
 }
 
 .prose-editor a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 .prose-editor ul,
 .prose-editor ol {
-  margin-bottom: 24px;
-  padding-left: 24px;
+  margin-bottom: 26px;
+  padding-left: 26px;
+}
+
+.prose-editor li {
+  margin-bottom: 8px;
 }
 
 .prose-editor ul {

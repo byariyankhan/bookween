@@ -68,7 +68,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
   return (
     <MobileMonetizationShell backHref="/monetization" title="Withdraw Funds" className="pb-28">
       <div className="px-4 pt-4 md:px-0 md:pt-0">
-        <section className="rounded-[14px] border border-border bg-canvas px-4 py-4">
+        <section className="rounded-card border border-border bg-canvas px-4 py-4">
           <div className="flex items-start justify-between">
             <p className="text-[11px] font-semibold uppercase tracking-[0.8px] text-text-muted">
               Available balance
@@ -90,7 +90,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
         <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.8px] text-text-muted">
           Withdrawal amount
         </p>
-        <div className="mt-2 flex items-center gap-2 rounded-[12px] border border-border bg-input px-4 py-3">
+        <div className="mt-2 flex items-center gap-2 rounded-card border border-border bg-input px-4 py-3">
           <span className="text-lg font-bold text-text">$</span>
           <input
             value={amount}
@@ -111,7 +111,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
         <p className="mt-6 text-[11px] font-bold uppercase tracking-[0.8px] text-text-muted">
           Payout method
         </p>
-        <section className="mt-2 rounded-[12px] border border-border bg-canvas px-4 py-4">
+        <section className="mt-2 rounded-card border border-border bg-canvas px-4 py-4">
           {accounts.length === 0 ? (
             // Honest rather than aspirational: no payment provider is chosen
             // yet, so there is nothing to connect to. The request still goes
@@ -142,7 +142,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
           )}
         </section>
 
-        <section className="mt-4 rounded-[12px] border border-border bg-chrome px-4 py-4">
+        <section className="mt-4 rounded-card border border-border bg-chrome px-4 py-4">
           <p className="text-[11px] font-bold uppercase tracking-[0.7px] text-text-muted">
             Monthly payout window
           </p>

@@ -22,7 +22,7 @@ export function MembersOnlyBadge({ variant = "feed" }: { variant?: Variant }) {
 
   return (
     <span
-      className={`inline-flex items-center rounded-[6px] px-2 py-1 text-[10px] font-bold leading-none text-accent-bright ${
+      className={`inline-flex items-center rounded-xs px-2 py-1 text-[10px] font-bold leading-none text-accent-bright ${
         onCover
           ? "border border-accent-bright/40 bg-black/70 backdrop-blur-[2px]"
           : "border border-accent-bright/30 bg-black/70"

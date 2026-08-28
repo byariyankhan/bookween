@@ -110,7 +110,7 @@ export function NewChatPicker({
       <MobileBottomSheet
         ariaLabelledBy="new-chat-title"
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 rounded-t-[28px] bg-canvas px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 md:static md:w-[420px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-6"
+        className="absolute inset-x-0 bottom-0 rounded-t-xl bg-canvas px-5 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 md:static md:w-[420px] md:max-w-[calc(100vw-4rem)] md:rounded-xl md:border md:border-border md:p-6"
       >
         <h2 id="new-chat-title" className="pt-4 text-[18px] font-bold text-text md:pt-0">
           New chat

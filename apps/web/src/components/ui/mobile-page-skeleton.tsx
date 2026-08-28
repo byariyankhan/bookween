@@ -66,17 +66,17 @@ function FeedCardSkeleton() {
           {/* The title's two reserved lines, drawn as two bones inside the
               same 40px the real h2 always occupies. */}
           <div className={`${CARD_TITLE_HEIGHT} flex flex-col justify-start gap-1.5`}>
-            <Bone className="h-3.5 w-full rounded-[6px]" emphasis />
-            <Bone className="h-3.5 w-[70%] rounded-[6px]" emphasis />
+            <Bone className="h-3.5 w-full rounded-xs" emphasis />
+            <Bone className="h-3.5 w-[70%] rounded-xs" emphasis />
           </div>
           <div className="mt-0.5 flex h-4 items-center">
-            <Bone className="h-3 w-[120px] rounded-[6px]" />
+            <Bone className="h-3 w-[120px] rounded-xs" />
           </div>
           <div className="mt-1 flex h-4 items-center gap-3">
-            <Bone className="h-2.5 w-9 rounded-[6px]" />
-            <Bone className="h-2.5 w-7 rounded-[6px]" />
-            <Bone className="h-2.5 w-7 rounded-[6px]" />
-            <Bone className="h-2.5 w-[52px] rounded-[6px]" />
+            <Bone className="h-2.5 w-9 rounded-xs" />
+            <Bone className="h-2.5 w-7 rounded-xs" />
+            <Bone className="h-2.5 w-7 rounded-xs" />
+            <Bone className="h-2.5 w-[52px] rounded-xs" />
           </div>
         </div>
       </div>
@@ -111,13 +111,13 @@ export function MobileArticleSkeleton() {
             toolbar glyphs in their 36px buttons — not a 14px square and
             two 24px circles. */}
         <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-chrome px-4">
-          <Bone className="size-5 rounded-[6px]" />
+          <Bone className="size-5 rounded-xs" />
           <div className="flex items-center gap-1">
             <div className="flex size-9 items-center justify-center">
-              <Bone className="size-5 rounded-[6px]" />
+              <Bone className="size-5 rounded-xs" />
             </div>
             <div className="flex size-9 items-center justify-center">
-              <Bone className="size-5 rounded-[6px]" />
+              <Bone className="size-5 rounded-xs" />
             </div>
           </div>
         </header>
@@ -138,8 +138,8 @@ export function MobileArticleSkeleton() {
           <div className="mt-6 flex items-center gap-3 border-b border-border pb-6">
             <Bone className="size-10 shrink-0 rounded-full" emphasis />
             <div className="min-w-0 flex-1">
-              <Bone className="h-3.5 w-[120px] rounded-[6px]" emphasis />
-              <Bone className="mt-1.5 h-2.5 w-20 rounded-[6px]" />
+              <Bone className="h-3.5 w-[120px] rounded-xs" emphasis />
+              <Bone className="mt-1.5 h-2.5 w-20 rounded-xs" />
             </div>
           </div>
 
@@ -159,7 +159,7 @@ export function MobileArticleSkeleton() {
               <div key={paragraphIndex}>
                 {paragraph.map((width, index) => (
                   <div key={index} className="flex h-7 items-center">
-                    <Bone className={`h-3 ${width} rounded-[6px]`} />
+                    <Bone className={`h-3 ${width} rounded-xs`} />
                   </div>
                 ))}
               </div>
@@ -198,8 +198,8 @@ function BottomTabBarSkeleton({ activeIndex }: { activeIndex: number }) {
           const isActive = index === activeIndex;
           return (
             <div key={index} className="flex h-full flex-1 flex-col items-center justify-center gap-1 py-2">
-              <Bone className="size-[21px] rounded-[6px]" emphasis={isActive} />
-              <Bone className="h-2.5 w-8 rounded-[4px]" emphasis={isActive} />
+              <Bone className="size-[21px] rounded-xs" emphasis={isActive} />
+              <Bone className="h-2.5 w-8 rounded-xs" emphasis={isActive} />
             </div>
           );
         })}
@@ -237,21 +237,21 @@ function ProfileIdentitySkeleton() {
           lands — a bone the full height of its line reads as a heavier
           page than the one that replaces it. */}
       <div className="flex h-7 items-center md:h-9">
-        <Bone className="h-5 w-[190px] rounded-[6px] md:h-6 md:w-[240px]" emphasis />
+        <Bone className="h-5 w-[190px] rounded-xs md:h-6 md:w-[240px]" emphasis />
       </div>
 
       <div className="flex h-5 items-center gap-3">
-        <Bone className="h-3 w-[130px] rounded-[6px]" />
+        <Bone className="h-3 w-[130px] rounded-xs" />
         <span className="h-3 w-px bg-border" aria-hidden="true" />
-        <Bone className="h-3 w-[86px] rounded-[6px]" />
+        <Bone className="h-3 w-[86px] rounded-xs" />
       </div>
 
       <div className="md:max-w-[640px]">
         <div className="flex h-[21px] items-center">
-          <Bone className="h-3 w-full rounded-[6px]" />
+          <Bone className="h-3 w-full rounded-xs" />
         </div>
         <div className="flex h-[21px] items-center">
-          <Bone className="h-3 w-[62%] rounded-[6px]" />
+          <Bone className="h-3 w-[62%] rounded-xs" />
         </div>
       </div>
     </>
@@ -267,20 +267,20 @@ function ReaderSectionsSkeleton() {
     <>
       <section className="mt-1.5">
         <div className="flex h-4 items-center">
-          <Bone className="h-2.5 w-[72px] rounded-[6px]" />
+          <Bone className="h-2.5 w-[72px] rounded-xs" />
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {["w-[86px]", "w-[64px]", "w-[104px]", "w-[72px]"].map((width) => (
-            <Bone key={width} className={`h-[30px] rounded-[14px] ${width}`} />
+            <Bone key={width} className={`h-[30px] rounded-card ${width}`} />
           ))}
         </div>
       </section>
 
       <section className="mt-1.5">
         <div className="flex h-4 items-center">
-          <Bone className="h-2.5 w-[110px] rounded-[6px]" />
+          <Bone className="h-2.5 w-[110px] rounded-xs" />
         </div>
-        <div className="mt-3 rounded-[18px] border border-border bg-card p-4 md:max-w-[560px]">
+        <div className="mt-3 rounded-card border border-border bg-card p-4 md:max-w-[560px]">
           <div className="flex items-stretch gap-4">
             <PeriodColumnSkeleton />
             <span className="w-px shrink-0 self-stretch bg-border" aria-hidden="true" />
@@ -289,7 +289,7 @@ function ReaderSectionsSkeleton() {
           <span className="mt-4 block h-px w-full bg-border" aria-hidden="true" />
           <div className="mt-3 flex h-4 items-center gap-2">
             <span className="size-1.5 shrink-0 rounded-full bg-border" aria-hidden="true" />
-            <Bone className="h-2.5 w-[140px] rounded-[6px]" />
+            <Bone className="h-2.5 w-[140px] rounded-xs" />
           </div>
         </div>
       </section>
@@ -303,13 +303,13 @@ function PeriodColumnSkeleton() {
       <Bone className="h-[23px] w-[84px] rounded-pill" />
       {[0, 1].map((index) => (
         <div key={index} className="mt-3 flex min-w-0 items-center gap-2.5">
-          <Bone className="size-[30px] shrink-0 rounded-[15px]" />
+          <Bone className="size-[30px] shrink-0 rounded-card" />
           <div className="min-w-0 flex-1">
             <div className="flex h-6 items-center">
-              <Bone className="h-4 w-[58px] rounded-[6px]" emphasis />
+              <Bone className="h-4 w-[58px] rounded-xs" emphasis />
             </div>
             <div className="flex h-4 items-center">
-              <Bone className="h-2.5 w-[76px] rounded-[6px]" />
+              <Bone className="h-2.5 w-[76px] rounded-xs" />
             </div>
           </div>
         </div>
@@ -323,11 +323,11 @@ export function MobileProfileSkeleton() {
     <>
       <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-24 md:hidden">
         <header className="flex h-14 items-center border-b border-border bg-canvas px-5">
-          <Bone className="size-6 rounded-[6px]" />
+          <Bone className="size-6 rounded-xs" />
           <div className="ml-3 flex h-6 flex-1 items-center">
-            <Bone className="h-4 w-[110px] rounded-[6px]" emphasis />
+            <Bone className="h-4 w-[110px] rounded-xs" emphasis />
           </div>
-          <Bone className="size-[22px] rounded-[6px]" />
+          <Bone className="size-[22px] rounded-xs" />
         </header>
 
         <main className="flex flex-col gap-2.5 px-5 py-4">
@@ -367,25 +367,25 @@ function DesktopRouteSkeleton() {
       <div className="h-[72px] border-b border-border bg-chrome" aria-hidden="true" />
       <div className="mx-auto grid max-w-[1120px] grid-cols-[minmax(0,1fr)_280px] gap-10 px-8 py-12">
         <div>
-          <Bone className="h-9 w-[76%] rounded-[6px]" emphasis />
-          <Bone className="mt-4 h-5 w-[58%] rounded-[6px]" />
+          <Bone className="h-9 w-[76%] rounded-xs" emphasis />
+          <Bone className="mt-4 h-5 w-[58%] rounded-xs" />
           <div className="mt-6 flex items-center gap-3">
             <Bone className="size-11 rounded-full" emphasis />
             <div>
-              <Bone className="h-4 w-36 rounded-[6px]" emphasis />
-              <Bone className="mt-2 h-3 w-24 rounded-[6px]" />
+              <Bone className="h-4 w-36 rounded-xs" emphasis />
+              <Bone className="mt-2 h-3 w-24 rounded-xs" />
             </div>
           </div>
           <div className="mt-8 aspect-video w-full rounded-card border border-border bg-surface" aria-hidden="true" />
           <div className="mt-6 space-y-2.5">
             {Array.from({ length: 5 }, (_, index) => (
-              <Bone key={index} className="h-3 w-full rounded-[6px]" />
+              <Bone key={index} className="h-3 w-full rounded-xs" />
             ))}
-            <Bone className="h-3 w-[60%] rounded-[6px]" />
+            <Bone className="h-3 w-[60%] rounded-xs" />
           </div>
         </div>
         <div>
-          <Bone className="h-5 w-32 rounded-[6px]" emphasis />
+          <Bone className="h-5 w-32 rounded-xs" emphasis />
           <div className="mt-4 space-y-4">
             <div className="h-32 w-full rounded-card border border-border bg-surface" aria-hidden="true" />
             <div className="h-32 w-full rounded-card border border-border bg-surface" aria-hidden="true" />

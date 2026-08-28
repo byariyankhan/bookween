@@ -44,7 +44,7 @@ export function WithdrawalRequested({ payoutWindowLabel }: { payoutWindowLabel: 
           </p>
         </div>
 
-        <section className="mt-8 rounded-[14px] border border-border bg-canvas px-4 py-4">
+        <section className="mt-8 rounded-card border border-border bg-canvas px-4 py-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.8px] text-text-muted">
             Pending review
           </p>
@@ -60,7 +60,7 @@ export function WithdrawalRequested({ payoutWindowLabel }: { payoutWindowLabel: 
           <Row label="Payout window" value={payoutWindowLabel} />
         </section>
 
-        <section className="mt-4 rounded-[12px] border border-border bg-chrome px-4 py-4">
+        <section className="mt-4 rounded-card border border-border bg-chrome px-4 py-4">
           <p className="text-[11px] font-bold uppercase tracking-[0.7px] text-text-muted">
             What happens next
           </p>

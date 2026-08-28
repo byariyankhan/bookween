@@ -59,7 +59,7 @@ export function DeleteAccountForm() {
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-error"
+            className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-error"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -71,7 +71,7 @@ export function DeleteAccountForm() {
             value={confirmText}
             onChange={(event) => setConfirmText(event.target.value)}
             autoComplete="off"
-            className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-error"
+            className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-error"
           />
         </div>
         {error && <p className="text-xs text-error">{error}</p>}
@@ -79,7 +79,7 @@ export function DeleteAccountForm() {
           <button
             type="submit"
             disabled={confirmText !== "DELETE" || password.length === 0 || isDeleting}
-            className="rounded-[8px] bg-error px-5 py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-sm bg-error px-5 py-2.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isDeleting ? "Deleting…" : "Delete my account"}
           </button>

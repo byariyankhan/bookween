@@ -153,7 +153,7 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
               omits it — flagged deviation. */}
           <section
             aria-label="Account"
-            className="animate-dropdown-in fixed left-4 right-4 top-nav z-[80] overflow-hidden rounded-[16px] border border-border bg-surface shadow-[0_18px_40px_-12px_rgba(0,0,0,0.4)] md:absolute md:left-auto md:right-0 md:top-[calc(100%+10px)] md:w-[360px]"
+            className="animate-dropdown-in fixed left-4 right-4 top-nav z-[80] overflow-hidden rounded-card border border-border bg-surface shadow-[0_18px_40px_-12px_rgba(0,0,0,0.4)] md:absolute md:left-auto md:right-0 md:top-[calc(100%+10px)] md:w-[360px]"
           >
             {profileCode ? (
               <Link

@@ -98,7 +98,7 @@ function LargeSearchBar({
         value={query}
         onChange={(event) => onQueryChange(event.target.value)}
         placeholder="Search articles, writers, tags..."
-        className="h-12 w-full rounded-[12px] border border-border bg-card pl-[42px] pr-12 text-sm text-text placeholder:text-text-muted outline-none transition-colors focus:border-accent"
+        className="h-12 w-full rounded-card border border-border bg-card pl-[42px] pr-12 text-sm text-text placeholder:text-text-muted outline-none transition-colors focus:border-accent"
       />
       {query && (
         <button

@@ -79,7 +79,7 @@ export function SearchableSelect({
         // announced through aria-describedby instead, which does.
         aria-describedby={errorId}
         onClick={() => setIsOpen(true)}
-        className={`flex h-12 w-full items-center justify-between gap-3 rounded-[12px] border bg-input px-4 text-left text-sm outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`flex h-12 w-full items-center justify-between gap-3 rounded-card border bg-input px-4 text-left text-sm outline-none disabled:cursor-not-allowed disabled:opacity-60 ${
           error ? "border-error" : "border-border"
         } ${selected ? "text-text" : "text-text-muted"}`}
       >
@@ -105,7 +105,7 @@ export function SearchableSelect({
           <MobileBottomSheet
             ariaLabel={label}
             onClose={close}
-            className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-[20px] border-t border-border bg-surface pt-9 md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:h-[560px] md:max-h-[85dvh] md:w-[420px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[20px] md:border"
+            className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-xl border-t border-border bg-surface pt-9 md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:h-[560px] md:max-h-[85dvh] md:w-[420px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border"
           >
             <div className="flex items-center justify-between gap-3 px-5 pb-3">
               <h2 className="text-base font-bold text-text">{label}</h2>
@@ -120,7 +120,7 @@ export function SearchableSelect({
             </div>
 
             <div className="px-5 pb-3">
-              <div className="flex h-11 items-center gap-2 rounded-[12px] border border-border bg-input px-3">
+              <div className="flex h-11 items-center gap-2 rounded-card border border-border bg-input px-3">
                 <SearchIcon className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
                 <input
                   ref={searchRef}
@@ -146,7 +146,7 @@ export function SearchableSelect({
                         onChange(option.value);
                         close();
                       }}
-                      className={`flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-3 text-left text-sm hover:bg-surface-hover ${
+                      className={`flex w-full items-center justify-between gap-3 rounded-control px-3 py-3 text-left text-sm hover:bg-surface-hover ${
                         isSelected ? "text-accent" : "text-text"
                       }`}
                     >

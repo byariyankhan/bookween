@@ -47,7 +47,7 @@ export function DeleteArticleSheet({
       <MobileBottomSheet
         ariaLabelledBy="delete-article-title"
         onClose={onCancel}
-        className="absolute inset-x-0 bottom-0 min-h-[363px] rounded-t-[28px] bg-surface px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[540px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-8"
+        className="absolute inset-x-0 bottom-0 min-h-[363px] rounded-t-xl bg-surface px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[540px] md:max-w-[calc(100vw-4rem)] md:rounded-xl md:border md:border-border md:p-8"
       >
 
         <div className="pt-9 text-center md:pt-0">
@@ -79,7 +79,7 @@ export function DeleteArticleSheet({
             type="button"
             disabled={isDeleting}
             onClick={() => void onDelete()}
-            className="flex h-12 w-full items-center justify-center rounded-pill bg-error text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:rounded-[24px] md:text-[15px]"
+            className="flex h-12 w-full items-center justify-center rounded-pill bg-error text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60 md:rounded-xl md:text-[15px]"
           >
             {isDeleting ? "Deleting..." : "Delete Permanently"}
           </button>

@@ -29,7 +29,7 @@ export function MembershipPaywall({
   priceUsdCents: number | null;
 }) {
   return (
-    <aside className="mt-6 rounded-[14px] border border-border bg-canvas px-4 py-4">
+    <aside className="mt-6 rounded-card border border-border bg-canvas px-4 py-4">
       <div className="flex gap-3">
         <span
           aria-hidden="true"

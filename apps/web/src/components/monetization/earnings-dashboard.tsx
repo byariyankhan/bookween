@@ -22,7 +22,7 @@ export function EarningsDashboard({ data }: { data: EarningsPayload }) {
   return (
     <MobileMonetizationShell backHref="/settings" title="Earnings" status="Verified Publisher" className="pb-28">
       <div className="px-4 pt-4 md:px-0 md:pt-0">
-        <section className="rounded-[14px] border border-border bg-canvas px-4 py-4">
+        <section className="rounded-card border border-border bg-canvas px-4 py-4">
           <p className="text-[11px] font-semibold uppercase tracking-[0.8px] text-text-muted">
             Available balance
           </p>
@@ -68,7 +68,7 @@ export function EarningsDashboard({ data }: { data: EarningsPayload }) {
           <MonthCard glyph="★" label="Bookween Rewards" amount={month?.rewardsUsdCents ?? 0} />
         </div>
 
-        <div className="mt-3 flex items-center justify-between rounded-[10px] border border-border bg-chrome px-3 py-3 text-xs">
+        <div className="mt-3 flex items-center justify-between rounded-control border border-border bg-chrome px-3 py-3 text-xs">
           <span className="font-medium text-text-muted">Adjustments</span>
           <span className="font-bold text-text">{formatUsdCents(month?.adjustmentsUsdCents ?? 0)}</span>
         </div>
@@ -76,7 +76,7 @@ export function EarningsDashboard({ data }: { data: EarningsPayload }) {
         <p className="mt-6 text-xs font-bold uppercase tracking-[1px] text-text-muted">
           Recent activity
         </p>
-        <section className="mt-3 rounded-[12px] border border-border bg-canvas">
+        <section className="mt-3 rounded-card border border-border bg-canvas">
           {ledger.length === 0 ? (
             <p className="px-4 py-6 text-xs text-text-muted">
               Nothing yet. Membership payments and rewards appear here as they happen.
@@ -150,7 +150,7 @@ function MonthCard({
       <div className="flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="flex size-7 items-center justify-center rounded-[10px] bg-chrome text-xs font-extrabold text-accent-bright"
+          className="flex size-7 items-center justify-center rounded-control bg-chrome text-xs font-extrabold text-accent-bright"
         >
           {glyph}
         </span>
@@ -160,7 +160,7 @@ function MonthCard({
     </>
   );
 
-  const className = "block rounded-[12px] border border-border bg-canvas px-3 py-3";
+  const className = "block rounded-card border border-border bg-canvas px-3 py-3";
 
   // A link, not an onClick on a section: it has to open in a new tab, be
   // reachable by keyboard, and read as a link to a screen reader.

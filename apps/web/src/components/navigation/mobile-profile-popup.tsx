@@ -78,13 +78,13 @@ export function MobileProfilePopup({
       <div
         role="dialog"
         aria-label="Your profile menu"
-        className="absolute inset-x-4 top-[72px] max-h-[calc(100dvh-88px)] overflow-y-auto rounded-[22px] border border-border bg-surface p-4 shadow-[0_10px_28px_rgb(0_0_0/0.35)]"
+        className="absolute inset-x-4 top-[72px] max-h-[calc(100dvh-88px)] overflow-y-auto rounded-xl border border-border bg-surface p-4 shadow-[0_10px_28px_rgb(0_0_0/0.35)]"
       >
         {profileCode ? (
           <Link
             href={`/id/${profileCode}`}
             onClick={onClose}
-            className="flex items-center gap-3 rounded-[14px] focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex items-center gap-3 rounded-card focus-visible:ring-2 focus-visible:ring-accent"
           >
             <Identity name={name} image={image} />
           </Link>
@@ -186,7 +186,7 @@ export function MobileProfilePopup({
           type="button"
           disabled={isSigningOut}
           onClick={onSignOut}
-          className="flex h-11 w-full items-center gap-3 rounded-[10px] px-1 text-left transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
+          className="flex h-11 w-full items-center gap-3 rounded-control px-1 text-left transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="flex size-5 shrink-0 items-center justify-center text-error" aria-hidden="true">
             <LogOutIcon className="size-5" />
@@ -234,7 +234,7 @@ function MenuLink({
     <Link
       href={href}
       onClick={onClick}
-      className="flex h-11 items-center gap-3 rounded-[10px] px-1 transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
+      className="flex h-11 items-center gap-3 rounded-control px-1 transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
     >
       <span
         className="flex size-5 shrink-0 items-center justify-center text-text-muted [&>svg]:size-5"

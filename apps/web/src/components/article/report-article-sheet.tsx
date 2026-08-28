@@ -74,7 +74,7 @@ export function ReportArticleSheet({
       <MobileBottomSheet
         ariaLabelledBy="report-article-title"
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 rounded-t-[24px] bg-card px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:w-[620px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-8"
+        className="absolute inset-x-0 bottom-0 rounded-t-xl bg-card px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:w-[620px] md:max-w-[calc(100vw-4rem)] md:rounded-xl md:border md:border-border md:p-8"
       >
         <form onSubmit={handleSubmit} className="pt-5 md:pt-0">
           <h2

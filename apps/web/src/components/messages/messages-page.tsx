@@ -233,7 +233,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                 type="button"
                 key={item}
                 onClick={() => setTab(item)}
-                className={`rounded-[14px] px-3.5 py-1.5 text-[13px] capitalize transition-colors md:h-8 md:rounded-pill ${
+                className={`rounded-card px-3.5 py-1.5 text-[13px] capitalize transition-colors md:h-8 md:rounded-pill ${
                   tab === item
                     ? "border border-accent/30 bg-accent/15 font-semibold text-accent"
                     : "text-text-muted md:hover:text-text"

@@ -82,7 +82,7 @@ export function BookweenRewards({ joined }: { joined: boolean }) {
           {SIGNALS.map((signal) => (
             <li
               key={signal.title}
-              className="rounded-[12px] border border-border bg-canvas px-4 py-3"
+              className="rounded-card border border-border bg-canvas px-4 py-3"
             >
               <div className="flex items-start gap-3">
                 <span

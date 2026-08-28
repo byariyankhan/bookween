@@ -72,7 +72,7 @@ export function MembershipSettingsSheet({
         role="dialog"
         aria-modal="true"
         aria-label="Membership settings"
-        className="relative flex w-full max-w-[340px] flex-col gap-5 rounded-[16px] border border-border bg-[#161B22] p-6 shadow-[0_8px_12px_rgb(0_0_0/0.5)]"
+        className="relative flex w-full max-w-[340px] flex-col gap-5 rounded-card border border-border bg-raised p-6 shadow-[0_8px_12px_rgb(0_0_0/0.5)]"
       >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold text-text">Membership Settings</h2>
@@ -80,7 +80,7 @@ export function MembershipSettingsSheet({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="flex size-6 items-center justify-center rounded-[12px] text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex size-6 items-center justify-center rounded-card text-text-muted transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
           >
             <XIcon className="size-3.5" aria-hidden="true" />
           </button>
@@ -96,7 +96,7 @@ export function MembershipSettingsSheet({
             to no membership. */}
         <div className="flex flex-col gap-2">
           <p className="text-[13px] font-semibold uppercase text-text-muted">Monthly Price</p>
-          <label className="flex h-12 items-center gap-1 rounded-[8px] border border-border bg-chrome px-4">
+          <label className="flex h-12 items-center gap-1 rounded-sm border border-border bg-chrome px-4">
             <span className="text-base font-semibold text-accent" aria-hidden="true">$</span>
             <input
               type="text"
@@ -120,7 +120,7 @@ export function MembershipSettingsSheet({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 rounded-[8px] border border-border bg-chrome p-3">
+        <div className="flex items-center gap-3 rounded-sm border border-border bg-chrome p-3">
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-text">Membership</p>
             <p className="mt-1 text-xs leading-[1.4] text-text-muted">
@@ -146,7 +146,7 @@ export function MembershipSettingsSheet({
               setError(null);
             }}
             className={`relative h-6 w-10 shrink-0 rounded-pill transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
-              membershipOn ? "bg-accent" : "bg-[#3A4050]"
+              membershipOn ? "bg-accent" : "bg-surface-hover"
             }`}
           >
             <span

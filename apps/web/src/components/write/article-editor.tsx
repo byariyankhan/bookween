@@ -641,12 +641,12 @@ function DockButton({
       onClick={onClick}
       className={
         boxed
-          ? `flex size-9 items-center justify-center rounded-[10px] border text-sm font-semibold transition-colors ${
+          ? `flex size-9 items-center justify-center rounded-control border text-sm font-semibold transition-colors ${
               isActive
                 ? "border-accent bg-accent/10 text-accent"
                 : "border-border bg-surface text-text hover:border-text-muted/40"
             }`
-          : `flex size-9 items-center justify-center rounded-[8px] text-sm font-medium transition-colors ${
+          : `flex size-9 items-center justify-center rounded-sm text-sm font-medium transition-colors ${
               isActive ? "bg-accent/10 text-accent" : "text-text hover:bg-surface"
             }`
       }
@@ -669,7 +669,7 @@ function DesktopEditorDock({ editor, onInsertImage }: { editor: Editor; onInsert
   }
 
   return (
-    <div className="flex w-full items-center gap-3 rounded-[12px] border border-border bg-message-input p-3 shadow-[0_10px_28px_rgb(0_0_0/0.35)]">
+    <div className="flex w-full items-center gap-3 rounded-card border border-border bg-message-input p-3 shadow-[0_10px_28px_rgb(0_0_0/0.35)]">
       <DockButton boxed label="H1" ariaLabel="Heading 1" isActive={editor.isActive("heading", { level: 1 })} onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} />
       <DockButton boxed label="H2" ariaLabel="Heading 2" isActive={editor.isActive("heading", { level: 2 })} onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} />
       <DockButton boxed label={<span className="font-bold">B</span>} ariaLabel="Bold" isActive={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()} />

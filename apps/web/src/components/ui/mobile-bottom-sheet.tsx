@@ -73,7 +73,7 @@ export function MobileBottomSheet({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        <span className="h-1 w-10 rounded-pill bg-[#4D5966]/50" aria-hidden="true" />
+        <span className="h-1 w-10 rounded-pill bg-border-strong" aria-hidden="true" />
       </div>
       {children}
     </section>

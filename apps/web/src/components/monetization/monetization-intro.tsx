@@ -79,7 +79,7 @@ export function MonetizationIntro({
           href="/monetization/rewards"
         />
 
-        <section className="mt-4 rounded-[14px] border border-border bg-chrome px-3 py-3">
+        <section className="mt-4 rounded-card border border-border bg-chrome px-3 py-3">
           <p className="text-[11px] font-bold uppercase tracking-[0.7px] text-text-muted">
             Payout basics
           </p>
@@ -121,11 +121,11 @@ function EarningCard({
   href: string;
 }) {
   return (
-    <section className="mt-4 rounded-[14px] border border-border bg-canvas px-4 py-4">
+    <section className="mt-4 rounded-card border border-border bg-canvas px-4 py-4">
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-surface text-[19px] font-bold text-accent-bright"
+          className="flex size-10 shrink-0 items-center justify-center rounded-card bg-surface text-[19px] font-bold text-accent-bright"
         >
           {glyph}
         </span>

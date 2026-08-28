@@ -154,7 +154,7 @@ export function PasswordResetFlow() {
             correct one for both widths: this card IS the error, and the
             same red-on-red is what 663:85 established as the house
             destructive style. */}
-        <div className="flex items-start gap-3 rounded-[14px] border border-error bg-error/15 px-4 py-3">
+        <div className="flex items-start gap-3 rounded-card border border-error bg-error/15 px-4 py-3">
           <span
             aria-hidden="true"
             className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-error/20 text-lg font-bold text-error"
@@ -241,7 +241,7 @@ export function PasswordResetFlow() {
             error={error || undefined}
           />
 
-          <div className="rounded-[12px] border border-border bg-input px-4 py-3">
+          <div className="rounded-card border border-border bg-input px-4 py-3">
             <p className="text-xs font-bold text-text-secondary">Your password needs</p>
             <ul className="mt-2 flex flex-col gap-1.5">
               {PASSWORD_RULES.map((rule) => {

@@ -503,7 +503,11 @@ export function NotificationsSystem() {
       >
         <BellIcon className="size-[18px]" aria-hidden="true" />
         {unreadCount > 0 && (
-          <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-[#DC3C3C] text-[10px] font-bold leading-none text-text">
+          <span // Red is DANGER on this site, never "look at me". A red count badge is
+          // the exact attention mechanic Bookween exists to be an alternative to,
+          // and it was the loudest thing on the phone screen. The brand green
+          // still tells you there is something unread, without the jolt.
+          className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-accent-bright text-[10px] font-bold leading-none text-canvas">
             {formatBadgeCount(unreadCount)}
           </span>
         )}

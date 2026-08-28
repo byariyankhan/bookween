@@ -166,7 +166,7 @@ export function VerifyAuthorApplication() {
               id="verification-category"
               value={category}
               onChange={(event) => setCategory(event.target.value)}
-              className="h-12 w-full appearance-none rounded-control border border-[#33404D] bg-input px-4 pr-10 text-sm text-text outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+              className="h-12 w-full appearance-none rounded-control border border-border bg-input px-4 pr-10 text-sm text-text outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
             >
               {categories.length === 0 && <option value="">Loading categories…</option>}
               {categories.map((option) => (
@@ -199,7 +199,7 @@ export function VerifyAuthorApplication() {
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={isUploading}
-              className="mt-4 flex h-[66px] w-full flex-col items-center justify-center rounded-control border border-dashed border-[#465267] bg-input text-text-muted transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-4 flex h-[66px] w-full flex-col items-center justify-center rounded-control border border-dashed border-border-strong bg-input text-text-muted transition-colors hover:border-accent focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
             >
               <ArrowUpIcon className="size-5 text-accent" aria-hidden="true" />
               <span className="mt-1 text-[13px] leading-4 text-body">
@@ -222,7 +222,7 @@ export function VerifyAuthorApplication() {
               maxLength={1000}
               onChange={(event) => setNotes(event.target.value)}
               placeholder={"Tell us about your work, expertise, and what kind of article you'd like to publish on Bookween.\n\nInclude your portfolio or profile links (e.g. LinkedIn, personal website, published articles)..."}
-              className="mt-4 h-40 w-full resize-none rounded-control border border-[#33404D] bg-input px-4 py-3 text-[13px] leading-[1.45] text-text outline-none placeholder:text-text-muted/65 focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
+              className="mt-4 h-40 w-full resize-none rounded-control border border-border bg-input px-4 py-3 text-[13px] leading-[1.45] text-text outline-none placeholder:text-text-muted/65 focus:border-accent focus-visible:ring-2 focus-visible:ring-accent"
             />
           </div>
 

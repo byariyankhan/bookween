@@ -121,10 +121,10 @@ export function ConversationActionsSheet({
         <MobileBottomSheet
           ariaLabelledBy="conversation-actions-title"
           onClose={onClose}
-          className={`absolute inset-x-0 bottom-0 rounded-t-[28px] bg-canvas px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 md:static md:max-w-[calc(100vw-4rem)] md:border md:border-border ${
+          className={`absolute inset-x-0 bottom-0 rounded-t-xl bg-canvas px-6 pb-[calc(24px+env(safe-area-inset-bottom))] pt-3 md:static md:max-w-[calc(100vw-4rem)] md:border md:border-border ${
             anchored
-              ? "md:w-[330px] md:rounded-[20px] md:p-5 md:shadow-[0_12px_36px_rgb(0_0_0/0.5)]"
-              : "md:w-[420px] md:rounded-[24px] md:p-6"
+              ? "md:w-[330px] md:rounded-xl md:p-5 md:shadow-[0_12px_36px_rgb(0_0_0/0.5)]"
+              : "md:w-[420px] md:rounded-xl md:p-6"
           }`}
         >
           <h2

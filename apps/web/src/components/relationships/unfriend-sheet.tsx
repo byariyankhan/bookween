@@ -41,7 +41,7 @@ export function UnfriendSheet({
       <MobileBottomSheet
         ariaLabel={`Unfriend ${name}`}
         onClose={onCancel}
-        className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-5 rounded-t-[24px] border-t border-border bg-canvas px-6 pb-8 pt-10 shadow-[0_-12px_32px_rgb(0_0_0/0.5)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[24px] md:border"
+        className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-5 rounded-t-xl border-t border-border bg-canvas px-6 pb-8 pt-10 shadow-[0_-12px_32px_rgb(0_0_0/0.5)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-[340px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border"
       >
         <div className="flex flex-col items-center gap-3">
           <UserAvatar name={name} image={image} className="size-[72px] text-xl" />

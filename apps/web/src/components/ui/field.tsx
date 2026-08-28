@@ -9,7 +9,7 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react
 // heights — which is exactly what happened when signup carried its own
 // `inputClassName` string with a `lg:rounded-pill` fork in it.
 export function fieldBoxClassName(hasError: boolean, extra = "") {
-  return `flex h-12 w-full items-center rounded-[12px] border bg-input px-4 focus-within:border-accent lg:h-[52px] ${
+  return `flex h-12 w-full items-center rounded-card border bg-input px-4 focus-within:border-accent lg:h-[52px] ${
     hasError ? "border-error" : "border-border"
   } ${extra}`;
 }

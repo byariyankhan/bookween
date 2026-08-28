@@ -139,7 +139,7 @@ export function EmailOtpForm({
             desktop frame (857:178) draws this card red-on-red rather than
             on the neutral input surface. It carries no alert disc, which is
             the one difference between the two frames. */}
-        <div className="rounded-[14px] border border-error bg-error/15 px-4 py-3">
+        <div className="rounded-card border border-error bg-error/15 px-4 py-3">
           <p className="text-[13px] font-semibold text-text">Code expired or already used</p>
           <p className="mt-1 text-xs leading-[17px] text-text-muted">
             Your account is untouched — it just still needs verifying before you can use

@@ -211,7 +211,7 @@ export function ProfileSettingsForm() {
             id="firstName"
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
-            className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+            className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
           />
         </div>
         <div className="flex flex-1 flex-col gap-1.5">
@@ -222,7 +222,7 @@ export function ProfileSettingsForm() {
             id="lastName"
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
-            className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+            className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
           />
         </div>
       </div>
@@ -240,7 +240,7 @@ export function ProfileSettingsForm() {
           onChange={(event) => setBio(event.target.value)}
           placeholder="Tell readers a little about yourself"
           rows={3}
-          className="resize-y rounded-[8px] border border-border bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
+          className="resize-y rounded-sm border border-border bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
         />
         <span className="text-right text-[11px] text-text-muted">{bio.length}/500</span>
       </div>
@@ -260,7 +260,7 @@ export function ProfileSettingsForm() {
           onChange={(event) => setAbout(event.target.value)}
           placeholder="Write a detailed introduction about yourself"
           rows={8}
-          className="resize-y rounded-[8px] border border-border bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
+          className="resize-y rounded-sm border border-border bg-message-input px-3.5 py-3 text-sm text-text outline-none focus:border-accent"
         />
         <span className="text-right text-[11px] text-text-muted">{about.length}/3000</span>
       </div>
@@ -270,7 +270,7 @@ export function ProfileSettingsForm() {
           type="button"
           disabled={!isDirty || isSaving}
           onClick={handleSave}
-          className="rounded-[8px] bg-accent px-5 py-2.5 text-[13px] font-semibold text-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-sm bg-accent px-5 py-2.5 text-[13px] font-semibold text-text transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {isSaving ? "Saving…" : "Save Changes"}
         </button>

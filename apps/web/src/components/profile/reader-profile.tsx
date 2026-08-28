@@ -255,7 +255,7 @@ export function ReaderProfile({
               {interests.map((topic) => (
                 <span
                   key={topic}
-                  className="rounded-[14px] border border-border bg-card px-[11px] py-1.5 text-xs font-medium text-text md:rounded-[20px] md:px-4 md:py-2.5 md:text-sm"
+                  className="rounded-card border border-border bg-card px-[11px] py-1.5 text-xs font-medium text-text md:rounded-xl md:px-4 md:py-2.5 md:text-sm"
                 >
                   {interestLabel(topic)}
                 </span>

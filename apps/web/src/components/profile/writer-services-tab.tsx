@@ -237,7 +237,7 @@ function AddServiceSheet({
       <MobileBottomSheet
         ariaLabel={addLabel}
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-t-[20px] bg-surface px-6 pb-8 pt-10 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-[500px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-[20px] md:border md:border-border"
+        className="absolute inset-x-0 bottom-0 max-h-[calc(100dvh-16px)] overflow-y-auto rounded-t-xl bg-surface px-6 pb-8 pt-10 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:inset-x-auto md:left-1/2 md:bottom-auto md:top-1/2 md:w-[500px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:border-border"
       >
         <h2 className="text-lg font-bold text-text">{addLabel}</h2>
 

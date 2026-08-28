@@ -108,7 +108,7 @@ export function MobileBottomNav({ profileHref }: { profileHref?: string } = {}) 
                 className={itemClassName}
                 onClick={() => void openWrite()}
               >
-                <span className="flex size-7 items-center justify-center rounded-[4px] border border-accent text-accent">
+                <span className="flex size-7 items-center justify-center rounded-xs border border-accent text-accent">
                   <Icon className="size-4" aria-hidden="true" />
                 </span>
                 <span>{label}</span>

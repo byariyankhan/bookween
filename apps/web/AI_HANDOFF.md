@@ -4,6 +4,104 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - "It doesn't feel professional": the greys were never designed, and the reading column was 94 characters wide
+
+The founder asked whether we were making a colour mistake. We were, but not
+the one he expected — and the file said so itself. `globals.css` marked only
+the auth values as read from Figma; **everything else was `derived`, meaning
+the old blue palette with the hue mechanically stripped out.** The greys
+were computed, not chosen. He then handed over design entirely, with one
+constraint: the brand colour stays a dark, natural green.
+
+### Three findings, measured
+
+**1. The app had no elevation.** Every surface sat between L\* 1.7 and L\*
+7.2 — canvas to card was **+2.4 L\***, and a step under about 4 is
+invisible. Nothing was raised; every panel was held together by its 1px
+border rather than by being a surface, which is exactly what makes a dark
+UI read as amateur. (WCAG ratios are useless this near black — they
+compress to 1.03-1.20 and say nothing. L\* is the metric.)
+
+**2. Five tokens were the same colour.** `card`, `input` and `brand-panel`
+were all `#0e0e12`; `popup` and `message-input` sat inside 1 L\* of them. A
+step nobody can see cannot carry hierarchy. They are on real rungs now,
+with the NAMES unchanged, so not one component had to move:
+
+    canvas #0a0a0d (L* 2.8) -> chrome #0f0f13 (4.4) -> input #121217 (5.6)
+    -> surface/card #1a1a20 (9.5) -> raised #24242c (14.5) -> border #33333d
+
+**3. There were FOUR greens, at four hues** — 167 (buttons), 137 (chips),
+166 (links), 132 (presence). A brand colour drifting 30 hue degrees across
+one page reads as unfinished. There are two now, both at the brand's own
+167: `--color-accent` **unchanged** (it is the founder's green and a FILL),
+plus `--color-accent-bright: #1eb897` for anything set in type. The reason
+three existed is that `#0f6b57` measures **3.1:1 as text** — unreadable —
+so two patches had been grown around it. Presence keeps its own green: it
+is a status colour, not the brand.
+
+### The reading measure, which is the one that matters most
+
+The article body was **16px in a 752px column: ~94 characters per line.**
+Comfortable reading is 60-75; past ~80 the eye starts losing the start of
+the next line. On a product whose entire purpose is long-form reading, that
+is not a detail. It is **19px/1.75 in a 680px column (~72 CPL)** now, 17px
+on a phone, with the title at 40px to match. The frame's 800px column is
+deliberately overruled.
+
+Also in the body: **every link inside every published article was 3.1:1**
+(the fill green used as text) and is now the bright green at 8:1, always
+underlined — colour alone is not a link affordance inside a paragraph.
+Blockquotes stopped being muted italic (muted drops a quote to 5:1, and a
+long italic passage is measurably slower to read).
+
+### Shape
+
+**Thirteen** hand-written radii across the components (6, 8, 10, 12, 14,
+15, 16, 17, 18, 20, 22, 24, 28px) — a shape system nobody chose. Five rungs
+now (xs 6 / sm 8 / control 10 / card 14 / xl 20), with **135 arbitrary
+values swept** onto the nearest. A radius off this scale is now a bug.
+
+### What the vision forced, beyond the numbers
+
+The founder gave the product's purpose in full (see the new
+`docs/design/PRINCIPLES.md`, which exists so this can be checked against
+rather than remembered): attention is collapsing, writing is dying,
+knowledge should come from verified people, this is a dopamine detox. Two
+things followed immediately and neither is a colour preference:
+
+- **The red notification badge is gone.** A red count pill on a bell is the
+  precise attention mechanic Bookween argues against, and in his own
+  screenshot it was the loudest thing on the phone. Unread is the brand
+  green now. **Red means danger on this site and nothing else.**
+- **The notification badge palette went from ELEVEN colours to three.**
+  Teal, blue, purple, indigo, orange, pink, red made a notifications list
+  look like a carnival. The icon shape already says which kind it is and
+  every row carries the sentence in words, so colour was never carrying
+  identity — it carries category now: social (quiet), consequence (brand
+  green), warning (red).
+
+Also retired: `#372328`, a maroon thumbnail placeholder left over from an
+older palette — the one warm thing on a neutral page, and the loudest
+colour on a feed of un-covered posts. Plus four stale pre-01 blue-greys
+(`#33404D`, `#465267`, `#4D5966`, `#3A4050`, `#161B22`) still live on the
+verification, membership and bottom-sheet screens. The admin dashboard's
+blues are deliberately untouched: /admin has its own documented token set,
+and its blue Reader chip against the green Writer chip is a real
+distinction, not a leftover.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean — then measured
+in a real browser against a real stack: body **19px/33.25px in a 680
+column**, h1 **40px**, canvas `rgb(10,10,13)`, card `rgb(26,26,32)` at
+**14px** radius, and **zero horizontal overflow at 390** across feed,
+article, profile, messages, settings and bookmarks. Before/after
+composites rendered from the same pages and reviewed.
+
+**Not checked here:** how it looks on the founder's own screen. This
+container cannot reach bookween.com, and a dark palette is exactly the kind
+of thing that shifts between panels.
+
 ## 2026-08-28 - Claude - The account menu's second lines are gone, and /memberships was unreachable on a laptop
 
 The founder asked whether the mobile popup's row subtitles should go, the

@@ -111,7 +111,7 @@ export function ArticleReading({
       <div className="grid items-start gap-10 min-[1180px]:grid-cols-[minmax(0,var(--size-article-content))_var(--size-related-sidebar)]">
         <div className="mx-auto w-full min-w-0 md:max-w-[var(--size-article-content)] min-[1180px]:mx-0">
           <article className="px-4 pb-6 pt-7 md:px-0 md:pb-0 md:pt-0">
-            <h1 className="text-[20px] font-bold leading-9 tracking-[-0.5px] text-text md:text-[32px] md:leading-tight">
+            <h1 className="text-[26px] font-bold leading-[1.25] tracking-[-0.02em] text-text md:text-[40px] md:leading-[1.15]">
               {post.title}
             </h1>
             {/* Subtitle is no longer an editable field, so only posts
@@ -207,7 +207,7 @@ export function ArticleReading({
             <div className="relative">
               <div
                 data-article-body
-                className={`prose-editor mt-5 text-[16px] leading-7 text-body md:mt-8 md:leading-[1.8]${isMembersOnly ? " paywalled-content" : ""}`}
+                className={`prose-editor mt-6 text-[17px] leading-[1.75] text-body md:mt-9 md:text-[19px]${isMembersOnly ? " paywalled-content" : ""}`}
                 dangerouslySetInnerHTML={{ __html: html }}
               />
               {/* The fade (Figma 633:301/302) over the last of the teaser, so

@@ -176,7 +176,11 @@ export function ArticleCard({
   const authorHref =
     post.author.profileHref ?? null;
   const thumbnailStyle: CSSProperties = {
-    backgroundColor: post.thumbnailTone ?? "#372328",
+    // A cover-less article shows the surface it sits on, not a colour. The
+      // old #372328 was a maroon left over from an earlier palette — the one
+      // warm thing on an otherwise neutral, green-accented page, and on a feed
+      // of un-covered posts it was the loudest colour on screen.
+      backgroundColor: post.thumbnailTone ?? "var(--color-surface-hover)",
     ...(post.thumbnailUrl
       ? { backgroundImage: `url(${post.thumbnailUrl})` }
       : undefined),

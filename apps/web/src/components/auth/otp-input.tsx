@@ -113,7 +113,7 @@ export function OtpInput({
           onPaste={(event) => handlePaste(event, index)}
           onKeyDown={(event) => handleKeyDown(event, index)}
           onChange={(event) => writeAt(index, event.target.value, digit)}
-          className={`h-12 w-[39px] rounded-[12px] border bg-input text-center text-[18px] font-bold text-text outline-none focus:border-accent disabled:opacity-60 lg:h-[52px] lg:w-[52px] lg:text-[17px] ${
+          className={`h-12 w-[39px] rounded-card border bg-input text-center text-[18px] font-bold text-text outline-none focus:border-accent disabled:opacity-60 lg:h-[52px] lg:w-[52px] lg:text-[17px] ${
             invalid ? "border-error" : "border-border"
           }`}
         />

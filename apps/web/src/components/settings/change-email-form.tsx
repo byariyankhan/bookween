@@ -118,7 +118,7 @@ export function ChangeEmailForm() {
           <button
             type="submit"
             disabled={code.length !== OTP_LENGTH || busy}
-            className="rounded-[8px] bg-accent px-5 py-2.5 text-[13px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-sm bg-accent px-5 py-2.5 text-[13px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? "Checking…" : "Change email"}
           </button>
@@ -150,7 +150,7 @@ export function ChangeEmailForm() {
           autoComplete="email"
           value={newEmail}
           onChange={(event) => setNewEmail(event.target.value)}
-          className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+          className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
         />
       </div>
 
@@ -164,7 +164,7 @@ export function ChangeEmailForm() {
           autoComplete="current-password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+          className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
         />
       </div>
 
@@ -174,7 +174,7 @@ export function ChangeEmailForm() {
         <button
           type="submit"
           disabled={!canRequest || busy}
-          className="rounded-[8px] bg-accent px-5 py-2.5 text-[13px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-sm bg-accent px-5 py-2.5 text-[13px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? "Sending…" : "Send code"}
         </button>

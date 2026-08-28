@@ -225,7 +225,7 @@ export function WriterProfile({
             <dl
               className={`flex items-center md:order-none md:col-start-2 md:row-start-1 md:justify-start md:gap-6 md:rounded-none md:bg-transparent md:p-0 ${
                 isOwnProfile
-                  ? "order-last col-span-2 justify-between rounded-[12px] bg-card py-3"
+                  ? "order-last col-span-2 justify-between rounded-card bg-card py-3"
                   : "min-w-0 gap-3"
               }`}
             >
@@ -323,7 +323,7 @@ export function WriterProfile({
           </div>
 
           {showMembershipCard && (
-            <div className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-card px-4 py-3.5">
+            <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-card px-4 py-3.5">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <CrownIcon className="size-[18px] shrink-0 text-accent" aria-hidden="true" />

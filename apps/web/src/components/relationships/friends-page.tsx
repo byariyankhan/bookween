@@ -141,7 +141,7 @@ export function FriendsPage({
           </Link>
         </div>
 
-        <label className="flex h-[42px] items-center gap-2.5 rounded-[12px] border border-border bg-input px-3.5 md:h-12">
+        <label className="flex h-[42px] items-center gap-2.5 rounded-card border border-border bg-input px-3.5 md:h-12">
           <SearchIcon className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
           <input
             type="search"

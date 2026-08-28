@@ -52,7 +52,7 @@ export function MessageThread({
                 className={`flex flex-col gap-0.5 ${message.from === "me" ? "items-end" : "items-start"}`}
               >
                 <p
-                  className={`max-w-[75%] rounded-[16px] px-3.5 py-2.5 text-sm leading-[1.45] ${bubbleClassName} ${
+                  className={`max-w-[75%] rounded-card px-3.5 py-2.5 text-sm leading-[1.45] ${bubbleClassName} ${
                     message.from === "me"
                       ? // 1007:2 fills the sent bubble with the brand accent
                         // rather than a wash of it. One bubble, so the popup

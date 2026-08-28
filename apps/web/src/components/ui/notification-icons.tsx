@@ -28,18 +28,32 @@ export type NotificationIconKind =
   | "milestone"
   | "warning";
 
+// Eleven badge colours — teal, blue, purple, indigo, orange, pink, red —
+// turned a notifications list into a carnival, on a product whose whole
+// argument is that your attention is worth protecting. The SHAPE already
+// says which kind it is, and every row carries the sentence in words, so
+// colour was never carrying identity. It carries CATEGORY now, in three
+// steps:
+//
+//   social      quiet. These are the dopamine loop — somebody liked you,
+//               somebody followed you. They should be findable, not
+//               exciting.
+//   consequence the brand green. Something real happened to your account:
+//               you were verified, you were paid, your article went live.
+//   warning     red. Red means danger on this site and nothing else — it
+//               is never used to mean "look at me".
 export const notificationIconBackground: Record<NotificationIconKind, string> = {
-  like: "bg-[#147c69]",
-  comment: "bg-[#2563eb]",
-  follow: "bg-[#7135dc]",
-  friend: "bg-[#5b47c9]",
-  payout: "bg-[#008d70]",
-  published: "bg-[#eb5d09]",
-  verified: "bg-[#0aa890]",
-  system: "bg-[#126f68]",
-  tip: "bg-[#ed8b00]",
-  milestone: "bg-[#df237c]",
-  warning: "bg-[#e42c2c]",
+  like: "bg-surface-hover text-text-secondary",
+  comment: "bg-surface-hover text-text-secondary",
+  follow: "bg-surface-hover text-text-secondary",
+  friend: "bg-surface-hover text-text-secondary",
+  payout: "bg-accent text-accent-contrast",
+  published: "bg-accent text-accent-contrast",
+  verified: "bg-accent text-accent-contrast",
+  system: "bg-accent text-accent-contrast",
+  tip: "bg-accent text-accent-contrast",
+  milestone: "bg-accent text-accent-contrast",
+  warning: "bg-error text-white",
 };
 
 function iconProps(props: IconProps) {
@@ -93,7 +107,7 @@ export function NotificationIconBadge({
   iconClassName?: string;
 }) {
   return (
-    <span className={`inline-flex size-10 items-center justify-center rounded-full text-white ${notificationIconBackground[kind]} ${className}`}>
+    <span className={`inline-flex size-10 items-center justify-center rounded-full ${notificationIconBackground[kind]} ${className}`}>
       <NotificationSymbol kind={kind} className={`size-5 ${iconClassName}`} aria-hidden="true" />
     </span>
   );

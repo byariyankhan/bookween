@@ -72,7 +72,7 @@ export function AccountSettingsForm() {
               autoComplete="current-password"
               value={currentPassword}
               onChange={(event) => setCurrentPassword(event.target.value)}
-              className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+              className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -85,7 +85,7 @@ export function AccountSettingsForm() {
               autoComplete="new-password"
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
-              className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+              className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
             />
           </div>
           <div className="flex flex-col gap-1.5">
@@ -98,7 +98,7 @@ export function AccountSettingsForm() {
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
-              className="h-[42px] rounded-[8px] border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
+              className="h-[42px] rounded-sm border border-border bg-message-input px-3.5 text-sm text-text outline-none focus:border-accent"
             />
             {confirmPassword.length > 0 && newPassword !== confirmPassword && (
               <span className="text-xs text-error">Passwords don&apos;t match.</span>
@@ -108,7 +108,7 @@ export function AccountSettingsForm() {
             <button
               type="submit"
               disabled={!canChangePassword || isChangingPassword}
-              className="rounded-[8px] bg-accent px-5 py-2.5 text-[13px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="rounded-sm bg-accent px-5 py-2.5 text-[13px] font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isChangingPassword ? "Changing…" : "Change password"}
             </button>

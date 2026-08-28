@@ -23,7 +23,7 @@ export function CategoryBadge({
   const [isHovering, setIsHovering] = useState(false);
 
   const card = (
-    <div className="w-full rounded-[14px] border border-border bg-surface p-5 text-left shadow-[0_12px_24px_rgb(0_0_0/0.45)]">
+    <div className="w-full rounded-card border border-border bg-surface p-5 text-left shadow-[0_12px_24px_rgb(0_0_0/0.45)]">
       <div className="flex items-center gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-white">
           <CategoryBadgeIcon slug={slug} className="size-[18px]" aria-hidden="true" />

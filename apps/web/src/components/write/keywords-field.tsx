@@ -46,7 +46,7 @@ export function KeywordsField({
               type="button"
               aria-label={`Remove ${keyword}`}
               onClick={() => onKeywordsChange(keywords.filter((item) => item !== keyword))}
-              className="text-text-muted transition-colors hover:text-[#DC3C3C]"
+              className="text-text-muted transition-colors hover:text-error"
             >
               ×
             </button>

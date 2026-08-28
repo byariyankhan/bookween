@@ -33,7 +33,7 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
       <MobileBottomSheet
         ariaLabelledBy="verify-author-title"
         onClose={onClose}
-        className="absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-[28px] bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[480px] md:max-w-[calc(100vw-4rem)] md:rounded-[24px] md:border md:border-border md:p-8"
+        className="absolute inset-x-0 bottom-0 min-h-[570px] rounded-t-xl bg-surface px-7 pb-[calc(58px+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_32px_rgb(0_0_0/0.35)] md:static md:min-h-0 md:w-[480px] md:max-w-[calc(100vw-4rem)] md:rounded-xl md:border md:border-border md:p-8"
       >
 
         <div className="mt-8 md:mt-0">
@@ -58,7 +58,7 @@ export function VerifyAuthorSheet({ onClose }: { onClose: () => void }) {
           <button
             type="button"
             onClick={onClose}
-            className="h-12 rounded-pill border border-[#33404D] text-sm font-semibold text-text transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-accent"
+            className="h-12 rounded-pill border border-border text-sm font-semibold text-text transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-accent"
           >
             Dismiss
           </button>
