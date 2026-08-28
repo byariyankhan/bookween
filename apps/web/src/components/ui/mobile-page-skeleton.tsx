@@ -29,11 +29,12 @@ import {
 // Lifted with the rest of the ladder (the canvas went from L* 2.8 to 7.4):
 // a bone has to stay clearly above the ground it sits on, and these are
 // literal hexes rather than tokens because a shimmer needs a gradient, not
-// a fill. DIM is +10.9 L* over the canvas, BRIGHT +21.4.
-const DIM = "#2c2c34";
-const BRIGHT = "#43434e";
-const DIM_HI = "#383842";
-const BRIGHT_HI = "#4f4f5c";
+// a fill. DIM is +8.1 L* over the canvas, BRIGHT +17.4 — pulled down
+// with the surfaces when the stack above the canvas was compressed.
+const DIM = "#26262e";
+const BRIGHT = "#3a3a45";
+const DIM_HI = "#303039";
+const BRIGHT_HI = "#464652";
 
 function boneStyle(emphasis: boolean): CSSProperties {
   const base = emphasis ? BRIGHT : DIM;

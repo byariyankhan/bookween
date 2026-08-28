@@ -43,25 +43,39 @@
      rather than the article alone — a reading page at one darkness and a
      feed at another would read as two products. Every rung moved together,
      so the steps between them are the same or larger than before, and no
-     component had to change. */
+     component had to change.
+
+     SOFTENED, same day (founder: with the ground lifted, the cards read as
+     a different, worse colour). He was right, and the reason is that
+     lifting the ground made an unchanged step LOUDER: canvas to card was
+     +6.7 L* before and +8.1 after, and the same difference shows more the
+     lighter both sides are. The stack above the canvas is compressed here —
+     card is +5.7 now — and the input goes UNDER the card rather than
+     between it and the canvas, which is what a field inset into a surface
+     should be anyway. The canvas itself does not move; he likes it.
+
+     One consequence had to be paid for: on a softer card, muted text at
+     #82828a fell to 4.20:1, under AA. --color-text-muted is #96969f now,
+     which clears 4.5 on the canvas (6.16), the card (5.45) AND a popup
+     (4.65) — the three grounds it is ever set on. */
   --color-canvas: #161619;
-  --color-chrome: #1b1b1f;
-  --color-surface: #26262d;
-  --color-surface-hover: #2e2e36;
+  --color-chrome: #1c1c21;
+  --color-surface: #212128;
+  --color-surface-hover: #292930;
   /* Menus, popups, modals — the rung above a card. */
-  --color-raised: #31313a;
-  --color-brand-panel: #1b1b1f;
-  --color-input: #1f1f25;
-  --color-popup: #31313a;
-  --color-message-input: #1f1f25;
-  --color-border: #3f3f4a;
+  --color-raised: #2d2d36;
+  --color-brand-panel: #1c1c21;
+  --color-input: #1a1a1f;
+  --color-popup: #2d2d36;
+  --color-message-input: #1a1a1f;
+  --color-border: #3a3a45;
   /* For a divider that has to carry real weight (a table rule, a focused
      field) rather than whisper. */
-  --color-border-strong: #4f4f5b;
+  --color-border-strong: #4a4a56;
   /* The post card's surface. Same value as --color-surface today and named
      separately on purpose: they are different roles, and a later retheme
      has to be able to move one without dragging the other with it. */
-  --color-card: #26262d;
+  --color-card: #212128;
 
   --color-text: #edeee9;
   /* The auth frames express secondary text as white at 68% and 50% over the
@@ -69,10 +83,10 @@
      and reused, and alpha over an unknown parent surface is not the same
      colour twice. */
   --color-text-secondary: #b0b0b6;
-  --color-text-muted: #82828a;
+  --color-text-muted: #96969f;
   /* ~2.9:1 on canvas — for a mark or a rule, NEVER for text a reader has to
      read. */
-  --color-text-faint: #63636c;
+  --color-text-faint: #70707a;
   /* Running prose — an article's own text. L* 92, near-white, 14.8:1 on the
      canvas: what the eye reads as crisp. It sits one hair under
      --color-text so a heading still leads, and the difference between them

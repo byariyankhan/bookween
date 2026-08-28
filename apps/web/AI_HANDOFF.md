@@ -54,6 +54,39 @@ The skeleton bones moved with it (they are literal hexes, not tokens — a
 shimmer needs a gradient, not a fill), so a loading card still sits +10.9
 L\* above the ground it is on.
 
+### Then the cards looked wrong, and lifting the ground is why
+
+Founder, straight after the deploy: with the new background the cards read
+as a different, worse colour. He is right, and the cause is not that the
+card changed — it did not. **Lifting the ground made an unchanged step
+louder.** Canvas to card was +6.7 L\* before and +8.1 after, and the same
+difference shows more the lighter both sides are.
+
+The canvas stays where it is — he likes it. Everything above it is
+compressed, so a card is a gentle raise rather than a grey slab:
+
+    canvas  #161619  L*  7.4   (unchanged)
+    chrome  #1c1c21     10.5   +3.1
+    input   #1a1a1f      9.5   +2.1   <- now UNDER the card
+    card    #212128     13.0   +5.7   (was +8.1)
+    raised  #2d2d36     18.8  +11.4
+    border  #3a3a45     24.8
+
+The input moving **below** the card is a correction, not a side effect: a
+field inset into a surface should read as a well, and it had been sitting
+between the canvas and the card, lighter than the page it was on.
+
+**One consequence had to be paid for.** On a softer card, muted text at
+`#82828a` fell to **4.20:1** — under AA, and that is exactly the "No
+members yet…" line in his screenshot. `--color-text-muted` is `#96969f`
+now, chosen by solving for the value that clears 4.5 on all three grounds
+it is ever set on: canvas **6.16**, card **5.45**, popup **4.65**.
+`--color-text-faint` moved with it (#63636c -> #70707a); it is still a mark
+colour, never body text.
+
+Skeleton bones came down with the surfaces: +8.1 L\* over the canvas, not
++10.9.
+
 ### /messages is a tab that took the tab bar away
 
 The bottom bar has five tabs and **Messages is one of them** — but the
