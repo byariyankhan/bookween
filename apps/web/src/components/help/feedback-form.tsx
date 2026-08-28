@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
+import { REVIEW_TURNAROUND } from "@/lib/review-sla";
 
 type FeedbackKind = "feature" | "problem";
 
@@ -75,7 +76,7 @@ export function FeedbackForm({ kind }: { kind: FeedbackKind }) {
       <div className="px-5 pt-10 text-center md:px-0">
         <p className="text-base font-semibold text-text">Report submitted</p>
         <p className="mt-2 text-[13px] leading-5 text-text-muted">
-          Thanks — our team will look into it.
+          Thanks — our team will look into it and usually replies within {REVIEW_TURNAROUND}.
         </p>
       </div>
     );

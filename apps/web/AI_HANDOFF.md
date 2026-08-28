@@ -4,6 +4,75 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-28 - Claude - The review-time line is back, from one place — and the Write button stopped inviting applicants to apply again
+
+Two things the founder caught in one message.
+
+### "3-5 business days" was never mine to refuse
+
+He asked why it was removed and said to put it everywhere: *"আমরা মানে
+আমাদের টিম ৩/৫ দিনের মধ্যে ই রিপ্লাই দেই"* — his team really does answer
+in that window.
+
+I had it wrong about **what kind of fact it is**. My rule is not to invent
+numbers, and there is no queue in the code measuring a review deadline —
+but this was never a number the backend was supposed to produce. It is a
+commitment people keep, and the founder is its only source. He has given
+it, so it goes back.
+
+`lib/review-sla.ts` is the one place it lives — `REVIEW_TURNAROUND` and
+the frames' own `REVIEW_TIME_LINE`. Six surfaces state it and every one
+imports it, so the team's turnaround changes in one file rather than in
+six screens that would then disagree:
+
+- **10.02 Verification Application** — under Submit, before they commit.
+  The question "how long will I wait" is answered where it is asked.
+- **10.03 Submitted** — in the strip, which the frames draw.
+- **10.04 Pending** — a second line under the real submitted date.
+- **05.03 the report sheet** — with one deliberate difference: its frame
+  promises **"within 24 hours"**, a stronger and different commitment
+  nobody has confirmed. That screen states the confirmed turnaround
+  instead of the frame's number.
+- **The support form** (report a problem / request a feature) — the
+  success screen said only "our team will look into it".
+- **My Reports** — the open state now says when to expect an answer.
+
+The rule the removal came from still holds and is written into
+`SECTION_MAP.md` beside this: no SLA, rate or count gets stated unless he
+gives it. This one is now given.
+
+### The Write button kept telling an applicant to apply
+
+His screenshots: after applying, pressing Write showed **"Publishing on
+Bookween is earned. Apply Now"** again — and it should have gone straight
+to Verification Pending.
+
+`useWriteGate` asked one question, "is this account verified", and
+everything else fell to the apply sheet. So an applicant was invited into
+a form that immediately redirects them back out — the form itself already
+sends a pending applicant to `/verify-author/pending` — and the screen
+read as though their application had never arrived.
+
+The gate now asks the account's own state and answers in three ways:
+verified → `/write`, pending → the pending screen, otherwise → the sheet.
+It reads `/api/verification/applications/me`, which returns the
+application **and** `verifiedCategory` in one response, so the two answers
+cannot disagree the way two separate fetches could. A rejected applicant
+still gets the sheet on purpose: reapplying is allowed immediately and the
+sheet is the way in.
+
+Still presentation only — `/write`, the draft API and the publish API each
+re-check `verifiedCategory` server-side regardless of what the UI shows.
+
+### Verified
+
+`tsc --noEmit`, `eslint src`, 194 tests, `next build` clean. No schema, no
+API change.
+
+**The gate needs one real check after the deploy** that this environment
+cannot do: apply, then press Write, and confirm it lands on Verification
+Pending rather than the apply sheet.
+
 ## 2026-08-27 - Claude - 13 — the skeletons upgraded: they were standing in for screens that no longer exist
 
 The founder's correction, and it was right: *"১৩ টে কোনো কিছু নাই কে বল?

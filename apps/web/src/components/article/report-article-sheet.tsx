@@ -8,6 +8,7 @@ import { FlagIcon } from "@/components/ui/icons";
 // literal beside it — two lists that only agreed because nobody had
 // edited either one yet.
 import { REPORT_REASONS, type ReportReason, type ReportTargetType } from "@/lib/report-reasons";
+import { REVIEW_TURNAROUND } from "@/lib/review-sla";
 
 export function ReportArticleSheet({
   targetType,
@@ -87,14 +88,14 @@ export function ReportArticleSheet({
                 ? "Report Conversation"
                 : "Report Comment"}
           </h2>
-          {/* The frame (253:245) promises "We review all reports within 24
-              hours". There is no 24-hour review commitment — moderation is
-              a person working through the queue — and a turnaround time we
-              cannot keep is the same false promise as the "3-5 business
-              days" line that was pulled once before. What is true is where
-              the report goes. */}
+          {/* The frame (253:245) promises "within 24 hours" — a stronger,
+              different commitment nobody has confirmed. What the founder
+              did confirm is his team's real turnaround, so this states
+              that instead of the frame's number. One string, in
+              lib/review-sla.ts. */}
           <p className="mt-1.5 text-[13px] leading-[1.4] text-text-muted">
-            Help us understand the issue. Reports go to the Bookween team for review.
+            Help us understand the issue. Reports go to the Bookween team, who usually reply within{" "}
+            {REVIEW_TURNAROUND}.
           </p>
 
           <fieldset className="mt-5 grid grid-cols-2 gap-2">

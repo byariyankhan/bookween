@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ClockIcon } from "@/components/ui/icons";
 import { VerificationStatusDialog } from "@/components/verification/verification-status-dialog";
 import { formatShortDate } from "@/lib/feed-format";
+import { REVIEW_TIME_LINE } from "@/lib/review-sla";
 
 type MyApplication = {
   application: {
@@ -18,12 +19,11 @@ type MyApplication = {
 // 10.04 Verification Pending — Dialog (265:112). The state between
 // submitting and a staff decision.
 //
-// It promises no review deadline. The desktop tree this replaced rendered
-// "Estimated review time: 3-5 business days" — the exact line the founder
-// permanently banned, re-added because an older desktop frame drew it, and
-// noted in its own comment as committing to an SLA the backend does not
-// track. There is no queue that could honour it. The real submitted date
-// is shown instead, which is a fact.
+// The strip carries two facts: the date the application really was
+// submitted, and how long the team takes to reply. The second used to be
+// refused as an SLA nothing could honour — the founder has since confirmed
+// it is his team's real turnaround, so it lives in `lib/review-sla.ts` and
+// is stated here, where someone waiting is actually asking the question.
 export function VerifyAuthorPending() {
   const router = useRouter();
   const [application, setApplication] = useState<MyApplication["application"]>(null);
@@ -51,9 +51,12 @@ export function VerifyAuthorPending() {
       title="Verification Pending"
       body={`Your ${application.category} verification request is currently under review. You'll be able to write and publish articles once your account is verified.`}
       strip={
-        <div className="flex items-center gap-3 text-[13px] font-semibold text-gold">
-          <ClockIcon className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span>Submitted {formatShortDate(new Date(application.createdAt))}</span>
+        <div className="flex flex-col gap-2 text-[13px] font-semibold text-gold">
+          <div className="flex items-center gap-3">
+            <ClockIcon className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+            <span>Submitted {formatShortDate(new Date(application.createdAt))}</span>
+          </div>
+          <span className="pl-7 font-medium text-text-muted">{REVIEW_TIME_LINE}</span>
         </div>
       }
       primary={{ label: "Go Back", onClick: () => router.push("/") }}

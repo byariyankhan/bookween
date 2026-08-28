@@ -261,9 +261,17 @@ edge-to-edge mobile sheet and a separately written desktop card, eight
 trees for four screens. They had already drifted: the desktop trees of
 10.03 and 10.04 both ended on "Estimated review time: 3-5 business days"
 while the mobile trees beside them did not, so the same screen promised a
-deadline at one width and not the other. **That line is permanently banned
-— there is no review queue that could honour it** — and merging the trees
-is what removed it.
+deadline at one width and not the other. Merging them removed the line;
+the founder then confirmed the number is real — his team answers inside
+that window — so it is back on both, from **one** place:
+`lib/review-sla.ts`. Never write the turnaround into a screen; import it,
+so all six surfaces that state it (10.02, 10.03, 10.04, the report sheet,
+the support form and My Reports) can never disagree.
+
+**The rule the removal came from still stands**: no SLA, rate or count
+gets stated unless the founder gives it. The report sheet's frame promises
+"within 24 hours" — a stronger commitment nobody has confirmed — so that
+screen states the confirmed turnaround instead of the frame's number.
 
 ## 11 — Settings & Support
 

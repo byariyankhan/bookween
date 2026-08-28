@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { MobilePageHeader } from "@/components/layout/mobile-page-header";
 import { Navbar } from "@/components/navigation/navbar";
 import { formatRelativeTime } from "@/lib/feed-format";
+import { REVIEW_TURNAROUND } from "@/lib/review-sla";
 import { auth } from "@/server/auth";
 import {
   getModerationNoticesForUser,
@@ -31,7 +32,7 @@ const STATUS_META: Record<
   open: {
     chip: "Under review",
     chipClass: "bg-amber-400/10 text-amber-400",
-    outcome: "Our team hasn't reviewed this report yet — you'll get a notification once we do.",
+    outcome: `Our team hasn't reviewed this report yet — they usually reply within ${REVIEW_TURNAROUND}, and you'll get a notification once they do.`,
   },
   resolved: {
     chip: "Action taken",

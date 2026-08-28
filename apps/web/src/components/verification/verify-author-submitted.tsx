@@ -1,16 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { CheckIcon } from "@/components/ui/icons";
+import { CheckIcon, ClockIcon } from "@/components/ui/icons";
 import { VerificationStatusDialog } from "@/components/verification/verification-status-dialog";
+import { REVIEW_TIME_LINE } from "@/lib/review-sla";
 
 // 10.03 Verification Submitted (262:16). The applicant's receipt.
 //
-// The desktop tree this replaced ended on "Estimated review time: 3-5
-// business days" while the mobile tree beside it did not — the same screen
-// promising a deadline at one width and not the other. The line is the one
-// the founder permanently banned; there is no review queue that could
-// honour it, so the merged screen keeps the mobile version's honesty.
+// The review-time line the frames draw is here, from `lib/review-sla.ts`.
+// It was pulled twice before on the reasoning that no queue could honour
+// it — wrong about what kind of fact it is. The founder confirmed his team
+// replies inside that window, so it is his statement, not an invented SLA,
+// and it belongs on the screen where an applicant is left waiting.
 export function VerifyAuthorSubmitted() {
   const router = useRouter();
 
@@ -24,6 +25,12 @@ export function VerifyAuthorSubmitted() {
       }
       title="Application Submitted"
       body="Thank you for applying to become a verified publisher on Bookween."
+      strip={
+        <div className="flex items-center gap-3 text-[13px] font-semibold text-gold">
+          <ClockIcon className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>{REVIEW_TIME_LINE}</span>
+        </div>
+      }
       primary={{ label: "Done", onClick: () => router.push("/") }}
     >
       <div className="flex flex-col gap-4 px-6 pt-2 text-left text-sm leading-[1.55] text-text-muted">

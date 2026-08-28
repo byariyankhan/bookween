@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, ArrowUpIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
+import { REVIEW_TIME_LINE } from "@/lib/review-sla";
 import { MAX_VERIFICATION_DOCUMENT_BYTES, MAX_VERIFICATION_DOCUMENT_LABEL } from "@/lib/uploads";
 
 type MyApplication = {
@@ -232,6 +233,11 @@ export function VerifyAuthorApplication() {
           >
             {isSubmitting ? "Submitting…" : "Submit Application"}
           </button>
+          {/* Said before they commit, not only after: the one thing an
+              applicant wants to know is how long they will be waiting. */}
+          <p className="mt-3 text-center text-[12px] leading-4 text-text-muted">
+            {REVIEW_TIME_LINE}
+          </p>
         </form>
       </section>
       <Toast message={toast} />
