@@ -181,7 +181,7 @@ export function NotificationRow({
   const isUnread = !isRead;
   // One size (243:29). It used to grow to 44px while unread and shrink to
   // 40px once read, so marking a page read visibly resized every avatar.
-  const avatarClassName = "size-10 text-sm md:size-12 md:text-base";
+  const avatarClassName = "size-10 text-sm";
 
   const avatar = (
     <span className="relative inline-flex shrink-0">
@@ -207,12 +207,12 @@ export function NotificationRow({
   const textBlock = (
     <span className="min-w-0 flex-1">
       <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className="inline-flex min-w-0 items-center gap-1 truncate text-sm font-bold leading-5 text-text md:text-[17px] md:leading-6">
+        <span className="inline-flex min-w-0 items-center gap-1 truncate text-sm font-bold leading-5 text-text">
           <span className="truncate">{notification.fromUser.name}</span>
           <WriterBadge slug={notification.fromUser.badgeSlug} className="size-3.5" />
         </span>
         <span
-          className={`shrink-0 text-xs leading-4 md:text-[15px] md:leading-5 ${
+          className={`shrink-0 text-xs leading-4 ${
             isUnread ? "text-accent" : "text-text-muted"
           }`}
         >
@@ -223,7 +223,7 @@ export function NotificationRow({
           row width, and a Bengali article title is long enough that an
           ellipsis at 300px cuts it before it has said anything. */}
       <span
-        className={`mt-1 block text-[13px] leading-[18px] md:mt-1.5 md:text-[15px] md:leading-[21px] ${
+        className={`mt-1 block text-[13px] leading-[18px] ${
           isUnread ? "text-body" : "text-text-muted"
         }`}
       >
@@ -246,7 +246,7 @@ export function NotificationRow({
   if (notification.type === "friend_request" && notification.friendRequestPending) {
     return (
       <div
-        className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors md:gap-[22px] md:px-10 md:py-4 ${
+        className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors ${
           isUnread ? "bg-accent/4" : "bg-transparent"
         }`}
       >
@@ -295,15 +295,15 @@ export function NotificationRow({
   }
 
   const rowClassName = isUnread
-    ? "h-[76px] bg-accent/4 md:h-[82px]"
+    ? "h-[76px] bg-accent/4"
     : variant === "mobile"
       ? "h-[76px] bg-transparent"
-      : "h-[72px] bg-transparent md:h-[82px]";
+      : "h-[72px] bg-transparent";
 
   return (
     <Link
       href={notificationHref(notification)}
-      className={`flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-text/3 focus-visible:ring-2 focus-visible:ring-accent md:gap-[22px] md:px-10 ${rowClassName}`}
+      className={`flex w-full items-center gap-3 px-4 text-left transition-colors hover:bg-text/3 focus-visible:ring-2 focus-visible:ring-accent ${rowClassName}`}
       onClick={() => onOpen(notification.id)}
     >
       {avatar}
@@ -529,19 +529,19 @@ export function NotificationsSystem() {
 
           <section
             aria-label="Notifications"
-            className="fixed inset-0 z-[80] md:absolute md:bottom-auto md:left-auto md:right-0 md:top-[calc(100%+14px)] md:h-auto md:max-h-[min(920px,calc(100dvh-var(--size-nav-height)-20px))] md:w-[820px] md:max-w-[calc(100vw-2rem)]"
+            className="fixed inset-0 z-[80] md:absolute md:bottom-auto md:left-auto md:right-0 md:top-[calc(100%+14px)] md:h-auto md:max-h-[min(520px,calc(100dvh-var(--size-nav-height)-20px))] md:w-[400px] md:max-w-[calc(100vw-2rem)]"
           >
             <span className="absolute -top-2 right-[14px] hidden size-0 border-x-8 border-b-8 border-x-transparent border-b-popup md:block" />
             <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-popup shadow-[0_8px_32px_rgb(0_0_0/0.5)] md:rounded-card">
-              <header className="px-5 pb-2 pt-[18px] md:px-10 md:pb-4 md:pt-8">
+              <header className="px-5 pb-2 pt-[18px] md:pb-3 md:pt-5">
                 <div className="flex items-center justify-between gap-4">
-                  <h2 className="text-[22px] font-bold leading-7 text-text md:text-[32px] md:leading-none">
+                  <h2 className="text-[22px] font-bold leading-7 text-text md:text-[18px] md:leading-6">
                     Notifications
                   </h2>
                   <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      className="text-[11px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent md:text-[15px]"
+                      className="text-[11px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent md:text-xs"
                       onClick={markAllRead}
                     >
                       Mark all read
@@ -557,14 +557,14 @@ export function NotificationsSystem() {
                   </div>
                 </div>
 
-                <div className="mt-[14px] flex gap-1.5 md:mt-7 md:gap-2.5">
+                <div className="mt-[14px] flex gap-1.5 md:mt-4">
                   {tabs.map((tab) => {
                     const isActive = tab.id === activeTab;
                     return (
                       <button
                         key={tab.id}
                         type="button"
-                        className={`h-7 rounded-control px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent md:h-11 md:px-5 md:text-[15px] ${
+                        className={`h-7 rounded-control px-2.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
                           isActive
                             ? "bg-accent/12 font-semibold text-accent"
                             : "font-medium text-text-muted hover:text-text"
@@ -582,7 +582,7 @@ export function NotificationsSystem() {
                 {groupedNotifications.length > 0 ? (
                   groupedNotifications.map((group) => (
                     <section key={group.section}>
-                      <h3 className="px-5 pb-2 pt-2 text-xs font-semibold text-text-muted md:px-10 md:pb-3 md:pt-6 md:text-[15px]">
+                      <h3 className="px-5 pb-2 pt-2 text-xs font-semibold text-text-muted md:pt-4">
                         {notificationSectionLabels[group.section]}
                       </h3>
                       {group.items.map((notification) => (

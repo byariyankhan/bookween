@@ -453,43 +453,43 @@ export function MessagesSystem() {
 
             <section
               aria-label="Messages"
-              className="fixed bottom-0 left-0 right-0 top-nav z-[80] md:absolute md:bottom-auto md:left-auto md:right-0 md:top-[calc(100%+14px)] md:h-auto md:max-h-[min(900px,calc(100dvh-var(--size-nav-height)-20px))] md:w-[720px] md:max-w-[calc(100vw-2rem)]"
+              className="fixed bottom-0 left-0 right-0 top-nav z-[80] md:absolute md:bottom-auto md:left-auto md:right-0 md:top-[calc(100%+14px)] md:h-auto md:max-h-[min(520px,calc(100dvh-var(--size-nav-height)-20px))] md:w-[400px] md:max-w-[calc(100vw-2rem)]"
             >
               <span className="absolute -top-2 right-[14px] hidden size-0 border-x-8 border-b-8 border-x-transparent border-b-popup md:block" />
               <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-popup shadow-[0_8px_32px_rgb(0_0_0/0.5)] md:rounded-card">
-                <header className="px-5 pt-[18px] md:px-8 md:pt-8">
+                <header className="px-5 pt-[18px] md:pt-5">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-[22px] font-bold leading-7 text-text md:text-[28px] md:leading-none">Chats</h2>
+                    <h2 className="text-[22px] font-bold leading-7 text-text md:text-[18px] md:leading-6">Chats</h2>
                     <button
                       type="button"
                       aria-label="New chat"
-                      className="flex size-[30px] items-center justify-center rounded-full bg-message-input text-accent transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent md:size-[52px]"
+                      className="flex size-[30px] items-center justify-center rounded-full bg-message-input text-accent transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
                       onClick={() => setIsComposing(true)}
                     >
-                      <PencilIcon className="size-3 md:size-[18px]" aria-hidden="true" />
+                      <PencilIcon className="size-3" aria-hidden="true" />
                     </button>
                   </div>
 
-                  <div className="relative mt-3 md:mt-6">
-                    <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-text-muted md:left-5 md:size-[18px]" />
+                  <div className="relative mt-3">
+                    <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 size-3.5 -translate-y-1/2 text-text-muted" />
                     <input
                       type="search"
                       aria-label="Search messages"
                       placeholder="Search messages"
-                      className="h-9 w-full rounded-pill bg-message-input pl-[34px] pr-4 text-[13px] text-text outline-none placeholder:text-text-muted/50 focus:ring-1 focus:ring-accent md:h-[58px] md:pl-[52px] md:pr-6 md:text-[15px]"
+                      className="h-9 w-full rounded-pill bg-message-input pl-[34px] pr-4 text-[13px] text-text outline-none placeholder:text-text-muted/50 focus:ring-1 focus:ring-accent"
                       value={searchTerm}
                       onChange={(event) => setSearchTerm(event.target.value)}
                     />
                   </div>
 
-                  <div className="mt-3 flex gap-1.5 md:mt-5 md:gap-3">
+                  <div className="mt-3 flex gap-1.5">
                     {tabs.map((tab) => {
                       const isActive = tab === activeTab;
                       return (
                         <button
                           key={tab}
                           type="button"
-                          className={`h-7 rounded-control px-2.5 text-xs capitalize transition-colors focus-visible:ring-2 focus-visible:ring-accent md:h-11 md:px-6 md:text-[15px] ${
+                          className={`h-7 rounded-control px-2.5 text-xs capitalize transition-colors focus-visible:ring-2 focus-visible:ring-accent ${
                             isActive
                               ? "bg-accent/12 font-semibold text-accent"
                               : "font-medium text-text-muted hover:text-text"
@@ -512,7 +512,7 @@ export function MessagesSystem() {
                         onOpen={() => openConversation(conversation)}
                       />
                       {activeTab === "requests" && conversation.isRequest && (
-                        <div className="flex gap-2 px-5 pb-3 pt-1 md:px-8 md:pb-5">
+                        <div className="flex gap-2 px-5 pb-3 pt-1 md:px-4">
                           <button
                             type="button"
                             onClick={() => void respondToRequest(conversation.id, "accept")}
@@ -532,7 +532,7 @@ export function MessagesSystem() {
                     </div>
                   ))}
                   {visibleConversations.length === 0 && (
-                    <p className="px-5 py-10 text-center text-sm text-text-muted md:py-16 md:text-[15px]">
+                    <p className="px-5 py-10 text-center text-sm text-text-muted">
                       {activeTab === "requests"
                         ? "No message requests yet."
                         : "No conversations found."}
@@ -540,11 +540,11 @@ export function MessagesSystem() {
                   )}
                 </div>
 
-                <div className="px-5 pb-3 pt-2 text-center md:pb-7 md:pt-5">
+                <div className="px-5 pb-3 pt-2 text-center md:pb-4">
                   <Link
                     href="/messages"
                     onClick={() => setIsDropdownOpen(false)}
-                    className="text-[13px] font-semibold text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent md:text-[17px]"
+                    className="text-[13px] font-semibold text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     See all in Messages
                   </Link>
@@ -561,19 +561,18 @@ export function MessagesSystem() {
           role="dialog"
           aria-modal="false"
           aria-label={`Chat with ${activeConversation.name}`}
-          className={`fixed bottom-0 right-0 z-[90] flex w-full flex-col overflow-hidden bg-popup shadow-[0_4px_24px_rgb(0_0_0/0.5)] md:right-10 md:w-[560px] md:rounded-t-card ${
-            isMinimized ? "h-[52px] md:h-[88px]" : "h-[100dvh] md:h-[780px]"
+          className={`fixed bottom-0 right-0 z-[90] flex w-full flex-col overflow-hidden bg-popup shadow-[0_4px_24px_rgb(0_0_0/0.5)] md:right-10 md:w-[380px] md:rounded-t-card ${
+            isMinimized ? "h-[52px] md:h-[56px]" : "h-[100dvh] md:h-[520px]"
           }`}
           onKeyDown={handleChatKeyDown}
         >
-          <header className="flex h-[52px] shrink-0 items-center gap-2.5 rounded-t-card bg-accent px-2.5 md:h-[88px] md:gap-4 md:px-[18px]">
+          <header className="flex h-[52px] shrink-0 items-center gap-2.5 rounded-t-card bg-accent px-2.5 md:h-[56px] md:gap-3 md:px-3.5">
             <ConversationAvatar
               conversation={activeConversation}
               size={36}
-              className="md:[&>span:first-child]:size-[58px] md:[&>span:first-child]:text-[21px]"
             />
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-sm font-semibold leading-5 text-text md:text-[19px] md:leading-6">
+              <h2 className="truncate text-sm font-semibold leading-5 text-text">
                 {activeConversation.profileHref ? (
                   <Link href={activeConversation.profileHref} className="inline-flex items-center gap-1.5 hover:underline">
                     {activeConversation.name}
@@ -583,7 +582,7 @@ export function MessagesSystem() {
                   <span className="inline-flex items-center gap-1.5">{activeConversation.name}<WriterBadge slug={activeConversation.badgeSlug} className="size-3.5" /></span>
                 )}
               </h2>
-              <p className="text-[11px] leading-4 text-text/70 md:mt-1 md:text-[13px]">
+              <p className="text-[11px] leading-4 text-text/70">
                 {activeConversation.isRequest
                   ? "Message request"
                   : formatLastSeen(activeConversation.lastSeenAt)}
@@ -593,16 +592,16 @@ export function MessagesSystem() {
             <button
               type="button"
               aria-label="Conversation options"
-              className="relative flex size-7 items-center justify-center rounded-full text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text md:size-10"
+              className="relative flex size-7 items-center justify-center rounded-full text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text"
               onClick={() => setIsChatMenuOpen(true)}
             >
-              <DotsIcon className="size-4 md:size-5" />
+              <DotsIcon className="size-4" />
             </button>
             )}
             <button
               type="button"
               aria-label={isMinimized ? "Expand chat" : "Minimize chat"}
-              className="flex size-7 items-center justify-center rounded-full text-xl font-bold leading-none text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text md:size-10 md:text-2xl"
+              className="flex size-7 items-center justify-center rounded-full text-xl font-bold leading-none text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text"
               onClick={() => setIsMinimized((current) => !current)}
             >
               -
@@ -610,7 +609,7 @@ export function MessagesSystem() {
             <button
               type="button"
               aria-label="Close chat"
-              className="flex size-7 items-center justify-center rounded-full text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text md:size-10"
+              className="flex size-7 items-center justify-center rounded-full text-text/70 transition-colors hover:bg-text/10 hover:text-text focus-visible:ring-2 focus-visible:ring-text"
               onClick={() => setActiveConversationId(null)}
             >
               <span aria-hidden="true" className="text-base leading-none md:text-xl">
@@ -643,9 +642,7 @@ export function MessagesSystem() {
               <MessageComposer
                 onSend={sendMessage}
                 placeholder="Write a message..."
-                className="h-[52px] bg-input px-3 md:h-[86px] md:gap-3.5 md:px-5"
-                fieldClassName="md:h-[62px] md:px-6 md:text-[15px]"
-                sendClassName="md:size-[52px] md:[&>svg]:size-[22px]"
+                className="h-[52px] bg-input px-3 md:gap-3 md:px-4"
               />
             </>
           )}

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
+import { Navbar } from "@/components/navigation/navbar";
 import { FilterPill } from "@/components/ui/filter-pill";
 import { useEffect, useMemo, useState } from "react";
 import type { NotificationItem } from "@/lib/fixtures/notifications";
@@ -79,28 +80,31 @@ export function NotificationsPage() {
 
   return (
     <>
-      <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:hidden">
-      <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)]">
+      <div className="hidden md:block">
+        <Navbar />
+      </div>
+      <main className="fixed inset-0 overflow-y-auto bg-canvas pb-0 md:static md:mx-auto md:w-full md:max-w-[720px] md:overflow-visible md:px-6 md:pb-16">
+      <header className="sticky top-0 z-[100] flex h-14 items-center justify-between border-b border-border bg-chrome px-4 shadow-[0_1px_4px_rgb(0_0_0/0.3)] md:static md:h-auto md:border-0 md:bg-transparent md:px-0 md:pb-2 md:pt-8 md:shadow-none">
         <button
           type="button"
           aria-label="Back"
           onClick={() => router.back()}
-          className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
+          className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent md:hidden"
         >
           <BackIcon />
         </button>
-        <h1 className="text-xl font-bold leading-none text-text">Notifications</h1>
+        <h1 className="text-xl font-bold leading-none text-text md:text-[26px]">Notifications</h1>
         <button
           type="button"
           onClick={markAllRead}
-          className="text-[11px] font-medium text-accent focus-visible:ring-2 focus-visible:ring-accent"
+          className="text-[11px] font-medium text-accent focus-visible:ring-2 focus-visible:ring-accent md:text-[13px]"
         >
           Mark all read
         </button>
       </header>
 
       <div>
-        <div className="flex gap-2 border-b border-border px-4 py-3.5">
+        <div className="flex gap-2 border-b border-border px-4 py-3.5 md:px-0">
           {tabs.map((tab) => {
             const isActive = tab.id === activeTab;
             return (
@@ -114,7 +118,7 @@ export function NotificationsPage() {
         {groupedNotifications.length > 0 ? (
           groupedNotifications.map((group) => (
             <section key={group.section}>
-              <h2 className="px-4 pb-2 pt-4 text-xs font-semibold tracking-[0.04em] text-text-muted">
+              <h2 className="px-4 pb-2 pt-4 text-xs font-semibold tracking-[0.04em] text-text-muted md:px-0">
                 {notificationSectionLabels[group.section]}
               </h2>
               {group.items.map((notification) => (
@@ -132,7 +136,7 @@ export function NotificationsPage() {
           <p className="px-5 py-16 text-center text-sm text-text-muted">No notifications yet</p>
         )}
 
-        <div className="h-[84px]" aria-hidden="true" />
+        <div className="h-[84px] md:hidden" aria-hidden="true" />
       </div>
     </main>
       {/* Every other destination on a phone keeps the tab bar — this one

@@ -9,16 +9,18 @@ import type { ConversationSummary } from "@/server/messages";
 // navbar's messages popup, so the two can never disagree about what a
 // conversation looks like or which of them you spoke in last.
 //
-// The two shells want different measures at desktop and the frames say so:
-// 1007:2's sidebar row is 78 tall with a 44 avatar, 1010:2's dropdown row
-// is 132 with a 68. That is one row in two sizes, so it is a prop and a
-// class set — not a second row.
+// ONE size, everywhere. 1010:2 drew the navbar dropdown's row at 132 tall
+// with a 68px avatar, and it was built that way — but a 132px row inside a
+// dropdown means two conversations fill the panel, which is what made the
+// popup read as a page rather than a menu (founder, 2026-08-29). The
+// dropdown now uses the sidebar's own 78/44 measure; the `popup` name is
+// kept only so the two call sites stay readable.
 type RowSize = "list" | "popup";
 
 const AVATAR = {
   36: { box: "size-9 text-[13px]", dot: "size-2.5" },
   44: { box: "size-11 text-base", dot: "size-3" },
-  popup: { box: "size-11 text-base md:size-[68px] md:text-2xl", dot: "size-3 md:size-4" },
+  popup: { box: "size-11 text-base", dot: "size-3" },
 } as const;
 
 export function ConversationAvatar({
@@ -56,18 +58,18 @@ export function ConversationAvatar({
 const ROW = {
   // 1007:2 — the full page's 420 sidebar.
   list: "h-[72px] gap-3 px-4 md:h-[78px] md:gap-3.5 md:px-6",
-  // 1010:2 — the navbar dropdown, which the frame draws far roomier.
-  popup: "h-[72px] gap-3 px-4 md:h-[132px] md:gap-4 md:px-8",
+  // The navbar dropdown, at the same measure as the sidebar above it.
+  popup: "h-[72px] gap-3 px-4 md:h-[78px] md:gap-3.5 md:px-4",
 } as const;
 
 const NAME = {
   list: "text-[15px] md:text-[15px]",
-  popup: "text-[15px] md:text-[19px]",
+  popup: "text-[15px]",
 } as const;
 
 const PREVIEW = {
   list: "text-[13px]",
-  popup: "text-[13px] md:text-[15px]",
+  popup: "text-[13px]",
 } as const;
 
 export function ConversationRow({

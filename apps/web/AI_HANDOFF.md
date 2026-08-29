@@ -4,6 +4,82 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-29 - Claude - The notifications and messages popups were pages in a dropdown
+
+Founder, from his own laptop: opening Notifications or Messages gives
+something "abnormally big, almost full screen". Measured before touching
+anything, and he is right — this is not a matter of taste:
+
+    notifications popup   820 x 522   (max-height 920)
+    messages popup        720 x 588   (max-height 900)
+    floating chat window  560 x 780   (header 88, composer 86)
+    conversation row      132 tall with a 68px avatar
+
+At 820 wide the unread dot sits about 400px from the text it belongs to,
+and two conversations fill 590px of a 900px-tall panel. On a 1366x768
+laptop the max-height resolves to the whole remaining viewport, so the
+panel really is full-screen.
+
+**These are the frames' own numbers, and the frames are wrong here.** 975:2
+draws the notifications panel at 820x920 and 1010:2 the messages dropdown
+at 720x900 with a 132px row — both were built exactly as drawn (see the
+desktop 05 and 07 entries). The standing rule on this project is that the
+founder drew these himself to communicate intent, not as a designer, so a
+measured report from him beats the frame. Sizes now:
+
+    notifications popup   400 wide, max-height 520
+    messages popup        400 wide, max-height 520
+    floating chat window  380 x 520, header 56, composer 52
+    conversation row      78 tall with a 44px avatar
+
+**The fix is mostly deletion, not new numbers.** Almost every oversized
+value was a `md:` override sitting on top of a perfectly reasonable mobile
+value — `md:text-[32px]` on a 22px heading, `md:h-11 md:px-5` on a 28px tab
+pill, `md:h-[82px]` on a 72px row, `md:size-12` on a 40px avatar,
+`md:h-[58px]` on a 36px search field. Dropping those overrides is what
+resizes the panels; only the two panel widths, the two max-heights and the
+chat window's own box are actually new values. That also kills a real
+source of drift: the desktop popup and the mobile page it mirrors now use
+one set of metrics, so a change to a notification row cannot land on one
+and miss the other.
+
+`ConversationRow`'s `popup` size existed only to carry 1010:2's roomier
+row; it now holds the same 78/44 measure as the sidebar's `list` size. The
+name is kept so the two call sites stay readable, and the comment says why
+it is no longer a second size.
+
+### The blank page found on the way
+
+`/notifications` renders **nothing** on a desktop browser — its whole
+`<main>` is `md:hidden`, so a wide viewport gets an empty dark canvas.
+Pre-existing, not caused by this pass (the file was untouched), and exactly
+the class of bug `/following` had: the bell's popup is the desktop surface,
+but the ROUTE still exists and is linked from the phone's tab bar, so a
+shared URL or a resized window lands on nothing.
+
+Fixed as one responsive tree rather than a second desktop copy: at `md` the
+`fixed inset-0` layer becomes a normal 720px centred column under the real
+`Navbar`, the sticky chrome header flattens into a plain page heading, and
+the back arrow and the 84px tab-bar spacer both drop out. Mobile is
+byte-for-byte what it was.
+
+Validation: `tsc`, `eslint`, 194 tests and `next build` clean, then measured
+and screenshotted in a real browser against a real signed-in account with
+seeded follows, a friend request and two real conversations — both popups
+at 1366x768 and 1920x1080, the chat window opened from the popup, the
+`/messages` full page (unchanged, still the 420 sidebar), and
+`/notifications` at 1440 and 390 with zero horizontal overflow at both.
+
+**One testing lesson worth keeping:** Playwright's `browser.newContext()`
+takes `viewport`, not `viewportSize` — that key is `newPage()`'s. Passing
+`viewportSize` there is silently ignored and every context runs at the
+default 1280x720, so a "1440 vs 1920" comparison is really the same size
+twice. My first measurement pass did exactly that and only caught it
+because a mobile screenshot came back looking identical to the desktop one.
+
+Changed: `notifications-system.tsx`, `notification-type-badge.tsx`,
+`notifications-page.tsx`, `messages-system.tsx`, `conversation-row.tsx`.
+
 ## 2026-08-29 - Claude - The taxonomy cut down: 14 categories to 10, ~120 topics to 65
 
 The founder's brief was three words of judgement — professional, not cheap,
