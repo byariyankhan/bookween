@@ -1,12 +1,15 @@
-# Investor briefs
+# Investor and product briefs
 
-Two documents, one per language, built from HTML so they can be edited in a
-text editor and re-rendered identically.
+Three documents, built from HTML so they can be edited in a text editor and
+re-rendered identically.
 
 - `en.html` → `Bookween-Investor-Brief-EN.pdf` — international only
 - `bn.html` → `Bookween-Investor-Brief-BN.pdf` — Bangladesh **and** international
+- `product-brief-en.html` → `Bookween-Product-Brief-EN.pdf` — a 6-page condensation of
+  the English brief, for sending to a professional contact and asking for honest
+  product feedback
 
-Both are complete. There are no blanks left to fill: the yellow `.fill`
+All three are complete. There are no blanks left to fill: the yellow `.fill`
 placeholder style still exists in `style.css`, but nothing uses it.
 
 ## Rebuild
@@ -24,6 +27,21 @@ empty the PDF has silently fallen back to system fonts and should not be sent.
 Fonts are vendored in `fonts/` and referenced from `fonts.css` deliberately, so
 the documents render identically with no network and cannot change because a
 font CDN rotated a URL.
+
+## The product brief is not a pitch
+
+`product-brief-en.html` exists to get feedback, not money. It carries the same
+facts as the investor brief and the same visual design, but it never asks the
+reader to invest, it closes on questions rather than an ask, and the one line
+that leaves a door open — *"I'm also open to conversations with people who see
+a meaningful way they could contribute to Bookween's next stage"* — is
+deliberately the quietest sentence on the page. Keep it that way. If an edit
+makes that document read as a fundraising document, it has stopped doing its
+job.
+
+It also runs slightly tighter type metrics than the investor brief (10pt body,
+smaller section spacing) purely to hold the page count at six; the typeface,
+colour and structure are unchanged.
 
 ## How market numbers are handled
 

@@ -4,6 +4,60 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-29 - Claude - A product brief that asks for feedback instead of money
+
+The founder wants to send Bookween to a professional international contact and
+get an honest product reaction. The fourteen-page investor brief is the wrong
+instrument for that — it reads as a pitch, and a pitch gets a polite answer.
+So: `docs/investor/product-brief-en.html` → `Bookween-Product-Brief-EN.pdf`,
+six pages, same typography, same colours, same house style, different job.
+
+It answers eight questions in order — what Bookween is, why it needs to exist,
+what makes it different, what is already built, how it becomes a business, why
+it could work internationally, where it stands today, what it could become —
+and then stops and asks. The closing section is titled **"What I'd Love Your
+Perspective On"** and is seven questions, including the ones a founder usually
+edits out ("What feels missing, unnecessary, or potentially problematic?").
+There is no ask. The single line that leaves a door open — *"I'm also open to
+conversations with people who see a meaningful way they could contribute to
+Bookween's next stage"* — is deliberately the quietest sentence on the page,
+sitting after the questions rather than before them. If a future edit makes
+that document read as fundraising, it has stopped working.
+
+Every claim is inherited from the investor brief rather than restated from
+memory: no users, no revenue, no traction, no partnerships, no raise. The
+status table says **Pre-launch** in as many words. The Pro distribution is
+still labelled recommended-not-decided, the $18.60 per-reader figure is still
+labelled illustrative, and the market figures still carry their sources and the
+box saying they are not multiplied together. The team line is the founder's
+exact wording: developed with a three-person freelance product-development
+team, core development complete, now founder-led and operated solo.
+
+**Page-count fitting is not what the browser tells you.** Measuring the layout
+in a 673 × 994 viewport (A4 minus the 16/18mm margins at 96dpi) said the
+document was 4.5 pages; Chromium printed 7. A ruler test — forty 100px blocks
+through the same `page.pdf()` call — showed the real usable height is about
+800 measurement-px per printed page, not 994, so **divide the measured
+`scrollHeight` by ~660–800, not by 994**, when estimating. Disabling
+`page-break-inside: avoid` and `page-break-after: avoid` changed nothing, which
+ruled out break slack and pointed at the scale factor. Getting from 7 pages to
+6 took both a text trim and slightly tighter metrics (10pt body, 1.58
+line-height, smaller section margins) applied in a local `<style>` block in
+that one file — `style.css` is untouched, so the investor briefs still render
+exactly as before.
+
+**Verifying a PDF without poppler.** There is no `pdftoppm`, `gs`, `mutool` or
+PyMuPDF in this container. Two things that do work and are worth remembering:
+page count via `re.findall(rb'/Count\s+(\d+)', pdf_bytes)[-1]` (the last
+`/Count` is the page-tree root — counting `/Type /Page` occurrences also works
+but is fragile), and **Chromium's built-in PDF viewer renders under Playwright**
+— `page.goto('file://….pdf#page=4&zoom=72')`, wait ~2.5s, screenshot. That is
+how all six pages were actually looked at rather than assumed.
+
+Changed: `docs/investor/product-brief-en.html` (new), `build.js` (renders all
+three documents now, with a per-document footer label), `README.md` (retitled,
+and a section on why the product brief must not drift into a pitch).
+
 ## 2026-08-29 - Claude - Investor briefs: the human story, and every market number given a source or a label
 
 The founder is pitching investors and asked for two documents — English
