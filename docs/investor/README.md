@@ -6,45 +6,62 @@ text editor and re-rendered identically.
 - `en.html` → `Bookween-Investor-Brief-EN.pdf` — international only
 - `bn.html` → `Bookween-Investor-Brief-BN.pdf` — Bangladesh **and** international
 
+Both are complete. There are no blanks left to fill: the yellow `.fill`
+placeholder style still exists in `style.css`, but nothing uses it.
+
 ## Rebuild
 
     node docs/investor/build.js
 
-Renders both PDFs with the bundled Chromium. Fonts are vendored in `fonts/`
-and referenced from `fonts.css` — deliberately, so the documents render
-identically with no network and cannot change because a font CDN rotated a
-URL.
+`build.js` requires `playwright-core` and the container's Chromium at
+`/opt/pw-browsers/chromium`. If `playwright-core` is not resolvable from this
+directory, run it with the module path of an install that has it, e.g.
 
-## Before showing either document to anyone
+    NODE_PATH=/tmp/pw/node_modules node docs/investor/build.js
 
-Every field highlighted in yellow is a deliberate blank. They are market
-figures, team facts and the raise itself — things that must be true and, for
-market numbers, must carry a citation. **Do not fill them from memory.** An
-investor who checks one figure and finds it unsourced discounts every other
-number in the document.
+The script prints the font faces each page actually loaded — if that list is
+empty the PDF has silently fallen back to system fonts and should not be sent.
+Fonts are vendored in `fonts/` and referenced from `fonts.css` deliberately, so
+the documents render identically with no network and cannot change because a
+font CDN rotated a URL.
 
-Fields to complete:
+## How market numbers are handled
 
-| Where | Field |
-|---|---|
-| Market (both) | every input in the bottom-up table, with the named source |
-| Status | team size and roles |
-| Status | traction — real figures only, or delete the row |
-| Status | amount, instrument, runway |
-| Footer | contact name, email, phone |
+Every market figure carries a visible source in the table beside it. The rules
+the documents follow, and which any edit must keep:
 
-## Two things stated as unfinished, on purpose
+- **Accounts and subscriptions are never presented as people.** BTRC's 135.94 m
+  internet subscriptions and Bangladesh Bank's 256.97 m MFS accounts are
+  labelled in the table as counts of connections and accounts, not users. The
+  unique-user figure is DataReportal's 82.8 m.
+- **Percentages from different datasets are never multiplied into a headline.**
+  The international section states this explicitly and declines to give a
+  serviceable market size until the target countries are chosen.
+- **Assumptions are labelled as assumptions.** The 10% paid-content conversion
+  proxy and the 1% penetration figure are planning assumptions in warning
+  boxes, not observed Bangladesh data — there is no strong Bangladesh-wide
+  source for paid written content, and the documents say so.
+- **Derived figures show their arithmetic**, so each step can be challenged
+  separately rather than being taken on trust.
+
+## Three things stated as unfinished, on purpose
 
 1. **No payment provider is connected.** Both documents say so plainly. It is
    the largest single item the raise funds, and hiding it would be found in
    the first technical diligence call.
 2. **The Bookween Pro revenue split is recommended, not decided.** The
    documents propose a pool weighted by qualified reading time and label it a
-   proposal. Lock the real split before a term sheet, then update both files.
+   proposal. Lock the real split before a term sheet, then update both files —
+   including the $18.60 blended platform revenue per paying reader, which is
+   derived from it and feeds the market section.
+3. **The raise is not stated.** Amount, instrument and runway are a founder
+   decision and are deliberately absent rather than guessed. There is no
+   traction row: nothing has launched commercially, and code lines, endpoints,
+   tests, screens and deploy counts are product evidence, not traction.
 
 ## Rule this content follows
 
 Nothing in either document reports revenue, users or growth that has not
 happened. Every product and technology claim is checkable in the running
-application or in this repository — the counts in section 03 / ০৩ were taken
+application or in this repository — the counts in section 04 / ০৪ were taken
 from the codebase itself, not estimated.

@@ -26,7 +26,38 @@
   <p style="margin:0">“Attention and focus are collapsing — short-form content and endless scrolling are eating them. At the same time writing is dying: writers are losing their identity and their audience as video platforms grow, and on social media anyone at all dispenses knowledge with nothing behind it. So: Bookween. Bring people back to reading and writing. Free them from the infinite scroll. Knowledge from <strong>verified</strong> people. Rebuild attention. A dopamine detox.”</p>
 </div>
 
-<h2><span class="n">02</span>The vision, and the constraints it imposes</h2>
+<h2><span class="n">02</span>What we are responsible for</h2>
+<p>A company that asks people to change how they spend their attention is making a claim about what a life is for. It is worth saying plainly what we think we owe, and to whom.</p>
+
+<h3>To this generation</h3>
+<p>A young person today did not choose the systems that shaped their attention. Those systems were designed — carefully, by talented people, with measurement — to fragment concentration and return it in small rewarded pieces. That design worked. The result is a generation that can consume a great deal and finish very little, and that increasingly cannot sit with a long argument even when it wants to.</p>
+<p>Bookween's purpose is to give that capacity back. Not by lecturing about screen time, but by building a place where the reward for showing up is <em>having read something</em> — where the page ends, the counters stay quiet, and finishing is the thing the product is built around.</p>
+
+<h3>To writers</h3>
+<p>Verification means that a stranger's livelihood depends on our review being fair. That is a serious obligation and it is built into the system rather than left to good intentions: every rejection carries a written reason, reapplication is immediate with no cooling-off period, every staff view of a private document is written to an audit log the reviewer cannot edit, and identity documents live in storage with no public path to them at all.</p>
+<p>The commercial promise is equally concrete. A writer keeps 80% of what their readers pay. The platform's cut is the same for the first writer and the thousandth, and it is stated on the page rather than buried in terms.</p>
+
+<h3>To the next generation</h3>
+<p>The measure we care about is not this year's revenue. It is whether, in ten years, there are people who learned to read long-form here — who found that their attention was a thing they could rebuild — and whether the body of verified writing left behind is worth having.</p>
+<p>That is also why the archive is stored the way it is. Articles are kept as structured documents rather than as rendered HTML, so that a decade of writing can be re-rendered into whatever comes next rather than being trapped in the format of the year it was written.</p>
+
+<h3>What we refuse, and what it costs</h3>
+<p>Ethics that costs nothing is decoration. Each of these choices has a price, and we know what it is.</p>
+<table class="avoid">
+  <tr><th style="width:30%">We refuse</th><th style="width:34%">What it costs us</th><th>Why we accept the cost</th></tr>
+  <tr><td><strong>Advertising</strong></td><td>The fastest revenue path at low user counts, and the one every comparable consumer product takes first</td><td>An advertising business is paid for attention captured, not attention restored. It would put the company's incentives against its own purpose on day one.</td></tr>
+  <tr><td><strong>Infinite scroll</strong></td><td>Session length, which is the metric most growth teams optimise and most investors ask for</td><td>The mechanic we exist as an alternative to cannot be the mechanic we ship.</td></tr>
+  <tr><td><strong>Engagement-maximising ranking</strong></td><td>Short-term clicks — outrage and overselling reliably out-click careful writing</td><td>Ranking on completed reading is slower and produces a library a person would pay to keep access to.</td></tr>
+  <tr><td><strong>Red notification badges</strong></td><td>Measurable return visits</td><td>A red count on a bell is the precise reward mechanic this product argues against. Ours is quiet and green.</td></tr>
+  <tr><td><strong>Open publishing</strong></td><td>Supply growth, and the ability to scale writers without hiring reviewers</td><td>Unbounded supply is what made the badge meaningless everywhere else.</td></tr>
+</table>
+
+<div class="box">
+  <h4>Why this is an investment case and not a charity case</h4>
+  <p style="margin:0">Ethical positions that fight the business model are unstable — they get quietly dropped in the second year. Bookween's do not fight it. <strong>The company is paid when reading happens, not when scrolling happens.</strong> A subscription renews because someone finished things worth finishing; an advertising business renews because someone stayed. Restraint here is not a cost centre — it is the reason a reader keeps paying, and it is the reason a credentialed writer is willing to attach their professional name to the platform at all.</p>
+</div>
+
+<h2><span class="n">03</span>The vision, and the constraints it imposes</h2>
 <p>Bookween's vision is not a marketing line — it is a set of engineering constraints that are written into the product's own design documentation and enforced in code review. A future feature that violates one of them is rejected.</p>
 <table>
   <tr><th style="width:34%">Rule</th><th>What it forbids in practice</th></tr>
@@ -40,7 +71,7 @@
 </table>
 <p class="foot">These are quoted from the product's own <span class="ui">PRINCIPLES.md</span>, which predates this document.</p>
 
-<h2><span class="n">03</span>What is already built</h2>
+<h2><span class="n">04</span>What is already built</h2>
 <p>Bookween is not a concept or a prototype. It is a live production system, continuously deployed, with a real database, real authentication, real media storage and real administration.</p>
 <div class="grid3 avoid">
   <div class="stat"><div class="v">52,340</div><div class="k">lines of TypeScript</div></div>
@@ -66,7 +97,7 @@
   <p style="margin:0">There is <strong>no payment provider connected yet</strong>. Writers can set a price and publish member-only work, and the ledger and withdrawal flow exist, but no money has moved. Connecting a provider is the single largest item this raise funds. Nothing in this document reports revenue, users or growth that has not happened.</p>
 </div>
 
-<h2 class="pb"><span class="n">04</span>Verification — the structural moat</h2>
+<h2 class="pb"><span class="n">05</span>Verification — the structural moat</h2>
 <p>Anyone may join Bookween and read. <strong>Publishing requires a human review.</strong> An applicant chooses a professional category, submits supporting documents, and a staff reviewer approves or rejects with a written reason. Approval attaches a category-specific badge to the writer's public profile.</p>
 <p>The badge is not a generic tick. Each category carries its own mark and its own public explanation of what was verified and what was not — a physician's badge is not a lawyer's badge, and neither is an endorsement of any particular article.</p>
 <div class="grid2 avoid">
@@ -90,12 +121,12 @@
   </div>
 </div>
 
-<h2><span class="n">05</span>The Reach Engine — distribution that rewards being read</h2>
+<h2><span class="n">06</span>The Reach Engine — distribution that rewards being read</h2>
 <p>Most recommendation systems optimise for clicks, which rewards headlines that oversell. Bookween's ranking is built on <strong>how much of an article was actually read</strong>.</p>
 <p>Every reading session reports three escalating signals, and the server validates each one rather than trusting the client: the article was <em>opened</em>; it was read <em>meaningfully</em> (a minimum dwell time and scroll depth); it was <em>completed</em>. A completion is worth five times an open in the ranking score, a bookmark ten times, and a reader's comment fourteen times. An author's engagement with their own work counts for nothing.</p>
 <p>The consequence is direct and commercially relevant: <strong>a clickbait headline is punished by this system</strong>, because a high open rate with a low completion rate produces a lower score than a modest open rate that people finish. The engine also enforces a hard language filter, per-reader interest and history weighting, an author cap and a category cap per page, and an exploration slot that guarantees under-exposed new writers reach an audience.</p>
 
-<h2><span class="n">06</span>How Bookween makes money</h2>
+<h2><span class="n">07</span>How Bookween makes money</h2>
 <p>Two revenue lines, both recurring, neither dependent on advertising. Advertising is deliberately excluded: an attention-restoring product cannot be funded by selling attention.</p>
 
 <h3>Line 1 — Writer memberships (20% platform fee)</h3>
@@ -127,6 +158,15 @@
 </table>
 <p class="foot">The Pro split shown is an illustration of the mechanism above, not a decided rate.</p>
 
+<h3>Platform revenue per paying reader</h3>
+<table class="avoid">
+  <tr><th>Per paying reader, per year</th><th class="n">Gross</th><th class="n">To Bookween</th></tr>
+  <tr><td>Individual writer membership — $5/month</td><td class="n">$60.00</td><td class="n">$12.00</td></tr>
+  <tr><td>Bookween Pro — $7/month</td><td class="n">$84.00</td><td class="n">$25.20</td></tr>
+  <tr class="total"><td>Blended, at a 50 / 50 mix</td><td class="n">$72.00</td><td class="n">$18.60</td></tr>
+</table>
+<p class="foot"><strong>Illustrative.</strong> The 20% membership share is decided; the 30% Pro share used here is not — the Pro distribution to writers remains an open commercial decision (above). The 50/50 mix is a modelling choice, not an observed ratio. This figure is the input the market section uses, and it should be re-derived once the Pro split is fixed.</p>
+
 <h3>Why the two lines reinforce each other</h3>
 <ul>
   <li><strong>Writers are paid twice</strong> — directly by their own members, and from the Pro pool by readers who never would have subscribed individually.</li>
@@ -137,23 +177,75 @@
 <h3>Cost structure</h3>
 <p>The platform runs on self-hosted infrastructure rather than managed cloud services — the current production stack is a single virtual server running the application, database and cache in containers, with object storage and email billed on usage. Infrastructure cost per additional reader is therefore very low and largely fixed at this stage; the meaningful variable costs are payment processing, the human review team that scales with writer applications rather than with readers, and support.</p>
 
-<h2 class="pb"><span class="n">07</span>Market</h2>
-<div class="box warn">
-  <h4>Figures to be inserted before this document is shown</h4>
-  <p style="margin:0">The highlighted fields below are deliberately left blank. Market figures in an investor document must carry a citation, and inventing them is worse than omitting them — an investor who checks one number and finds it unsourced discounts every other number in the document. Suggested sources are named beside each field.</p>
+<h2 class="pb"><span class="n">08</span>Market</h2>
+<p>Bookween's first market is <strong>Bangladesh</strong> — the founder's home market, where Bengali is a first-class language in the product rather than a translation layer. International expansion follows in English-language markets. The signals below are stated as they are measured, with sources; they are deliberately <em>not</em> multiplied together into a single headline number.</p>
+
+<div class="box">
+  <h4>How these figures are handled</h4>
+  <p style="margin:0">Published statistics on internet reach, mobile money and paid content are drawn from different populations, different years and different definitions. Multiplying them produces a number that looks precise and means nothing. Each figure below is therefore presented as a separate signal with its source, and any derived market size is shown as arithmetic the reader can check — with its assumptions labelled as assumptions.</p>
 </div>
-<h3>Bottom-up sizing</h3>
+
+<h3>Bangladesh — verified signals</h3>
 <table>
-  <tr><th style="width:40%">Input</th><th class="n" style="width:18%">Figure</th><th>Source to cite</th></tr>
-  <tr><td>English-literate adults with a smartphone and payment method, in target markets</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">World Bank / DataReportal Digital Report</td></tr>
-  <tr><td>Share who pay for at least one digital content subscription</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">Reuters Institute Digital News Report</td></tr>
-  <tr><td><strong>Serviceable audience</strong></td><td class="n"><span class="fill">[ = A × B ]</span></td><td class="small">derived</td></tr>
-  <tr><td>Target penetration at year 3</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">plan assumption — state it as one</td></tr>
-  <tr><td>Blended revenue per paying reader per year</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">derived from the model in section 06</td></tr>
-  <tr class="total"><td>Year-3 gross revenue</td><td class="n"><span class="fill">[ derived ]</span></td><td class="small">derived</td></tr>
+  <tr><th style="width:46%">Signal</th><th class="n" style="width:16%">Figure</th><th>Source</th></tr>
+  <tr><td>Population</td><td class="n">~176 m</td><td class="small">DataReportal / UN, late 2025</td></tr>
+  <tr><td>Urban share of population</td><td class="n">42.2%</td><td class="small">DataReportal / UN, late 2025</td></tr>
+  <tr><td><strong>Unique internet users</strong></td><td class="n">82.8 m</td><td class="small">DataReportal, <em>Digital 2026: Bangladesh</em> (Oct 2025) — 47.0% penetration</td></tr>
+  <tr><td>Internet <em>subscriptions</em> — not unique people</td><td class="n">135.94 m</td><td class="small">BTRC, June 2026. One person may hold several connections.</td></tr>
+  <tr><td>Total MFS <em>accounts</em> — not unique people</td><td class="n">256.97 m</td><td class="small">Bangladesh Bank, reported August 2026. Multiple accounts per person are common.</td></tr>
+  <tr><td>Active MFS access, as a share of adults</td><td class="n">~78%</td><td class="small">Bangladesh Bank research, December 2024</td></tr>
+  <tr><td><strong>Adults making or receiving a digital payment</strong></td><td class="n">~34%</td><td class="small">World Bank Global Findex 2025 (2024 data)</td></tr>
+  <tr><td>Social-media user identities aged 18+ — a reachability proxy, not unique users</td><td class="n">64.0 m</td><td class="small">DataReportal, late 2025</td></tr>
 </table>
+<p class="foot">The distinctions above are not pedantry. Bangladesh's headline connectivity figures are routinely quoted as unique-user counts when they are account or subscription counts; a document that repeats that error invites a correction in the room.</p>
+
+<h3>Bangladesh — the payment question, answered honestly</h3>
+<p>The number a reader of this document will want is the share of Bangladeshi adults who pay for written digital content. <strong>No sufficiently strong current Bangladesh-wide source for that figure exists</strong>, and inventing one would be the single most damaging thing this document could do.</p>
+<p>What can be said: the Reuters Institute's <em>Digital News Report 2026</em> finds <strong>17%</strong> paying for online news across its twenty-country pay basket, with most of those markets falling in a <strong>10–20%</strong> band. Bangladesh is not directly represented in that basket, so the figure is context, not evidence about Bangladesh.</p>
+<div class="box warn">
+  <h4>Planning assumption, stated as one</h4>
+  <p style="margin:0"><strong>Paid-content conversion proxy — 10%</strong> of digitally-payment-capable adults. This is a planning assumption chosen at the conservative end of the observed international band. It is <em>not</em> observed Bangladesh market data, and every figure derived from it inherits that status.</p>
+</div>
+<table class="avoid">
+  <tr><th style="width:56%">Bangladesh, illustrative funnel</th><th class="n">Figure</th></tr>
+  <tr><td>Unique internet users <span class="small muted">(DataReportal, Oct 2025)</span></td><td class="n">82.8 m</td></tr>
+  <tr><td>× adults making or receiving digital payments, ~34% <span class="small muted">(Findex 2025)</span></td><td class="n">~28.2 m</td></tr>
+  <tr><td>× paid-content conversion proxy, 10% <span class="small muted">(planning assumption)</span></td><td class="n">~2.8 m</td></tr>
+  <tr><td>× penetration of that audience at 1% <span class="small muted">(planning assumption)</span></td><td class="n">~28,000 readers</td></tr>
+  <tr class="total"><td>× $18.60 platform revenue per paying reader per year <span class="small muted">(illustrative, section 07)</span></td><td class="n">~$521,000 / yr</td></tr>
+</table>
+<p class="foot">Two of the five inputs are labelled assumptions and one is an illustrative rate. This is a sizing exercise, not a forecast, and it is presented so every step can be challenged individually.</p>
+
+<h3>Why Bangladesh is structurally suitable</h3>
+<ul>
+  <li><strong>Payments infrastructure already exists.</strong> Active mobile-money access reaching roughly 78% of adults means the payment rail Bookween needs is in place — this is not a market where subscriptions fail on collection.</li>
+  <li><strong>The product already speaks the language.</strong> Bengali is handled from the database up: correct script processing, Bengali URL slugs, a Bengali serif for article text. Western reading platforms treat this as an afterthought, if at all.</li>
+  <li><strong>Country and region are stored structurally</strong> (ISO codes) from onboarding, so regional recommendation and analysis are available without a migration.</li>
+  <li><strong>Currency is already handled.</strong> Accounting is in US dollars with a single conversion point for local checkout, so international expansion needs no rewrite.</li>
+</ul>
+<table>
+  <tr><th style="width:38%">Launch risk</th><th>Mitigation</th></tr>
+  <tr><td>Habit of paying for digital content is still forming</td><td>Pro can be priced locally; collection via mobile money rather than cards; every writer's free work remains the primary acquisition path</td></tr>
+  <tr><td>Copying of paid content</td><td>Member-only articles are truncated <em>on the server</em> — a locked reader never receives the remaining text in the response at all</td></tr>
+  <tr><td>Supply of Bengali writers</td><td>Verification categories are database-managed, so locally relevant professional categories can be opened without a code change</td></tr>
+</table>
+
+<h3 class="pb">International — verified signals</h3>
+<table>
+  <tr><th style="width:46%">Signal</th><th class="n" style="width:16%">Figure</th><th>Source</th></tr>
+  <tr><td>Global internet users</td><td class="n">6.04 bn</td><td class="small">DataReportal, <em>Digital 2026</em> — 73.2% penetration</td></tr>
+  <tr><td>English speakers, first and second language</td><td class="n">~1.5 bn</td><td class="small">Ethnologue estimate</td></tr>
+  <tr><td>Adults owning a smartphone</td><td class="n">68%</td><td class="small">World Bank Global Findex 2025</td></tr>
+  <tr><td>Adults with a financial account</td><td class="n">~79%</td><td class="small">World Bank Global Findex 2025</td></tr>
+  <tr><td>Paying for online news, 20-country pay basket</td><td class="n">17%</td><td class="small">Reuters Institute, <em>Digital News Report 2026</em></td></tr>
+</table>
+<div class="box warn">
+  <h4>These five figures are not multiplied together, and should not be</h4>
+  <p style="margin:0">They come from different datasets, different base populations and different years, and none of them reports the intersection the others would require. A “market size” produced by multiplying them would be arithmetic without meaning. <strong>A serviceable international market can only be calculated once Bookween's initial target countries are named</strong> — at which point each country's own internet population, payment access and paid-content behaviour can be taken from a single consistent source and summed. That country selection is a commercial decision that has not yet been made, so the number is not presented here.</p>
+</div>
+<p>What the signals do support, without arithmetic: the audience is very large and connected; payment access is no longer the binding constraint in most markets; and a meaningful minority of readers already pay for written content — the behaviour Bookween depends on is established, not hypothetical.</p>
+
 <h3>Where Bookween sits</h3>
-<p>The reader-subscription market is proven — newsletter and long-form platforms have established that readers will pay for writing, and that writers will migrate to platforms that pay them well. Bookween's difference is not the payment mechanic; it is <strong>gated supply</strong>.</p>
 <table>
   <tr><th>Approach</th><th>Who may publish</th><th>Consequence</th></tr>
   <tr><td>Open social platforms</td><td>Anyone</td><td>Unbounded supply; authority is unknowable; advertising is the only viable model</td></tr>
@@ -161,10 +253,9 @@
   <tr><td>Traditional publishers</td><td>Employees and commissioned writers</td><td>High trust, very small supply, no self-service path in</td></tr>
   <tr><td><strong>Bookween</strong></td><td><strong>Anyone who passes a human credential review</strong></td><td><strong>Supply is open to apply but bounded by review; the badge carries meaning; subscriptions are defensible</strong></td></tr>
 </table>
-<h3>Language as a wedge</h3>
-<p>Bookween is built multilingual from the database up: sixteen content languages, per-reader language preferences, and a hard language filter in the recommendation engine. Bengali is a first-class language in the product — correct script handling, Bengali URL slugs, and a Bengali serif for article text — which is unusual among Western reading platforms and opens a large underserved market that competitors treat as an afterthought.</p>
+<p>Bookween is built multilingual from the database up — sixteen content languages, per-reader language preferences, and a hard language filter in the recommendation engine. Launching in Bangladesh and launching internationally are not two products; they are the same code.</p>
 
-<h2><span class="n">08</span>Technology</h2>
+<h2><span class="n">09</span>Technology</h2>
 <p>The stack was chosen for one property above all: <strong>a very small team can operate it</strong>. Managed services are used only where correctness demands a specialist (email deliverability, object storage); everything else is owned.</p>
 <table class="avoid">
   <tr><th style="width:26%">Layer</th><th>Choice</th><th>Why</th></tr>
@@ -193,14 +284,12 @@
   </ul></div>
 </div>
 
-<h2><span class="n">09</span>Status and what capital is for</h2>
+<h2><span class="n">10</span>Status and what capital is for</h2>
 <table class="avoid">
   <tr><th style="width:30%">Area</th><th>Position today</th></tr>
   <tr><td>Product</td><td>Live in production and deployed continuously. Reading, writing, verification, memberships, moderation and administration are all built.</td></tr>
   <tr><td>Revenue</td><td><strong>Zero.</strong> No payment provider is connected. The ledger, the pricing controls and the withdrawal flow are built and waiting on it.</td></tr>
-  <tr><td>Team</td><td><span class="fill">[ insert: team size and roles ]</span></td></tr>
-  <tr><td>Traction</td><td><span class="fill">[ insert: real figures only, or omit this row ]</span></td></tr>
-  <tr><td>Raising</td><td><span class="fill">[ insert: amount, instrument, runway ]</span></td></tr>
+  <tr><td>Team</td><td>Bookween was developed with a three-person freelance product-development team. With the core product development now complete, Bookween is currently founder-led and operated solo by Ariyan Khan.</td></tr>
 </table>
 <h3>Use of funds</h3>
 <ol>
@@ -211,12 +300,12 @@
 </ol>
 <div class="box">
   <h4>What we are asking to be judged on</h4>
-  <p style="margin:0">Not a deck. The product is live at <strong>bookween.com</strong> — create an account, read an article, apply for verification, and inspect the reading experience on a phone. Every claim in section 03 and section 08 is checkable in the running system.</p>
+  <p style="margin:0">Not a deck. The product is live at <strong>bookween.com</strong> — create an account, read an article, apply for verification, and inspect the reading experience on a phone. Every claim in section 04 and section 09 is checkable in the running system.</p>
 </div>
 
 <div class="coverfoot" style="margin-top:22px">
   <span>Bookween · Investor Brief</span>
-  <span><span class="fill">[ contact name · email · phone ]</span></span>
+  <span>Ariyan Khan · Founder, Bookween · hi@ariyankhan.com</span>
 </div>
 
 </body></html>

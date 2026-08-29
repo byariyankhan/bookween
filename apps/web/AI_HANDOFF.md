@@ -4,6 +4,105 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-29 - Claude - Investor briefs: the human story, and every market number given a source or a label
+
+The founder is pitching investors and asked for two documents — English
+(international only) and Bengali (Bangladesh **and** international) — covering
+why Bookween exists, the vision, the income model (20% of writer memberships,
+plus a separate Bookween Pro reader subscription unlocking every writer's
+member-only articles), and the technology. They live in `docs/investor/` as
+HTML, rendered to PDF by `build.js` so they stay editable in a text editor and
+re-render identically.
+
+The first pass shipped with deliberate yellow blanks wherever a market figure,
+a team fact or the raise would have gone. That was the honest-data rule doing
+its job: a fabricated market number in an investor document is the highest-cost
+lie available, because an investor who checks one figure and finds it unsourced
+discounts every other number on the page. This second pass filled them — from
+figures the founder supplied, with sources — and added what he asked for next:
+*"হিউম্যান স্টরি ও কানেকশন দেখাও, যেন ইনভেস্টর শুধু টাকা না দেখে"*.
+
+**The human story is section 02 / ০২, "What we are responsible for".** Three
+obligations — to this generation (a young person did not choose the systems
+that fragmented their attention; giving that capacity back is the product's
+purpose), to writers (verification means a stranger's livelihood depends on our
+review being fair, which is why written rejection reasons, immediate
+reapplication, an unedittable audit log and a no-public-path document bucket
+are in the system rather than in our intentions), and to the next generation
+(the measure is whether in ten years the archive left behind was worth having
+— which is also why articles are stored as structured documents, not rendered
+HTML). Then a table of **what we refuse and what it costs**: advertising,
+infinite scroll, engagement-maximising ranking, red badges, open publishing —
+each with the price we pay for refusing it. Ethics that costs nothing is
+decoration, so the cost column is the point.
+
+It closes on the investor's actual question, which is whether any of this
+survives contact with a board: ethical positions that fight the business model
+get quietly dropped in year two. These do not fight it. **The company is paid
+when reading happens, not when scrolling happens.** Restraint is why a reader
+keeps paying and why a credentialed writer attaches their professional name.
+
+**Market, rewritten around what the numbers actually measure.** The founder
+supplied sourced Bangladesh figures with two explicit warnings, and both are
+now written into the document as visible caveats rather than trusted to the
+reader: BTRC's 135.94 m (June 2026) is internet *subscriptions*, not unique
+people, and Bangladesh Bank's 256.97 m (Aug 2026) is MFS *accounts*, not
+people. The unique-user figure is DataReportal's **82.8 m** (Oct 2025, 47.0%).
+Also in the table with sources: ~176 m population, 42.2% urban, ~78% active MFS
+access (Dec 2024), ~34% of adults making or receiving digital payments (Findex
+2025), and 64.0 m 18+ social identities as a reachability proxy. The footnote
+says why the distinction matters — those headline figures are routinely quoted
+as user counts, and a document that repeats the error gets corrected in the
+room.
+
+The number an investor will actually want — the share of Bangladeshi adults who
+pay for written digital content — **does not exist in any strong source**, so
+the document says that. It gives the Reuters Institute's 2026 figure (17% across
+a 20-country pay basket, most markets in a 10–20% band, Bangladesh not
+represented) as context, then states a **10% planning assumption** in a warning
+box, labelled as not observed Bangladesh data. The funnel below it
+(82.8 m → ~28.2 m → ~2.8 m → ~28,000 readers → ~$521,000/yr) shows every step
+so each can be challenged separately; two of its five inputs are labelled
+assumptions and one is an illustrative rate.
+
+International gets the same treatment: 6.04 bn internet users, ~1.5 bn English
+speakers, 68% smartphone ownership, ~79% with a financial account, 17% paying —
+presented as five separate signals under a box saying, in as many words, that
+**they are not multiplied together and should not be**. They come from
+different datasets, base populations and years, and none reports the
+intersection the others would need. A serviceable international market can only
+be computed once the target countries are named, and that choice has not been
+made, so the number is absent rather than invented.
+
+**Revenue got one addition the market section depends on:** platform revenue
+per paying reader per year — $60 gross → $12 on a $5/month membership, $84 →
+$25.20 on $7/month Pro, blended **$18.60** at a 50/50 mix. Labelled
+illustrative, because only the 20% membership share is decided; the 30% Pro
+share is not, and neither is the mix.
+
+**Status, honestly:** Product live, Revenue **zero** (no payment provider
+connected), Team — developed with a three-person freelance team, now
+founder-led and operated solo by Ariyan Khan. **The Traction row is gone.**
+Nothing has launched commercially, and the founder was explicit that code
+lines, endpoints, tests, screens and deploy counts are not traction — they are
+product evidence, and they already appear as such in section 04. **The raise is
+absent too**: amount, instrument and runway are a founder decision, and
+guessing them would be the same error as guessing a market figure.
+
+Changed: `docs/investor/en.html`, `docs/investor/bn.html` (Bengali renumbered
+to eleven sections — it keeps Bangladesh and international as separate
+chapters where English merges them under one), both PDFs re-rendered, and
+`README.md` rewritten — its "fields to complete" table is obsolete and has been
+replaced by the rules any future edit must keep.
+
+Validation: `grep` confirms zero `.fill` placeholders remain in either file;
+`build.js` prints the loaded font faces per document (6 for EN, 8 for BN — an
+empty list means it silently fell back to system fonts and the PDF should not
+be sent); both documents screenshotted at print media and read through the new
+sections. Note `build.js` needs `playwright-core`, which is not a repo
+dependency — run it as `NODE_PATH=/tmp/pw/node_modules node
+docs/investor/build.js` if it is not resolvable, as the README now says.
+
 ## 2026-08-28 - Claude - The feed is YouTube-shaped now, on YouTube's black
 
 The founder, after three rounds of trying to find a card colour that sits
