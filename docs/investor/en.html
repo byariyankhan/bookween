@@ -1,0 +1,222 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Bookween — Investor Brief</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head><body>
+
+<section class="cover">
+  <div class="mark">
+    <span class="sq"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h7a3 3 0 0 1 3 3v13a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2.5 2.5 0 0 1 2.5-2.5H22z"/></svg></span>
+    <span class="name">Bookween</span>
+  </div>
+  <p class="tagline">Publishing is earned, not granted.</p>
+  <h1>A long-form reading platform where every writer has been verified by a human.</h1>
+  <p class="lede">Attention is collapsing and written knowledge is being displaced by short video and unverified opinion. Bookween is a reading and writing platform built as the opposite of the infinite scroll — and a livelihood for the people who actually know something.</p>
+  <p class="muted">This brief describes a product that is <strong>already built and live</strong>. Every technical claim below can be verified in the running application and in the source repository.</p>
+  <div class="coverfoot"><span>Investor Brief · International</span><span>bookween.com</span></div>
+</section>
+
+<h2><span class="n">01</span>Why Bookween exists</h2>
+<p>Three things are happening at once, and they compound.</p>
+<p><strong>Attention is being consumed by design.</strong> The dominant consumer products of the last decade optimise for time-on-app through infinite scroll, autoplay and variable-reward notifications. These mechanics work. They also make sustained reading progressively harder for the people exposed to them.</p>
+<p><strong>Writing is losing its economics.</strong> As video platforms captured attention and advertising, the written word lost both audience and income. Writers who once had an identity and a readership increasingly have neither.</p>
+<p><strong>Authority collapsed.</strong> On open social platforms, anyone can present themselves as an expert on anything. There is no structural difference between a cardiologist writing about heart disease and an anonymous account doing the same. Readers are left to guess.</p>
+<div class="box">
+  <h4>The founder's statement</h4>
+  <p style="margin:0">“Attention and focus are collapsing — short-form content and endless scrolling are eating them. At the same time writing is dying: writers are losing their identity and their audience as video platforms grow, and on social media anyone at all dispenses knowledge with nothing behind it. So: Bookween. Bring people back to reading and writing. Free them from the infinite scroll. Knowledge from <strong>verified</strong> people. Rebuild attention. A dopamine detox.”</p>
+</div>
+
+<h2><span class="n">02</span>The vision, and the constraints it imposes</h2>
+<p>Bookween's vision is not a marketing line — it is a set of engineering constraints that are written into the product's own design documentation and enforced in code review. A future feature that violates one of them is rejected.</p>
+<table>
+  <tr><th style="width:34%">Rule</th><th>What it forbids in practice</th></tr>
+  <tr><td><strong>No infinite scroll</strong></td><td>Feeds end. If more content exists, the reader chooses “next” deliberately. Stopping is never a decision the reader has to make against the product.</td></tr>
+  <tr><td><strong>Numbers do not shout</strong></td><td>View, like and comment counts render in the quiet text colour at text size, with no accent fill. A count that glows is a slot machine.</td></tr>
+  <tr><td><strong>Red means danger only</strong></td><td>Unread badges use the brand green. A red pill on a bell is the exact attention mechanic this product argues against.</td></tr>
+  <tr><td><strong>Writing outranks the picture</strong></td><td>On a card the title carries more visual weight than the thumbnail. The reader is choosing something to read.</td></tr>
+  <tr><td><strong>The verification badge is the promise</strong></td><td>The mark that says a human reviewed this writer is never the first thing trimmed for space.</td></tr>
+  <tr><td><strong>Reading comfort is the feature</strong></td><td>The article column is measured, not styled by eye: ~72 characters per line, a serif body, a typographic scale that is checked numerically.</td></tr>
+  <tr><td><strong>The page is calm</strong></td><td>One accent hue, low saturation, little motion. Reduced-motion preferences are honoured even inside JavaScript animation.</td></tr>
+</table>
+<p class="foot">These are quoted from the product's own <span class="ui">PRINCIPLES.md</span>, which predates this document.</p>
+
+<h2><span class="n">03</span>What is already built</h2>
+<p>Bookween is not a concept or a prototype. It is a live production system, continuously deployed, with a real database, real authentication, real media storage and real administration.</p>
+<div class="grid3 avoid">
+  <div class="stat"><div class="v">52,340</div><div class="k">lines of TypeScript</div></div>
+  <div class="stat"><div class="v">85</div><div class="k">API endpoints</div></div>
+  <div class="stat"><div class="v">79</div><div class="k">application screens</div></div>
+  <div class="stat"><div class="v">66</div><div class="k">database migrations</div></div>
+  <div class="stat"><div class="v">194</div><div class="k">automated tests</div></div>
+  <div class="stat"><div class="v">250</div><div class="k">production deploys</div></div>
+</div>
+<h3>Shipped and working today</h3>
+<ul>
+  <li><strong>Human verification workflow</strong> — application, private document upload, staff review queue, decision with reason, category badge on the writer's profile, immutable audit log.</li>
+  <li><strong>Writing and publishing</strong> — a structured rich-text editor (not HTML), autosave, cover images with alt text, categories and topics, series, drafts, member-only visibility.</li>
+  <li><strong>Reading</strong> — a measured reading column, comments with threaded replies, reactions, bookmarks with folders, reading history and reading-activity statistics.</li>
+  <li><strong>Social layer</strong> — follows, friend requests, direct messaging with message requests, blocking, notifications, presence.</li>
+  <li><strong>Monetisation rails</strong> — per-writer paid memberships, member-only article gating enforced server-side, an append-only earnings ledger, withdrawal requests with an administrative decision flow.</li>
+  <li><strong>Moderation</strong> — content reporting, a staff resolution queue with a single shared removal cascade, account suspension, support ticketing.</li>
+  <li><strong>Administration</strong> — a host-isolated staff dashboard with its own identity system, mandatory two-factor authentication and recovery codes.</li>
+  <li><strong>Discovery</strong> — search across articles, writers and topics; a recommendation engine described in section 05.</li>
+</ul>
+<div class="box warn">
+  <h4>Stated plainly: what is not built</h4>
+  <p style="margin:0">There is <strong>no payment provider connected yet</strong>. Writers can set a price and publish member-only work, and the ledger and withdrawal flow exist, but no money has moved. Connecting a provider is the single largest item this raise funds. Nothing in this document reports revenue, users or growth that has not happened.</p>
+</div>
+
+<h2 class="pb"><span class="n">04</span>Verification — the structural moat</h2>
+<p>Anyone may join Bookween and read. <strong>Publishing requires a human review.</strong> An applicant chooses a professional category, submits supporting documents, and a staff reviewer approves or rejects with a written reason. Approval attaches a category-specific badge to the writer's public profile.</p>
+<p>The badge is not a generic tick. Each category carries its own mark and its own public explanation of what was verified and what was not — a physician's badge is not a lawyer's badge, and neither is an endorsement of any particular article.</p>
+<div class="grid2 avoid">
+  <div>
+    <h3>Why this is defensible</h3>
+    <ul class="small">
+      <li>It is <strong>operationally expensive to copy</strong> — it requires a review team and a rejection policy, not a feature flag.</li>
+      <li>It compounds: the more credentialed writers publish, the more the badge means, the more credentialed writers want it.</li>
+      <li>It is the only credible answer to AI-generated content flooding open platforms — the question moves from “is this text real?” to “was this person reviewed?”</li>
+      <li>It creates a natural premium tier, because verified expertise is what readers will pay for.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Built into the system</h3>
+    <ul class="small">
+      <li>Identity documents are stored in a <strong>separate private bucket</strong> with no public access path, validated by file signature rather than by the filename the browser claims.</li>
+      <li>Only an authenticated staff session can stream a document back, and every view is written to an append-only audit log.</li>
+      <li>Categories are database-managed: staff can open, close, rename or retire a category without a code deployment.</li>
+      <li>Publishing is gated server-side on the verification record — not in the interface, where it could be bypassed.</li>
+    </ul>
+  </div>
+</div>
+
+<h2><span class="n">05</span>The Reach Engine — distribution that rewards being read</h2>
+<p>Most recommendation systems optimise for clicks, which rewards headlines that oversell. Bookween's ranking is built on <strong>how much of an article was actually read</strong>.</p>
+<p>Every reading session reports three escalating signals, and the server validates each one rather than trusting the client: the article was <em>opened</em>; it was read <em>meaningfully</em> (a minimum dwell time and scroll depth); it was <em>completed</em>. A completion is worth five times an open in the ranking score, a bookmark ten times, and a reader's comment fourteen times. An author's engagement with their own work counts for nothing.</p>
+<p>The consequence is direct and commercially relevant: <strong>a clickbait headline is punished by this system</strong>, because a high open rate with a low completion rate produces a lower score than a modest open rate that people finish. The engine also enforces a hard language filter, per-reader interest and history weighting, an author cap and a category cap per page, and an exploration slot that guarantees under-exposed new writers reach an audience.</p>
+
+<h2><span class="n">06</span>How Bookween makes money</h2>
+<p>Two revenue lines, both recurring, neither dependent on advertising. Advertising is deliberately excluded: an attention-restoring product cannot be funded by selling attention.</p>
+
+<h3>Line 1 — Writer memberships (20% platform fee)</h3>
+<p>A verified writer sets their own monthly price. Readers subscribe to that individual writer. <strong>Bookween retains 20% of the subscription; the writer keeps 80%</strong>, before payment-processing costs. The writer's price floor and ceiling are enforced in the product today.</p>
+<table class="avoid">
+  <tr><th>Illustrative model — one writer</th><th class="n">Monthly</th><th class="n">Annual</th></tr>
+  <tr><td>Writer's price</td><td class="n">$5.00</td><td class="n">$60.00</td></tr>
+  <tr><td>Paying members</td><td class="n">200</td><td class="n">200</td></tr>
+  <tr><td>Gross subscription revenue</td><td class="n">$1,000</td><td class="n">$12,000</td></tr>
+  <tr><td>Paid to the writer (80%)</td><td class="n">$800</td><td class="n">$9,600</td></tr>
+  <tr class="total"><td>Bookween gross revenue (20%)</td><td class="n">$200</td><td class="n">$2,400</td></tr>
+</table>
+<p class="foot">Illustrative arithmetic at a stated price and member count, not a forecast. The 20% rate is the real, decided rate.</p>
+
+<h3>Line 2 — Bookween Pro (reader subscription)</h3>
+<p>A single reader subscription that unlocks <strong>every writer's member-only articles across the whole platform</strong>. For the reader it replaces the decision of which individual writers to back. For the platform it converts casual readers — the large majority — into recurring revenue, and it gives every verified writer an income floor that does not depend on building their own audience first.</p>
+<div class="box">
+  <h4>One decision to lock before launch</h4>
+  <p style="margin:0 0 6px">How Pro revenue is distributed to writers is not yet fixed. The recommended mechanism is a <strong>pooled distribution weighted by qualified reading time</strong>: Bookween retains its platform share, and the remainder is divided among writers in proportion to how much of their work Pro subscribers actually read — measured with the same validated read-depth signals the Reach Engine uses.</p>
+  <p style="margin:0" class="small">This is recommended rather than decided because it is a founder-level commercial choice. It is called out here so the model is not presented as more settled than it is.</p>
+</div>
+<table class="avoid">
+  <tr><th>Illustrative model — Pro at scale</th><th class="n">Monthly</th><th class="n">Annual</th></tr>
+  <tr><td>Pro price</td><td class="n">$7.00</td><td class="n">$84.00</td></tr>
+  <tr><td>Pro subscribers</td><td class="n">10,000</td><td class="n">10,000</td></tr>
+  <tr><td>Gross Pro revenue</td><td class="n">$70,000</td><td class="n">$840,000</td></tr>
+  <tr><td>Writer pool (illustrative 70%)</td><td class="n">$49,000</td><td class="n">$588,000</td></tr>
+  <tr class="total"><td>Bookween gross revenue (30%)</td><td class="n">$21,000</td><td class="n">$252,000</td></tr>
+</table>
+<p class="foot">The Pro split shown is an illustration of the mechanism above, not a decided rate.</p>
+
+<h3>Why the two lines reinforce each other</h3>
+<ul>
+  <li><strong>Writers are paid twice</strong> — directly by their own members, and from the Pro pool by readers who never would have subscribed individually.</li>
+  <li><strong>Readers are not forced to choose</strong> — a reader who wants one writer buys that membership; a reader who wants breadth buys Pro.</li>
+  <li><strong>Retention is structural</strong>, not promotional: the paywalled asset is a growing archive of verified writing, and it compounds as more writers join.</li>
+  <li><strong>Verification protects the margin.</strong> Because supply is gated by review, the platform cannot be flooded with low-quality or machine-generated work that would devalue a Pro subscription.</li>
+</ul>
+<h3>Cost structure</h3>
+<p>The platform runs on self-hosted infrastructure rather than managed cloud services — the current production stack is a single virtual server running the application, database and cache in containers, with object storage and email billed on usage. Infrastructure cost per additional reader is therefore very low and largely fixed at this stage; the meaningful variable costs are payment processing, the human review team that scales with writer applications rather than with readers, and support.</p>
+
+<h2 class="pb"><span class="n">07</span>Market</h2>
+<div class="box warn">
+  <h4>Figures to be inserted before this document is shown</h4>
+  <p style="margin:0">The highlighted fields below are deliberately left blank. Market figures in an investor document must carry a citation, and inventing them is worse than omitting them — an investor who checks one number and finds it unsourced discounts every other number in the document. Suggested sources are named beside each field.</p>
+</div>
+<h3>Bottom-up sizing</h3>
+<table>
+  <tr><th style="width:40%">Input</th><th class="n" style="width:18%">Figure</th><th>Source to cite</th></tr>
+  <tr><td>English-literate adults with a smartphone and payment method, in target markets</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">World Bank / DataReportal Digital Report</td></tr>
+  <tr><td>Share who pay for at least one digital content subscription</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">Reuters Institute Digital News Report</td></tr>
+  <tr><td><strong>Serviceable audience</strong></td><td class="n"><span class="fill">[ = A × B ]</span></td><td class="small">derived</td></tr>
+  <tr><td>Target penetration at year 3</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">plan assumption — state it as one</td></tr>
+  <tr><td>Blended revenue per paying reader per year</td><td class="n"><span class="fill">[ insert ]</span></td><td class="small">derived from the model in section 06</td></tr>
+  <tr class="total"><td>Year-3 gross revenue</td><td class="n"><span class="fill">[ derived ]</span></td><td class="small">derived</td></tr>
+</table>
+<h3>Where Bookween sits</h3>
+<p>The reader-subscription market is proven — newsletter and long-form platforms have established that readers will pay for writing, and that writers will migrate to platforms that pay them well. Bookween's difference is not the payment mechanic; it is <strong>gated supply</strong>.</p>
+<table>
+  <tr><th>Approach</th><th>Who may publish</th><th>Consequence</th></tr>
+  <tr><td>Open social platforms</td><td>Anyone</td><td>Unbounded supply; authority is unknowable; advertising is the only viable model</td></tr>
+  <tr><td>Open newsletter platforms</td><td>Anyone</td><td>Writers must arrive with an audience; discovery favours those who already have one</td></tr>
+  <tr><td>Traditional publishers</td><td>Employees and commissioned writers</td><td>High trust, very small supply, no self-service path in</td></tr>
+  <tr><td><strong>Bookween</strong></td><td><strong>Anyone who passes a human credential review</strong></td><td><strong>Supply is open to apply but bounded by review; the badge carries meaning; subscriptions are defensible</strong></td></tr>
+</table>
+<h3>Language as a wedge</h3>
+<p>Bookween is built multilingual from the database up: sixteen content languages, per-reader language preferences, and a hard language filter in the recommendation engine. Bengali is a first-class language in the product — correct script handling, Bengali URL slugs, and a Bengali serif for article text — which is unusual among Western reading platforms and opens a large underserved market that competitors treat as an afterthought.</p>
+
+<h2><span class="n">08</span>Technology</h2>
+<p>The stack was chosen for one property above all: <strong>a very small team can operate it</strong>. Managed services are used only where correctness demands a specialist (email deliverability, object storage); everything else is owned.</p>
+<table class="avoid">
+  <tr><th style="width:26%">Layer</th><th>Choice</th><th>Why</th></tr>
+  <tr><td>Application</td><td>Next.js 16 (App Router), React 19, TypeScript 5</td><td>Server rendering for SEO and first-paint; one language across client and server</td></tr>
+  <tr><td>Styling</td><td>Tailwind CSS v4 with a tokenised design system</td><td>Colour, radius and type live as tokens; a value off the scale is treated as a defect</td></tr>
+  <tr><td>Database</td><td>PostgreSQL with Kysely (typed SQL)</td><td>Type-safe queries without an ORM's hidden cost; 66 versioned migrations</td></tr>
+  <tr><td>Cache / limits</td><td>Redis</td><td>Shared rate-limit counters that survive deploys</td></tr>
+  <tr><td>Authentication</td><td>Better-Auth, email one-time codes</td><td>No password-reset links in URLs; codes are spent where they are entered</td></tr>
+  <tr><td>Editor</td><td>Tiptap / ProseMirror</td><td>Articles are stored as structured documents, not HTML — no stored-XSS surface, and the archive is re-renderable in any future format</td></tr>
+  <tr><td>Media</td><td>Cloudflare R2, server-side <span class="ui">sharp</span> processing</td><td>Images are re-encoded and resized on upload; a private second bucket isolates identity documents</td></tr>
+  <tr><td>Email</td><td>Resend, on a verified sending domain</td><td>Deliverability is a specialist problem; SPF, DKIM and a bounce path are configured</td></tr>
+  <tr><td>Delivery</td><td>Docker Compose, GitHub Actions, Nginx, Let's Encrypt</td><td>Push to main runs typecheck, lint and tests, then builds, migrates and swaps the container</td></tr>
+  <tr><td>Quality</td><td>Vitest, ESLint, TypeScript strict, Playwright</td><td>Every deploy is gated; screens are verified in a real browser at real viewport sizes</td></tr>
+</table>
+<h3>Security and operations</h3>
+<div class="grid2 avoid">
+  <div><ul class="small">
+    <li>Staff dashboard on a <strong>separate hostname with its own identity system</strong> — a site account grants no administrative access at all.</li>
+    <li><strong>Mandatory TOTP two-factor</strong> for staff, with single-use recovery codes, replay protection and a brute-force lockout.</li>
+    <li>Rate limiting on <strong>every mutating endpoint</strong>, keyed by account for signed-in callers and by verified client address otherwise.</li>
+  </ul></div>
+  <div><ul class="small">
+    <li><strong>Nightly encrypted off-site backups</strong> plus a snapshot before every migration, with an <strong>automated restore test</strong> and failure alerting on two independent paths.</li>
+    <li>Deployment SSH host key is <strong>pinned in the repository</strong>; a mismatch fails the deploy rather than being accepted.</li>
+    <li>The dashboard is excluded from search indexing and from analytics, and sends hardened response headers.</li>
+  </ul></div>
+</div>
+
+<h2><span class="n">09</span>Status and what capital is for</h2>
+<table class="avoid">
+  <tr><th style="width:30%">Area</th><th>Position today</th></tr>
+  <tr><td>Product</td><td>Live in production and deployed continuously. Reading, writing, verification, memberships, moderation and administration are all built.</td></tr>
+  <tr><td>Revenue</td><td><strong>Zero.</strong> No payment provider is connected. The ledger, the pricing controls and the withdrawal flow are built and waiting on it.</td></tr>
+  <tr><td>Team</td><td><span class="fill">[ insert: team size and roles ]</span></td></tr>
+  <tr><td>Traction</td><td><span class="fill">[ insert: real figures only, or omit this row ]</span></td></tr>
+  <tr><td>Raising</td><td><span class="fill">[ insert: amount, instrument, runway ]</span></td></tr>
+</table>
+<h3>Use of funds</h3>
+<ol>
+  <li><strong>Payment infrastructure</strong> — connect a provider, ship checkout, billing periods, renewals, refunds and payouts. This is what turns a built product into a business.</li>
+  <li><strong>The review team</strong> — verification is the moat and it is human. Reviewer capacity is what allows writer supply to grow without the badge losing meaning.</li>
+  <li><strong>Writer acquisition</strong> — targeted recruitment of credentialed writers in the launch categories, since supply quality determines everything downstream.</li>
+  <li><strong>Engineering</strong> — Bookween Pro, the distribution mechanism, mobile applications, and scaling the infrastructure past a single server.</li>
+</ol>
+<div class="box">
+  <h4>What we are asking to be judged on</h4>
+  <p style="margin:0">Not a deck. The product is live at <strong>bookween.com</strong> — create an account, read an article, apply for verification, and inspect the reading experience on a phone. Every claim in section 03 and section 08 is checkable in the running system.</p>
+</div>
+
+<div class="coverfoot" style="margin-top:22px">
+  <span>Bookween · Investor Brief</span>
+  <span><span class="fill">[ contact name · email · phone ]</span></span>
+</div>
+
+</body></html>
