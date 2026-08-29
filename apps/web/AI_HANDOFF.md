@@ -4,6 +4,103 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-29 - Claude - The taxonomy cut down: 14 categories to 10, ~120 topics to 65
+
+The founder's brief was three words of judgement — professional, not cheap,
+very few and well organised. Read against the live taxonomy, that named a
+real problem rather than a preference.
+
+**Four of the fourteen primary categories were not subjects at all.**
+*People & Biography* is a FORM — a biography of a scientist belongs in
+Science or History, and having a bucket for it is the clearest single tell
+of an amateur taxonomy. *Geography & Places* was the same mistake at one
+remove: an essay about a river is Environment, about a border is Politics.
+*Media & Entertainment* carried the least professional word in the set, and
+*Food & Lifestyle* was a magazine section, not a field. All four are
+deactivated and their content remapped: geography → Society & Culture (only
+`cities` survived as a topic), biography → History, media → Arts &
+Literature, lifestyle → Society & Culture (food and travel as topics).
+
+The ten that remain are the ones a serious publication would recognise, in
+use order: Society & Culture, Politics & Policy, Business & Economics,
+Science, Technology, Health & Psychology, History, Philosophy & Religion,
+Arts & Literature, Environment & Climate.
+
+**Topics went from about 120 to 65, six to eight per category** — which is
+what the founder actually sees, since the picker only ever offers the topics
+of the chosen category. Three rules did most of the cutting:
+
+- **A topic is never a synonym of its own parent.** There was a `history`
+  topic under History, `technology` under Technology, plus `science`,
+  `business`, `politics` and `environment` doing the same thing. A picker
+  whose first option repeats the category header reads as unfinished.
+- **Never a bare identity word standing alone.** `race`, `ethnicity` and
+  `gender` as three separate tags, and `god` / `faith` / `atheism` beside
+  them, read as comment-section bait on a platform whose whole promise is
+  credentialed writing. `inequality` and `theology` are the professional
+  forms of the same subjects and are what a sociologist or a theologian
+  would actually reach for.
+- **Never a near-duplicate of a sibling.** `food` / `cooking` / `cuisine` /
+  `food-culture` were four rows for one subject; `painting` / `design` /
+  `art-design` for two; `medicine` / `health-wellness` for one.
+
+Also gone: `gadgets`, `self-help`, `humor`, `true-crime`, `disasters`,
+`habits`, `home`, `fashion` — consumer-blog vocabulary — and the nine
+place-name tags (`bangladesh`, `himalayas`, `rivers`…), which never fit the
+model anyway: a place spans every category, so it is a filter, not a topic,
+and the language and region fields already do that job.
+
+**The eight fiction genres went too** — fiction, non-fiction, fantasy,
+mystery, thriller, romance, horror, science-fiction all collapse into
+`literature`. Worth flagging as a decision rather than a cleanup: a
+verified-expert platform whose Arts category leads with a genre list reads
+like a fanfiction site. If a fiction vertical is ever opened, genres come
+back as rows added from **/admin/categories with no deploy** — that is
+exactly what 0055 moved this table into the database for.
+
+Eight genuinely new topics fill real gaps the old list had: `mathematics`,
+`engineering`, `public-health`, `human-rights`, `management`, `inequality`,
+`literature`, `visual-arts`.
+
+**Nothing is deleted — retirement is deactivation, and content is remapped.**
+0055's own semantics are that a deactivated row leaves the pickers and stops
+validating new content while its slug still resolves a label, so a post that
+already carries a retired slug keeps a readable category. But leaving posts
+pointing at an inactive primary would strand them off every live category
+page, so 0066 also rewrites `post.primaryCategory`, `post.topicTags`,
+`profile.interests` and the `post.categoryTags` label mirror onto the new
+set. Retired topics move to their closest honest successor where one exists
+(`fiction` → `literature`, `banking` → `finance`, `space` → `astronomy`) and
+are dropped from the array where none does — `traditions` and `gaming` have
+no truthful home in the new list, and filing them somewhere wrong to avoid
+an empty cell would be worse than the empty cell.
+
+Two mechanical details worth keeping: `array_replace` can leave duplicates
+when two retired tags collapse onto one successor (race/gender/ethnicity all
+became `inequality`), so a `array_agg(distinct …)` dedupe pass follows every
+remap; and reader interests store **primary** slugs, not topic slugs (see
+`lib/reading-interests.ts`), so only the four retired categories needed
+remapping there. `down()` is deliberately a no-op — collapsing eight genres
+onto one slug is not reversible, and the retired rows are still present and
+reactivatable from the dashboard.
+
+Validation: applied to a database seeded with the pre-migration shape and
+checked row by row, not assumed. A `food-lifestyle` post tagged
+`{cooking,cuisine,food,travel,fashion}` came out `society-culture` /
+`{food,travel}`; the `{race,gender,ethnicity,social-issues,education}` post
+came out `{education,inequality}` — one tag, not four; a reader whose
+interests were `{food-lifestyle,media-entertainment,history,geography-places}`
+came out `{society-culture,arts-literature,history}`, deduped. Counts after:
+10 active of 14 categories, 65 active of 123 topics. Then `tsc`, `eslint`,
+194 tests and `next build` clean, and the live app checked in a browser —
+`/api/taxonomy` serving exactly the ten in founder order, and the editor's
+real pickers screenshotted showing the ten categories and, for Arts &
+Literature, its eight topics and nothing else.
+
+Changed: `src/server/db/migrations/0066_taxonomy_refinement.ts` (new),
+`src/lib/taxonomy.ts` (the code fallback lists + the legacy maps, whose
+targets had to be repointed at slugs that still exist).
+
 ## 2026-08-29 - Claude - The product brief in Bengali
 
 `docs/investor/product-brief-bn.html` → `Bookween-Product-Brief-BN.pdf`, six
