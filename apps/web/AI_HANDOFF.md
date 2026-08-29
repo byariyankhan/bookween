@@ -4,6 +4,39 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-29 - Claude - The product brief in Bengali
+
+`docs/investor/product-brief-bn.html` → `Bookween-Product-Brief-BN.pdf`, six
+pages, the same document as the English product brief: same nine sections in
+the same order, the same closing questions, the same understated final line,
+and the same refusal to ask for money. Typography follows `bn.html` (Noto
+Serif Bengali body, Noto Sans Bengali for headings and tables) with the tighter
+metrics the product briefs use — 9.8pt at 1.60 line-height, since Bengali sets
+taller than Latin at the same size.
+
+Numbers follow the Bengali investor brief's convention: Bengali numerals
+throughout (৫২,৩৪০ · ৮৫ · ৭৯ · ৬৬ · ১৯৪ · ২৫০, $৬০.০০ → $১২.০০, blended
+$১৮.৬০), with source names left in Latin script (DataReportal, Reuters
+Institute, World Bank) because that is how a reader would look them up.
+
+**The last page needed a decision, not another trim.** The document came out at
+six pages with only the contact footer on page 6 — the worst possible ending.
+Three rounds of tightening (line-height, paragraph margins, shortening two
+sentences and one question) moved the break but never enough: each cut that
+pulled the footer up pushed a question line down. The fix was to stop fighting
+it and put `class="pb"` on the closing `<h2>`, so **"আপনার মতামত যেসব বিষয়ে
+জানতে চাই" now owns the final page** — all seven questions, both closing lines
+and the footer together. It reads as a deliberate ending page rather than as
+overflow. The English version did not need this; its page 6 was already
+two-thirds full.
+
+`build.js` renders all four documents and now carries a `FOOTER` map so each
+gets its own running footer label — the Bengali product brief's is
+`Bookween — প্রোডাক্ট ব্রিফ`. All six pages were checked in Chromium's PDF
+viewer (`file://….pdf#page=N&zoom=95`), not assumed.
+
+Changed: `docs/investor/product-brief-bn.html` (new), `build.js`, `README.md`.
+
 ## 2026-08-29 - Claude - A product brief that asks for feedback instead of money
 
 The founder wants to send Bookween to a professional international contact and

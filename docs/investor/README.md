@@ -1,15 +1,17 @@
 # Investor and product briefs
 
-Three documents, built from HTML so they can be edited in a text editor and
+Four documents, built from HTML so they can be edited in a text editor and
 re-rendered identically.
 
 - `en.html` → `Bookween-Investor-Brief-EN.pdf` — international only
 - `bn.html` → `Bookween-Investor-Brief-BN.pdf` — Bangladesh **and** international
-- `product-brief-en.html` → `Bookween-Product-Brief-EN.pdf` — a 6-page condensation of
-  the English brief, for sending to a professional contact and asking for honest
-  product feedback
+- `product-brief-en.html` → `Bookween-Product-Brief-EN.pdf` — a 6-page condensation
+  of the English brief, for sending to a professional contact and asking for
+  honest product feedback
+- `product-brief-bn.html` → `Bookween-Product-Brief-BN.pdf` — the same document in
+  Bengali
 
-All three are complete. There are no blanks left to fill: the yellow `.fill`
+All four are complete. There are no blanks left to fill: the yellow `.fill`
 placeholder style still exists in `style.css`, but nothing uses it.
 
 ## Rebuild
@@ -39,9 +41,13 @@ deliberately the quietest sentence on the page. Keep it that way. If an edit
 makes that document read as a fundraising document, it has stopped doing its
 job.
 
-It also runs slightly tighter type metrics than the investor brief (10pt body,
-smaller section spacing) purely to hold the page count at six; the typeface,
-colour and structure are unchanged.
+Both product briefs run slightly tighter type metrics than the investor briefs
+(10pt body in English, 9.8pt in Bengali, smaller section spacing) purely to hold
+the page count at six; the typeface, colour and structure are unchanged, and
+`style.css` is not touched — the overrides live in a `<style>` block in each of
+those two files. The Bengali version also carries a deliberate `pb` page break
+before its closing section, so the questions land on a clean final page instead
+of pushing the footer onto a page of its own.
 
 ## How market numbers are handled
 
