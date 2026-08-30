@@ -1387,7 +1387,7 @@ jobs:
           # redirect. Counted on the pages that carry the most of them.
           sitemap=$(curl -sSL -m 30 "$SITE/sitemap.xml")
           pages="/"
-          hub=$(printf "%s" "$sitemap" | grep -oE 'https://[^<]+/category/[^<]+' | head -n 1)
+          hub=$(printf "%s" "$sitemap" | grep -m 1 -oE 'https://[^<]+/category/[^<]+')
           [ -n "$hub" ] && pages="$pages $hub"
           for page in $pages; do
             case "$page" in /*) url="$SITE$page" ;; *) url="$page" ;; esac
@@ -1403,7 +1403,7 @@ jobs:
 
           echo
           echo "=== the /p/{id} route still exists for links already shared"
-          art=$(printf "%s" "$sitemap" | grep -oE 'https://[^<]+/article/[^<]+' | head -n 1)
+          art=$(printf "%s" "$sitemap" | grep -m 1 -oE 'https://[^<]+/article/[^<]+')
           if [ -n "$art" ]; then
             code=$(curl -sS -o /dev/null -m 30 -w "%{http_code}" "$art" || echo 000)
             if [ "$code" = "200" ]; then

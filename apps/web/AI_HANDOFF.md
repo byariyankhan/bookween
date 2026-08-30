@@ -116,13 +116,35 @@ status codes above, the link counts above, the crawl above, `/p/{id}` still
 with **zero horizontal overflow** and a real 404 status in the browser's
 own network entry (not just curl).
 
+### Verified live
+
+`vps-ops` gained a read-only **`check-crawl-health`** mode — the two things
+a green deploy cannot prove about how a crawler sees the site. Run #81
+against bookween.com, after deploy #261:
+
+    ok  /article/there-is-no-article-with-this-slug -> 404
+    ok  /id/nobodyholdsthiscode                     -> 404
+    ok  /category/not-a-real-category               -> 404
+    ok  /topic/not-a-real-topic                     -> 404
+
+    https://bookween.com/                            canonical=13 redirect=0
+    https://bookween.com/category/business-economy   canonical=1  redirect=0
+
+    ok  a real article still answers 200
+
+Both hub and article URLs come from the live sitemap, never a pinned slug.
+The check fails if any of those four answers anything but 404, or if a
+single `/p/{id}` link survives on a sampled page — so this cannot quietly
+come back.
+
 Changed: `src/app/not-found.tsx` (new),
 `src/app/(public)/article/[slug]/page.tsx`,
 `src/app/(public)/id/[code]/page.tsx`,
 `src/app/(public)/article/[slug]/loading.tsx` (deleted),
 `src/app/(public)/id/[code]/loading.tsx` (deleted),
 `src/components/feed/post-card.tsx`,
-`src/app/api/articles/[id]/publish/route.ts`.
+`src/app/api/articles/[id]/publish/route.ts`,
+`.github/workflows/vps-ops.yml` (`check-crawl-health`).
 
 ## 2026-08-30 - Claude - The taxonomy became pages, and "related" started meaning related
 
