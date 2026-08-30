@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { db } from "@/server/db/client";
+import { categoryHubCounts, topicHubCounts } from "@/server/taxonomy-pages";
 
 export type SitemapEntry = {
   path: string;
@@ -71,4 +72,23 @@ export async function seriesEntries(): Promise<SitemapEntry[]> {
     .execute();
 
   return rows.map((row) => ({ path: `/series/${row.id}`, lastModified: row.lastPostAt }));
+}
+
+// The subject hubs — a category or topic page — and only the ones that have
+// something on them. Same thin-page rule profileEntries applies to an empty
+// reader profile: an active category nobody has filed an article under is a
+// real page with nothing to index.
+export async function taxonomyEntries(): Promise<SitemapEntry[]> {
+  const [categories, topics] = await Promise.all([categoryHubCounts(), topicHubCounts()]);
+
+  return [
+    ...categories.map((row) => ({
+      path: `/category/${encodeURIComponent(row.slug)}`,
+      lastModified: row.lastPublishedAt,
+    })),
+    ...topics.map((row) => ({
+      path: `/topic/${encodeURIComponent(row.slug)}`,
+      lastModified: row.lastPublishedAt,
+    })),
+  ];
 }

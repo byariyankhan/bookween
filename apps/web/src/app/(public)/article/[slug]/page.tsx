@@ -26,6 +26,7 @@ import { isVerifiedContentCrawler } from "@/server/crawler-verify";
 import { getCommentsForPost } from "@/server/comments";
 import { db } from "@/server/db/client";
 import { getSuggestedPosts } from "@/server/post-preview";
+import { activeCategoryLabel } from "@/server/taxonomy-pages";
 
 async function getPublishedPost(rawSlug: string) {
   const post = await db
@@ -248,18 +249,30 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
       })
     : null;
 
-  // The trail Google draws under a result instead of the raw URL. Only two
-  // rungs, because there is honestly only one: an article's category page
-  // does not exist to link to, so inventing a middle step would point at a
-  // 404 and Google drops the whole breadcrumb when a rung does not resolve.
+  // The trail Google draws under a result instead of the raw URL. The
+  // middle rung is the article's category hub, which now exists as a real
+  // page — it is left out entirely when the category is missing or has been
+  // deactivated, because a rung that 404s makes Google drop the whole
+  // breadcrumb rather than just that step.
+  const categoryLabel = await activeCategoryLabel(post.primaryCategory);
   const breadcrumbJsonLd = jsonLdScript({
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: "Bookween", item: PUBLIC_SITE_URL },
+      ...(categoryLabel && post.primaryCategory
+        ? [
+            {
+              "@type": "ListItem",
+              position: 2,
+              name: categoryLabel,
+              item: `${PUBLIC_SITE_URL}/category/${encodeURIComponent(post.primaryCategory)}`,
+            },
+          ]
+        : []),
       {
         "@type": "ListItem",
-        position: 2,
+        position: categoryLabel ? 3 : 2,
         name: post.title,
         item: `${PUBLIC_SITE_URL}/article/${encodeURIComponent(post.slug)}`,
       },

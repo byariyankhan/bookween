@@ -20,6 +20,11 @@ export type WriterPreview = {
 
 export type PostPreview = {
   id: string;
+  // The article's real URL segment. Cards link through /p/{id}, which
+  // resolves either form — but a canonical link (a hub page's ItemList,
+  // anything a crawler follows) has to be /article/{slug} rather than a
+  // redirect. Optional because fixture data has no slug.
+  slug?: string | null;
   thumbnailUrl?: string | null;
   thumbnailTone?: string;
   visibility?: "public" | "members";

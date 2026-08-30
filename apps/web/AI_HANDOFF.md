@@ -4,6 +4,118 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-30 - Claude - The taxonomy became pages, and "related" started meaning related
+
+Two of the six SEO ideas, done together because they are the same idea from
+two directions: **the site had a subject taxonomy and no way for anyone —
+reader or crawler — to browse by subject.** Ten categories and sixty-five
+topics existed only as a picker in the editor and a matching rule in the
+feed.
+
+### 1. Category and topic hubs
+
+`/category/{slug}` and `/topic/{slug}`, both `force-dynamic`, both built on
+one shell (`components/taxonomy/taxonomy-hub.tsx`) so the two kinds cannot
+drift into two designs. Navbar + the shared `FeedGrid` at three columns —
+the same card as everywhere else, per the standing one-card rule.
+
+**Only ACTIVE rows get a page.** A category the founder deactivates from
+/admin/categories stops being a browsable destination immediately and 404s;
+0066's own semantics are that a deactivated row leaves the pickers while its
+slug still resolves a label for content that already carries it, and a live
+hub for a subject the site no longer files anything under is exactly the
+thin page a search engine should not be asked to index.
+
+**The cross-links are the point as much as the articles are.** A category
+page links to each of its topics; a topic page links back to its category,
+in the eyebrow and again as a pill. That is what turns seventy-five separate
+pages into a structure a crawler can walk rather than seventy-five dead
+ends.
+
+Each hub carries `CollectionPage` JSON-LD with an `ItemList` of its
+articles, a canonical, and — on a topic — a `BreadcrumbList` of
+Bookween → Category → Topic. The ItemList filters for a real slug and links
+`/article/{slug}`: a card links through `/p/{id}`, which resolves either
+form, but a canonical link a crawler follows must not be a redirect.
+
+**The sitemap lists only hubs that have something on them** — the same
+thin-page rule `profileEntries` already applies to an empty reader profile.
+`categoryHubCounts`/`topicHubCounts` join through published posts, so an
+active-but-empty category is a real page that simply is not advertised.
+
+### 2. Related Articles means shared subject now
+
+`getSuggestedPosts` was `orderBy publishedAt desc` and nothing else — the
+rail under every article was "here is what else was published recently",
+which on a young archive reads as random. It scores candidates now:
+
+    shared topic  x3 each      (the specific subject)
+    same category  +2          (the shelf it sits on)
+    then recency
+
+A shared topic outranks a shared category because the topic is what the
+piece is actually about, and two shared topics outrank one. **Recency is
+the fallback, not the rule**: a candidate sharing nothing scores zero and
+still fills the rail, which is what keeps this working while there are only
+a handful of articles per subject.
+
+The source article's own category and topics are read **inside** the
+function rather than passed in — a related rail is "more like this one", so
+the taxonomy it scores against belongs to the post being read, and no call
+site had to change. The reader's hard language filter is untouched.
+
+### 3. The article breadcrumb gained its middle rung
+
+It was Bookween → Article, and its own comment said why: the category page
+did not exist, and a rung that 404s makes Google drop the whole breadcrumb.
+That page exists now, so the trail is Bookween → Category → Article — and
+the rung is still omitted entirely when the category is missing or has been
+deactivated, via `activeCategoryLabel`, which is isActive-gated for exactly
+that reason. Invisible metadata, no design change, and it is what connects
+every article to the hub above it for a crawler.
+
+### Verified
+
+`tsc`, `eslint`, 208 tests and `NODE_USE_ENV_PROXY=1 next build` clean —
+then a real stack rather than assumptions: a throwaway Postgres migrated to
+0067 and seeded with five published posts across two categories and four
+topics, plus one draft, then the production build served against it.
+
+- `/category/science-nature` → "Science", **3 articles** (the draft absent),
+  all six of its topics as pills, `CollectionPage` JSON-LD with three
+  `/article/{slug}` items, canonical and og correct.
+- `/topic/astronomy` → **both** articles carrying that topic, including the
+  one filed under Technology — proof the topic hub cuts across categories —
+  with the Bookween → Science → Astronomy breadcrumb.
+- Unknown and inactive slugs 404 (`/category/does-not-exist`,
+  `/topic/software`); an active-but-empty category 200s with its honest
+  empty state and is **absent from the sitemap**.
+- The sitemap: 26 URLs, well-formed, no duplicates, exactly **2 categories
+  and 3 topics** — the eight empty categories and sixty-two empty topics
+  correctly not advertised.
+- Related, on the physics/astronomy article: `physics` article first
+  (topic + category), then the astronomy one from a *different* category,
+  then the same-category-only one. Then the fallback proven by nulling a
+  post's taxonomy — its rail came back in pure publish order and its
+  breadcrumb correctly dropped the category rung.
+- 1440 and 390 in a real browser: **zero horizontal overflow** on both hubs
+  at both widths, screenshots reviewed.
+
+**One thing for the founder, and it is his call:** the hubs currently have
+**no in-app entry point.** No post card and no article page renders a
+visible category or topic chip anywhere, so today these pages exist for
+search engines and for anyone who types the URL. Adding a chip to the card
+or under the article byline is a small design decision that would roughly
+double what these pages are worth.
+
+Changed: `src/server/taxonomy-pages.ts` (new),
+`src/components/taxonomy/taxonomy-hub.tsx` (new),
+`src/app/(public)/category/[slug]/page.tsx` (new),
+`src/app/(public)/topic/[slug]/page.tsx` (new), `src/server/sitemap.ts`
+(`taxonomyEntries`), `src/app/sitemap.xml/route.ts`,
+`src/server/post-preview.ts` (`getSuggestedPosts`), `src/lib/types.ts`
+(`PostPreview.slug`), `src/app/(public)/article/[slug]/page.tsx`.
+
 ## 2026-08-30 - Claude - SEO keywords the writer never has to think about
 
 The founder's ask: a writer should not have to reason about tags or SEO —

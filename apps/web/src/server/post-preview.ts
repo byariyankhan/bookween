@@ -97,6 +97,7 @@ export function toPostPreview(
     // which resolves either one (see the [id] route), and bookmark removal
     // needs the real id to call DELETE /api/bookmarks/{postId}.
     id: row.id,
+    slug: row.slug,
     thumbnailUrl: row.coverImageUrl,
     visibility: row.visibility,
     showMemberLabel:
@@ -201,8 +202,15 @@ export async function getBookmarkedPosts(
 
 // "Related Articles" (homepage feed, profile pages, and the article page's
 // suggestion rail all reuse the same `ArticleCard`/`FeedGrid` this feeds —
-// see docs/design/DESIGN_AGENT_RULES.md) — there's no tagging/similarity
-// engine yet, so "related" is just the most recent other published posts.
+// see docs/design/DESIGN_AGENT_RULES.md).
+//
+// Related means SHARED SUBJECT, not newest. The article's own category and
+// topics are read here rather than passed in by the caller: a related rail
+// is "more like this one", so the taxonomy it scores against belongs to the
+// post being read, and no call site has to know that. Recency is the
+// fallback, not the rule — a candidate sharing nothing scores zero and
+// still fills the rail when there is nothing closer, which is what keeps
+// this useful on a young archive.
 export async function getSuggestedPosts(
   excludePostId: string,
   limit = 4,
@@ -210,6 +218,15 @@ export async function getSuggestedPosts(
   // language filter applies here exactly like the home feed.
   languages?: string[],
 ): Promise<PostPreview[]> {
+  const source = await db
+    .selectFrom("post")
+    .select(["primaryCategory", "topicTags"])
+    .where("id", "=", excludePostId)
+    .executeTakeFirst();
+
+  const sourceCategory = source?.primaryCategory ?? null;
+  const sourceTopics = source?.topicTags ?? [];
+
   let query = db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
@@ -220,7 +237,23 @@ export async function getSuggestedPosts(
   if (languages && languages.length > 0) {
     query = query.where("post.language", "in", languages);
   }
-  const rows = await query.orderBy("post.publishedAt", "desc").limit(limit).execute();
+
+  // A shared topic is the stronger signal — it is the specific subject,
+  // where the category is the shelf it sits on — so each one is worth more
+  // than the category match, and two shared topics outrank one.
+  const categoryMatch = sourceCategory
+    ? sql<number>`(case when "post"."primaryCategory" = ${sourceCategory} then 2 else 0 end)`
+    : sql<number>`0`;
+  const topicOverlap =
+    sourceTopics.length > 0
+      ? sql<number>`(select count(*) from unnest("post"."topicTags") as tag where tag = any(${sourceTopics}))`
+      : sql<number>`0`;
+
+  const rows = await query
+    .orderBy(sql<number>`${categoryMatch} + 3 * ${topicOverlap}`, "desc")
+    .orderBy("post.publishedAt", "desc")
+    .limit(limit)
+    .execute();
 
   const labelMap = await getTaxonomyLabelMap();
   return rows.map((row) => toPostPreview(row, labelMap));

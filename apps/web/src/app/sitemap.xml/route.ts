@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { policyRoutes } from "@/components/legal/policy-content";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
-import { profileEntries, publishedArticleEntries, seriesEntries, type SitemapEntry } from "@/server/sitemap";
+import {
+  profileEntries,
+  publishedArticleEntries,
+  seriesEntries,
+  taxonomyEntries,
+  type SitemapEntry,
+} from "@/server/sitemap";
 
 export const dynamic = "force-dynamic";
 
@@ -42,15 +48,17 @@ export async function GET(request: Request) {
     return new NextResponse("Not found", { status: 404 });
   }
 
-  const [articles, profiles, series] = await Promise.all([
+  const [articles, profiles, series, taxonomy] = await Promise.all([
     publishedArticleEntries(),
     profileEntries(),
     seriesEntries(),
+    taxonomyEntries(),
   ]);
 
   const entries: SitemapEntry[] = [
     ...STATIC_PATHS.map((path) => ({ path, lastModified: null })),
     ...articles,
+    ...taxonomy,
     ...profiles,
     ...series,
   ];
