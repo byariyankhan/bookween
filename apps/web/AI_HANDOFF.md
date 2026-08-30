@@ -101,6 +101,27 @@ topics, plus one draft, then the production build served against it.
 - 1440 and 390 in a real browser: **zero horizontal overflow** on both hubs
   at both widths, screenshots reviewed.
 
+### Verified live, not just green
+
+A green deploy proves the hub routes compiled, not that a crawler can reach
+one — so `vps-ops` gained a read-only **`check-taxonomy-hubs`** mode, and
+run #80 against the real site:
+
+- `https://bookween.com/category/business-economy` — 45,858 bytes, with
+  `CollectionPage`, `ItemList` and real `/article/` links.
+- `https://bookween.com/topic/islam` — 44,261 bytes, the same three.
+- `/category/definitely-not-a-category` and `/topic/definitely-not-a-topic`
+  both **404**.
+- A real article off the live sitemap
+  (`/article/why-do-the-poor-make-so-many-poor-decisions`): **breadcrumb has
+  three rungs** — the category rung is live in production.
+
+Both hub URLs are read out of the **live sitemap** rather than pinned, for
+two reasons: which subjects have content changes on every publish, and a
+pinned slug rots the day the founder deactivates that category. A sitemap
+carrying no hub at all **fails** the check rather than passing while testing
+nothing — the green-check-that-never-ran shape this repo has hit before.
+
 **One thing for the founder, and it is his call:** the hubs currently have
 **no in-app entry point.** No post card and no article page renders a
 visible category or topic chip anywhere, so today these pages exist for
@@ -114,7 +135,8 @@ Changed: `src/server/taxonomy-pages.ts` (new),
 `src/app/(public)/topic/[slug]/page.tsx` (new), `src/server/sitemap.ts`
 (`taxonomyEntries`), `src/app/sitemap.xml/route.ts`,
 `src/server/post-preview.ts` (`getSuggestedPosts`), `src/lib/types.ts`
-(`PostPreview.slug`), `src/app/(public)/article/[slug]/page.tsx`.
+(`PostPreview.slug`), `src/app/(public)/article/[slug]/page.tsx`,
+`.github/workflows/vps-ops.yml` (`check-taxonomy-hubs`).
 
 ## 2026-08-30 - Claude - SEO keywords the writer never has to think about
 
