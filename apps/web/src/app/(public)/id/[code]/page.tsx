@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { MobileProfileSkeleton } from "@/components/ui/mobile-page-skeleton";
 import { ReaderProfile } from "@/components/profile/reader-profile";
 import { WriterProfile } from "@/components/profile/writer-profile";
 import { estimateReadMinutesRaw } from "@/lib/feed-format";
@@ -116,9 +118,8 @@ export async function generateMetadata({
   const profile = await getProfile(code);
 
   if (!profile) {
-    // Same soft-404 as /article/[slug]: this route has a loading.tsx, whose
-    // shell is flushed before notFound() runs. Keep the skeleton, keep the
-    // page out of the index.
+    // Same as /article/[slug]: the status is a real 404 now, and the
+    // noindex stays as the cheap second line of defence.
     return { title: "Profile not found", robots: { index: false, follow: false } };
   }
 
@@ -140,6 +141,11 @@ export async function generateMetadata({
   };
 }
 
+// Same shape as the article route, for the same reason: the existence
+// check runs OUTSIDE any Suspense boundary so a profile code nobody holds
+// answers a real 404 instead of a 200 with a not-found body. The skeleton
+// moved from a route-level loading.tsx to the boundary below, so it still
+// streams while the session, posts and follow counts resolve.
 export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) {
   const { code } = await params;
   const profile = await getProfile(code);
@@ -148,6 +154,18 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     notFound();
   }
 
+  return (
+    <Suspense fallback={<MobileProfileSkeleton />}>
+      <ProfileView profile={profile} />
+    </Suspense>
+  );
+}
+
+async function ProfileView({
+  profile,
+}: {
+  profile: NonNullable<Awaited<ReturnType<typeof getProfile>>>;
+}) {
   // No following-count query: how many people a writer follows is private
   // everywhere (founder's rule — mobile never showed it, desktop no
   // longer does).

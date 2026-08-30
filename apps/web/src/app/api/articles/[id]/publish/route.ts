@@ -3,7 +3,11 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { isLanguageId } from "@/lib/languages";
 import { publishIssues } from "@/lib/publish-validation";
-import { getTaxonomyLabelMap, resolveActivePrimary } from "@/server/taxonomy";
+import {
+  filterActiveTopicsOf,
+  getTaxonomyLabelMap,
+  resolveActivePrimary,
+} from "@/server/taxonomy";
 import { slugify } from "@/lib/slugify";
 import { excerptFrom, extractZones } from "@/lib/tiptap-content";
 import { extractKeywords } from "@/lib/seo";
@@ -182,6 +186,24 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
   after(async () => {
     const paths = [`/article/${encodeURIComponent(slug)}`];
     if (isFirstPublish && profile?.code) paths.push(`/id/${encodeURIComponent(profile.code)}`);
+    // The subject hubs change too, and for the same reason the profile
+    // does: a new article really is a new entry on those pages, and their
+    // whole job is to be the door a reader arrives at before they know
+    // which article they want. Only on a first publish — re-editing an
+    // article does not change which articles a hub lists.
+    //
+    // The topics are re-filtered against the live taxonomy rather than
+    // taken from the row: a stored tag can be one the founder has since
+    // deactivated, whose hub 404s, and submitting a 404 to a search engine
+    // is worse than submitting nothing. The query is free here — this runs
+    // after the response has already gone.
+    if (isFirstPublish) {
+      paths.push(`/category/${encodeURIComponent(resolvedPrimary.slug)}`);
+      const liveTopics = await filterActiveTopicsOf(resolvedPrimary.slug, post.topicTags);
+      for (const topic of liveTopics) {
+        paths.push(`/topic/${encodeURIComponent(topic)}`);
+      }
+    }
     await submitToIndexNow(paths);
   });
 

@@ -4,6 +4,126 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-30 - Claude - A real 404 at last, and every internal link stopped going through a redirect
+
+SEO 3 and 4. The founder had just declined category/topic chips on the
+cards and the article page ("এটা আমাদের ডিজাইন নষ্ট করে দেয়") — so this pass
+is deliberately **all plumbing, no visible change**, with one exception
+named below.
+
+### 1. The soft 404 is a real 404 now
+
+`/article/{slug}` and `/id/{code}` answered **200** for content that does
+not exist. The cause was a route-level `loading.tsx`: it wraps the page in
+a Suspense boundary, so the shell — and with it the 200 — was already on
+the wire by the time the page ran `notFound()`. The old mitigation was to
+`noindex` those responses, which treats the indexing symptom and leaves the
+status wrong; Google reads a soft 404 as a quality problem on the whole
+site, not just that URL.
+
+**The skeleton was never the problem — its position was.** Both routes
+already had the same shape: the existence check is the FIRST await, and
+everything slow (session, comments, related, crawler verification) comes
+after it. So the route now does only the existence check, outside any
+boundary, and hands the rest to an inner component inside a `<Suspense>`
+whose fallback is the same skeleton. The one await that precedes the
+response is a single indexed lookup by slug or code; the skeleton still
+streams for everything after it. `loading.tsx` is deleted from both routes.
+
+Measured, not argued: `/article/does-not-exist` → **404**,
+`/id/nobody` → **404**, `/category/nope` and `/topic/nope` → **404**, and
+real content still **200**.
+
+**The one visible thing, and it is a page that had no design at all:**
+there was no `not-found.tsx` anywhere, so every 404 fell through to Next's
+own default — a **white** page reading "404 | This page could not be
+found", on a site that is otherwise near-black. `src/app/not-found.tsx` is
+deliberately the plainest thing that is not that: the real Navbar, the
+app's own tokens, one line of copy and a link home. **13.04 (Content Not
+Found) is a frame the founder has drawn and has not asked to have built** —
+this is a stopgap for the white page, not an attempt at his design.
+
+### 2. Not one page on the site linked a canonical article URL
+
+This is the find of the pass, and it came from actually crawling the site
+rather than reasoning about it. Every internal link to an article — the
+home feed's 24, a hub's, a profile's, the related rail's, every bookmark
+and every search result — pointed at **`/p/{id}`, which answers 307** and
+redirects to `/article/{slug}`. Counted on real pages:
+
+    /                        /article/ links 0    /p/ links 24
+    /category/science-nature /article/ links 0    /p/ links 10
+    /id/rumiahmed01          /article/ links 0    /p/ links 13
+
+Two costs, and the second is exactly what item 4 is about. Every internal
+link pointed at a redirect rather than at the page it redirects to. And a
+crawler had to fetch **two URLs for every article** — double the crawl
+budget per piece, on a site whose older writing is the hard part to reach
+in the first place.
+
+`ArticleCard` links `/article/{slug}` now, falling back to `/p/{id}` only
+when there is no slug (fixture data, and a draft preview that has not
+earned one). **`/p/{id}` is untouched** — links already shared keep
+working, and that route is still what resolves either form.
+
+After: `/article/` 24 / 10 / 10 / 13 on the same four pages, `/p/` **zero**.
+
+### 3. Publishing now tells the search engines the hubs changed too
+
+`after()` already submitted the article to IndexNow, plus the author's
+profile on a first publish, because that is when the list of their work
+changes. The subject hubs change for exactly the same reason, so a first
+publish now submits `/category/{slug}` and each `/topic/{slug}` as well.
+The topics are re-filtered against the live taxonomy rather than taken off
+the row: a stored tag can be one the founder has since deactivated, whose
+hub 404s, and submitting a 404 to a search engine is worse than submitting
+nothing. The extra query is free — it runs after the response has gone.
+
+### 4. Crawl depth, measured rather than assumed
+
+The original worry was that only the newest 24 articles are reachable,
+since the home feed has no pagination. A real crawler — start at `/`,
+follow only `<a href>` found in the served HTML, no sitemap — against 40
+published articles by 3 authors:
+
+    depth 1 (the homepage)    24 articles
+    depth 2                   40 articles  ← all of them
+    depth 3                   40 articles
+
+The 16 the feed does not show are reached through the author profiles,
+which list a writer's entire published work with no limit. **So every
+published article is two clicks from the homepage, and as of this pass
+every one of those clicks is a canonical URL with no redirect in it.** No
+pagination was built, because the measurement says none is needed yet.
+
+That crawl also confirms the founder's own point from the chip discussion,
+and it is worth writing down as a number: **hubs reached from the homepage
+= 0.** Nothing in the app links to `/category/*` or `/topic/*`; a crawler
+gets there from the sitemap alone. That is a design decision he has parked,
+not a bug.
+
+**What is still capped, stated so nobody rediscovers it as a surprise:**
+the home feed at 24 and a hub at 48. Neither bites at today's volume — no
+hub is near 48 — and both need pagination, which is a visible change.
+
+### Verified
+
+`tsc`, `eslint`, 208 tests and `NODE_USE_ENV_PROXY=1 next build` clean —
+then a throwaway Postgres seeded with 40 published articles across 3
+authors and 4 categories, and the production build served against it: the
+status codes above, the link counts above, the crawl above, `/p/{id}` still
+307-ing to the canonical URL, and the 404 page rendered at 1280 and 390
+with **zero horizontal overflow** and a real 404 status in the browser's
+own network entry (not just curl).
+
+Changed: `src/app/not-found.tsx` (new),
+`src/app/(public)/article/[slug]/page.tsx`,
+`src/app/(public)/id/[code]/page.tsx`,
+`src/app/(public)/article/[slug]/loading.tsx` (deleted),
+`src/app/(public)/id/[code]/loading.tsx` (deleted),
+`src/components/feed/post-card.tsx`,
+`src/app/api/articles/[id]/publish/route.ts`.
+
 ## 2026-08-30 - Claude - The taxonomy became pages, and "related" started meaning related
 
 Two of the six SEO ideas, done together because they are the same idea from

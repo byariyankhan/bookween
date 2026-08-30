@@ -223,8 +223,19 @@ export function ArticleCard({
     <article
       className="article-card group relative w-screen max-w-none [margin-inline:calc(50%_-_50vw)] sm:w-full sm:[margin-inline:0]"
     >
+      {/* The canonical URL, not the /p/{id} redirect this used to be.
+          Measured, not assumed: before this, NOT ONE page on the site
+          linked an article's real URL — the home feed's 24 links, a hub's,
+          a profile's, the related rail's and every bookmark all went to
+          /p/{id}, which answers 307. That made a crawler fetch two URLs
+          for every article (twice the crawl budget per piece, on a site
+          whose older writing is already hard to reach) and pointed every
+          internal link at a redirect instead of the page it redirects to.
+          /p/{id} stays alive for links already shared, and is still the
+          fallback for anything with no slug — fixture data, and the
+          preview of a draft that has not earned one yet. */}
       <Link
-        href={`/p/${post.id}`}
+        href={post.slug ? `/article/${encodeURIComponent(post.slug)}` : `/p/${post.id}`}
         aria-label={post.title}
         className="absolute inset-0 z-10 rounded-card focus-visible:ring-2 focus-visible:ring-accent"
       />

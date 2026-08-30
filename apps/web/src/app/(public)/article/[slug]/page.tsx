@@ -2,6 +2,8 @@ import { generateHTML } from "@tiptap/html";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { MobileArticleSkeleton } from "@/components/ui/mobile-page-skeleton";
 import { languageTagFor, textDirectionFor } from "@/lib/languages";
 import { isRenderableInOgCard } from "@/server/og-fonts";
 import { jsonLdScript } from "@/lib/site-identity";
@@ -88,13 +90,10 @@ export async function generateMetadata({
   const post = await getPublishedPost(slug);
 
   if (!post) {
-    // A route-level loading.tsx flushes the shell before the page runs, so
-    // notFound() here can swap the UI but can no longer change the status —
-    // this answers 200 with a not-found body, a soft 404. The skeleton is a
-    // designed feature and worth keeping, so the SEO harm is removed at the
-    // other end instead: tell crawlers not to index it. (Proven, not
-    // assumed: removing loading.tsx restores a real 404, and putting
-    // notFound() in this function does not.)
+    // The status is a real 404 now (see the route below) — notFound() in
+    // the page does the work. This branch only supplies the title and
+    // keeps the noindex, which costs nothing and is the belt to that
+    // braces: a crawler that somehow reaches this body is told twice.
     return { title: "Article not found", robots: { index: false, follow: false } };
   }
 
@@ -230,6 +229,19 @@ function articleJsonLd(post: {
   return JSON.stringify(data).replaceAll("<", "\\u003c");
 }
 
+// The route's ONLY job is to answer "does this article exist" before a
+// single byte is flushed — that is what lets notFound() set a real 404
+// status. This used to be a route-level loading.tsx, which wraps the whole
+// page in a Suspense boundary: the shell (and with it the 200) was already
+// on the wire by the time the page ran, so a missing article answered 200
+// with a not-found body. A soft 404. Google treats those as a quality
+// problem, and the old mitigation was to noindex them, which fixes the
+// indexing symptom and not the status.
+//
+// The skeleton is not lost: it moves INSIDE the page, so it still streams
+// while the slow half (session, comments, related, crawler verification)
+// resolves. The one await that now precedes the response is a single
+// indexed lookup by slug.
 export default async function ArticleRoute({ params }: PageProps<"/article/[slug]">) {
   const { slug } = await params;
   const post = await getPublishedPost(slug);
@@ -238,6 +250,14 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
     notFound();
   }
 
+  return (
+    <Suspense fallback={<MobileArticleSkeleton />}>
+      <ArticleView post={post} />
+    </Suspense>
+  );
+}
+
+async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<typeof getPublishedPost>>> }) {
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
 
