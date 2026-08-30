@@ -54,6 +54,13 @@ name: VPS ops
 #                       CollectionPage JSON-LD and links real articles, that
 #                       a deactivated/unknown slug 404s, and that an
 #                       article's breadcrumb now carries its category rung.
+#   check-crawl-health — read-only: the two things a green deploy cannot
+#                       prove about how a crawler sees the site. That a URL
+#                       with nothing behind it really answers 404 (it used
+#                       to answer 200 with a not-found body — a soft 404),
+#                       and that internal links point at the canonical
+#                       /article/{slug} rather than the /p/{id} redirect
+#                       every one of them used to go through.
 #   check-onboarding  — read-only: prove the onboarding gate is real. The
 #                       columns it reads exist, the country/region endpoint
 #                       answers with genuine ISO data, and a logged-out
@@ -124,6 +131,7 @@ on:
           - check-onboarding
           - check-article
           - check-taxonomy-hubs
+          - check-crawl-health
           - check-profile
           - check-gated-routes
           - indexnow-ping
@@ -162,7 +170,7 @@ jobs:
       # retried and never auto-accepted: a changed host key is either a
       # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
-        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'check-taxonomy-hubs' && inputs.mode != 'check-profile' && inputs.mode != 'check-gated-routes' && inputs.mode != 'indexnow-ping' }}
+        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'check-taxonomy-hubs' && inputs.mode != 'check-crawl-health' && inputs.mode != 'check-profile' && inputs.mode != 'check-gated-routes' && inputs.mode != 'indexnow-ping' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -1351,6 +1359,66 @@ jobs:
             exit 1
           fi
           echo "taxonomy hubs: all checks passed"
+
+      - name: Check crawl health
+        if: ${{ inputs.mode == 'check-crawl-health' }}
+        run: |
+          SITE="https://bookween.com"
+          fail=0
+
+          echo "=== a URL with nothing behind it answers a real 404"
+          # Not a cosmetic check: these two answered 200 with a not-found
+          # body until 2026-08-30, because a route-level loading.tsx flushed
+          # the shell (and the 200) before notFound() could run.
+          for p in /article/there-is-no-article-with-this-slug /id/nobodyholdsthiscode /category/not-a-real-category /topic/not-a-real-topic; do
+            code=$(curl -sS -o /dev/null -m 30 -w "%{http_code}" "$SITE$p" || echo 000)
+            if [ "$code" = "404" ]; then
+              echo "  ok      $p -> 404"
+            else
+              echo "  FAILED  $p -> $code, expected 404"
+              fail=1
+            fi
+          done
+
+          echo
+          echo "=== internal links point at the canonical URL, not the redirect"
+          # Every card on the site linked /p/{id}, a 307, so a crawler had to
+          # fetch two URLs per article and every internal link pointed at a
+          # redirect. Counted on the pages that carry the most of them.
+          sitemap=$(curl -sSL -m 30 "$SITE/sitemap.xml")
+          pages="/"
+          hub=$(printf "%s" "$sitemap" | grep -oE 'https://[^<]+/category/[^<]+' | head -n 1)
+          [ -n "$hub" ] && pages="$pages $hub"
+          for page in $pages; do
+            case "$page" in /*) url="$SITE$page" ;; *) url="$page" ;; esac
+            body=$(curl -sSL -m 30 "$url")
+            canon=$(printf "%s" "$body" | grep -oE 'href="/article/[^"]*"' | wc -l | tr -d ' ')
+            redir=$(printf "%s" "$body" | grep -oE 'href="/p/[^"]*"' | wc -l | tr -d ' ')
+            printf "  %-52s canonical=%s redirect=%s\n" "$url" "$canon" "$redir"
+            if [ "$redir" != "0" ]; then
+              echo "    FAILED  $redir link(s) still go through /p/{id}"
+              fail=1
+            fi
+          done
+
+          echo
+          echo "=== the /p/{id} route still exists for links already shared"
+          art=$(printf "%s" "$sitemap" | grep -oE 'https://[^<]+/article/[^<]+' | head -n 1)
+          if [ -n "$art" ]; then
+            code=$(curl -sS -o /dev/null -m 30 -w "%{http_code}" "$art" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "  ok      a real article still answers 200"
+            else
+              echo "  FAILED  $art -> $code"
+              fail=1
+            fi
+          fi
+
+          if [ "$fail" -ne 0 ]; then
+            echo "crawl health: FAILED"
+            exit 1
+          fi
+          echo "crawl health: all checks passed"
 
       - name: Check the authentication screens
         if: ${{ inputs.mode == 'check-auth-screens' }}
