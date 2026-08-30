@@ -17,6 +17,7 @@ import { CommentSection } from "@/components/comments/comment-section";
 import { Navbar } from "@/components/navigation/navbar";
 import { colorForId, estimateReadMinutes } from "@/lib/feed-format";
 import { isOnline } from "@/lib/presence";
+import { metaDescriptionFrom } from "@/lib/seo";
 import { slugLookupCandidates } from "@/lib/slugify";
 import { getInitials } from "@/lib/user-display";
 import { teaserFromContent, tiptapExtensions } from "@/lib/tiptap-content";
@@ -39,6 +40,7 @@ async function getPublishedPost(rawSlug: string) {
       "post.excerpt",
       "post.content",
       "post.categoryTags",
+      "post.keywords",
       "post.coverImageUrl",
       "post.coverImageCredit",
       "post.coverImageAlt",
@@ -99,8 +101,9 @@ export async function generateMetadata({
   // A subtitle is optional, and an article without one had no meta
   // description at all — leaving Google to compose one from whatever text it
   // finds first. The excerpt is already computed and stored at publish, so
-  // there is a real first paragraph to use instead of nothing.
-  const description = post.subtitle ?? post.excerpt ?? undefined;
+  // there is a real first paragraph to use instead of nothing. Whichever it
+  // picks is trimmed to what a result actually renders (src/lib/seo.ts).
+  const description = metaDescriptionFrom(post.subtitle, post.excerpt);
 
   return {
     // Root layout's title.template ("%s - bookween") appends the site name
@@ -122,6 +125,11 @@ export async function generateMetadata({
       title: displayTitle,
       description,
       type: "article",
+      // The article's keywords as og `article:tag` — what social platforms
+      // and aggregators read. Deliberately NOT `<meta name="keywords">`:
+      // Google has ignored that since 2009 and Bing treats stuffing it as a
+      // spam signal, so emitting it would be pure downside.
+      tags: post.keywords.length > 0 ? post.keywords : undefined,
       images: [ogImageFor(post)],
     },
     // Without this X renders a small thumbnail beside the text instead of
@@ -170,6 +178,7 @@ function articleJsonLd(post: {
   updatedAt: Date | null;
   language: string | null;
   primaryCategory: string | null;
+  keywords: string[];
   authorName: string;
   authorCode: string | null;
   visibility: "public" | "members";
@@ -201,6 +210,10 @@ function articleJsonLd(post: {
     // "bengali" is not a language code any consumer understands.
     inLanguage: languageTagFor(post.language),
     articleSection: post.primaryCategory ?? undefined,
+    // schema.org's own property for what a piece is about — the placement
+    // search engines actually read for topic understanding. Filled
+    // automatically at publish when the writer left Keywords empty.
+    keywords: post.keywords.length > 0 ? post.keywords : undefined,
     dateModified: post.updatedAt ? new Date(post.updatedAt).toISOString() : undefined,
     isAccessibleForFree: !isMembers,
     hasPart: isMembers

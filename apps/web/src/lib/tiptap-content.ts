@@ -77,3 +77,36 @@ export function excerptFrom(content: unknown, maxLength = 200): string {
   if (text.length <= maxLength) return text;
   return `${text.slice(0, maxLength).trimEnd()}…`;
 }
+
+// The article split into the zones automatic keywording weighs differently
+// (src/lib/seo.ts): its headings, its opening, and everything after that. A
+// phrase in a heading is a claim about what the section is about; the same
+// phrase in the last paragraph usually is not.
+export type ContentZones = { headings: string[]; lead: string; body: string };
+
+export function extractZones(content: unknown, leadBlocks = 2): ContentZones {
+  const typed = content as { type?: string; content?: unknown[] } | null;
+  const headings: string[] = [];
+  const lead: string[] = [];
+  const body: string[] = [];
+
+  if (!typed || !Array.isArray(typed.content)) {
+    return { headings, lead: "", body: "" };
+  }
+
+  for (const block of typed.content) {
+    const node = block as { type?: string } | null;
+    const text = extractPlainText(block).trim();
+    if (!text) continue;
+
+    if (node?.type === "heading") {
+      headings.push(text);
+    } else if (lead.length < leadBlocks) {
+      lead.push(text);
+    } else {
+      body.push(text);
+    }
+  }
+
+  return { headings, lead: lead.join(" "), body: body.join(" ") };
+}

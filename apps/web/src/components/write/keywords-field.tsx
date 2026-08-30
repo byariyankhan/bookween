@@ -34,7 +34,10 @@ export function KeywordsField({
 
   return (
     <div>
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Keywords</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Keywords</p>
+      <p className="mb-2 mt-1 text-xs text-text-muted">
+        Optional — left empty, we read the article and fill these in on publish.
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         {keywords.map((keyword) => (
           <span

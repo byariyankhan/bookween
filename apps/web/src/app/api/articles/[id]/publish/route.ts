@@ -3,9 +3,10 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { isLanguageId } from "@/lib/languages";
 import { publishIssues } from "@/lib/publish-validation";
-import { resolveActivePrimary } from "@/server/taxonomy";
+import { getTaxonomyLabelMap, resolveActivePrimary } from "@/server/taxonomy";
 import { slugify } from "@/lib/slugify";
-import { excerptFrom } from "@/lib/tiptap-content";
+import { excerptFrom, extractZones } from "@/lib/tiptap-content";
+import { extractKeywords } from "@/lib/seo";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 import { submitToIndexNow } from "@/server/indexnow";
 
@@ -123,12 +124,38 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
     );
   }
 
+  const topicLabels = post.keywords.length > 0 ? new Map<string, string>() : await getTaxonomyLabelMap();
+
   const slug = post.publishedAt ? post.slug : await uniqueSlug(slugify(post.title), post.id);
+
+  // SEO keywords, derived from the article itself so a writer never has to
+  // think about tags (src/lib/seo.ts explains where they go and why). The
+  // writer's own keywords always win — this only fills an empty field, and
+  // it re-derives on a republish so an edited article's keywords follow the
+  // text rather than describing the draft it used to be.
+  const keywords =
+    post.keywords.length > 0
+      ? post.keywords
+      : (() => {
+          const zones = extractZones(post.content);
+          return extractKeywords({
+            title: post.title,
+            subtitle: post.subtitle,
+            headings: zones.headings,
+            lead: zones.lead,
+            body: zones.body,
+            taxonomyLabels: [
+              resolvedPrimary.label,
+              ...post.topicTags.map((slug) => topicLabels.get(slug)).filter((label): label is string => Boolean(label)),
+            ],
+          });
+        })();
 
   await db
     .updateTable("post")
     .set({
       slug,
+      keywords,
       excerpt: excerptFrom(post.content),
       primaryCategory: resolvedPrimary.slug,
       categoryTags: [resolvedPrimary.label],

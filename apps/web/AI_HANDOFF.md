@@ -4,6 +4,146 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-08-30 - Claude - SEO keywords the writer never has to think about
+
+The founder's ask: a writer should not have to reason about tags or SEO —
+the system should read the article on publish and place its keywords into
+the metadata, "নিয়ম মেনে বেস্ট প্রেক্টিস অনুযায়ী", so the site earns organic
+reach.
+
+**The honest part first, because it decides the design.** There is no
+keyword-volume data anywhere in this product and no paid API behind it, so
+"high-ranking keywords" cannot mean *ranked against global search demand* —
+nothing here can know that for free. What it can mean, truthfully, is *what
+this text is actually about*, ranked within the article. That is what
+`src/lib/seo.ts` produces, and the file says so in as many words so nobody
+later mistakes it for volume data.
+
+**Where the keywords go is the other half of "best practice", and one
+placement is deliberately absent.** They are written into:
+
+- **schema.org/Article `keywords`** — a real, documented property, and the
+  placement search engines actually read for topic understanding.
+- **og `article:tag`** — what social platforms and aggregators read.
+- **`post.keywords` in the database**, which already feeds on-site tag
+  search and the trending-tag rail (`server/search.ts`) — so this improves
+  internal discovery and internal linking too, not only crawlers.
+
+**Deliberately NOT `<meta name="keywords">`.** Google has ignored it since
+2009 and Bing has described stuffing it as a spam signal, so emitting it is
+pure downside. Anyone who asks later where the meta keywords went should
+read this paragraph rather than add the tag back.
+
+### The extractor
+
+`src/lib/seo.ts`, no dependency, no network call, no LLM. RAKE in shape:
+stopwords are the phrase boundaries, candidate phrases are the runs between
+them, and a word's score is its degree over its frequency, so a word that is
+consistently part of a longer named thing outranks two common words that
+happen to sit next to each other. Four things it does that a textbook RAKE
+does not, each because the article shape here demanded it:
+
+- **Zones, not one flat blob.** Title 6, subtitle 4, headings 3, opening 2,
+  body 1 (`extractZones` in `tiptap-content.ts` splits the document). A
+  phrase in the title is what the piece is about; the same phrase in the
+  twentieth paragraph is a passing mention.
+- **Prominence or repetition, one of the two.** A phrase said once, in the
+  middle of the body, by nobody who thought it was the point, is not a
+  keyword. Title/subtitle/heading phrases are trusted on one sighting;
+  everything else needs two.
+- **Mean word score, not the sum.** The first version summed, and a
+  four-word phrase seen once in the subtitle beat the word the article says
+  twenty times, every time. A small length bonus keeps a real phrase ahead
+  of its own parts without letting length alone win.
+- **One idea, one keyword.** Any shared word disqualifies a later candidate.
+  That covers "climate change" vs "climate", and also the three overlapping
+  windows a four-word run would otherwise contribute — which is exactly what
+  the Bengali test article produced before this rule existed
+  (`ড্রেনেজ খাতে বরাদ্দ`, `বছর ড্রেনেজ খাতে`, `খাতে বরাদ্দ বাড়ে`, three
+  slices of one sentence).
+
+**Bengali is a first-class case, and the one place restraint was the right
+answer.** The tokenizer keeps `\p{M}` and ZWNJ/ZWJ — without combining
+marks every Bengali word is cut at its first vowel sign and the output is
+fragments no reader would recognise. But there is **no Bengali stemming**,
+deliberately: the suffixes that look safe to strip also live inside real
+words (`নাটকে` → `নাট`), and a wrong merge is worse than a missed one.
+English gets a conservative plural fold only. Normalisation exists purely to
+group occurrences; what is published is always a surface form taken verbatim
+from the article, so a keyword is a phrase the writer actually typed.
+
+One slot of the eight is held back for the article's own category label, so
+a piece always carries the subject it was filed under even when the text
+fills the list on its own.
+
+### What else changed, and why it matters more than the keywords
+
+**The meta description.** It was `subtitle ?? excerpt` — so an article with
+a six-word subtitle published a six-word snippet, and an article with a
+200-character excerpt published one Google cuts mid-sentence.
+`metaDescriptionFrom` prefers the subtitle only when it is substantial
+enough to stand alone (80+ chars), otherwise takes whichever is longer, and
+trims to 160 at a word boundary without stacking a second ellipsis on an
+excerpt that was already cut. Neither input is ever invented — both are the
+writer's own text. Worth saying plainly: **the description and the title
+move organic reach far more than the keywords do.** The keywords are the
+thing the founder asked for; this is the thing that pays.
+
+**`0067_backfill_seo_keywords.ts`** runs the same extractor once over every
+article that is already published with an empty `keywords` array, so the
+existing archive is not left waiting for its author to happen to republish.
+Only empty rows are touched — a writer who typed their own keywords is the
+authority on their article. An article too short to yield anything keeps its
+empty array rather than being filled with something the text does not
+support. `down()` is a no-op: it could not tell keywords this migration
+wrote from keywords a writer typed afterwards, and clearing the column would
+destroy the second kind.
+
+The migration **imports the live extractor** rather than freezing a copy.
+The coupling is deliberate and visible: `lib/seo.ts` is in the same tsconfig,
+so a change to its signature fails `tsc` in CI rather than breaking this
+migration silently. Relative imports, not `@/` — migrations run under tsx
+through Kysely's file provider, not through Next's path aliases.
+
+**The publish route re-derives on every publish**, including a republish, so
+an edited article's keywords follow the text rather than describing the
+draft it used to be. The writer's own keywords always win; the Keywords
+field now says so ("Optional — left empty, we read the article and fill
+these in on publish") instead of looking like one more thing to fill in.
+
+### Verified
+
+`tsc`, `eslint`, **208 tests** (194 + 14 new covering both scripts, the
+prominence rule, the overlap rule, the number rule and every description
+case), and `next build` clean — then a real stack rather than assumptions: a
+throwaway Postgres migrated to 0065, seeded with five posts (English,
+Bengali, one with writer-set keywords, one draft, one empty), 0067 run
+against it. It filled exactly the two it should have: the draft untouched,
+the writer's `{"my own keyword"}` untouched, the empty article left empty.
+
+Then the app served against that database: `/article/flood-defences` came
+back with eight `article:tag` metas, the same eight in the Article JSON-LD's
+`keywords`, **zero `<meta name="keywords">`**, and the real description.
+The Bengali article came back with `ঢাকার জলাবদ্ধতা` and `খাল ভরাট` as tags
+— real Bengali phrases, not fragments. Finally the publish route end to end
+through the real API with a real verified account: a draft published with an
+empty Keywords field came back
+`{"real estate","planning decision",drainage,"canal fill",…}`, then the same
+article with `{"writer chose this"}` set republished and kept exactly that,
+and the page rendered that one tag.
+
+**One thing worth keeping for the next session:** `next build` fails here on
+`next/font`'s Google Fonts fetch — undici ignores `HTTPS_PROXY`. Run it as
+`NODE_USE_ENV_PROXY=1 npx next build` and it goes through the agent proxy
+cleanly.
+
+Changed: `src/lib/seo.ts` (new), `src/lib/seo.test.ts` (new),
+`src/server/db/migrations/0067_backfill_seo_keywords.ts` (new),
+`src/lib/tiptap-content.ts` (`extractZones`),
+`src/app/api/articles/[id]/publish/route.ts`,
+`src/app/(public)/article/[slug]/page.tsx`,
+`src/components/write/keywords-field.tsx`.
+
 ## 2026-08-29 - Claude - The notifications and messages popups were pages in a dropdown
 
 Founder, from his own laptop: opening Notifications or Messages gives
