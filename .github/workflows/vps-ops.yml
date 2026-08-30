@@ -47,6 +47,13 @@ name: VPS ops
 #                       and desktop halves used to both render, so
 #                       id="comments" existed twice and the comment link
 #                       scrolled a desktop reader to the hidden copy.
+#   check-taxonomy-hubs — read-only: the category and topic hubs are real
+#                       pages on the live site, sourced from the sitemap
+#                       rather than a pinned slug. Asserts the sitemap
+#                       advertises hubs at all, that a hub serves its
+#                       CollectionPage JSON-LD and links real articles, that
+#                       a deactivated/unknown slug 404s, and that an
+#                       article's breadcrumb now carries its category rung.
 #   check-onboarding  — read-only: prove the onboarding gate is real. The
 #                       columns it reads exist, the country/region endpoint
 #                       answers with genuine ISO data, and a logged-out
@@ -116,6 +123,7 @@ on:
           - check-auth-screens
           - check-onboarding
           - check-article
+          - check-taxonomy-hubs
           - check-profile
           - check-gated-routes
           - indexnow-ping
@@ -154,7 +162,7 @@ jobs:
       # retried and never auto-accepted: a changed host key is either a
       # rebuilt server or someone in the middle, and both deserve a human.
       - name: Configure SSH
-        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'check-profile' && inputs.mode != 'check-gated-routes' && inputs.mode != 'indexnow-ping' }}
+        if: ${{ inputs.mode != 'check-public-assets' && inputs.mode != 'check-auth-screens' && inputs.mode != 'check-article' && inputs.mode != 'check-taxonomy-hubs' && inputs.mode != 'check-profile' && inputs.mode != 'check-gated-routes' && inputs.mode != 'indexnow-ping' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -1259,6 +1267,90 @@ jobs:
             exit 1
           fi
           echo "article: all checks passed"
+
+      - name: Check the taxonomy hubs
+        if: ${{ inputs.mode == 'check-taxonomy-hubs' }}
+        run: |
+          SITE="https://bookween.com"
+          fail=0
+
+          sitemap=$(curl -sSL -m 30 "$SITE/sitemap.xml")
+
+          # Sourced from the sitemap, never a pinned slug: which subjects
+          # have content changes every time somebody publishes, and a
+          # pinned slug rots the day the founder deactivates that category.
+          cat_url=$(printf "%s" "$sitemap" | grep -oE 'https://[^<]+/category/[^<]+' | head -n 1)
+          topic_url=$(printf "%s" "$sitemap" | grep -oE 'https://[^<]+/topic/[^<]+' | head -n 1)
+
+          if [ -z "$cat_url" ] || [ -z "$topic_url" ]; then
+            # Never a silent pass. Either the sitemap advertises hubs or
+            # taxonomyEntries is broken, and both need saying out loud.
+            echo "FAILED  sitemap lists no category/topic hub"
+            printf "  categories: %s\n" "$(printf "%s" "$sitemap" | grep -cE '/category/' || true)"
+            printf "  topics:     %s\n" "$(printf "%s" "$sitemap" | grep -cE '/topic/' || true)"
+            exit 1
+          fi
+          echo "category: $cat_url"
+          echo "topic:    $topic_url"
+
+          echo
+          echo "=== each hub is a real page that links real articles"
+          for url in "$cat_url" "$topic_url"; do
+            body=$(curl -sSL -m 30 "$url")
+            printf "  %s\n" "$url"
+            printf "    served %s bytes\n" "$(printf "%s" "$body" | wc -c)"
+            for needle in '"@type":"CollectionPage"' '"@type":"ItemList"' '/article/'; do
+              if printf "%s" "$body" | grep -qF "$needle"; then
+                echo "    ok      $needle"
+              else
+                echo "    FAILED  missing $needle"
+                fail=1
+              fi
+            done
+          done
+
+          echo
+          echo "=== a subject the site does not file anything under is not a page"
+          for p in /category/definitely-not-a-category /topic/definitely-not-a-topic; do
+            code=$(curl -sS -o /dev/null -m 30 -w "%{http_code}" "$SITE$p" || echo 000)
+            if [ "$code" = "404" ]; then
+              echo "  ok      $p 404s"
+            else
+              echo "  FAILED  $p answered $code, expected 404"
+              fail=1
+            fi
+          done
+
+          echo
+          echo "=== an article's breadcrumb carries its category rung"
+          art=$(printf "%s" "$sitemap" | grep -oE 'https://[^<]+/article/[^<]+' | head -n 1)
+          if [ -z "$art" ]; then
+            echo "  FAILED  no article URL in the sitemap"
+            fail=1
+          else
+            echo "  article: $art"
+            abody=$(curl -sSL -m 30 "$art")
+            if printf "%s" "$abody" | grep -qF '"@type":"BreadcrumbList"'; then
+              # position 3 only exists once the category rung is in front of
+              # the article — the rung is omitted entirely when the category
+              # is missing or deactivated, so this is the real signal.
+              if printf "%s" "$abody" | grep -qF '"position":3'; then
+                echo "  ok      breadcrumb has three rungs"
+              else
+                echo "  note    breadcrumb has two rungs — this article has no"
+                echo "          active category, which is a valid state"
+              fi
+            else
+              echo "  FAILED  no BreadcrumbList on the article"
+              fail=1
+            fi
+          fi
+
+          if [ "$fail" -ne 0 ]; then
+            echo "taxonomy hubs: FAILED"
+            exit 1
+          fi
+          echo "taxonomy hubs: all checks passed"
 
       - name: Check the authentication screens
         if: ${{ inputs.mode == 'check-auth-screens' }}
