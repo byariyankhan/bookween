@@ -1,0 +1,120 @@
+// Architecture tripwires, run in the deploy workflow's `checks` job.
+//
+// Each rule here is a property this codebase actually holds today,
+// verified by measurement (2026-09-01, prompted by a "most Next.js
+// projects get this wrong" article the founder asked to be checked
+// against). A green build must not be able to quietly lose any of them:
+//
+//   1. No app/**/page.tsx or layout.tsx is a client component. Pages fetch
+//      on the server and hand data down; interactivity lives in leaf
+//      components. A "use client" page turns its whole subtree into a
+//      client bundle and moves its data fetching into the browser.
+//   2. Every app/api/**/route.ts checks a session (site or admin) — or is
+//      one of the routes listed below as DELIBERATELY public. Adding a new
+//      public route means adding it to that list in the same commit, which
+//      is the point: exposure becomes a visible decision, not an omission.
+//   3. No client component has a runtime import from @/server/* (type-only
+//      imports are fine — they vanish at compile time). A runtime import
+//      drags server code toward the browser bundle; historically this
+//      class of mistake has ranged from a build break (pg's net/tls) to
+//      class names rendering as serialized function source.
+//
+// No dependencies, no AST — plain text checks, same spirit as
+// check-ssh-quoting.py: cheap, deterministic, loud.
+
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+const SRC = join(ROOT, "src");
+
+// Routes that answer without a session on purpose. Everything here is
+// either the auth machinery itself or public reference data.
+const PUBLIC_API_ROUTES = new Set([
+  "app/api/auth/[...all]/route.ts", // Better-Auth's own endpoints
+  "app/api/admin/auth/login/route.ts", // dashboard credential handling —
+  "app/api/admin/auth/logout/route.ts", // its own lockout budget applies
+  "app/api/admin/auth/setup/route.ts",
+  "app/api/admin/auth/setup/confirm/route.ts",
+  "app/api/taxonomy/route.ts", // public category/topic list
+  "app/api/geo/regions/route.ts", // public ISO region list
+  "app/api/verification/categories/route.ts", // public category roster
+]);
+
+const AUTH_MARKERS = [
+  "auth.api.getSession",
+  "requireAdminSession",
+  "requireStaffSession",
+];
+
+function* walk(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* walk(path);
+    else yield path;
+  }
+}
+
+const failures = [];
+
+for (const path of walk(join(SRC, "app"))) {
+  const rel = relative(SRC, path);
+  const isPage = /(^|\/)(page|layout)\.tsx$/.test(rel);
+  const isApiRoute = rel.startsWith("app/api/") && rel.endsWith("/route.ts");
+  if (!isPage && !isApiRoute) continue;
+  const text = readFileSync(path, "utf8");
+
+  if (isPage && /^\s*["']use client["']/m.test(text)) {
+    failures.push(
+      `${rel}: a page/layout is a client component — fetch on the server and push "use client" down to the leaf that needs it`,
+    );
+  }
+
+  if (isApiRoute && !PUBLIC_API_ROUTES.has(rel)) {
+    if (!AUTH_MARKERS.some((marker) => text.includes(marker))) {
+      failures.push(
+        `${rel}: no session check found — add one, or (if this route is MEANT to be public) add it to PUBLIC_API_ROUTES in scripts/check-architecture.mjs with a reason`,
+      );
+    }
+  }
+}
+
+// Rule 3: runtime @/server imports inside client modules, anywhere in src.
+for (const path of walk(SRC)) {
+  if (!/\.(ts|tsx)$/.test(path) || path.includes("/server/")) continue;
+  const text = readFileSync(path, "utf8");
+  if (!/^\s*["']use client["']/m.test(text.slice(0, 600))) continue;
+  for (const line of text.split("\n")) {
+    if (/^import\s+(?!type\b)[^;]*from\s+["']@\/server\//.test(line)) {
+      failures.push(
+        `${relative(SRC, path)}: client component has a runtime import from @/server — use "import type", or move the shared piece to lib/`,
+      );
+    }
+  }
+}
+
+// A stale allowlist is its own failure: a route that was deleted or later
+// gained a session check should leave the list, or the list rots into
+// something nobody trusts.
+for (const rel of PUBLIC_API_ROUTES) {
+  let text;
+  try {
+    text = readFileSync(join(SRC, rel), "utf8");
+  } catch {
+    failures.push(`PUBLIC_API_ROUTES lists ${rel}, which no longer exists`);
+    continue;
+  }
+  if (AUTH_MARKERS.some((marker) => text.includes(marker))) {
+    failures.push(
+      `PUBLIC_API_ROUTES lists ${rel}, but it now checks a session — remove it from the list`,
+    );
+  }
+}
+
+if (failures.length > 0) {
+  console.error("architecture check failed:\n");
+  for (const failure of failures) console.error(`  ${failure}`);
+  console.error(`\n${failures.length} problem(s).`);
+  process.exit(1);
+}
+console.log("architecture check passed: no client pages/layouts, every API route accounted for, no runtime @/server imports in client components");

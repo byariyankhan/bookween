@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireAdminSession } from "@/server/admin-auth";
 import { auth } from "@/server/auth";
+import { contentSecurityPolicy } from "@/lib/csp";
 import { db } from "@/server/db/client";
 import { firstMissingStep, ONBOARDING_PATHS, stepPath } from "@/lib/onboarding";
 
@@ -64,7 +65,17 @@ function hardenAdminResponse(response: NextResponse, isDashboardHost: boolean): 
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
   response.headers.set("Cache-Control", "no-store");
   response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("Content-Security-Policy", "frame-ancestors 'none'");
+  // The FULL site policy, not just frame-ancestors: this set() replaces
+  // next.config.ts's CSP on rendered admin pages, so carrying only the
+  // frame rule here would silently strip script-src and the rest from the
+  // dashboard — the one host that deserves them most.
+  response.headers.set(
+    "Content-Security-Policy",
+    contentSecurityPolicy({
+      frameAncestors: "'none'",
+      isDev: process.env.NODE_ENV !== "production",
+    }),
+  );
   response.headers.set("Referrer-Policy", "no-referrer");
   response.headers.set("X-Content-Type-Options", "nosniff");
   if (isDashboardHost) {

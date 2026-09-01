@@ -4,6 +4,94 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-01 - Claude - A real CSP, and tripwires so the architecture cannot rot quietly
+
+The founder brought a "most Next.js projects get this wrong" article and
+asked two questions: is it valid, and do we have these problems? The answer
+came from measuring, not memory — every claim was checked against this
+tree. Most came back clean (no client pages/layouts among 81, session
+checks on 77 of 85 API routes with the other 8 deliberately public, no
+tokens in localStorage, two properly-separated R2 buckets, zero
+state-management libraries, stored-XSS structurally handled and proven by
+feeding `javascript:` links and `<script>` payloads through the real
+Tiptap renderHTML). Two real gaps came out of it; the founder said to fix
+what was necessary. A third find — the view endpoint being unlimited — is
+**deliberately left alone: the founder confirmed every-view-counts is his
+design** (the route's own comment already said so), and it is display-only
+anyway: monetization counts distinct signed-in `postRead` rows with the
+author excluded, which an anonymous loop cannot touch.
+
+### 1. The site has a Content-Security-Policy now
+
+`src/lib/csp.ts` — one builder, used by BOTH senders, because of a lesson
+this repo already paid for once: a middleware-set header REPLACES the
+config-set one. `next.config.ts` sends it on every rendered page
+(frame-ancestors 'self', matching the SAMEORIGIN baseline);
+`proxy.ts`'s `hardenAdminResponse` sends the SAME full policy with
+frame-ancestors 'none' — its old header was ONLY `frame-ancestors 'none'`,
+which, once a config CSP existed, would have silently stripped script-src
+and everything else from the dashboard, the host that deserves them most.
+
+**This is a containment CSP, stated honestly:** script-src keeps
+'unsafe-inline', because Next boots hydration through inline scripts, the
+GA snippet is inline, and per-request nonces would break the statically
+generated pages whose HTML is baked at build. What it does shut: loading a
+script from any non-allowlisted origin, eval in production (no
+'unsafe-eval' outside dev), plugins (object-src 'none'), `<base>`
+hijacking, posting a form off-site, images/connections to anywhere but our
+own R2 and Google's documented gtag hosts. The nonce-strict version is the
+known next step and needs the static pages made dynamic first — the same
+reason next.config's old comment deferred CSP entirely.
+
+Details that would have bitten: `img-src` needs `data:` (the admin TOTP QR
+is a server-rendered data URL) and `blob:` (the editor's local upload
+previews); dev needs `'unsafe-eval'` and `ws:` (next dev's HMR socket —
+not every browser lets 'self' match the ws: scheme); JSON-LD is untouched
+by script-src because a non-executable script type is a data block.
+
+Verified in a real browser against the production build, not by reading
+the header: all seven route types (home, article, login, editor, profile,
+settings, admin login) load with **zero CSP violations** and the Lottie
+logo still animating; the admin response carries the full policy with
+frame-ancestors 'none'; and a **positive control** — injecting a script
+from an un-allowlisted origin — is genuinely refused. A CSP that has never
+blocked anything in a test is a CSP you only think you have.
+
+### 2. The audit became a permanent check
+
+`scripts/check-architecture.mjs`, now a step in deploy.yml's `checks` job.
+Three invariants, each one a property this tree actually holds today:
+
+- **No `page.tsx`/`layout.tsx` is a client component.**
+- **Every `app/api/**/route.ts` checks a session** — or is on an explicit
+  8-entry PUBLIC_API_ROUTES allowlist inside the script, each with its
+  reason. A new public route fails the build until it is added there, so
+  exposure becomes a visible decision instead of an omission. The list
+  audits itself too: an entry that no longer exists, or that has since
+  gained a session check, is its own failure — an allowlist that can rot
+  is an allowlist nobody trusts.
+- **No client component runtime-imports `@/server/*`** (`import type` is
+  fine). This class of mistake has already cost this repo twice — pg's
+  net/tls breaking the build, and SCREEN_CARD rendering as serialized
+  function source on two live pages.
+
+Mutation-tested before trusting it: a "use client" page, an auth-less API
+route, and a runtime @/server import in a client component were each
+planted — all three caught, then reverted, then the clean tree passes.
+
+**Still open from the same audit, deliberately not done now:** the ~40
+mutating routes without their own rate limit (most are admin — the login
+lockout is their budget — or cheap per-user session-gated writes; the
+sweep is its own change), and the nonce-strict CSP.
+
+### Verified
+
+`tsc`, `eslint`, 215 tests, `next build` clean; the browser CSP pass and
+the mutation tests above; deploy.yml still parses.
+
+Changed: `src/lib/csp.ts` (new), `scripts/check-architecture.mjs` (new),
+`next.config.ts`, `src/proxy.ts`, `.github/workflows/deploy.yml`.
+
 ## 2026-09-01 - Claude - The cover image has a stated size now, and the writer sees the real crop
 
 The founder: what size are the thumbnail and the cover, and shouldn't there

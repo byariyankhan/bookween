@@ -58,6 +58,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
           python3 scripts/check-ssh-quoting.py .github/workflows/*.yml
 
+      # Three properties this codebase holds and must not quietly lose: no
+      # client page/layout components, every API route either checks a
+      # session or is on an explicit public allowlist, and no client
+      # component runtime-imports @/server. See the script's own header.
+      - name: Check architecture invariants
+        run: node apps/web/scripts/check-architecture.mjs
+
       - name: Install
         run: pnpm install --frozen-lockfile
 
