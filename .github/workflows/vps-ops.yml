@@ -125,6 +125,15 @@ name: VPS ops
 #                       can read this repo's runs). The key prefix must
 #                       match the environment (pdl_sdbx_/pdl_live_), which
 #                       is exactly the mix-up that once nearly happened.
+#   paddle-diagnose   — read-only: why is checkout failing? Shows which
+#                       PADDLE_* vars .env and the RUNNING container each
+#                       hold (names and lengths, never values), replays the
+#                       exact transaction-create call the app makes — from
+#                       the VPS, with the VPS's own key — and prints
+#                       Paddle's verbatim answer, then tails recent web
+#                       logs mentioning paddle/checkout. Creates at most
+#                       one $1 draft transaction in the configured
+#                       environment, which Paddle expires on its own.
 on:
   workflow_dispatch:
     inputs:
@@ -161,6 +170,7 @@ on:
           - cleanup-docker
           - migrate-backups-bucket
           - apply-paddle
+          - paddle-diagnose
       indexnow_paths:
         description: "indexnow-ping only: space-separated site paths to submit, e.g. / /article/some-slug"
         required: false
@@ -2399,3 +2409,42 @@ jobs:
             exit 1
           fi
           echo "Paddle billing is live in $P_ENV mode: env delivered, webhook registered, signature gate answering."
+
+      # See the mode's description in the header. Everything here reads;
+      # the one write is the $1 draft transaction the probe creates at
+      # Paddle, which is the entire point — Paddle's answer to the app's
+      # exact request, seen verbatim instead of guessed from a 502.
+      - name: Paddle diagnose
+        if: ${{ inputs.mode == 'paddle-diagnose' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" bash -s <<'REMOTE'
+          set -u
+          cd /opt/bookween
+          envval() { grep -E "^$1=" .env | head -1 | cut -d= -f2- || true; }
+
+          echo "=== 1. /opt/bookween/.env holds:"
+          for v in PADDLE_ENV PADDLE_API_KEY PADDLE_CLIENT_TOKEN PADDLE_WEBHOOK_SECRET; do
+            val=$(envval "$v")
+            if [ -n "$val" ]; then echo "  $v: set (${#val} chars)"; else echo "  $v: MISSING"; fi
+          done
+
+          echo "=== 2. the RUNNING web container sees:"
+          docker compose exec -T web node -e "for (const v of ['PADDLE_ENV','PADDLE_API_KEY','PADDLE_CLIENT_TOKEN','PADDLE_WEBHOOK_SECRET']) console.log('  ' + v + ': ' + (process.env[v] ? 'set (' + process.env[v].length + ' chars)' : 'MISSING'))"
+
+          echo "=== 3. replay the app's transaction-create against Paddle, from this VPS:"
+          P_ENV=$(envval PADDLE_ENV)
+          P_KEY=$(envval PADDLE_API_KEY)
+          API_HOST="https://api.paddle.com"
+          if [ "$P_ENV" = "sandbox" ]; then API_HOST="https://sandbox-api.paddle.com"; fi
+          CODE=$(curl -sS -o /tmp/paddle_diag.json -w "%{http_code}" --max-time 20 -X POST \
+            -H "Authorization: Bearer $P_KEY" -H "Content-Type: application/json" \
+            -d '{"items":[{"quantity":1,"price":{"name":"Monthly membership","description":"paddle-diagnose probe","billing_cycle":{"interval":"month","frequency":1},"unit_price":{"amount":"100","currency_code":"USD"},"product":{"name":"Diagnose probe","tax_category":"standard"}}}],"custom_data":{"kind":"diagnose"}}' \
+            "$API_HOST/transactions" || echo 000)
+          echo "  HTTP $CODE from $API_HOST/transactions"
+          head -c 2500 /tmp/paddle_diag.json; echo
+
+          echo "=== 4. recent web logs mentioning paddle/checkout:"
+          docker compose logs web --since 90m 2>&1 | grep -iE "paddle|checkout" | tail -30 || echo "  (nothing logged)"
+          REMOTE
