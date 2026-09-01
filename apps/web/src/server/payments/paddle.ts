@@ -102,6 +102,13 @@ export class PaddleProvider implements PaymentProvider {
               name: "Monthly membership",
               description: `Membership — ${request.writerName} on Bookween`,
               billing_cycle: { interval: "month", frequency: 1 },
+              // The writer's price is tax-EXCLUSIVE: the buyer pays price +
+              // their country's VAT on top. Without this, Paddle's default
+              // carved VAT out of the writer's price — the writer's 80% is
+              // computed on the full price, so the platform's 20% was
+              // absorbing the entire tax (seen live: $20 became $17.39 net
+              // while the writer was still owed $16).
+              tax_mode: "external",
               unit_price: {
                 amount: String(request.priceUsdCents),
                 currency_code: "USD",
