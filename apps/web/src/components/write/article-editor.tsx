@@ -450,7 +450,16 @@ export function ArticleEditor({
               </p>
             </div>
 
-          <div className="mt-3 flex flex-wrap gap-6 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5 wide:mt-5 wide:block">
+          {/* One field per row on a phone, NOT a wrapping row of
+              content-width pills. A wrapping row made every field a flex
+              item sized to its own label, so picking a category resized
+              that field and shifted Language and Series sideways — and
+              their open menus with them. It also pushed the Language menu
+              67px off the right edge of a 390px screen (measured). Stacked,
+              every field's left edge is the column's, so a menu opens in
+              the same place every time and always inside the viewport. md
+              keeps the two-column grid; wide keeps the sidebar. */}
+          <div className="mt-3 flex flex-col gap-5 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5 wide:mt-5 wide:block">
             {/* 269:1066's Visibility row — a real chooser, not a link out.
                 It writes the same `visibility` field the publish screen
                 does, through the same draft endpoint, so the two cannot

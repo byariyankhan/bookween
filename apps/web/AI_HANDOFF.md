@@ -4,6 +4,105 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-01 - Claude - The write editor's pickers stopped moving, and one menu was 67px off the phone screen
+
+The founder, from his own phone, with three screenshots: picking a topic is
+broken — the menu is often **outside** the screen, and its position
+**changes every time** a topic is picked.
+
+Both are real, and they are the same root cause. **Measured before touching
+anything**, at 390px against a real signed-in writer and a real draft:
+
+    LANGUAGE menu   left 233  right 457   viewport 390   <- 67px off-screen
+    TOPIC menu      chips=0  left 144     w  90 (labels clipped)
+                    chips=1  left 144     w 199
+                    chips=2  left 144     w  90
+
+### The cause is the row, not the menu
+
+The editor's metadata block was `flex flex-wrap gap-6` on a phone — so
+Visibility, Category, Language, Series, Topics and Keywords were flex items
+**sized to their own labels**, sitting two or three to a line. That has two
+consequences a menu cannot survive:
+
+- **Every field moves when any earlier field's label changes.** Choosing a
+  category turns "Select category" into "Science", the Category field
+  narrows, and Language and Series slide left — taking their open menus
+  with them. On the Topics field the effect is worse: its width IS its chip
+  row, so each topic picked resized the field, and the menu (anchored to it)
+  moved and resized with it. That is exactly what the founder saw.
+- **A field that starts at x=233 cannot open a 224px menu.** Language sat
+  third on the first line, and `left-0` put its menu 67px past the right
+  edge. Nothing clipped it; it simply hung off the screen.
+
+### The fix is one line of layout
+
+`flex flex-wrap` → `flex flex-col` below `md`. One field per row, each a
+full-width block, so **every field's left edge is the column's left edge**
+— a menu opens in the same place every time and always inside the viewport.
+`md` keeps its two-column grid; `wide` keeps the sidebar. This is also the
+shape the phone frames draw (label stacked above its control), so it is a
+return to the frame rather than a departure from it.
+
+`topic-tags-field.tsx` needed one more thing on top of that: its `relative`
+was on a `<div>` wrapping **only the "+ Add topic" button**, inside the chip
+row. Even stacked, that anchor would still move as chips wrapped. `relative`
+is on the field itself now, the chip row is closed before the menu, and the
+menu is `left-0` rather than `right-0` (right-aligning a 240px menu off a
+button at the row's left edge is what pushed it off the LEFT edge when there
+were no chips yet).
+
+### After, same measurement
+
+    LANGUAGE menu   left 20  right 244   viewport 390   inside
+    CATEGORY menu   left 20  right 212                  inside
+    TOPIC menu      chips = 0,1,2,3,4 -> left 20, right 260, w 240 every time
+
+The menu's `top` still follows the field down by 36px when the chip row
+wraps to a second line — that is the menu staying under the field it belongs
+to, not drift.
+
+### The rest of the sweep: nothing else has this bug
+
+The founder asked where else this happens, so every dropdown in the app was
+opened and measured at 390 and 1440 rather than reasoned about:
+
+    article owner menu      390: left 214 right 374    1440: 664 / 824
+    comment kebab menu      390: left 262 right 374    1440: 712 / 824
+    comments sort menu      (desktop only)             1440: 680 / 824
+    post card manage menu   390: left 218 right 378    1440: 385 / 545
+    verification badge      390: left  17 right 317    1440: 305 / 605
+
+All inside the viewport, and zero horizontal page overflow on the article
+and profile pages at both widths. **They are safe for a structural reason
+worth writing down:** each hangs `right-0` off a trigger pinned to the right
+edge of its own row, so a label that changes width moves the trigger's LEFT
+edge and the menu does not move at all. Proven on the comments sort control,
+whose label really does change width — the menu measured `left 680 right 824`
+identically across Most Recent, Most Liked and Oldest First.
+
+The other editor fields are safe for the same reason at `wide`, via
+`FIELD_MENU_ALIGN` (`wide:left-auto wide:right-0`) — the sidebar row is
+`justify-between`, so the control's right edge is the stable one there. Also
+checked at 768 and 1024, where the two-column grid gives every field a fixed
+cell: all five menus inside the viewport, no overflow.
+
+**One thing found and deliberately not changed:** `navigation/icon-dropdown.tsx`
+is a `right-0 w-[320px]` panel with **no usages anywhere in the tree** — dead
+code. It is not a live bug, so it is left alone rather than deleted in a
+bug-fix pass; worth removing the next time that folder is touched.
+
+### Verified
+
+`tsc`, `eslint`, 208 tests and `NODE_USE_ENV_PROXY=1 next build` clean —
+then a throwaway Postgres (all 67 migrations) and Redis, the production
+build served, and a real verified writer with a real draft and a real
+published article driven in a real browser. Every number above is from that
+run. Screenshots of the topic menu at 0 chips and 4 chips reviewed at 390.
+
+Changed: `src/components/write/article-editor.tsx` (the metadata block's
+mobile layout), `src/components/write/topic-tags-field.tsx` (the anchor).
+
 ## 2026-08-30 - Claude - A real 404 at last, and every internal link stopped going through a redirect
 
 SEO 3 and 4. The founder had just declined category/topic chips on the

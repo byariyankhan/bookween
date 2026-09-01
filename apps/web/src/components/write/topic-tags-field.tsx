@@ -35,7 +35,14 @@ export function TopicTagsField({
   }
 
   return (
-    <div>
+    // The menu hangs off THIS element, not off the "+ Add topic" button.
+    // The button shares a wrapping row with the chips, so every topic
+    // picked moved it — and the menu moved with it, a new position on
+    // every selection. It also meant the menu was placed relative to
+    // something that could sit anywhere in the row: with no chips yet the
+    // button is at the row's left edge, and a right-aligned 240px menu ran
+    // off the left of a phone screen. The field itself does not move.
+    <div className="relative">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
         Topics <span className="normal-case">({topicTags.length}/{MAX_TOPIC_TAGS})</span>
       </p>
@@ -52,65 +59,63 @@ export function TopicTagsField({
             <span aria-hidden="true">&times;</span>
           </button>
         ))}
-        <div className="relative inline-block">
+        <button
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((open) => !open)}
+          className="inline-flex items-center rounded-pill bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:text-text"
+        >
+          + Add topic
+        </button>
+      </div>
+      {isOpen && (
+        <>
           <button
             type="button"
-            aria-haspopup="listbox"
-            aria-expanded={isOpen}
-            onClick={() => setIsOpen((open) => !open)}
-            className="inline-flex items-center rounded-pill bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:text-text"
-          >
-            + Add topic
-          </button>
-          {isOpen && (
-            <>
-              <button
-                type="button"
-                aria-label="Close topics menu"
-                className="fixed inset-0 z-overlay cursor-default bg-transparent"
-                onClick={() => setIsOpen(false)}
-              />
-              <div className="absolute right-0 top-[calc(100%+6px)] z-[80] w-60 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-popup shadow-card">
-                {primaryCategory === null ? (
-                  <p className="px-4 py-3 text-sm text-text-muted">
-                    Choose a category first — topics belong to the category.
-                  </p>
-                ) : (
-                  <>
-                    <p className="border-b border-border px-3 pb-2 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-                      {categories.find((c) => c.slug === primaryCategory)?.label ?? primaryCategory}{" "}
-                      topics
-                    </p>
-                    <ul role="listbox" aria-multiselectable="true" className="max-h-64 overflow-y-auto p-1.5">
-                      {options.map((tag) => {
-                        const isSelected = topicTags.includes(tag.slug);
-                        const isDisabled = !isSelected && topicTags.length >= MAX_TOPIC_TAGS;
-                        return (
-                          <li key={tag.slug}>
-                            <button
-                              type="button"
-                              role="option"
-                              aria-selected={isSelected}
-                              disabled={isDisabled}
-                              onClick={() => toggle(tag.slug)}
-                              className={`flex w-full items-center justify-between rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40 ${
-                                isSelected ? "text-accent" : "text-text"
-                              }`}
-                            >
-                              {tag.label}
-                              {isSelected && <span aria-hidden="true">✓</span>}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
+            aria-label="Close topics menu"
+            className="fixed inset-0 z-overlay cursor-default bg-transparent"
+            onClick={() => setIsOpen(false)}
+          />
+          <div className="absolute left-0 top-[calc(100%+6px)] z-[80] w-60 max-w-full rounded-card border border-border bg-popup shadow-card">
+            {primaryCategory === null ? (
+              <p className="px-4 py-3 text-sm text-text-muted">
+                Choose a category first — topics belong to the category.
+              </p>
+            ) : (
+              <>
+                <p className="border-b border-border px-3 pb-2 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  {categories.find((c) => c.slug === primaryCategory)?.label ?? primaryCategory}{" "}
+                  topics
+                </p>
+                <ul role="listbox" aria-multiselectable="true" className="max-h-64 overflow-y-auto p-1.5">
+                  {options.map((tag) => {
+                    const isSelected = topicTags.includes(tag.slug);
+                    const isDisabled = !isSelected && topicTags.length >= MAX_TOPIC_TAGS;
+                    return (
+                      <li key={tag.slug}>
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          disabled={isDisabled}
+                          onClick={() => toggle(tag.slug)}
+                          className={`flex w-full items-center justify-between rounded-control px-3 py-2 text-left text-sm transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40 ${
+                            isSelected ? "text-accent" : "text-text"
+                          }`}
+                        >
+                          {tag.label}
+                          {isSelected && <span aria-hidden="true">✓</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
