@@ -2431,7 +2431,16 @@ jobs:
           done
 
           echo "=== 2. the RUNNING web container sees:"
-          docker compose exec -T web node -e "for (const v of ['PADDLE_ENV','PADDLE_API_KEY','PADDLE_CLIENT_TOKEN','PADDLE_WEBHOOK_SECRET']) console.log('  ' + v + ': ' + (process.env[v] ? 'set (' + process.env[v].length + ' chars)' : 'MISSING'))"
+          # </dev/null: compose exec eats the rest of this heredoc as node's
+          # stdin otherwise — the same trap deploy.yml's pg_dump line documents.
+          docker compose exec -T web node -e "for (const v of ['PADDLE_ENV','PADDLE_API_KEY','PADDLE_CLIENT_TOKEN','PADDLE_WEBHOOK_SECRET']) console.log('  ' + v + ': ' + (process.env[v] ? 'set (' + process.env[v].length + ' chars)' : 'MISSING'))" </dev/null
+
+          echo "=== 2b. the checkout route itself, unauthenticated (JSON 401 = route alive; HTML/5xx = route broken):"
+          CODE2=$(curl -sS -o /tmp/paddle_route.json -w "%{http_code}" --max-time 20 -X POST \
+            -H "Content-Type: application/json" -d '{"writerCode":"probe"}' \
+            https://bookween.com/api/checkout/membership || echo 000)
+          echo "  HTTP $CODE2"
+          head -c 400 /tmp/paddle_route.json; echo
 
           echo "=== 3. replay the app's transaction-create against Paddle, from this VPS:"
           P_ENV=$(envval PADDLE_ENV)
