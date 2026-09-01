@@ -53,13 +53,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "A reward cannot be negative." }, { status: 400 });
   }
 
-  const description = typeof body.description === "string" ? body.description.trim() : "";
-  if (description.length === 0 || description.length > MAX_DESCRIPTION) {
+  // Optional (founder's rule, 2026-09-01): left empty, the server writes
+  // the line — the ledger's own rule that a description is never free text
+  // from nobody still holds, it is just this route's text instead of the
+  // admin's. Dated so two months' rewards never read as one.
+  const typedDescription = typeof body.description === "string" ? body.description.trim() : "";
+  if (typedDescription.length > MAX_DESCRIPTION) {
     return NextResponse.json(
-      { error: `Describe this entry in 1–${MAX_DESCRIPTION} characters — the writer sees it.` },
+      { error: `Keep the description under ${MAX_DESCRIPTION} characters — the writer sees it.` },
       { status: 400 },
     );
   }
+  const monthLabel = new Date().toLocaleString("en-US", { month: "long", year: "numeric" });
+  const description =
+    typedDescription ||
+    (kind === "reward" ? `Bookween Reward — ${monthLabel}` : `Balance adjustment — ${monthLabel}`);
 
   // The recipient must exist and be a verified publisher: money must not be
   // creatable for a deleted account or a reader.

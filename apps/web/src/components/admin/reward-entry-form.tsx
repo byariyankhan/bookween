@@ -74,7 +74,7 @@ export function RewardEntryForm({
         <input
           value={description}
           onChange={(event) => setDescription(event.target.value)}
-          placeholder="What the writer will see"
+          placeholder="What the writer will see (optional)"
           aria-label={`Description for ${name}`}
           className="min-w-[220px] flex-1 rounded-control border border-border bg-surface px-3 py-1.5 text-sm text-text"
         />

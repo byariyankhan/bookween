@@ -128,20 +128,32 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
         .as("membershipMonthlyUsdCents"),
     ])
     .where("profile.verifiedCategory", "is not", null)
-    .orderBy("user.name", "asc")
     .execute();
 
-  return rows.map((row) => ({
-    userId: row.userId,
-    name: row.name,
-    code: row.code,
-    verifiedCategory: row.verifiedCategory,
-    publishedArticles: Number(row.publishedArticles ?? 0),
-    distinctReaders: Number(row.distinctReaders ?? 0),
-    rewardedThisMonthUsdCents: Number(row.rewardedThisMonthUsdCents ?? 0),
-    activeMembers: Number(row.activeMembers ?? 0),
-    membershipMonthlyUsdCents: Number(row.membershipMonthlyUsdCents ?? 0),
-  }));
+  return (
+    rows
+      .map((row) => ({
+        userId: row.userId,
+        name: row.name,
+        code: row.code,
+        verifiedCategory: row.verifiedCategory,
+        publishedArticles: Number(row.publishedArticles ?? 0),
+        distinctReaders: Number(row.distinctReaders ?? 0),
+        rewardedThisMonthUsdCents: Number(row.rewardedThisMonthUsdCents ?? 0),
+        activeMembers: Number(row.activeMembers ?? 0),
+        membershipMonthlyUsdCents: Number(row.membershipMonthlyUsdCents ?? 0),
+      }))
+      // Membership traction ranks the list (founder's rule, 2026-09-01):
+      // the writers readers pay for sit on top. An ORDERING is not a
+      // formula — nothing here computes an amount — it only decides who
+      // the reviewing eye meets first.
+      .sort(
+        (a, b) =>
+          b.membershipMonthlyUsdCents - a.membershipMonthlyUsdCents ||
+          b.activeMembers - a.activeMembers ||
+          a.name.localeCompare(b.name),
+      )
+  );
 }
 
 // ---------------------------------------------------------------------------
