@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { WithdrawalActions } from "@/components/admin/withdrawal-actions";
 import { formatUsdCents } from "@/lib/earnings";
 import { formatShortDate } from "@/lib/feed-format";
+import { publicProfileUrl } from "@/lib/public-site";
 import { requireAdminPage } from "@/server/admin-auth";
 import { listWithdrawals } from "@/server/admin-monetization";
 import { PAYOUT_WINDOW_LABEL } from "@/server/earnings";
