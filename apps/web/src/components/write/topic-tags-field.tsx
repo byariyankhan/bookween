@@ -38,10 +38,8 @@ export function TopicTagsField({
     // The menu hangs off THIS element, not off the "+ Add topic" button.
     // The button shares a wrapping row with the chips, so every topic
     // picked moved it — and the menu moved with it, a new position on
-    // every selection. It also meant the menu was placed relative to
-    // something that could sit anywhere in the row: with no chips yet the
-    // button is at the row's left edge, and a right-aligned 240px menu ran
-    // off the left of a phone screen. The field itself does not move.
+    // every selection. The field itself does not move: it is a grid cell
+    // below wide, and the full sidebar width at wide.
     <div className="relative">
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
         Topics <span className="normal-case">({topicTags.length}/{MAX_TOPIC_TAGS})</span>
@@ -77,7 +75,14 @@ export function TopicTagsField({
             className="fixed inset-0 z-overlay cursor-default bg-transparent"
             onClick={() => setIsOpen(false)}
           />
-          <div className="absolute left-0 top-[calc(100%+6px)] z-[80] w-60 max-w-full rounded-card border border-border bg-popup shadow-card">
+          {/* Right-aligned below wide because this field is the metadata
+                grid's second column — that cell starts past the column's
+                midpoint, so a left-aligned 240px menu would run off the
+                right edge of a phone. The cap is the VIEWPORT, not the
+                cell (`max-w-full` would clamp the menu to a 167px cell and
+                clip every label). At wide the field is the full sidebar,
+                so the menu goes back under the button. */}
+              <div className="absolute right-0 top-[calc(100%+6px)] z-[80] w-60 max-w-[calc(100vw-2.5rem)] rounded-card border border-border bg-popup shadow-card wide:left-0 wide:right-auto">
             {primaryCategory === null ? (
               <p className="px-4 py-3 text-sm text-text-muted">
                 Choose a category first — topics belong to the category.

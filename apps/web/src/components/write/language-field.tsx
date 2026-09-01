@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import { LANGUAGES } from "@/lib/languages";
-import { FIELD_LABEL, FIELD_MENU_ALIGN, FIELD_ROW } from "./field-row";
+import { FIELD_LABEL, FIELD_ROW } from "./field-row";
 
 // The full 16-language list from src/lib/languages.ts — the same ids
 // reader profiles store (profile.languages), which is what makes the
@@ -39,7 +39,14 @@ export function LanguageField({
   return (
     <div className={FIELD_ROW}>
       <p className={FIELD_LABEL}>Language</p>
-      <div className="relative inline-block">
+      {/* `block`, not `inline-block`: this field is the metadata grid's
+          second column, so its menu right-aligns, and an inline-block
+          wrapper hugs the BUTTON — whose width changes with the chosen
+          language, which would move the menu on every pick. As a block it
+          fills the grid cell, so the menu's right edge is the cell's. At
+          wide the row is flex, where a block child sizes to content again
+          and justify-between pins that same right edge. */}
+      <div className="relative block">
         <button
           type="button"
           aria-haspopup="listbox"
@@ -63,7 +70,7 @@ export function LanguageField({
             />
             <ul
               role="listbox"
-              className={`absolute left-0 top-[calc(100%+6px)] z-[80] max-h-64 w-56 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card ${FIELD_MENU_ALIGN}`}
+              className={"absolute right-0 top-[calc(100%+6px)] z-[80] max-h-64 w-56 overflow-y-auto rounded-card border border-border bg-popup p-1.5 shadow-card"}
             >
               {LANGUAGES.map((option) => (
                 <li key={option.id}>

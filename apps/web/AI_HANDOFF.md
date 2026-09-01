@@ -4,6 +4,82 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-01 - Claude - Two columns back, with Topics beside Category
+
+The founder, on the deployed fix: stacking one field per row made the phone
+screen "বিশ্রী" — a long scroll of six rows — and **Topics belongs beside
+Category**. Both taken; the stack is gone.
+
+### It is a fixed grid now, not a wrapping row and not a stack
+
+`grid grid-cols-2` at every width below `wide`. That keeps the density of
+the original wrapping row while keeping the property the stack was there to
+buy: **a grid cell never moves.** The wrapping row's fields were sized to
+their own labels, so choosing a category resized that field and slid its
+neighbours — the drift the founder reported. A cell's position is set by the
+grid, not by what is inside it.
+
+    VISIBILITY | LANGUAGE
+    CATEGORY   | TOPICS      <- the founder's pairing
+    SERIES     (full row)
+    KEYWORDS   (full row)
+
+**The pairing is done with `order-*`, not by moving the JSX.** `order` only
+applies to flex and grid, and the `wide` sidebar is `block` — so the desktop
+sidebar keeps 269:1066's own field order (Visibility, Category, Language,
+Series, Topics, Keywords) untouched, verified on the rendered page.
+
+### The second column cannot left-align its menu
+
+That cell starts past the column's midpoint (x=203 on a 390px screen) and
+every menu here is wider than half the column, so `left-0` would run off the
+right edge. Language and Topics — the two fields in that column — right-align
+instead, which pins the menu's right edge to the cell's, which IS the
+column's right edge.
+
+Two details that would each have reintroduced the original bug:
+
+- **LanguageField's `relative` moved from the button to the field.** It was
+  `relative inline-block` around the button alone, so a right-aligned menu
+  would hang off the BUTTON's right edge — and that edge moves when the
+  label changes from "Select language" to "English". As a `block` it fills
+  the cell; at `wide` the row is flex, where a block child sizes to content
+  again and `justify-between` pins the same edge.
+- **The topic menu's `max-w-full` became `max-w-[calc(100vw-2.5rem)]`.**
+  `full` is the containing block — now a 167px cell — which clamped a 240px
+  menu down to 167px and clipped every label ("Mathemati…"). The cap has to
+  be the viewport, not the cell.
+
+### Measured, at 390 and at the two-column widths
+
+    CATEGORY  (col 1)   left  20  right 212
+    LANGUAGE  (col 2)   left 146  right 370      viewport 390
+    TOPICS    (col 2)   left 130  right 370, w 240 — identical at 0,1,2,3,4 chips
+
+    768:   visibility 24/280  category 24/216  language 520/744  series 24/280  topics 504/744
+    1024:  visibility 112/368 category 112/304 language 688/912 series 112/368 topics 672/912
+
+All inside the viewport, zero horizontal page overflow at every width. At
+1440 the sidebar is unchanged (topic menu still left-aligned under its
+button at 919/1159).
+
+**One honest cost, flagged rather than hidden:** a topic chip is about 100px
+and the cell is 167px, so with three or more topics the chips stack one per
+line and leave a gap beside Category. That is the price of the founder's
+pairing, not a defect — if it reads badly to him with a full five topics,
+the alternative is Topics on its own full-width row directly under Category.
+
+### Verified
+
+`tsc`, `eslint`, 208 tests and `next build` clean; then the same throwaway
+stack and real browser as the previous entry. Screenshots at 390 with 0 and
+4 chips, and at 1440, reviewed.
+
+Changed: `src/components/write/article-editor.tsx` (the grid + `order-*`),
+`src/components/write/language-field.tsx` (cell-anchored, right-aligned
+menu), `src/components/write/topic-tags-field.tsx` (right-aligned below
+wide, viewport-capped width).
+
 ## 2026-09-01 - Claude - The write editor's pickers stopped moving, and one menu was 67px off the phone screen
 
 The founder, from his own phone, with three screenshots: picking a topic is

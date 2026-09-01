@@ -450,22 +450,26 @@ export function ArticleEditor({
               </p>
             </div>
 
-          {/* One field per row on a phone, NOT a wrapping row of
-              content-width pills. A wrapping row made every field a flex
-              item sized to its own label, so picking a category resized
-              that field and shifted Language and Series sideways — and
-              their open menus with them. It also pushed the Language menu
-              67px off the right edge of a 390px screen (measured). Stacked,
-              every field's left edge is the column's, so a menu opens in
-              the same place every time and always inside the viewport. md
-              keeps the two-column grid; wide keeps the sidebar. */}
-          <div className="mt-3 flex flex-col gap-5 md:mt-6 md:grid md:grid-cols-2 md:gap-x-4 md:gap-y-5 wide:mt-5 wide:block">
+          {/* A fixed two-column GRID at every width below wide — not the
+              wrapping flex row this used to be. In that row each field was
+              sized to its own label, so picking a category resized that
+              field and shifted Language and Series sideways, taking their
+              open menus with them; and Language, landing third on the
+              first line at x=233, opened its 224px menu 67px off the right
+              edge of a 390px screen (both measured). A grid cell never
+              moves, so a menu opens in the same place every time.
+
+              The founder's order: Category and Topics sit side by side.
+              `order-*` places them that way in the grid WITHOUT touching
+              DOM order, so the wide sidebar — which is `block`, where
+              `order` does not apply — keeps 269:1066's own field order. */}
+          <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-5 md:mt-6 wide:mt-5 wide:block">
             {/* 269:1066's Visibility row — a real chooser, not a link out.
                 It writes the same `visibility` field the publish screen
                 does, through the same draft endpoint, so the two cannot
                 disagree; publish still re-checks that membership is open
                 before a member-only article goes live. */}
-            <div className="md:col-span-2">
+            <div className="order-1">
               <VisibilityField
                 visibility={visibility}
                 canPublishMembersOnly={canPublishMembersOnly}
@@ -475,7 +479,8 @@ export function ArticleEditor({
                 }}
               />
             </div>
-            <CategoryField
+            <div className="order-3">
+              <CategoryField
               category={categoryTags[0] ?? null}
               onCategoryChange={(next) => {
                 setCategoryTags([next]);
@@ -488,15 +493,24 @@ export function ArticleEditor({
                 );
                 scheduleSave();
               }}
-            />
-            <LanguageField
+              />
+            </div>
+            {/* Second column: its cell starts past the column's midpoint,
+                and every menu here is wider than half the column, so a
+                left-aligned menu would run off the right edge of a phone.
+                Right-aligned, the menu's right edge is the cell's — which
+                IS the column's right edge. */}
+            <div className="order-2">
+              <LanguageField
               language={language}
               onLanguageChange={(next) => {
                 setLanguage(next);
                 scheduleSave();
               }}
-            />
-            <SeriesField
+              />
+            </div>
+            <div className="order-5 col-span-2">
+              <SeriesField
               seriesId={seriesId}
               options={seriesOptions}
               onChange={(next) => {
@@ -504,12 +518,14 @@ export function ArticleEditor({
                 scheduleSave();
               }}
               onOptionsChange={setSeriesOptions}
-            />
+              />
+            </div>
             {/* Topics aren't in the frame's metadata block, but they're what
                 the Reach Engine matches against reader interests — dropping
                 the picker would silently untag every new desktop article.
-                Deliberate addition, full-width like Keywords. */}
-            <div className="md:col-span-2 wide:mt-5">
+                Deliberate addition; the founder's call is that it sits
+                beside Category, so it is the row's second column. */}
+            <div className="order-4 wide:mt-5">
               <TopicTagsField
                 primaryCategory={normalizeCategoryValue(categoryTags[0] ?? null)}
                 topicTags={topicTags}
@@ -519,7 +535,7 @@ export function ArticleEditor({
                 }}
               />
             </div>
-            <div className="md:col-span-2 wide:mt-5">
+            <div className="order-6 col-span-2 wide:mt-5">
               <KeywordsField
                 keywords={keywords}
                 onKeywordsChange={(next) => {
