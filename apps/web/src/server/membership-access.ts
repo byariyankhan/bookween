@@ -1,4 +1,6 @@
+import { sql } from "kysely";
 import { db } from "@/server/db/client";
+import { getPaymentProvider } from "@/server/payments";
 
 // Who may see that a post is member-only, who may read it, and — from 08.01
 // / 08.05 / 08.11 — what a reader can see and do about a membership they
@@ -19,6 +21,16 @@ import { db } from "@/server/db/client";
 //
 // One query. Returns an empty set for a logged-out reader without touching
 // the database.
+// A membership grants reading in two states: active, and canceled-but-paid
+// — a reader who cancelled keeps access until the period their money
+// covered runs out (currentPeriodEnd, written by the billing webhooks).
+// A canceled row with no period end (nothing was ever billed) grants
+// nothing.
+const GRANTS_ACCESS = sql<boolean>`(
+  "membership"."status" = 'active'
+  or ("membership"."status" = 'canceled' and "membership"."currentPeriodEnd" > now())
+)`;
+
 export async function memberOfWriterIds(viewerId: string | null): Promise<Set<string>> {
   if (!viewerId) return new Set();
 
@@ -26,7 +38,7 @@ export async function memberOfWriterIds(viewerId: string | null): Promise<Set<st
     .selectFrom("membership")
     .select("writerId")
     .where("readerId", "=", viewerId)
-    .where("status", "=", "active")
+    .where(GRANTS_ACCESS)
     .execute();
 
   return new Set([viewerId, ...rows.map((row) => row.writerId)]);
@@ -46,7 +58,7 @@ export async function isMemberOfWriter(
     .select("id")
     .where("readerId", "=", viewerId)
     .where("writerId", "=", writerId)
-    .where("status", "=", "active")
+    .where(GRANTS_ACCESS)
     .executeTakeFirst();
 
   return Boolean(row);
@@ -116,19 +128,43 @@ export async function getMembershipForReaderByWriterCode(
     .executeTakeFirst();
 }
 
-// Cancelling is the one membership action that needs no payment provider:
-// it stops future renewals, and it is a row this app already owns. Access
-// is NOT revoked here — `currentPeriodEnd` is what the article gate should
-// read once billing periods are real, and taking access away the instant
-// someone cancels would charge them for a month they cannot read.
+// Cancelling stops future renewals. For a provider-billed membership that
+// means telling the PROVIDER first — a local flag alone would keep the
+// reader's card being charged for access we no longer show — and marking
+// the row only once the provider accepted. Access is NOT revoked here:
+// GRANTS_ACCESS keeps a canceled membership readable until
+// `currentPeriodEnd`, the period the reader already paid for.
 //
 // Anchored to the caller's own reader id, and to a still-active row, so a
 // second click cannot re-stamp `canceledAt` with a later date and quietly
 // move the end of someone's access.
+//
+// Outcomes: "canceled" | "not_found" (not this reader's active row) |
+// "provider_failed" (nothing changed locally; safe to retry).
 export async function cancelMembership(
   readerId: string,
   membershipId: string,
-): Promise<boolean> {
+): Promise<"canceled" | "not_found" | "provider_failed"> {
+  const membership = await db
+    .selectFrom("membership")
+    .select(["id", "provider", "providerRef"])
+    .where("id", "=", membershipId)
+    .where("readerId", "=", readerId)
+    .where("status", "=", "active")
+    .executeTakeFirst();
+  if (!membership) return "not_found";
+
+  if (membership.providerRef) {
+    const provider = getPaymentProvider();
+    if (!provider || provider.name !== membership.provider) return "provider_failed";
+    try {
+      await provider.cancelSubscription(membership.providerRef);
+    } catch (error) {
+      console.error("provider cancel failed:", error);
+      return "provider_failed";
+    }
+  }
+
   const result = await db
     .updateTable("membership")
     .set({ status: "canceled", canceledAt: new Date() })
@@ -137,5 +173,5 @@ export async function cancelMembership(
     .where("status", "=", "active")
     .executeTakeFirst();
 
-  return Number(result.numUpdatedRows) > 0;
+  return Number(result.numUpdatedRows) > 0 ? "canceled" : "not_found";
 }

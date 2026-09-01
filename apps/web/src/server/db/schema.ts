@@ -186,6 +186,26 @@ export interface MembershipTable {
   startedAt: GeneratedTimestamp;
   currentPeriodEnd: Timestamp | null;
   canceledAt: Timestamp | null;
+  // Who bills this membership and its id there (0068) — for Paddle, the
+  // subscription id. Both null for a membership no provider bills. Typed
+  // as string rather than a literal union on purpose: the next provider
+  // (a Bangladeshi rail) must not need a schema edit to exist.
+  provider: string | null;
+  providerRef: string | null;
+}
+
+// Webhook inbox (0068). One row per provider event, keyed by the
+// provider's own event id — that key is the idempotency: a redelivered
+// event finds its row. processedAt null = arrived but not (successfully)
+// processed; a retry may run it again.
+export interface PaymentEventTable {
+  id: string;
+  provider: string;
+  type: string;
+  payloadJson: string;
+  receivedAt: GeneratedTimestamp;
+  processedAt: Timestamp | null;
+  error: string | null;
 }
 
 // Where a payout goes. Provider-neutral on purpose: no provider is chosen,
@@ -663,6 +683,7 @@ export interface Database {
   verificationApplication: VerificationApplicationTable;
   earningsEntry: EarningsEntryTable;
   membership: MembershipTable;
+  paymentEvent: PaymentEventTable;
   payoutAccount: PayoutAccountTable;
   withdrawalRequest: WithdrawalRequestTable;
   verificationDocument: VerificationDocumentTable;

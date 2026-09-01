@@ -23,11 +23,19 @@ export async function POST(
   if (limited) return limited;
 
   const { id } = await context.params;
-  const canceled = await cancelMembership(session.user.id, id);
-  if (!canceled) {
+  const outcome = await cancelMembership(session.user.id, id);
+  if (outcome === "not_found") {
     return NextResponse.json(
       { error: "That membership isn't active on your account." },
       { status: 404 },
+    );
+  }
+  if (outcome === "provider_failed") {
+    // The provider still bills this subscription, so nothing was marked
+    // canceled locally — a success here would be a lie that keeps charging.
+    return NextResponse.json(
+      { error: "Couldn't reach the payment provider — please try again." },
+      { status: 502 },
     );
   }
 

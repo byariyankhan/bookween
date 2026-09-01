@@ -14,8 +14,10 @@ export const MIN_WITHDRAWAL_USD_CENTS = 100_00;
 
 // Bookween's payout window, shown to writers and enforced by nothing here:
 // staff process approved payouts inside it. Stated in one place so the
-// screens and the emails cannot drift apart.
-export const PAYOUT_WINDOW_LABEL = "14th–21st of the following month";
+// screens and the emails cannot drift apart. (Founder's rule, 2026-09-01:
+// balances that reached the $100 minimum are paid the 7th–14th of the
+// month after — this label previously said 14th–21st.)
+export const PAYOUT_WINDOW_LABEL = "7th–14th of the following month";
 
 export type EarningsBalance = {
   // What could be withdrawn right now: available entries, minus what open

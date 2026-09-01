@@ -10,6 +10,7 @@ import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { locationLabel } from "@/server/geo";
+import { isCheckoutConfigured } from "@/server/payments";
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
@@ -322,6 +323,7 @@ async function ProfileView({
           followerCount={Number(followerCount.count)}
           membershipPriceUsdCents={profile.membershipPriceUsdCents}
           viewerMembership={viewerMembership}
+          checkoutAvailable={isCheckoutConfigured()}
           badge={badge}
           posts={posts}
           services={services}

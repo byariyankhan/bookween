@@ -27,6 +27,16 @@ const GA_SCRIPT = "https://www.googletagmanager.com";
 const GA_CONNECT =
   "https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://stats.g.doubleclick.net";
 
+// Paddle checkout (join-membership-button.tsx): Paddle.js from their CDN,
+// the overlay itself as an iframe from their buy hosts, and its API calls.
+// Sandbox hosts are listed unconditionally — which environment is ACTIVE
+// is decided server-side by PADDLE_ENV, and allowlisting Paddle's own
+// other host costs nothing.
+const PADDLE_SCRIPT = "https://cdn.paddle.com";
+const PADDLE_FRAME = "https://buy.paddle.com https://sandbox-buy.paddle.com";
+const PADDLE_CONNECT =
+  "https://checkout-service.paddle.com https://sandbox-checkout-service.paddle.com https://cdn.paddle.com";
+
 export function contentSecurityPolicy({
   frameAncestors,
   isDev,
@@ -41,6 +51,7 @@ export function contentSecurityPolicy({
     "'self'",
     "'unsafe-inline'",
     GA_SCRIPT,
+    PADDLE_SCRIPT,
     ...(isDev ? ["'unsafe-eval'"] : []),
   ].join(" ");
 
@@ -52,8 +63,11 @@ export function contentSecurityPolicy({
     "font-src 'self' data:",
     // Dev only: next dev's hot-reload runs over a same-host websocket, and
     // not every browser lets 'self' match the ws: scheme.
-    `connect-src 'self' ${GA_CONNECT}${isDev ? " ws:" : ""}`,
+    `connect-src 'self' ${GA_CONNECT} ${PADDLE_CONNECT}${isDev ? " ws:" : ""}`,
     `media-src 'self' ${MEDIA_HOSTS}`,
+    // The checkout overlay is a Paddle-hosted iframe; everything else that
+    // frames stays same-origin.
+    `frame-src 'self' ${PADDLE_FRAME}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

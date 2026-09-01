@@ -39,6 +39,9 @@ const PUBLIC_API_ROUTES = new Set([
   "app/api/taxonomy/route.ts", // public category/topic list
   "app/api/geo/regions/route.ts", // public ISO region list
   "app/api/verification/categories/route.ts", // public category roster
+  // Paddle calling us, not a browser — gated by the HMAC signature over
+  // the raw body (verifyPaddleSignature), not by a session.
+  "app/api/webhooks/paddle/route.ts",
 ]);
 
 const AUTH_MARKERS = [

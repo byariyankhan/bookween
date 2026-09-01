@@ -4,6 +4,60 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-01 - Claude - Paddle: the charging half, behind a provider seam
+
+The founder opened a Paddle sandbox account today (Merchant of Record —
+Bookween is the sole seller everywhere; writers are revenue-share content
+partners, never merchants, which is also what keeps this out of Paddle's
+restricted "marketplace" category). This branch wires per-writer
+memberships end to end in sandbox. Design decisions, all founder-confirmed
+in conversation today:
+
+- **Provider seam** (`server/payments/`): `PaymentProvider` interface →
+  `PaddleProvider` (plain fetch, no SDK — three endpoints). The app's only
+  contract with a provider is create-checkout / cancel / webhooks, so a
+  Bangladeshi rail later is an adapter plus a per-reader route, not a
+  rework. `getPaymentProvider()` is null until env is set; every Join
+  surface falls back to the honest disabled state it already had.
+- **Non-catalog prices.** Writer prices are dynamic, so a checkout creates
+  a Paddle transaction with an inline recurring price (nothing to
+  pre-register in their catalog; the onboarding "create your catalog" step
+  is deliberately unused). `custom_data` carries kind/readerId/writerId/
+  priceUsdCents — written by our checkout route, read back by the webhook,
+  validated against the price bounds before anything is written.
+- **Webhook inbox** (0068 `paymentEvent`): one row per Paddle event id,
+  `processedAt` as the done-marker — replays skip, failed attempts retry
+  (route 500s so Paddle redelivers). Signature is HMAC over the raw body,
+  verified before parsing; the route is session-less and on the
+  architecture check's public allowlist with that reason.
+- **Money rules** (`lib/payments.ts`): writer keeps 80% (flat, stated);
+  membership payments sit Pending for 14 days (chargeback buffer) via the
+  ledger's `availableAt`; the ledger row carries the Paddle transaction id
+  in brackets, which doubles as the double-credit guard. Payout window
+  label changed 14th–21st → **7th–14th of the following month** (founder's
+  spoken rule today; $100 minimum already matched).
+- **Cancel goes through the provider first.** A local flag alone would
+  keep the reader's card being charged; `cancelMembership` now returns
+  canceled/not_found/provider_failed and the route 502s on the last one.
+  Access after cancel runs until `currentPeriodEnd` — membership-access
+  now grants on `active OR (canceled AND currentPeriodEnd > now())`,
+  which is the rule 0059's comments always intended once billing existed.
+- **No NEXT_PUBLIC for the client token** — handed out by the checkout
+  API at request time, because NEXT_PUBLIC build-args have bitten this
+  repo before. CSP gained cdn.paddle.com (script), buy hosts (frame-src,
+  new directive) and checkout-service hosts (connect).
+
+**To go live in sandbox** (needs a machine that can reach Paddle — the
+authoring environment could not): run migration 0068; set `PADDLE_ENV=
+sandbox`, `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`; run
+`scripts/paddle-setup.ts <site>/api/webhooks/paddle` and put the printed
+secret in `PADDLE_WEBHOOK_SECRET`; then a sandbox card (4242…) through a
+real Join. Not done yet, honestly listed: refunds/chargebacks write no
+compensating ledger row (kind `refund` exists, nothing emits it — needs
+`transaction.refunded`/`adjustment.*` handling before real money);
+Bookween Pro is not wired (no UI exists for it); the Paddle account's
+"Verify your account" (live side) is the founder's parallel track.
+
 ## 2026-09-01 - Claude - A real CSP, and tripwires so the architecture cannot rot quietly
 
 The founder brought a "most Next.js projects get this wrong" article and

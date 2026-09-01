@@ -11,6 +11,7 @@ import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembershipPaywall } from "@/components/article/membership-paywall";
 import { isMemberOfWriter } from "@/server/membership-access";
+import { isCheckoutConfigured } from "@/server/payments";
 import { ArticleOwnerMenu } from "@/components/article/article-owner-menu";
 import { ArticleReading } from "@/components/article/article-reading";
 import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
@@ -492,7 +493,9 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
             <MembershipPaywall
               writerName={post.authorName}
               writerHref={post.authorCode ? `/id/${post.authorCode}` : null}
+              writerCode={post.authorCode}
               priceUsdCents={post.authorMembershipPriceUsdCents}
+              checkoutAvailable={isCheckoutConfigured()}
             />
           ) : null
         }

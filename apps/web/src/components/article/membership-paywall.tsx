@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LockIcon } from "@/components/ui/icons";
 import { formatUsdCents } from "@/lib/earnings";
+import { JoinMembershipButton } from "@/components/membership/join-membership-button";
 
 // The card that ends a locked article (Figma 633:304), sitting under a fade
 // so the teaser reads as text that continues rather than text that stopped.
@@ -11,22 +12,26 @@ import { formatUsdCents } from "@/lib/earnings";
 // depended on which link they followed, and one of them let the article be
 // read for five seconds first.
 //
-// Readers cannot buy a membership yet: there is no payment provider. The
-// button says exactly that instead of leading somewhere that would fail.
-// The price is real — it is what the writer set — so nothing here is
-// invented, and the day a provider is wired in this is the only place that
-// changes.
+// Join is real when a payment provider is configured (checkoutAvailable) —
+// the flow lives in JoinMembershipButton. Without one, the button stays the
+// honest disabled state this card shipped with.
 export function MembershipPaywall({
   writerName,
   writerHref,
+  writerCode,
   priceUsdCents,
+  checkoutAvailable,
 }: {
   writerName: string;
   writerHref: string | null;
+  // The profile code checkout is keyed on; null only for a writer whose
+  // profile row is somehow gone, which also disables Join.
+  writerCode: string | null;
   // null when the writer has membership switched off. The article is still
   // locked — visibility is the writer's choice and does not depend on a
   // price existing — but there is nothing to offer, so the card says so.
   priceUsdCents: number | null;
+  checkoutAvailable: boolean;
 }) {
   return (
     <aside className="mt-6 rounded-card border border-border bg-canvas px-4 py-4">
@@ -62,21 +67,29 @@ export function MembershipPaywall({
         </div>
 
         <div className="flex flex-col items-end gap-2">
-          {priceUsdCents !== null && (
-            <>
-              {/* Deliberately not a link. Memberships cannot be bought yet,
-                  and a button that navigates somewhere apologetic is worse
-                  than one that states the situation where the reader is. */}
-              <button
-                type="button"
-                disabled
-                className="h-[38px] rounded-pill bg-accent px-6 text-sm font-bold text-accent-contrast opacity-60"
+          {priceUsdCents !== null &&
+            (checkoutAvailable && writerCode ? (
+              <JoinMembershipButton
+                writerCode={writerCode}
+                className="h-[38px] rounded-pill bg-accent px-6 text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-accent"
               >
                 Join membership
-              </button>
-              <p className="text-[11px] text-text-muted">Memberships open soon</p>
-            </>
-          )}
+              </JoinMembershipButton>
+            ) : (
+              <>
+                {/* Deliberately not a link. Memberships cannot be bought yet,
+                    and a button that navigates somewhere apologetic is worse
+                    than one that states the situation where the reader is. */}
+                <button
+                  type="button"
+                  disabled
+                  className="h-[38px] rounded-pill bg-accent px-6 text-sm font-bold text-accent-contrast opacity-60"
+                >
+                  Join membership
+                </button>
+                <p className="text-[11px] text-text-muted">Memberships open soon</p>
+              </>
+            ))}
           {writerHref && (
             <Link
               href={writerHref}

@@ -11,6 +11,7 @@ import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/p
 import { WriterSeriesTab } from "@/components/profile/writer-series-tab";
 import { WriterServicesTab } from "@/components/profile/writer-services-tab";
 import { FollowButton } from "@/components/relationships/follow-button";
+import { JoinMembershipButton } from "@/components/membership/join-membership-button";
 import { MessageButton } from "@/components/relationships/message-button";
 import { ArrowLeftIcon, CrownIcon, MapPinIcon, ShareNodesIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
@@ -76,6 +77,7 @@ export function WriterProfile({
   followerCount,
   membershipPriceUsdCents,
   viewerMembership = "none",
+  checkoutAvailable = false,
   badge,
   posts,
   services,
@@ -102,6 +104,9 @@ export function WriterProfile({
   // member seeing "Become a Member" would be told to buy what they already
   // have, and would have no way from here into 08.05 to manage it.
   viewerMembership?: "none" | "active" | "canceled";
+  // Whether a payment provider is configured server-side. False keeps the
+  // honest disabled Join this card shipped with.
+  checkoutAvailable?: boolean;
   // The category-specific badge: the icon SHAPE says why this person is
   // verified, rather than one generic check for everyone.
   badge: { slug: string; label: string; meaning: string };
@@ -369,8 +374,15 @@ export function WriterProfile({
                 >
                   Manage
                 </Link>
+              ) : checkoutAvailable ? (
+                <JoinMembershipButton
+                  writerCode={code}
+                  className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  Join {formatUsdCents(membershipPriceUsdCents ?? 0)}/mo
+                </JoinMembershipButton>
               ) : (
-                // Payment does not exist yet. A disabled button with the
+                // No payment provider configured. A disabled button with the
                 // reason under it says so where the reader already is —
                 // the same treatment the article paywall uses, rather than
                 // an alert box that has to be dismissed to learn nothing.
