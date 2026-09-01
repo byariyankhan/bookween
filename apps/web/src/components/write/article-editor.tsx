@@ -566,7 +566,6 @@ export function ArticleEditor({
                 setCoverImageAlt(alt);
                 scheduleSave();
               }}
-              size="inline"
             />
           </div>
 

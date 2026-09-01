@@ -5,6 +5,7 @@ import { BookmarkFilledIcon } from "@/components/ui/icons";
 import { MembersOnlyBadge } from "@/components/article/members-only-badge";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { PostManageMenu } from "./post-manage-menu";
+import { COVER_ASPECT_CLASS } from "@/lib/cover-image";
 import type { PostPreview } from "@/lib/types";
 
 // Thumbnails use a fixed aspect ratio (16:9, same as YouTube) instead of a
@@ -23,7 +24,10 @@ import type { PostPreview } from "@/lib/types";
 // worse than none — the card visibly jumps the moment the data lands, and
 // that is exactly what happened here: the skeleton's meta block was 30px
 // shorter than the real one for months.
-export const CARD_THUMB = "aspect-video";
+// The cover ratio itself lives in lib/cover-image.ts, which the editor's
+// upload preview also reads — so what a writer sees while uploading and
+// what a reader gets on the card cannot drift apart.
+export const CARD_THUMB = COVER_ASPECT_CLASS;
 export const CARD_AVATAR = "size-9 text-sm";
 // The text keeps its own gutter on a phone because the row around it does
 // not have one any more; in the grid at sm the cell's own edges are the

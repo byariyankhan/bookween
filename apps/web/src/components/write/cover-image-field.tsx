@@ -3,6 +3,12 @@
 import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
 import { ImageIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
+import {
+  COVER_ASPECT_CLASS,
+  COVER_HINT,
+  coverImageAdvice,
+  type CoverImageAdvice,
+} from "@/lib/cover-image";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
 import { MAX_COVER_ALT_LENGTH } from "@/lib/publish-validation";
 
@@ -13,7 +19,6 @@ export function CoverImageField({
   onCoverImageChange,
   onCoverImageCreditChange,
   onCoverImageAltChange,
-  size = "sidebar",
   articleId,
   title,
 }: {
@@ -27,13 +32,15 @@ export function CoverImageField({
   onCoverImageChange: (url: string | null) => void;
   onCoverImageCreditChange: (credit: string | null) => void;
   onCoverImageAltChange: (alt: string | null) => void;
-  // "sidebar" matches the desktop settings panel's fixed small box;
-  // "inline" fills the mobile content column width.
-  size?: "sidebar" | "inline";
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isDraggedOver, setIsDraggedOver] = useState(false);
+  // Read off the preview image the field already renders, so it costs no
+  // extra request and is present on a reopened draft, not just a fresh
+  // upload. Cleared whenever the cover changes so a stale size can never
+  // be shown against a new image.
+  const [advice, setAdvice] = useState<CoverImageAdvice | null>(null);
   const { toast, showToast } = useToast();
 
   async function uploadFile(file: File) {
@@ -52,6 +59,7 @@ export function CoverImageField({
       const response = await fetch("/api/upload/image", { method: "POST", body: formData });
       const body = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
       if (response.ok && body.url) {
+        setAdvice(null);
         onCoverImageChange(body.url);
       } else {
         showToast(body.error ?? "Couldn't upload image — try again.");
@@ -89,10 +97,11 @@ export function CoverImageField({
     void uploadFile(file);
   }
 
-  const boxClass =
-    size === "inline"
-      ? "h-[180px] w-full"
-      : "h-[135px] w-[240px]";
+  // The box IS 16:9 — the ratio every surface that renders a cover uses.
+  // A fixed pixel height could not be: it made the preview 1.94:1 on a
+  // phone and 2.54:1 in the desktop sidebar, so the writer never saw the
+  // crop the reader would get.
+  const boxClass = `w-full ${COVER_ASPECT_CLASS}`;
 
   return (
     <div>
@@ -100,7 +109,15 @@ export function CoverImageField({
       {coverImageUrl ? (
         <div className={`relative overflow-hidden rounded-control ${boxClass}`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- external R2 URL */}
-          <img src={coverImageUrl} alt="" className="size-full object-cover" />
+          <img
+            src={coverImageUrl}
+            alt=""
+            className="size-full object-cover"
+            onLoad={(event) => {
+              const img = event.currentTarget;
+              setAdvice(coverImageAdvice(img.naturalWidth, img.naturalHeight));
+            }}
+          />
           <button
             type="button"
             aria-label="Remove cover image"
@@ -123,11 +140,28 @@ export function CoverImageField({
           } ${boxClass}`}
         >
           <ImageIcon className="size-5" aria-hidden="true" />
-          <span className="hidden text-[11px] md:inline">
+          {/* Visible on a phone too, now that the box is 16:9 and has the
+              room. The size a writer should aim for belongs where they are
+              about to choose a file, not in a help page nobody opens. */}
+          <span className="text-[11px]">
             {isUploading ? "Uploading…" : isDraggedOver ? "Drop to upload" : "Add or drop a cover image"}
           </span>
+          <span className="text-[10px] text-text-faint">{COVER_HINT}</span>
         </button>
       )}
+      {/* The real stored size, once the preview has loaded — and what it
+          costs when it is under the minimum or off 16:9. Advisory only:
+          the founder's call is that nothing here refuses an upload, so a
+          phone photo or an old picture still publishes. */}
+      {coverImageUrl && advice?.text ? (
+        <p
+          className={`mt-1.5 text-[11px] leading-4 ${
+            advice.tone === "warn" ? "text-error" : "text-text-faint"
+          }`}
+        >
+          {advice.text}
+        </p>
+      ) : null}
       <input
         ref={fileInputRef}
         type="file"

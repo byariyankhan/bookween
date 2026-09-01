@@ -4,6 +4,90 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-01 - Claude - The cover image has a stated size now, and the writer sees the real crop
+
+The founder: what size are the thumbnail and the cover, and shouldn't there
+be one standard like YouTube's, so the writer sees a preview while uploading
+— and the reader too?
+
+**Read out of the code rather than guessed, because the answer was "there
+isn't one":**
+
+    upload (api/upload/image)  max width 1600, aspect PRESERVED, webp q82,
+                               <=4MB. No minimum. No ratio rule. No guidance.
+
+    card thumbnail             CARD_THUMB = aspect-video   = 16:9, centre-crop
+    article page cover         aspect-[1.78]               = 16:9, centre-crop
+    social share (og:image)    the cover itself; the platforms crop ~1.91:1
+
+    editor preview box         h-[180px] w-full  ->  1.94:1 on a phone
+                                                     2.54:1 in the sidebar
+
+So **the reader's side was already consistent — the gap was the writer's.**
+Every surface that renders a cover is 16:9, and the one box a writer looks
+at while choosing the file was not, at any width. Nobody could see what was
+about to be cut off. (The component also carried a second `size="sidebar"`
+variant at 240x135 — which IS 16:9 — that no call site ever used.)
+
+### The standard: 1600x900, minimum 1280 wide
+
+`src/lib/cover-image.ts` is the one place it lives. **1600x900 rather than
+YouTube's own 1280x720** because the upload caps stored width at 1600 and
+never enlarges: at exactly 1600 nothing is downscaled, so it is the largest
+size that survives upload untouched. 1280 is the floor.
+
+`CARD_THUMB` is now defined FROM this module's `COVER_ASPECT_CLASS`, so the
+shape of a cover cannot drift between the editor's preview and the card a
+reader gets.
+
+### What the writer sees
+
+- **The preview box is 16:9 at every width** — measured 350x197 at 390 and
+  458x258 at 1440, ratio 1.778 both. What is inside it is the crop.
+- The empty dropzone says **"16:9 · 1600x900 recommended"**, and its label
+  is no longer `hidden md:inline` — there is room for it now, and the size
+  to aim for belongs where the file is chosen, not in a help page.
+- Under a chosen cover, its **real stored dimensions**, with the cost when
+  there is one: `1000x563 — under 1280px wide, so it will look soft` /
+  `1600x1200 — taller than 16:9, so the top and bottom are cropped` /
+  `3000x600 — wider than 16:9, so the sides are cropped`. Within about 4:3
+  to 21:9 it stays quiet and just reads `1600x900 · 16:9` — warning about a
+  crop nobody would notice is noise.
+
+Those numbers are read off the preview `<img>`'s own `naturalWidth/Height`,
+which is exact for both signals and costs nothing: the upload never
+enlarges, so a stored width under 1280 means the source was under 1280 too,
+and it preserves aspect ratio, so the stored ratio IS the source's. It also
+works on a reopened draft, not only on a fresh upload — no API change, no
+new column, no second request.
+
+### Two founder decisions, both taken as recommended
+
+- **Advisory only — nothing refuses an upload.** A phone photo or an old
+  picture still publishes; the writer is told what it costs and decides.
+- **One image, not two.** The cover already IS the card thumbnail and both
+  are 16:9, so a separate thumbnail would be a new column, a second upload
+  box and extra work on every article for no gain.
+
+**Deliberately NOT done: cropping to 16:9 on upload.** It is destructive —
+social wants ~1.91:1, and a future design wanting a different ratio could
+never get the original back. The original ratio stays stored; only the
+preview shows the crop.
+
+### Verified
+
+`tsc`, `eslint`, **215 tests** (208 + 7 new on the advice rules, including
+that a perfectly-shaped but small image still warns) and `next build` clean
+— then the real editor in a real browser against a throwaway stack, with
+covers seeded at 1600x900, 1000x563 and 1600x1200: box ratio 1.778 at 390
+and 1440, and all four states (empty, good, small, tall) rendering the right
+line. Screenshots reviewed.
+
+Changed: `src/lib/cover-image.ts` (new), `src/lib/cover-image.test.ts`
+(new), `src/components/write/cover-image-field.tsx`,
+`src/components/feed/post-card.tsx` (`CARD_THUMB` reads the shared class),
+`src/components/write/article-editor.tsx` (the dead `size` prop is gone).
+
 ## 2026-09-01 - Claude - Two columns back, with Topics beside Category
 
 The founder, on the deployed fix: stacking one field per row made the phone
