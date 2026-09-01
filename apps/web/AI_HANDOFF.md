@@ -4,6 +4,37 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-01 (later) - Claude - Sandbox billing VERIFIED end to end
+
+Same day, same session, the loop closed. monetization-audit against
+production: **4 memberships (3 active, 1 canceled), 4 ledger rows,
+$112.00 net credited** — checkout → webhook → membership → ledger →
+cancel, all exercised by the founder with sandbox test cards. Three
+things happened between the branch landing and that audit:
+
+- **The missing dashboard setting.** First Join failed with Paddle's
+  `transaction_default_checkout_url_not_set` — found by the new
+  `paddle-diagnose` vps-ops mode (which also gained the `</dev/null`
+  compose-exec-eats-heredoc fix deploy.yml already knew about). Cure:
+  Checkout settings → Default payment link, a dashboard-only field. The
+  LIVE account will need the same click before go-live.
+- **VAT was coming out of the writer's price.** Paddle's default is
+  tax-inclusive: $20 billed as $17.39 + $2.61 VAT while the writer's 80%
+  stayed $16 — the platform's margin was absorbing the tax.
+  `tax_mode: "external"` on the transaction price fixes it; the founder
+  verified the corrected checkout live.
+- **Admin visibility** (founder's ask): /admin/memberships (sidebar
+  Memberships) — active/winding-down/started counts, monthly gross with
+  the 80/20 split, per-writer table; and the rewards panel now shows
+  each candidate's active members + membership gross as judgement
+  context. The reward-granting flow itself already existed and is
+  unchanged.
+
+Before REAL money, still open: refund/chargeback ledger handling,
+Paddle live-account verification (founder's dashboard task), live
+credentials via repo secrets → apply-paddle (which refuses live keys
+via inputs by design).
+
 ## 2026-09-01 - Claude - Paddle: the charging half, behind a provider seam
 
 The founder opened a Paddle sandbox account today (Merchant of Record —
