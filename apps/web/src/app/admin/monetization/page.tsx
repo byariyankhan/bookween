@@ -125,7 +125,9 @@ export default async function AdminMonetizationPage() {
                 </div>
                 <p className="mt-1 text-sm text-text-muted">
                   {candidate.publishedArticles} published · {candidate.distinctReaders} distinct
-                  readers · {formatUsdCents(candidate.rewardedThisMonthUsdCents)} rewarded this month
+                  readers · {candidate.activeMembers} members (
+                  {formatUsdCents(candidate.membershipMonthlyUsdCents)}/mo) ·{" "}
+                  {formatUsdCents(candidate.rewardedThisMonthUsdCents)} rewarded this month
                 </p>
                 <RewardEntryForm userId={candidate.userId} name={candidate.name} kind="reward" />
               </li>

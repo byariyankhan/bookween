@@ -1,3 +1,5 @@
+import { sql } from "kysely";
+import { WRITER_REVENUE_SHARE_PERCENT } from "@/lib/payments";
 import { db } from "@/server/db/client";
 
 // The staff side of the new model. What used to be here — an application
@@ -63,6 +65,11 @@ export type RewardsCandidate = {
   // here multiplies it by anything.
   distinctReaders: number;
   rewardedThisMonthUsdCents: number;
+  // Membership traction (founder's ask, 2026-09-01): the team judges
+  // rewards with the writer's paying readership in view. Context, like
+  // everything else in this row — never an input to a formula.
+  activeMembers: number;
+  membershipMonthlyUsdCents: number;
 };
 
 // Everyone who opted into Rewards, with enough context for a person to make
@@ -105,6 +112,20 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
         .where("earningsEntry.kind", "=", "reward")
         .where("earningsEntry.createdAt", ">=", monthStart)
         .as("rewardedThisMonthUsdCents"),
+      eb
+        .selectFrom("membership")
+        .select((inner) => inner.fn.countAll<number>().as("count"))
+        .whereRef("membership.writerId", "=", "profile.userId")
+        .where("membership.status", "=", "active")
+        .as("activeMembers"),
+      eb
+        .selectFrom("membership")
+        .select((inner) =>
+          inner.fn.coalesce(inner.fn.sum<number>("priceUsdCents"), inner.val(0)).as("total"),
+        )
+        .whereRef("membership.writerId", "=", "profile.userId")
+        .where("membership.status", "=", "active")
+        .as("membershipMonthlyUsdCents"),
     ])
     .where("profile.rewardsJoinedAt", "is not", null)
     .where("profile.verifiedCategory", "is not", null)
@@ -120,5 +141,173 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
     publishedArticles: Number(row.publishedArticles ?? 0),
     distinctReaders: Number(row.distinctReaders ?? 0),
     rewardedThisMonthUsdCents: Number(row.rewardedThisMonthUsdCents ?? 0),
+    activeMembers: Number(row.activeMembers ?? 0),
+    membershipMonthlyUsdCents: Number(row.membershipMonthlyUsdCents ?? 0),
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Membership analytics (founder's ask, 2026-09-01): how many memberships
+// exist, and which writers they belong to. Read-only aggregation over the
+// membership table — the ledger stays the money's source of truth; these
+// numbers are the recurring picture, "context, not a score", same spirit
+// as the rewards panel above.
+// ---------------------------------------------------------------------------
+
+export type MembershipOverview = {
+  activeCount: number;
+  // Canceled but still inside the period the reader paid for — access is
+  // still being served, revenue has already stopped.
+  windingDownCount: number;
+  startedThisMonth: number;
+  // Monthly recurring gross across active memberships, and its split. The
+  // split here is computed on the total rather than per membership, so it
+  // can drift from the ledger by a cent or two of rounding — fine for a
+  // dashboard, never a payout figure.
+  monthlyGrossUsdCents: number;
+  writerMonthlyUsdCents: number;
+  platformMonthlyUsdCents: number;
+};
+
+export async function getMembershipOverview(): Promise<MembershipOverview> {
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+  const row = await db
+    .selectFrom("membership")
+    .select((eb) => [
+      eb.fn
+        .coalesce(
+          eb.fn.sum<number>(eb.case().when("status", "=", "active").then(1).else(0).end()),
+          eb.val(0),
+        )
+        .as("active"),
+      eb.fn
+        .coalesce(
+          eb.fn.sum<number>(
+            eb
+              .case()
+              .when(
+                sql<boolean>`"status" = 'canceled' and "currentPeriodEnd" > ${now}`,
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          ),
+          eb.val(0),
+        )
+        .as("windingDown"),
+      eb.fn
+        .coalesce(
+          eb.fn.sum<number>(
+            eb.case().when("startedAt", ">=", monthStart).then(1).else(0).end(),
+          ),
+          eb.val(0),
+        )
+        .as("startedThisMonth"),
+      eb.fn
+        .coalesce(
+          eb.fn.sum<number>(
+            eb.case().when("status", "=", "active").then(eb.ref("priceUsdCents")).else(0).end(),
+          ),
+          eb.val(0),
+        )
+        .as("gross"),
+    ])
+    .executeTakeFirstOrThrow();
+
+  const gross = Number(row.gross);
+  const writerShare = Math.round((gross * WRITER_REVENUE_SHARE_PERCENT) / 100);
+  return {
+    activeCount: Number(row.active),
+    windingDownCount: Number(row.windingDown),
+    startedThisMonth: Number(row.startedThisMonth),
+    monthlyGrossUsdCents: gross,
+    writerMonthlyUsdCents: writerShare,
+    platformMonthlyUsdCents: gross - writerShare,
+  };
+}
+
+export type WriterMembershipStats = {
+  writerId: string;
+  writerName: string;
+  writerCode: string | null;
+  currentPriceUsdCents: number | null;
+  activeMembers: number;
+  windingDown: number;
+  monthlyGrossUsdCents: number;
+  writerMonthlyUsdCents: number;
+  platformMonthlyUsdCents: number;
+};
+
+// Every writer who has ever had a membership, heaviest earner first.
+export async function listWriterMembershipStats(): Promise<WriterMembershipStats[]> {
+  const now = new Date();
+
+  const rows = await db
+    .selectFrom("membership")
+    .innerJoin("user", "user.id", "membership.writerId")
+    .leftJoin("profile", "profile.userId", "membership.writerId")
+    .select((eb) => [
+      "membership.writerId as writerId",
+      "user.name as writerName",
+      "profile.code as writerCode",
+      "profile.membershipPriceUsdCents as currentPriceUsdCents",
+      eb.fn
+        .coalesce(
+          eb.fn.sum<number>(
+            eb.case().when("membership.status", "=", "active").then(1).else(0).end(),
+          ),
+          eb.val(0),
+        )
+        .as("activeMembers"),
+      eb.fn
+        .coalesce(
+          eb.fn.sum<number>(
+            eb
+              .case()
+              .when(
+                sql<boolean>`"membership"."status" = 'canceled' and "membership"."currentPeriodEnd" > ${now}`,
+              )
+              .then(1)
+              .else(0)
+              .end(),
+          ),
+          eb.val(0),
+        )
+        .as("windingDown"),
+      eb.fn
+        .coalesce(
+          eb.fn.sum<number>(
+            eb
+              .case()
+              .when("membership.status", "=", "active")
+              .then(eb.ref("membership.priceUsdCents"))
+              .else(0)
+              .end(),
+          ),
+          eb.val(0),
+        )
+        .as("gross"),
+    ])
+    .groupBy(["membership.writerId", "user.name", "profile.code", "profile.membershipPriceUsdCents"])
+    .execute();
+
+  return rows
+    .map((row) => {
+      const gross = Number(row.gross);
+      const writerShare = Math.round((gross * WRITER_REVENUE_SHARE_PERCENT) / 100);
+      return {
+        writerId: row.writerId,
+        writerName: row.writerName,
+        writerCode: row.writerCode,
+        currentPriceUsdCents: row.currentPriceUsdCents,
+        activeMembers: Number(row.activeMembers),
+        windingDown: Number(row.windingDown),
+        monthlyGrossUsdCents: gross,
+        writerMonthlyUsdCents: writerShare,
+        platformMonthlyUsdCents: gross - writerShare,
+      };
+    })
+    .sort((a, b) => b.monthlyGrossUsdCents - a.monthlyGrossUsdCents);
 }
