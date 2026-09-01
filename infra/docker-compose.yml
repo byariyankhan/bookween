@@ -68,6 +68,13 @@ services:
       R2_VERIFICATION_ACCESS_KEY_ID: ${R2_VERIFICATION_ACCESS_KEY_ID}
       R2_VERIFICATION_SECRET_ACCESS_KEY: ${R2_VERIFICATION_SECRET_ACCESS_KEY}
       ADMIN_HOST_ONLY: "1"
+      # Paddle billing (vps-ops mode apply-paddle writes the values into
+      # /opt/bookween/.env and inserts these lines into the live file).
+      # All four empty = payments off, and every Join surface knows it.
+      PADDLE_ENV: ${PADDLE_ENV}
+      PADDLE_API_KEY: ${PADDLE_API_KEY}
+      PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN}
+      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

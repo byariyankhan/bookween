@@ -108,6 +108,23 @@ name: VPS ops
 #                       volumes (the database), images in use by a running
 #                       container, the migrate image, /opt/bookween/src,
 #                       .env, docker-compose.yml, or backups/.
+#   apply-paddle      — wire Paddle billing end to end: registers the
+#                       webhook destination with Paddle (idempotent — finds
+#                       an existing one by URL), writes PADDLE_ENV/API_KEY/
+#                       CLIENT_TOKEN + the captured PADDLE_WEBHOOK_SECRET
+#                       into /opt/bookween/.env, inserts the matching
+#                       environment lines into the live docker-compose.yml
+#                       (compose forwards nothing it does not name; gated by
+#                       `docker compose config -q` with restore-on-failure),
+#                       recreates web, and probes the live webhook route —
+#                       401 proves the signature gate is up, 404 means the
+#                       env never reached the app. Credentials come from
+#                       repo secrets when set; the workflow inputs are a
+#                       SANDBOX-ONLY fallback (a production key via inputs
+#                       is refused — run inputs are readable by anyone who
+#                       can read this repo's runs). The key prefix must
+#                       match the environment (pdl_sdbx_/pdl_live_), which
+#                       is exactly the mix-up that once nearly happened.
 on:
   workflow_dispatch:
     inputs:
@@ -143,6 +160,7 @@ on:
           - disk-report
           - cleanup-docker
           - migrate-backups-bucket
+          - apply-paddle
       indexnow_paths:
         description: "indexnow-ping only: space-separated site paths to submit, e.g. / /article/some-slug"
         required: false
@@ -152,6 +170,21 @@ on:
         description: "migrate-media-domain only: the custom media domain, e.g. https://media.bookween.com"
         required: false
         default: "https://media.bookween.com"
+        type: string
+      paddle_env:
+        description: "apply-paddle only, sandbox fallback when the PADDLE_* repo secrets are unset: must be `sandbox`"
+        required: false
+        default: ""
+        type: string
+      paddle_api_key:
+        description: "apply-paddle only, sandbox fallback: the pdl_sdbx_… API key. NEVER a live key — inputs are readable by anyone who can read runs; live credentials go in repo secrets."
+        required: false
+        default: ""
+        type: string
+      paddle_client_token:
+        description: "apply-paddle only, sandbox fallback: the test_… client-side token"
+        required: false
+        default: ""
         type: string
 
 jobs:
@@ -2252,3 +2285,117 @@ jobs:
           echo "dashboard root (anonymous — 404 after redirect into /admin is CORRECT, it proves TLS + host routing work):"
           curl -sS -o /dev/null -w "%{http_code} -> %{redirect_url}\n" https://dashboard.bookween.com/
           curl -sSL -o /dev/null -w "final: %{http_code}\n" https://dashboard.bookween.com/
+
+      # See the mode's description in the header. Order matters: the webhook
+      # is registered with Paddle FIRST (from this runner — the VPS never
+      # holds the API conversation), because its secret has to exist before
+      # the .env write; the container recreate comes last so the app starts
+      # once with the complete set.
+      - name: Apply Paddle billing
+        if: ${{ inputs.mode == 'apply-paddle' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -eu
+
+          echo "=== 0. credentials (repo secrets, else sandbox-only inputs):"
+          P_ENV='${{ secrets.PADDLE_ENV }}'
+          P_KEY='${{ secrets.PADDLE_API_KEY }}'
+          P_TOKEN='${{ secrets.PADDLE_CLIENT_TOKEN }}'
+          SOURCE=secrets
+          if [ -z "$P_KEY" ]; then
+            P_ENV='${{ inputs.paddle_env }}'
+            P_KEY='${{ inputs.paddle_api_key }}'
+            P_TOKEN='${{ inputs.paddle_client_token }}'
+            SOURCE=inputs
+            echo "::add-mask::$P_KEY"
+            echo "::add-mask::$P_TOKEN"
+          fi
+          if [ -z "$P_ENV" ] || [ -z "$P_KEY" ] || [ -z "$P_TOKEN" ]; then
+            echo "Missing Paddle credentials: set the PADDLE_ENV/PADDLE_API_KEY/PADDLE_CLIENT_TOKEN repo secrets, or pass the sandbox inputs."
+            exit 1
+          fi
+          if [ "$SOURCE" = inputs ] && [ "$P_ENV" != sandbox ]; then
+            echo "REFUSED: only sandbox credentials may arrive via workflow inputs — run inputs are readable by anyone who can read this repo's runs. Put live credentials in repo secrets."
+            exit 1
+          fi
+          case "$P_ENV" in
+            sandbox) API_HOST="https://sandbox-api.paddle.com"; PREFIX="pdl_sdbx_" ;;
+            production) API_HOST="https://api.paddle.com"; PREFIX="pdl_live_" ;;
+            *) echo "PADDLE_ENV must be sandbox or production, got: $P_ENV"; exit 1 ;;
+          esac
+          case "$P_KEY" in
+            "$PREFIX"*) echo "credential source: $SOURCE, environment: $P_ENV, key prefix ok" ;;
+            *) echo "REFUSED: the API key prefix does not match PADDLE_ENV=$P_ENV (expected $PREFIX…). This is the sandbox/live mix-up guard."; exit 1 ;;
+          esac
+
+          echo "=== 1. webhook destination at Paddle (idempotent by URL):"
+          DEST="https://bookween.com/api/webhooks/paddle"
+          LIST=$(curl -sS -H "Authorization: Bearer $P_KEY" "$API_HOST/notification-settings")
+          WEBHOOK_SECRET=$(echo "$LIST" | jq -r --arg d "$DEST" '[.data[]? | select(.destination == $d)][0].endpoint_secret_key // empty')
+          if [ -n "$WEBHOOK_SECRET" ]; then
+            echo "found existing destination for $DEST"
+          else
+            CREATED=$(curl -sS -X POST -H "Authorization: Bearer $P_KEY" -H "Content-Type: application/json" \
+              -d '{"description":"Bookween membership webhooks","destination":"'"$DEST"'","type":"url","subscribed_events":["subscription.activated","subscription.updated","subscription.canceled","transaction.completed"]}' \
+              "$API_HOST/notification-settings")
+            WEBHOOK_SECRET=$(echo "$CREATED" | jq -r '.data.endpoint_secret_key // empty')
+            if [ -z "$WEBHOOK_SECRET" ]; then
+              echo "creating the destination failed:"; echo "$CREATED" | jq . || echo "$CREATED"
+              exit 1
+            fi
+            echo "created destination for $DEST"
+          fi
+          echo "::add-mask::$WEBHOOK_SECRET"
+
+          echo "=== 2. write env + compose lines on the VPS, recreate web:"
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" bash -s -- "$P_ENV" "$P_KEY" "$P_TOKEN" "$WEBHOOK_SECRET" <<'REMOTE'
+          set -eu
+          cd /opt/bookween
+
+          cp .env .env.bak.$(date -u +%Y%m%d-%H%M%S)
+          sed -i '/^PADDLE_ENV=/d;/^PADDLE_API_KEY=/d;/^PADDLE_CLIENT_TOKEN=/d;/^PADDLE_WEBHOOK_SECRET=/d' .env
+          printf 'PADDLE_ENV=%s\nPADDLE_API_KEY=%s\nPADDLE_CLIENT_TOKEN=%s\nPADDLE_WEBHOOK_SECRET=%s\n' "$1" "$2" "$3" "$4" >> .env
+          chmod 600 .env
+          echo "env written (PADDLE_ENV=$1)"
+
+          if grep -q 'PADDLE_ENV' docker-compose.yml; then
+            echo "compose already forwards PADDLE_* — leaving it alone"
+          else
+            if ! grep -q 'ADMIN_HOST_ONLY: "1"' docker-compose.yml; then
+              echo 'anchor line (ADMIN_HOST_ONLY) not found in the live compose file — refusing to guess where the web environment block is'
+              exit 1
+            fi
+            cp docker-compose.yml docker-compose.yml.bak.$(date -u +%Y%m%d-%H%M%S)
+            sed -i '/ADMIN_HOST_ONLY: "1"/a\      PADDLE_ENV: ${PADDLE_ENV}\n      PADDLE_API_KEY: ${PADDLE_API_KEY}\n      PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN}\n      PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET}' docker-compose.yml
+            if ! docker compose config -q; then
+              echo "compose validation failed — restoring the previous file"
+              latest=$(ls -t docker-compose.yml.bak.* | head -1)
+              cp "$latest" docker-compose.yml
+              exit 1
+            fi
+            echo "compose lines inserted and validated"
+          fi
+
+          docker compose up -d web --force-recreate
+          REMOTE
+
+          echo "=== 3. probe the live site (the part a green recreate cannot prove):"
+          sleep 20
+          for attempt in 1 2 3 4 5 6; do
+            HOME_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 https://bookween.com/ || echo 000)
+            if [ "$HOME_CODE" = "200" ]; then break; fi
+            echo "  homepage answered $HOME_CODE (attempt $attempt) — waiting for the container"
+            sleep 10
+          done
+          echo "homepage: $HOME_CODE"
+          HOOK_CODE=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 15 -X POST -d '{}' https://bookween.com/api/webhooks/paddle || echo 000)
+          echo "webhook probe (unsigned POST): $HOOK_CODE"
+          if [ "$HOME_CODE" != "200" ]; then
+            echo "FAIL: the site did not come back after the recreate"; exit 1
+          fi
+          if [ "$HOOK_CODE" != "401" ]; then
+            echo "FAIL: expected 401 (signature gate up); 404 means PADDLE_* never reached the app, anything else needs a look"
+            exit 1
+          fi
+          echo "Paddle billing is live in $P_ENV mode: env delivered, webhook registered, signature gate answering."

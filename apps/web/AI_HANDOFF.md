@@ -47,11 +47,16 @@ in conversation today:
   repo before. CSP gained cdn.paddle.com (script), buy hosts (frame-src,
   new directive) and checkout-service hosts (connect).
 
-**To go live in sandbox** (needs a machine that can reach Paddle — the
-authoring environment could not): run migration 0068; set `PADDLE_ENV=
-sandbox`, `PADDLE_API_KEY`, `PADDLE_CLIENT_TOKEN`; run
-`scripts/paddle-setup.ts <site>/api/webhooks/paddle` and put the printed
-secret in `PADDLE_WEBHOOK_SECRET`; then a sandbox card (4242…) through a
+**To go live in sandbox**: merge (deploy runs 0068), then vps-ops mode
+**apply-paddle** does the rest in one run — registers the webhook with
+Paddle from the runner, writes the four `PADDLE_*` vars into
+/opt/bookween/.env AND inserts their forwarding lines into the live
+docker-compose.yml (compose forwards nothing it does not name — the infra
+copy carries them now too), recreates web, and probes the live route
+(expects 401 = signature gate up). Credentials: repo secrets first,
+workflow inputs as a sandbox-only fallback with a prefix guard
+(pdl_sdbx_/pdl_live_ must match PADDLE_ENV). `scripts/paddle-setup.ts`
+remains as the by-hand equivalent. Then a sandbox card (4242…) through a
 real Join. Not done yet, honestly listed: refunds/chargebacks write no
 compensating ledger row (kind `refund` exists, nothing emits it — needs
 `transaction.refunded`/`adjustment.*` handling before real money);
