@@ -69,6 +69,10 @@ export type RewardsCandidate = {
   // everything else in this row — never an input to a formula.
   activeMembers: number;
   membershipMonthlyUsdCents: number;
+  // The rest of the one-table view (founder's rule, later the same day:
+  // membership stats and the reward form live in ONE row per writer).
+  currentPriceUsdCents: number | null;
+  windingDown: number;
 };
 
 // Every Verified Publisher — Rewards has no opt-in (founder's rule,
@@ -90,6 +94,7 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
       "user.name as name",
       "profile.code as code",
       "profile.verifiedCategory as verifiedCategory",
+      "profile.membershipPriceUsdCents as currentPriceUsdCents",
       eb
         .selectFrom("post")
         .select((inner) => inner.fn.countAll<number>().as("count"))
@@ -126,6 +131,13 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
         .whereRef("membership.writerId", "=", "profile.userId")
         .where("membership.status", "=", "active")
         .as("membershipMonthlyUsdCents"),
+      eb
+        .selectFrom("membership")
+        .select((inner) => inner.fn.countAll<number>().as("count"))
+        .whereRef("membership.writerId", "=", "profile.userId")
+        .where("membership.status", "=", "canceled")
+        .where("membership.currentPeriodEnd", ">", new Date())
+        .as("windingDown"),
     ])
     .where("profile.verifiedCategory", "is not", null)
     .execute();
@@ -142,6 +154,8 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
         rewardedThisMonthUsdCents: Number(row.rewardedThisMonthUsdCents ?? 0),
         activeMembers: Number(row.activeMembers ?? 0),
         membershipMonthlyUsdCents: Number(row.membershipMonthlyUsdCents ?? 0),
+        currentPriceUsdCents: row.currentPriceUsdCents,
+        windingDown: Number(row.windingDown ?? 0),
       }))
       // Membership traction ranks the list (founder's rule, 2026-09-01):
       // the writers readers pay for sit on top. An ORDERING is not a
@@ -238,86 +252,3 @@ export async function getMembershipOverview(): Promise<MembershipOverview> {
   };
 }
 
-export type WriterMembershipStats = {
-  writerId: string;
-  writerName: string;
-  writerCode: string | null;
-  currentPriceUsdCents: number | null;
-  activeMembers: number;
-  windingDown: number;
-  monthlyGrossUsdCents: number;
-  writerMonthlyUsdCents: number;
-  platformMonthlyUsdCents: number;
-};
-
-// Every writer who has ever had a membership, heaviest earner first.
-export async function listWriterMembershipStats(): Promise<WriterMembershipStats[]> {
-  const now = new Date();
-
-  const rows = await db
-    .selectFrom("membership")
-    .innerJoin("user", "user.id", "membership.writerId")
-    .leftJoin("profile", "profile.userId", "membership.writerId")
-    .select((eb) => [
-      "membership.writerId as writerId",
-      "user.name as writerName",
-      "profile.code as writerCode",
-      "profile.membershipPriceUsdCents as currentPriceUsdCents",
-      eb.fn
-        .coalesce(
-          eb.fn.sum<number>(
-            eb.case().when("membership.status", "=", "active").then(1).else(0).end(),
-          ),
-          eb.val(0),
-        )
-        .as("activeMembers"),
-      eb.fn
-        .coalesce(
-          eb.fn.sum<number>(
-            eb
-              .case()
-              .when(
-                sql<boolean>`"membership"."status" = 'canceled' and "membership"."currentPeriodEnd" > ${now}`,
-              )
-              .then(1)
-              .else(0)
-              .end(),
-          ),
-          eb.val(0),
-        )
-        .as("windingDown"),
-      eb.fn
-        .coalesce(
-          eb.fn.sum<number>(
-            eb
-              .case()
-              .when("membership.status", "=", "active")
-              .then(eb.ref("membership.priceUsdCents"))
-              .else(0)
-              .end(),
-          ),
-          eb.val(0),
-        )
-        .as("gross"),
-    ])
-    .groupBy(["membership.writerId", "user.name", "profile.code", "profile.membershipPriceUsdCents"])
-    .execute();
-
-  return rows
-    .map((row) => {
-      const gross = Number(row.gross);
-      const writerShare = Math.round((gross * WRITER_REVENUE_SHARE_PERCENT) / 100);
-      return {
-        writerId: row.writerId,
-        writerName: row.writerName,
-        writerCode: row.writerCode,
-        currentPriceUsdCents: row.currentPriceUsdCents,
-        activeMembers: Number(row.activeMembers),
-        windingDown: Number(row.windingDown),
-        monthlyGrossUsdCents: gross,
-        writerMonthlyUsdCents: writerShare,
-        platformMonthlyUsdCents: gross - writerShare,
-      };
-    })
-    .sort((a, b) => b.monthlyGrossUsdCents - a.monthlyGrossUsdCents);
-}

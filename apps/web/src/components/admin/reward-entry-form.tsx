@@ -12,10 +12,15 @@ export function RewardEntryForm({
   userId,
   name,
   kind,
+  compact = false,
 }: {
   userId: string;
   name: string;
   kind: "reward" | "adjustment";
+  // Table-cell variant (the Memberships one-table view): amount + button
+  // only. The description input is dropped, not hidden — the server writes
+  // the dated default line, which is the founder's preferred flow anyway.
+  compact?: boolean;
 }) {
   const router = useRouter();
   const [amount, setAmount] = useState("");
@@ -61,7 +66,7 @@ export function RewardEntryForm({
   }
 
   return (
-    <div className="mt-3 space-y-2">
+    <div className={compact ? "space-y-1" : "mt-3 space-y-2"}>
       <div className="flex flex-wrap items-center gap-2">
         <input
           value={amount}
@@ -69,26 +74,28 @@ export function RewardEntryForm({
           inputMode="decimal"
           placeholder={kind === "reward" ? "Amount $" : "Amount $ (− to take back)"}
           aria-label={`Amount for ${name}`}
-          className="w-40 rounded-control border border-border bg-surface px-3 py-1.5 text-sm text-text"
+          className={`${compact ? "w-24" : "w-40"} rounded-control border border-border bg-surface px-3 py-1.5 text-sm text-text`}
         />
-        <input
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          placeholder="What the writer will see (optional)"
-          aria-label={`Description for ${name}`}
-          className="min-w-[220px] flex-1 rounded-control border border-border bg-surface px-3 py-1.5 text-sm text-text"
-        />
+        {!compact && (
+          <input
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="What the writer will see (optional)"
+            aria-label={`Description for ${name}`}
+            className="min-w-[220px] flex-1 rounded-control border border-border bg-surface px-3 py-1.5 text-sm text-text"
+          />
+        )}
         <button
           type="button"
           onClick={submit}
           disabled={isSubmitting}
           className="rounded-control border border-border px-3 py-1.5 text-xs font-semibold text-text hover:bg-white/[0.06] disabled:opacity-50"
         >
-          {kind === "reward" ? "Pay reward" : "Post adjustment"}
+          {compact ? "Pay" : kind === "reward" ? "Pay reward" : "Post adjustment"}
         </button>
       </div>
       {error ? <p className="text-xs text-admin-danger">{error}</p> : null}
-      {done && !error ? <p className="text-xs text-text-muted">Posted to the ledger.</p> : null}
+      {done && !error ? <p className="text-xs text-text-muted">Posted.</p> : null}
     </div>
   );
 }
