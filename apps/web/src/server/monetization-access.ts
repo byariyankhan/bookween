@@ -13,8 +13,6 @@ export type MonetizationAccess = {
   // Has the one-time introduction been shown? Drives whether Monetization
   // opens the intro or goes straight to the dashboard.
   hasSeenIntro: boolean;
-  // Bookween Rewards is opt-in even for eligible publishers.
-  joinedRewards: boolean;
   // null = "No Membership" — the card does not render on their profile.
   membershipPriceUsdCents: number | null;
 };
@@ -25,7 +23,6 @@ export async function getMonetizationAccess(userId: string): Promise<Monetizatio
     .select([
       "verifiedCategory",
       "monetizationIntroSeenAt",
-      "rewardsJoinedAt",
       "membershipPriceUsdCents",
     ])
     .where("userId", "=", userId)
@@ -34,7 +31,6 @@ export async function getMonetizationAccess(userId: string): Promise<Monetizatio
   return {
     isVerifiedPublisher: Boolean(profile?.verifiedCategory),
     hasSeenIntro: profile?.monetizationIntroSeenAt != null,
-    joinedRewards: profile?.rewardsJoinedAt != null,
     membershipPriceUsdCents: profile?.membershipPriceUsdCents ?? null,
   };
 }
@@ -47,16 +43,5 @@ export async function markIntroSeen(userId: string): Promise<void> {
     .set({ monetizationIntroSeenAt: new Date() })
     .where("userId", "=", userId)
     .where("monetizationIntroSeenAt", "is", null)
-    .execute();
-}
-
-// Same reasoning: joining twice is not a second join, and the date someone
-// joined is worth keeping accurate.
-export async function joinRewards(userId: string): Promise<void> {
-  await db
-    .updateTable("profile")
-    .set({ rewardsJoinedAt: new Date() })
-    .where("userId", "=", userId)
-    .where("rewardsJoinedAt", "is", null)
     .execute();
 }

@@ -1,11 +1,10 @@
-"use client";
-
-import { useState } from "react";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 
-// 09.02 Bookween Rewards — Eligible / Join (593:2) and 09.02.01 the
-// Enrolled state (664:156). One component: `joined` is the difference,
-// and the two frames are the same screen before and after a decision.
+// 09.02 Bookween Rewards. There is no join and nothing to opt into
+// (founder's rule, 2026-09-01): every Verified Publisher is in Bookween
+// Rewards automatically — verification WAS the application. This screen
+// only explains what the program values; the button and the joined/eligible
+// split it used to carry are gone with the opt-in itself.
 //
 // The last bullet is the important one and it is deliberate: the weighting
 // is not published, so that the system cannot be farmed. Saying that plainly
@@ -35,35 +34,12 @@ const SIGNALS = [
   },
 ];
 
-export function BookweenRewards({ joined }: { joined: boolean }) {
-  const [isJoined, setIsJoined] = useState(joined);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function join() {
-    setIsSubmitting(true);
-    setError(null);
-    const response = await fetch("/api/monetization/rewards", { method: "POST" });
-    setIsSubmitting(false);
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as { error?: string };
-      setError(body.error ?? "That didn't work.");
-      return;
-    }
-    // Local state, deliberately, and no router.refresh(): this screen reads
-    // from the client-side useEarnings payload, which refresh() does not
-    // touch. The call used to be here and did nothing — the join only
-    // appeared to work because setIsJoined already did the work. The
-    // durable answer is profile.rewardsJoinedAt, read back on the next
-    // fetch.
-    setIsJoined(true);
-  }
-
+export function BookweenRewards() {
   return (
     <MobileMonetizationShell backHref="/monetization" title="Bookween Rewards" className="pb-28">
       <div className="px-4 pt-5 md:px-0 md:pt-0">
         <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-accent-bright">
-          ✓ {isJoined ? "Joined" : "Eligible"}
+          ✓ You&apos;re in
         </span>
 
         <h2 className="mt-3 text-[27px] font-extrabold leading-8 text-text">
@@ -71,7 +47,8 @@ export function BookweenRewards({ joined }: { joined: boolean }) {
         </h2>
         <p className="mt-3 text-sm leading-5 text-text-muted">
           Bookween Rewards recognizes writing that creates meaningful reading and contributes
-          real value to the platform.
+          real value to the platform. As a Verified Publisher you&apos;re part of it
+          automatically — there is nothing to join.
         </p>
 
         <p className="mt-7 text-xs font-bold uppercase tracking-[1px] text-text-muted">
@@ -99,26 +76,12 @@ export function BookweenRewards({ joined }: { joined: boolean }) {
             </li>
           ))}
         </ul>
-
-        {error ? <p className="mt-3 text-xs text-error">{error}</p> : null}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-canvas px-4 py-3 md:static md:mt-8 md:border-0 md:bg-transparent md:px-0">
-        {isJoined ? (
-          <p className="py-3 text-center text-xs text-text-muted md:text-left">
-            You&apos;re in Bookween Rewards. Rewards appear in your earnings when a run
-            includes you.
-          </p>
-        ) : (
-          <button
-            type="button"
-            onClick={join}
-            disabled={isSubmitting}
-            className="h-12 w-full rounded-control bg-accent text-sm font-bold text-accent-contrast disabled:opacity-60 md:max-w-[343px]"
-          >
-            Join Bookween Rewards
-          </button>
-        )}
+        <p className="py-3 text-center text-xs text-text-muted md:text-left">
+          Rewards appear in your earnings when a run includes you.
+        </p>
       </div>
     </MobileMonetizationShell>
   );

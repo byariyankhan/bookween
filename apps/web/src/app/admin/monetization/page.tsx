@@ -94,16 +94,17 @@ export default async function AdminMonetizationPage() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-bold uppercase tracking-wide text-text-muted">
-          Bookween Rewards ({candidates.length} joined)
+          Bookween Rewards ({candidates.length} verified publishers)
         </h2>
         <p className="text-sm text-text-muted">
-          Everyone who joined. Published work and readership are shown as context for a
-          judgement — there is deliberately no score and no suggested amount, because the
-          model does not publish a formula and inventing one here would become that formula.
+          Every verified publisher is in Rewards automatically — there is no join. Published
+          work, readership and membership traction are context for a judgement — there is
+          deliberately no score and no suggested amount, because the model does not publish
+          a formula and inventing one here would become that formula.
         </p>
         {candidates.length === 0 ? (
           <p className="rounded-card border border-border bg-surface px-4 py-6 text-sm text-text-muted">
-            Nobody has joined Bookween Rewards yet.
+            No verified publishers yet — writers land here the moment verification approves them.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -118,9 +119,6 @@ export default async function AdminMonetizationPage() {
                     ) : (
                       candidate.name
                     )}
-                  </p>
-                  <p className="text-xs text-text-muted">
-                    Joined {formatShortDate(new Date(candidate.joinedRewardsAt))}
                   </p>
                 </div>
                 <p className="mt-1 text-sm text-text-muted">

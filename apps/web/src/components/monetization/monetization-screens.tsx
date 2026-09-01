@@ -20,7 +20,7 @@ export function MembersScreen() {
 
 export function RewardsScreen() {
   return (
-    <PublisherOnly render={(data) => <BookweenRewards joined={data.access.joinedRewards} />} />
+    <PublisherOnly render={() => <BookweenRewards />} />
   );
 }
 

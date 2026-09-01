@@ -15,6 +15,10 @@ const EVENTS = [
   "subscription.updated",
   "subscription.canceled",
   "transaction.completed",
+  // Refunds and chargebacks arrive as adjustments; the webhook claws the
+  // writer's share back out of the ledger (membership-webhook.ts).
+  "adjustment.created",
+  "adjustment.updated",
 ];
 
 const HOSTS = {

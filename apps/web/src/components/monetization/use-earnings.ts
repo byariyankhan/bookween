@@ -21,7 +21,6 @@ export type EarningsPayload = {
   access: {
     isVerifiedPublisher: boolean;
     hasSeenIntro: boolean;
-    joinedRewards: boolean;
     membershipPriceUsdCents: number | null;
   };
   balance?: {

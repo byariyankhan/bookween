@@ -118,10 +118,9 @@ export interface ProfileTable {
   // verified publisher opens Monetization, which is what makes every later
   // visit go straight to the earnings dashboard.
   monetizationIntroSeenAt: Timestamp | null;
-  // Bookween Rewards is opt-in (0059) — "Join Bookween Rewards". Being a
-  // verified publisher makes someone eligible; joining is still their
-  // choice, and only joined writers are considered in a rewards run.
-  rewardsJoinedAt: Timestamp | null;
+  // Bookween Rewards has no opt-in: every verified publisher is enrolled
+  // automatically (founder's rule, 2026-09-01 — the old rewardsJoinedAt
+  // column and its join flow were removed by 0069).
   createdAt: GeneratedTimestamp;
   // 11.08 — notification types this account has switched OFF. Empty by
   // default, so an account keeps getting everything until it says
@@ -138,9 +137,10 @@ export interface ProfileTable {
 // ---------------------------------------------------------------------------
 
 export type EarningsEntryKind =
-  // A reader's monthly membership payment, minus nothing — Bookween's own
-  // share, if there ever is one, would be its own entry rather than a
-  // silently reduced number here.
+  // The writer's share of a reader's monthly membership payment (80%,
+  // lib/payments.ts) — written by the Paddle webhook, and the row's
+  // description spells out the split and carries the provider transaction
+  // id, so nothing is silently reduced: the math is on the row itself.
   | "membership_payment"
   // A Bookween Rewards payment, created by a staff rewards run.
   | "reward"

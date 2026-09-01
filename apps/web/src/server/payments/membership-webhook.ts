@@ -207,6 +207,101 @@ async function handleSubscriptionCanceled(event: PaddleEvent): Promise<WebhookOu
   return "processed";
 }
 
+// ---------------------------------------------------------------------------
+// Refunds and chargebacks. Paddle models both as ADJUSTMENTS against a
+// transaction; a refund arrives pending approval and later flips to
+// approved, a chargeback arrives approved. Either way the writer's share
+// of that charge comes back OUT of the ledger as a negative `refund` row —
+// and because a balance is a plain SUM over immutable rows, a writer who
+// was already paid out simply goes negative, and their next income fills
+// the hole before anything becomes withdrawable again (founder's rule,
+// 2026-09-01). availableAt is null on purpose: a clawback bites NOW, it
+// does not sit in Pending.
+//
+// Policy, stated honestly: ANY approved refund/chargeback reverses the
+// FULL writer share of that transaction, once — on a partial refund the
+// platform absorbs the difference. Rare enough to be the safe default,
+// and a per-cent proration would need the original tax breakdown this
+// system deliberately does not store. A reversed chargeback (the writer
+// wins the dispute) re-credits the same amount.
+// ---------------------------------------------------------------------------
+
+async function findMembershipPaymentByTransaction(transactionId: string) {
+  return db
+    .selectFrom("earningsEntry")
+    .select(["id", "userId", "amountUsdCents"])
+    .where("kind", "=", "membership_payment")
+    .where("description", "like", `%[${transactionId}]%`)
+    .executeTakeFirst();
+}
+
+async function handleAdjustment(event: PaddleEvent): Promise<WebhookOutcome> {
+  const action = typeof event.data.action === "string" ? event.data.action : null;
+  const status = typeof event.data.status === "string" ? event.data.status : null;
+  const transactionId =
+    typeof event.data.transaction_id === "string" ? event.data.transaction_id : null;
+  if (!action || !transactionId) return "ignored";
+
+  const isClawback =
+    (action === "refund" || action === "chargeback") && status === "approved";
+  const isReinstatement =
+    (action === "refund_reverse" || action === "chargeback_reverse") &&
+    (status === "approved" || status === "reversed");
+  if (!isClawback && !isReinstatement) return "ignored";
+
+  const original = await findMembershipPaymentByTransaction(transactionId);
+  if (!original) return "ignored"; // not one of our membership charges
+
+  if (isClawback) {
+    // Once per transaction — a redelivered or duplicate adjustment event
+    // must not claw the same share back twice.
+    const existing = await db
+      .selectFrom("earningsEntry")
+      .select("id")
+      .where("kind", "=", "refund")
+      .where("description", "like", `%[${transactionId}]%`)
+      .executeTakeFirst();
+    if (existing) return "already_processed";
+
+    await recordEarnings({
+      id: uuidv7(),
+      userId: original.userId,
+      kind: "refund",
+      amountUsdCents: -original.amountUsdCents,
+      description: `${action === "chargeback" ? "Chargeback" : "Refund"} — membership payment reversed [${transactionId}]`,
+      availableAt: null,
+    });
+    return "processed";
+  }
+
+  // Reinstatement: the clawback row must exist, and only one re-credit.
+  const clawback = await db
+    .selectFrom("earningsEntry")
+    .select("id")
+    .where("kind", "=", "refund")
+    .where("description", "like", `%[${transactionId}]%`)
+    .executeTakeFirst();
+  if (!clawback) return "ignored";
+
+  const reinstated = await db
+    .selectFrom("earningsEntry")
+    .select("id")
+    .where("kind", "=", "adjustment")
+    .where("description", "like", `%reinstated [${transactionId}]%`)
+    .executeTakeFirst();
+  if (reinstated) return "already_processed";
+
+  await recordEarnings({
+    id: uuidv7(),
+    userId: original.userId,
+    kind: "adjustment",
+    amountUsdCents: original.amountUsdCents,
+    description: `Dispute resolved in your favor — membership payment reinstated [${transactionId}]`,
+    availableAt: null,
+  });
+  return "processed";
+}
+
 // The exported entry point: record the event, then act on it. Throws on a
 // processing failure AFTER writing the error to the inbox row — the route
 // turns that into a 500, which is what makes Paddle redeliver.
@@ -251,6 +346,10 @@ export async function recordAndProcessPaddleEvent(rawBody: string): Promise<Webh
         break;
       case "subscription.canceled":
         outcome = await handleSubscriptionCanceled(event);
+        break;
+      case "adjustment.created":
+      case "adjustment.updated":
+        outcome = await handleAdjustment(event);
         break;
       default:
         // Not an event this app acts on. Marked processed so redeliveries

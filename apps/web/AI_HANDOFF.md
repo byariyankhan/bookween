@@ -4,6 +4,37 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-01 (still later) - Claude - Rewards lose their join; refunds claw back
+
+Three founder rules, same evening:
+
+- **Rewards has no opt-in.** "লেখকের প্রোফাইল approve হলেই সে auto join" —
+  verification IS the enrollment. The join flow is deleted end to end, not
+  flagged off: the POST /api/monetization/rewards route, joinRewards(),
+  profile.rewardsJoinedAt (dropped by 0069 — production had 0 joined, so
+  nothing to lose), the joined/eligible split in the writer screen, and
+  the admin panel's join filter. The rewards panel now lists EVERY
+  verified publisher, each with the existing custom-amount RewardEntryForm
+  — which is the manual judged-reward flow the founder asked for, and it
+  already existed; what was broken was only who appeared in the list.
+- **Refunds/chargebacks claw the share back.** Paddle sends both as
+  adjustments; `adjustment.created/updated` with action refund/chargeback
+  and status approved writes a negative `refund` ledger row for the FULL
+  writer share of that transaction (found by the [txn] bracket), once —
+  partial refunds are absorbed by the platform, stated in the handler.
+  availableAt null so it bites immediately. refund_reverse /
+  chargeback_reverse re-credits once as an `adjustment` row.
+- **A bounce after payout comes out of the next income** — free, by
+  construction: the balance is a SUM over immutable rows, so a clawback on
+  an already-withdrawn balance goes negative and future earnings fill the
+  hole before anything is withdrawable again. No code was needed beyond
+  the negative row; spendableUsdCents' 0-floor only affects display.
+
+The Paddle destination's subscribed events gained the two adjustment
+events: apply-paddle now PATCHes an existing destination whose event list
+lags the code's (run it once after this deploys), and paddle-setup.ts
+carries the same list for the by-hand path.
+
 ## 2026-09-01 (later) - Claude - Sandbox billing VERIFIED end to end
 
 Same day, same session, the loop closed. monetization-audit against

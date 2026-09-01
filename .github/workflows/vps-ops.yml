@@ -2339,15 +2339,34 @@ jobs:
             *) echo "REFUSED: the API key prefix does not match PADDLE_ENV=$P_ENV (expected $PREFIX…). This is the sandbox/live mix-up guard."; exit 1 ;;
           esac
 
-          echo "=== 1. webhook destination at Paddle (idempotent by URL):"
+          echo "=== 1. webhook destination at Paddle (idempotent by URL, events kept current):"
           DEST="https://bookween.com/api/webhooks/paddle"
+          WANTED='["subscription.activated","subscription.updated","subscription.canceled","transaction.completed","adjustment.created","adjustment.updated"]'
           LIST=$(curl -sS -H "Authorization: Bearer $P_KEY" "$API_HOST/notification-settings")
+          SETTING_ID=$(echo "$LIST" | jq -r --arg d "$DEST" '[.data[]? | select(.destination == $d)][0].id // empty')
           WEBHOOK_SECRET=$(echo "$LIST" | jq -r --arg d "$DEST" '[.data[]? | select(.destination == $d)][0].endpoint_secret_key // empty')
-          if [ -n "$WEBHOOK_SECRET" ]; then
-            echo "found existing destination for $DEST"
+          if [ -n "$SETTING_ID" ]; then
+            echo "found existing destination for $DEST ($SETTING_ID)"
+            # A destination created before a handler existed misses its
+            # events; bring the subscription up to the code's list.
+            MISSING=$(echo "$LIST" | jq -r --arg d "$DEST" --argjson want "$WANTED" \
+              '([.data[]? | select(.destination == $d)][0].subscribed_events // [] | map(.name)) as $have | ($want - $have) | length')
+            if [ "$MISSING" != "0" ]; then
+              PATCHED=$(curl -sS -X PATCH -H "Authorization: Bearer $P_KEY" -H "Content-Type: application/json" \
+                -d '{"subscribed_events":'"$WANTED"'}' \
+                "$API_HOST/notification-settings/$SETTING_ID")
+              if [ "$(echo "$PATCHED" | jq -r '.data.id // empty')" = "$SETTING_ID" ]; then
+                echo "updated subscribed events ($MISSING were missing)"
+              else
+                echo "updating subscribed events failed:"; echo "$PATCHED" | jq . || echo "$PATCHED"
+                exit 1
+              fi
+            else
+              echo "subscribed events already current"
+            fi
           else
             CREATED=$(curl -sS -X POST -H "Authorization: Bearer $P_KEY" -H "Content-Type: application/json" \
-              -d '{"description":"Bookween membership webhooks","destination":"'"$DEST"'","type":"url","subscribed_events":["subscription.activated","subscription.updated","subscription.canceled","transaction.completed"]}' \
+              -d '{"description":"Bookween membership webhooks","destination":"'"$DEST"'","type":"url","subscribed_events":'"$WANTED"'}' \
               "$API_HOST/notification-settings")
             WEBHOOK_SECRET=$(echo "$CREATED" | jq -r '.data.endpoint_secret_key // empty')
             if [ -z "$WEBHOOK_SECRET" ]; then
@@ -2355,6 +2374,10 @@ jobs:
               exit 1
             fi
             echo "created destination for $DEST"
+          fi
+          if [ -z "$WEBHOOK_SECRET" ]; then
+            echo "destination exists but exposed no endpoint_secret_key — cannot continue"
+            exit 1
           fi
           echo "::add-mask::$WEBHOOK_SECRET"
 

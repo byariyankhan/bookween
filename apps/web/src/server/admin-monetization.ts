@@ -57,7 +57,6 @@ export type RewardsCandidate = {
   name: string;
   code: string | null;
   verifiedCategory: string | null;
-  joinedRewardsAt: Date;
   publishedArticles: number;
   // Distinct signed-in readers who read this writer's work, ever. Shown as
   // context for a human decision, NOT as a formula: the spec is explicit
@@ -72,10 +71,12 @@ export type RewardsCandidate = {
   membershipMonthlyUsdCents: number;
 };
 
-// Everyone who opted into Rewards, with enough context for a person to make
-// a judgement. Deliberately no score, no ranking and no suggested amount:
-// inventing one would turn "quality over a public formula" into exactly the
-// formula the model says it should not be.
+// Every Verified Publisher — Rewards has no opt-in (founder's rule,
+// 2026-09-01: verification IS the enrollment), so the list is the whole
+// verified roster, with enough context for a person to make a judgement.
+// Deliberately no score, no ranking and no suggested amount: inventing one
+// would turn "quality over a public formula" into exactly the formula the
+// model says it should not be.
 export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
   const monthStart = new Date();
   monthStart.setDate(1);
@@ -89,7 +90,6 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
       "user.name as name",
       "profile.code as code",
       "profile.verifiedCategory as verifiedCategory",
-      "profile.rewardsJoinedAt as joinedRewardsAt",
       eb
         .selectFrom("post")
         .select((inner) => inner.fn.countAll<number>().as("count"))
@@ -127,9 +127,8 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
         .where("membership.status", "=", "active")
         .as("membershipMonthlyUsdCents"),
     ])
-    .where("profile.rewardsJoinedAt", "is not", null)
     .where("profile.verifiedCategory", "is not", null)
-    .orderBy("profile.rewardsJoinedAt", "asc")
+    .orderBy("user.name", "asc")
     .execute();
 
   return rows.map((row) => ({
@@ -137,7 +136,6 @@ export async function listRewardsCandidates(): Promise<RewardsCandidate[]> {
     name: row.name,
     code: row.code,
     verifiedCategory: row.verifiedCategory,
-    joinedRewardsAt: row.joinedRewardsAt as Date,
     publishedArticles: Number(row.publishedArticles ?? 0),
     distinctReaders: Number(row.distinctReaders ?? 0),
     rewardedThisMonthUsdCents: Number(row.rewardedThisMonthUsdCents ?? 0),
