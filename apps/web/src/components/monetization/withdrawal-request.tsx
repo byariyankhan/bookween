@@ -211,6 +211,15 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
                   approved withdrawals to it manually in the monthly payout window.
                 </p>
               )}
+              <SearchableSelect
+                id="payout-country"
+                label="Country"
+                placeholder="Select the account's country"
+                searchPlaceholder="Search countries"
+                options={COUNTRIES.map((country) => ({ value: country.code, label: country.name }))}
+                value={newCountry}
+                onChange={setNewCountry}
+              />
               <input
                 value={newHolder}
                 onChange={(event) => setNewHolder(event.target.value)}
@@ -238,15 +247,6 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
                 placeholder="Branch"
                 aria-label="Branch"
                 className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
-              />
-              <SearchableSelect
-                id="payout-country"
-                label="Country"
-                placeholder="Select the account's country"
-                searchPlaceholder="Search countries"
-                options={COUNTRIES.map((country) => ({ value: country.code, label: country.name }))}
-                value={newCountry}
-                onChange={setNewCountry}
               />
               {accountError ? <p className="text-xs text-error">{accountError}</p> : null}
               <button

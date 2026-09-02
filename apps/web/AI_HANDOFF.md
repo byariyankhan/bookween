@@ -18,8 +18,9 @@ asymmetry that keeps it sane: POST takes full details in and derives
 last4; GET (writer-facing) returns label + last4 + holder only, so the
 number never rides back to a browser; the ONE place the full number
 renders is the admin withdrawal card (select-all, monospace). The
-Withdraw screen grew the add-account form (holder, number, bank name,
-branch, country picker) shown automatically while no account exists; legacy pre-0071 rows render on the admin card as "full number
+Withdraw screen grew the add-account form (country picker FIRST — the
+founder's order, 2026-09-02: "কান্ট্রি সবার প্রথমে" — then holder, number,
+bank name, branch) shown automatically while no account exists; legacy pre-0071 rows render on the admin card as "full number
 not on file — confirm with the writer."
 
 ## 2026-09-02 - Claude - The membership payment screens, built on our own record of each charge
