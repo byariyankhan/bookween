@@ -12,6 +12,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { formatUsdCents } from "@/lib/currency";
 import { formatMembershipFullDate, formatMembershipMonth } from "@/lib/memberships";
+import { writerProfileTabParam } from "@/lib/writer-profile-tabs";
 import { auth } from "@/server/auth";
 import {
   getMembershipForReaderByWriterCode,
@@ -123,7 +124,10 @@ export default async function ManageMembershipPage({
       <MembershipSectionLabel>Access</MembershipSectionLabel>
       {membership.writerCode ? (
         <Link
-          href={`/id/${membership.writerCode}`}
+          /* The shelf, not the profile's default tab. This row promises a
+             destination — landing on Articles and leaving the reader to
+             find the right tab themselves is what it used to do. */
+          href={`/id/${membership.writerCode}?tab=${writerProfileTabParam("Member-only")}`}
           className="flex items-center gap-3 rounded-card border border-border bg-card p-3.5 transition-colors hover:border-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
         >
           <span aria-hidden="true" className="text-base font-bold text-online">

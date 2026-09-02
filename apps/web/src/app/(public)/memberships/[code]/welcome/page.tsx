@@ -7,6 +7,7 @@ import { ScreenShell } from "@/components/ui/screen-shell";
 import { formatUsdCents } from "@/lib/currency";
 import { formatMembershipFullDate } from "@/lib/memberships";
 import { safeReturnPath } from "@/lib/return-path";
+import { writerProfileTabParam } from "@/lib/writer-profile-tabs";
 import { auth } from "@/server/auth";
 import { getMembershipForReaderByWriterCode, getMembershipOffer } from "@/server/membership-access";
 
@@ -149,12 +150,12 @@ export default async function MembershipWelcomePage({
       </div>
 
       <Link
-        href={next ?? `/id/${code}`}
+        href={next ?? `/id/${code}?tab=${writerProfileTabParam("Member-only")}`}
         className="flex h-12 items-center justify-center rounded-control bg-accent text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
       >
         {/* Back to the article they were reading when they pressed Join,
-            when there was one — otherwise the writer's profile, which is
-            where their member-only work is listed. */}
+            when there was one — otherwise the writer's profile opened on
+            the Member-only shelf, which is what the button says. */}
         {next ? "Back to the article" : "Read members-only articles"}
       </Link>
       <Link

@@ -19,6 +19,10 @@ import { CategoryBadge } from "@/components/verification/category-badge";
 import { formatUsdCents } from "@/lib/currency";
 import type { PostPreview } from "@/lib/types";
 import type { WriterServiceItem } from "@/lib/writer-services";
+import {
+  WRITER_PROFILE_TABS,
+  type WriterProfileTab,
+} from "@/lib/writer-profile-tabs";
 import type { SeriesSummary } from "@/server/series";
 
 // The profile of an account approved in a verification category.
@@ -50,8 +54,7 @@ import type { SeriesSummary } from "@/server/series";
 //
 // ONE component for both breakpoints too (docs/design/RESPONSIVE_RULES.md).
 // A writer cannot receive friend requests, so Add Friend never appears here.
-const tabs = ["Articles", "Member-only", "Series", "Services", "About"] as const;
-type WriterProfileTab = (typeof tabs)[number];
+const tabs = WRITER_PROFILE_TABS;
 
 function formatCompactCount(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
@@ -82,6 +85,7 @@ export function WriterProfile({
   services,
   servicesLabel,
   seriesList,
+  initialTab = "Articles",
 }: {
   userId: string;
   name: string;
@@ -114,9 +118,13 @@ export function WriterProfile({
   // Resolved Services-tab label (auto mapping, or the admin's override).
   servicesLabel: string;
   seriesList: SeriesSummary[];
+  // Which shelf the caller asked for. Resolved on the server from ?tab=,
+  // so it is the FIRST render's value rather than a flash of Articles
+  // followed by a swap.
+  initialTab?: WriterProfileTab;
 }) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<WriterProfileTab>("Articles");
+  const [activeTab, setActiveTab] = useState<WriterProfileTab>(initialTab);
   const [editingField, setEditingField] = useState<ProfileEditField | null>(null);
   const [showMembershipSettings, setShowMembershipSettings] = useState(false);
   const { toast, showToast } = useToast();

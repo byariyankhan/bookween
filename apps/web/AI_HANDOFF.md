@@ -92,6 +92,40 @@ with all 70 migrations, Redis, the production build served):
   — `/join` and `/pay` redirect an existing member to Manage; `/pay`
   redirects to `/join` when no provider is configured. Screenshots reviewed.
 
+### Follow-up the same evening: two buttons that did not go where they said
+
+The founder, on the deployed screen: does "Members-only articles" take you
+straight to the member-only articles? **It did not.** That row — and 08.04's
+"Read members-only articles" CTA — both linked to `/id/{code}`, and the
+profile's tab is local `useState` initialised to `"Articles"`. So a link
+that names a shelf landed on the default one and left the reader to find
+the right tab themselves.
+
+`lib/writer-profile-tabs.ts` (new) holds the tab list and a `?tab=`
+resolver; the route resolves it on the SERVER and passes `initialTab`, so
+the first render is already the right tab rather than a flash of Articles
+followed by a swap. An unrecognised value falls back to Articles — a stale
+or hand-typed param is not worth a 404.
+
+**Why the helpers are not in `writer-profile.tsx`**: every export of a
+`"use client"` module becomes a client REFERENCE when a server component
+imports it, and this repo has already shipped that bug — SCREEN_CARD once
+rendered as serialized function source on two live pages. The resolver runs
+on the server, so it cannot live beside the component that consumes it.
+
+Clicking a tab still does not change the URL; that is unchanged and was not
+the complaint.
+
+Verified in a real browser at 390px against the throwaway stack, with a
+real signed-up session and four seeded articles (two public, two
+member-only): `/id/{code}` still opens on Articles showing only the two
+public pieces; `?tab=member-only` opens on Member-only showing only the two
+member pieces; `?tab=bookmarks` falls back to Articles; and both real
+journeys — the click from 08.05 and the CTA on 08.04 — land on
+`/id/{code}?tab=member-only` with that tab active. 238 tests (5 new on the
+resolver, including a round-trip over every tab so the two halves cannot
+drift apart).
+
 **Deliberately not built**: 09.03 Earnings History and 09.04.01/09.04.02
 Payout Account. Paddle collects money; it does not pay Bangladeshi writers
 out. Those screens need a payout provider that does not exist yet, and the

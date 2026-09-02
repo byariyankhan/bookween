@@ -6,6 +6,10 @@ import { MobileProfileSkeleton } from "@/components/ui/mobile-page-skeleton";
 import { ReaderProfile } from "@/components/profile/reader-profile";
 import { WriterProfile } from "@/components/profile/writer-profile";
 import { estimateReadMinutesRaw } from "@/lib/feed-format";
+import {
+  resolveWriterProfileTab,
+  type WriterProfileTab,
+} from "@/lib/writer-profile-tabs";
 import { isOnline } from "@/lib/presence";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
@@ -147,7 +151,10 @@ export async function generateMetadata({
 // answers a real 404 instead of a 200 with a not-found body. The skeleton
 // moved from a route-level loading.tsx to the boundary below, so it still
 // streams while the session, posts and follow counts resolve.
-export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) {
+export default async function ProfileRoute({
+  params,
+  searchParams,
+}: PageProps<"/id/[code]">) {
   const { code } = await params;
   const profile = await getProfile(code);
 
@@ -155,17 +162,28 @@ export default async function ProfileRoute({ params }: PageProps<"/id/[code]">) 
     notFound();
   }
 
+  // ?tab= lets another screen link at a specific shelf — 08.05's
+  // "Members-only articles" row is the one that needs it. Resolved here
+  // rather than read in the client component, so the first render is
+  // already the right tab and there is no flash of Articles.
+  const tabParam = (await searchParams).tab;
+  const initialTab = resolveWriterProfileTab(
+    Array.isArray(tabParam) ? tabParam[0] : tabParam,
+  );
+
   return (
     <Suspense fallback={<MobileProfileSkeleton />}>
-      <ProfileView profile={profile} />
+      <ProfileView profile={profile} initialTab={initialTab} />
     </Suspense>
   );
 }
 
 async function ProfileView({
   profile,
+  initialTab,
 }: {
   profile: NonNullable<Awaited<ReturnType<typeof getProfile>>>;
+  initialTab: WriterProfileTab;
 }) {
   // No following-count query: how many people a writer follows is private
   // everywhere (founder's rule — mobile never showed it, desktop no
@@ -328,6 +346,7 @@ async function ProfileView({
           posts={posts}
           services={services}
           servicesLabel={servicesLabel}
+          initialTab={initialTab}
           seriesList={seriesList}
         />
       ) : (
