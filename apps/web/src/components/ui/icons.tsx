@@ -15,14 +15,6 @@ function base(props: IconProps) {
   };
 }
 
-export function BookIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M4 5.5C4 4.67 4.67 4 5.5 4H11a1 1 0 0 1 1 1v15a1 1 0 0 0-1-1H5.5A1.5 1.5 0 0 1 4 17.5v-12Z" />
-      <path d="M20 5.5c0-.83-.67-1.5-1.5-1.5H13a1 1 0 0 0-1 1v15a1 1 0 0 1 1-1h5.5a1.5 1.5 0 0 0 1.5-1.5v-12Z" />
-    </svg>
-  );
-}
 
 export function SearchIcon(props: IconProps) {
   return (
@@ -326,51 +318,6 @@ export function OpenBookIcon(props: IconProps) {
   );
 }
 
-const bookPageCurves = [
-  { left: 50, right: 90 },
-  { left: 45, right: 95 },
-  { left: 55, right: 85 },
-] as const;
-
-export function BookPagesIcon({
-  variant = 0,
-  ...props
-}: IconProps & { variant?: 0 | 1 | 2 }) {
-  const { left, right } = bookPageCurves[variant];
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 140 90"
-      fill="none"
-      {...props}
-    >
-      <path
-        d={`M 70 4 C 70 4 ${left} 0 10 0 C 5 0 2 1 0 3 L 0 87 C 2 86 5 85 10 85 C ${left} 85 70 90 70 90 L 70 4 Z`}
-        fill="currentColor"
-        fillOpacity={0.08}
-        stroke="currentColor"
-        strokeWidth={2}
-      />
-      <path
-        d={`M 70 4 C 70 4 ${right} 0 130 0 C 135 0 138 1 140 3 L 140 87 C 138 86 135 85 130 85 C ${right} 85 70 90 70 90 L 70 4 Z`}
-        fill="currentColor"
-        fillOpacity={0.08}
-        stroke="currentColor"
-        strokeWidth={2}
-      />
-      <line x1="70" y1="2" x2="70" y2="88" stroke="currentColor" strokeWidth={1.5} />
-    </svg>
-  );
-}
-
-export function UserIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <circle cx="12" cy="8.3" r="3.3" />
-      <path d="M5 20c0-3.5 3.1-6.2 7-6.2s7 2.7 7 6.2" />
-    </svg>
-  );
-}
 
 export function UsersIcon(props: IconProps) {
   return (
@@ -403,13 +350,6 @@ export function EyeOffIcon(props: IconProps) {
   );
 }
 
-export function HeartIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M20.8 8.7c0 5.2-8.8 10.1-8.8 10.1S3.2 13.9 3.2 8.7A4.5 4.5 0 0 1 11 5.6L12 6.8l1-1.2a4.5 4.5 0 0 1 7.8 3.1Z" />
-    </svg>
-  );
-}
 
 export function ShieldCheckIcon(props: IconProps) {
   return (
@@ -517,14 +457,6 @@ export function ThumbsUpIcon(props: IconProps) {
   );
 }
 
-export function ThumbsDownIcon(props: IconProps) {
-  return (
-    <svg {...base(props)}>
-      <path d="M17 14V2" />
-      <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z" />
-    </svg>
-  );
-}
 
 // Filled, unlike this file's stroke-based default — it renders at ~10px in
 // the Members Only badge, where a stroked star turns to mush.

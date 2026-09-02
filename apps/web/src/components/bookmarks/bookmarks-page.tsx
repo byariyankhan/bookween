@@ -13,7 +13,7 @@ import {
   ChevronDownIcon,
   SearchIcon,
 } from "@/components/ui/icons";
-import type { BookmarkedPost, BookmarkFolder } from "@/lib/fixtures/bookmarks";
+import type { BookmarkedPost, BookmarkFolder } from "@/lib/bookmarks";
 
 type SortOrder = "recent" | "oldest" | "title";
 

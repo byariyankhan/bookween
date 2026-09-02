@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   BookmarkIcon,
   ChevronRightIcon,
@@ -23,17 +23,15 @@ import { WriterBadge } from "@/components/verification/writer-badge";
 import { MobileProfilePopup } from "@/components/navigation/mobile-profile-popup";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { authClient } from "@/lib/auth-client";
-import {
-  announceNavPopoverOpen,
-  isOtherNavPopoverEvent,
-  NAV_POPOVER_OPEN_EVENT,
-} from "@/lib/nav-popovers";
+import { announceNavPopoverOpen } from "@/lib/nav-popovers";
+import { useCloseOnOtherNavPopover, useEscapeToClose } from "@/lib/use-nav-popover";
 import { useMountedSession } from "@/lib/use-mounted-session";
 
 export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
   const router = useRouter();
   const { data: session, isPending } = useMountedSession();
   const [isOpen, setIsOpen] = useState(false);
+  const close = useCallback(() => setIsOpen(false), []);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [profileCode, setProfileCode] = useState<string | null>(null);
   const [verifiedCategory, setVerifiedCategory] = useState<string | null>(null);
@@ -56,28 +54,8 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
     };
   }, [session]);
 
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setIsOpen(false);
-      }
-    }
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, []);
-
-  useEffect(() => {
-    function handleNavPopoverOpen(event: Event) {
-      if (isOtherNavPopoverEvent(event, "profile")) {
-        setIsOpen(false);
-      }
-    }
-
-    window.addEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
-    return () =>
-      window.removeEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
-  }, []);
+  useEscapeToClose(close);
+  useCloseOnOtherNavPopover("profile", close);
 
   const avatarLinkClassName = `inline-flex ${mobile ? "size-8 border-[1.5px] border-accent bg-border" : "size-[42px] bg-accent/35"} items-center justify-center overflow-hidden rounded-full text-text transition-colors hover:bg-accent/45 focus-visible:ring-2 focus-visible:ring-accent`;
 

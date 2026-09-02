@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { ScreenShell } from "@/components/ui/screen-shell";
 import {
   SCREEN_CARD,
@@ -11,9 +9,8 @@ import {
   SCREEN_ROW_VALUE,
 } from "@/components/ui/screen-styles";
 import { formatShortDate } from "@/lib/feed-format";
-import { auth } from "@/server/auth";
-import { db } from "@/server/db/client";
 import { getSeriesLibraryForUser } from "@/server/series";
+import { requireWriterPage } from "@/server/writer-gate";
 
 export const metadata: Metadata = {
   title: "Series",
@@ -27,19 +24,7 @@ export const dynamic = "force-dynamic";
 // goes to the verification application, not to a page that can only ever
 // be empty for them.
 export default async function SeriesLibraryPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    redirect("/login");
-  }
-
-  const profile = await db
-    .selectFrom("profile")
-    .select("verifiedCategory")
-    .where("userId", "=", session.user.id)
-    .executeTakeFirst();
-  if (!profile?.verifiedCategory) {
-    redirect("/verify-author");
-  }
+  const { session } = await requireWriterPage();
 
   const series = await getSeriesLibraryForUser(session.user.id);
 

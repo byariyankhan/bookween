@@ -1,4 +1,4 @@
-import type { NotificationType } from "@/lib/fixtures/notifications";
+import type { NotificationType } from "@/lib/notifications";
 
 // Which notifications an account may switch off, and what each is called
 // on 11.08.

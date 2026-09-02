@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { mediaStorageKey, shortMediaSuffix, type MediaRole } from "@/lib/media-keys";
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_IMAGE_UPLOAD_LABEL } from "@/lib/uploads";
-import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { isObjectStorageConfigured, uploadPublicObject } from "@/server/storage";
-import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
+import { RATE_LIMITS } from "@/server/rate-limit";
+import { requireWriterSession } from "@/server/writer-gate";
 
 const MAX_WIDTH = 1600;
 
@@ -24,29 +24,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // browser reported an empty string instead of "image/webp". Whether sharp
 // can actually decode the bytes is the only check that means anything.
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
-
-  const limited = await enforceRateLimit(request, RATE_LIMITS.upload, session.user.id);
-  if (limited) return limited;
+  const gate = await requireWriterSession(
+    request,
+    RATE_LIMITS.upload,
+    "Only verified writers can upload article images.",
+  );
+  if (!gate.ok) return gate.response;
+  const { session } = gate;
 
   // Article images are a writer-only surface (editor cover/body images,
-  // change-cover on own posts) — same verified-writer rule as the draft
-  // and publish APIs, so an unverified account can't push objects into
-  // the media bucket through this route. Avatars have their own route.
-  const callerProfile = await db
-    .selectFrom("profile")
-    .select("verifiedCategory")
-    .where("userId", "=", session.user.id)
-    .executeTakeFirst();
-  if (!callerProfile?.verifiedCategory) {
-    return NextResponse.json(
-      { error: "Only verified writers can upload article images." },
-      { status: 403 },
-    );
-  }
+  // change-cover on own posts); avatars have their own route.
 
   if (!isObjectStorageConfigured()) {
     return NextResponse.json(

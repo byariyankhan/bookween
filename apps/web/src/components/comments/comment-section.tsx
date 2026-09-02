@@ -7,12 +7,7 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { ArticleEngagementIcon } from "@/components/article/engagement-icons";
 import { ReportArticleSheet } from "@/components/article/report-article-sheet";
-import {
-  articleComments,
-  currentCommentUser,
-  type CommentItem,
-  type CommentUser,
-} from "@/lib/fixtures/comments";
+import type { CommentItem, CommentUser } from "@/lib/comments";
 
 type SortValue = "recent" | "liked" | "oldest";
 
@@ -487,16 +482,12 @@ function CommentRow({
 
 export function CommentSection({
   articleId,
-  // Both default to the fixture data — Codex's demo `/p/on-slow-reading`
-  // page (article-reading-page.tsx) renders this with just `articleId`, and
-  // that keeps working unchanged. Real usage (src/app/(public)/article/[slug])
-  // passes real data explicitly.
-  initialComments = articleComments,
-  currentUser = currentCommentUser,
+  initialComments,
+  currentUser,
 }: {
   articleId: string;
-  initialComments?: CommentItem[];
-  currentUser?: CommentUser | null;
+  initialComments: CommentItem[];
+  currentUser: CommentUser | null;
 }) {
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
   const [sort, setSort] = useState<SortValue>("recent");

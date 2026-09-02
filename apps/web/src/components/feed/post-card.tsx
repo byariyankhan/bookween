@@ -369,4 +369,3 @@ export function ArticleCard({
   );
 }
 
-export const PostCard = ArticleCard;

@@ -1,11 +1,8 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { SeriesForm } from "@/components/series/series-form";
 import { ScreenShell } from "@/components/ui/screen-shell";
-import { auth } from "@/server/auth";
-import { db } from "@/server/db/client";
 import { getAddableArticles } from "@/server/series";
+import { requireWriterPage } from "@/server/writer-gate";
 
 export const metadata: Metadata = {
   title: "Create Series",
@@ -16,19 +13,7 @@ export const dynamic = "force-dynamic";
 
 // 06.16 Create Series.
 export default async function CreateSeriesPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    redirect("/login");
-  }
-
-  const profile = await db
-    .selectFrom("profile")
-    .select("verifiedCategory")
-    .where("userId", "=", session.user.id)
-    .executeTakeFirst();
-  if (!profile?.verifiedCategory) {
-    redirect("/verify-author");
-  }
+  const { session } = await requireWriterPage();
 
   const addable = await getAddableArticles(session.user.id, null);
 

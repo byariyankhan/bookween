@@ -5,8 +5,8 @@ import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { Navbar } from "@/components/navigation/navbar";
 import { FilterPill } from "@/components/ui/filter-pill";
 import { useEffect, useMemo, useState } from "react";
-import type { NotificationItem } from "@/lib/fixtures/notifications";
-import { notificationSectionLabels } from "@/lib/fixtures/notifications";
+import type { NotificationItem } from "@/lib/notifications";
+import { notificationSectionLabels } from "@/lib/notifications";
 import { useMountedSession } from "@/lib/use-mounted-session";
 import { NotificationRow, orderedSections } from "./notifications-system";
 

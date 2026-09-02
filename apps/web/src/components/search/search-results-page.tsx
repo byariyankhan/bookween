@@ -14,7 +14,7 @@ import type {
   SearchTagResult,
   SearchTab,
   SearchWriterResult,
-} from "@/lib/fixtures/search-results";
+} from "@/lib/search";
 
 type SearchResponse = {
   articles: PostPreview[];

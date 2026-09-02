@@ -17,18 +17,6 @@ export async function isBlockedEitherWay(userA: string, userB: string): Promise<
   return Boolean(row);
 }
 
-// Whether the viewer has blocked this specific target (directional — used
-// to show Block vs Unblock).
-export async function hasBlocked(blockerId: string, blockedId: string): Promise<boolean> {
-  const row = await db
-    .selectFrom("userBlock")
-    .select("blockerId")
-    .where("blockerId", "=", blockerId)
-    .where("blockedId", "=", blockedId)
-    .executeTakeFirst();
-  return Boolean(row);
-}
-
 // 11.09 Blocked Users. Who this account has blocked, newest first.
 //
 // One direction only, deliberately: someone who blocked YOU never appears

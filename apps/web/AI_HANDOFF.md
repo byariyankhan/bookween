@@ -4,6 +4,106 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-02 (later) - Claude - The dead and duplicate code sweep, measured first
+
+The founder: analyse the whole project, find the dead and duplicated code,
+fix it. Measured with two tools before touching anything so the result is a
+number rather than an impression — **knip** (unused files, exports,
+dependencies; config in `knip.json`) and **jscpd** (duplicated blocks,
+`--min-lines 12 --min-tokens 80`, tests and migrations excluded):
+
+    jscpd clones          36 -> 20
+    duplicated lines      640 -> 346
+    source lines (src)    52,278 -> 50,469
+    knip findings         everything below -> 0
+
+### The find: a fake article was live on production
+
+`/p/on-slow-reading` rendered `article-reading-page.tsx` — a fixture
+article ("On Slow Reading") with a hand-written author, hand-written
+comments and hand-written stats, all from `lib/article-reading-data.ts`.
+It has been reachable on bookween.com since the first deploy: the `/p/[id]`
+route special-cased that one id before looking at the database. Deleted
+outright, with the fixture and the component. `/p/{id}` is now purely the
+redirect it was always meant to be — a real id or slug goes to
+`/article/{slug}`, anything else is a real 404. The `?src=profile`
+forwarding went with it; the article route stopped reading that parameter
+when member-only posts were rebuilt.
+
+### Dead code removed
+
+All of `lib/fixtures/` (writer-profile, home-feed, notifications,
+comments, search-results, bookmarks — sample datasets from before any
+screen had real data; the TYPES they carried now live in
+`lib/notifications.ts`, `lib/comments.ts`, `lib/search.ts`,
+`lib/bookmarks.ts`), `lib/mock-data.ts`, `components/admin/decision-actions.tsx`
+(superseded by `verification-request-actions.tsx`), `components/layout/top-nav.tsx`,
+`components/navigation/icon-dropdown.tsx` (flagged as dead in the
+2026-09-01 dropdown entry, now gone), the `Avatar` component
+(`UserAvatar` replaced it everywhere; only `colorClass` remains),
+`NotificationIconBadge`, five unused icons (`BookIcon`, `BookPagesIcon`,
+`UserIcon`, `HeartIcon`, `ThumbsDownIcon`) and the stray `bookPageCurves`
+constant, `READING_INTERESTS`/`READING_INTEREST_OPTIONS`/`isReadingInterest`/
+`normalizeInterest` (the picker reads the live taxonomy and the server
+normalises in `server/taxonomy.ts`), `isTopicOfPrimary`/`topicsForPrimary`/
+`isPrimarySlug`/`isTopicSlug`, `hasBlocked`, the `WriterProfile`/`WriterStat`
+types, and the `PostCard` alias of `ArticleCard`. `CommentSection`'s
+fixture defaults are gone too — `initialComments` and `currentUser` are
+required now, so a caller cannot silently render sample comments.
+
+### Duplicates collapsed
+
+- **The verified-writer gate, nine copies -> `server/writer-gate.ts`.**
+  Four API routes (series, services, draft save, image upload) each
+  re-implemented session -> rate limit -> `verifiedCategory` check;
+  five pages (write, write/[id], publish, series, series/new) each
+  re-implemented session -> redirect(/login) -> redirect(/verify-author).
+  `requireWriterSession(request, policy, denied)` and
+  `requireWriterPage()` are the one definition each. The architecture
+  check's `AUTH_MARKERS` gained `requireWriterSession` — a route that
+  calls it has checked a session, and without that line the tripwire
+  would fail every one of those four routes.
+- **Admin pagination, six copies -> `components/admin/admin-pagination.tsx`.**
+  Users, articles, reports, audit, tickets and verification each drew
+  Previous / numbers-with-gaps / Next by hand.
+- **Nav-popover close effects, three copies -> `lib/use-nav-popover.ts`.**
+  `useEscapeToClose` and `useCloseOnOtherNavPopover` for the profile menu,
+  notifications and messages.
+- **Profile location line, two copies -> `components/profile/profile-location.tsx`.**
+- **CollectionPage JSON-LD, two copies -> `lib/collection-page-json-ld.ts`.**
+  Category and topic hubs built the same block character for character.
+- **Mutual-friend previews** (`getMutualFriendPreviews` in `server/friends.ts`)
+  — the friends page and the notification builder computed the same
+  intersection separately. **Writer search rows** (`writerCounts` +
+  `toWriterResult` in `server/search.ts`) — the writers tab and the
+  suggested-writers rail mapped the same row two ways. **Post ownership**
+  on `api/articles/[id]` — PATCH and DELETE share `ownedPost()`.
+
+### Deliberately left
+
+The 20 remaining jscpd clones are each two routes with the same
+*shape* rather than the same *meaning*: the admin step-up routes
+(regenerate-recovery-codes vs rotate-totp), upload/image vs user/avatar
+(same sharp pipeline, different crop rules), series/[id] vs
+series/[id]/articles, payout-accounts vs withdrawals, the reports and
+tickets drawer headers. Folding those would mean a helper with a flag for
+every difference, which is the abstraction that gets un-done next year.
+
+### Verified
+
+`tsc`, `eslint`, `node scripts/check-architecture.mjs`, `knip` (clean),
+**238 tests**, `NODE_USE_ENV_PROXY=1 next build` — then a throwaway
+stack (Postgres with all 70 migrations, Redis, the production build):
+`/p/on-slow-reading` **404**; `/p/{uuid}` and `/p/{slug}` both **307** to
+`/article/{slug}`; `/write`, `/series`, `/series/new` and
+`/write/{id}/publish` **307 -> /login** signed out; the same four
+**307 -> /verify-author** for a signed-in reader, whose draft PUT and
+image upload both **403**; the same account flipped to a verified writer
+gets `/write` -> a fresh editor and `/series` 200; the category and topic
+hubs emit `CollectionPage` JSON-LD with the seeded article as
+`ListItem` 1; the profile renders its location line and its article;
+`/admin/users` 404s anonymously (the pagination component is covered by
+`tsc` and the build — no admin claim was made on the throwaway stack).
 ## 2026-09-02 - Claude - Payout accounts hold what a manual transfer needs
 
 Founder's rule: the writer submits their bank or mobile-banking details;

@@ -2,21 +2,17 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BellIcon } from "@/components/ui/icons";
 import {
   type NotificationItem,
   type NotificationSection,
   notificationSectionLabels,
-} from "@/lib/fixtures/notifications";
+} from "@/lib/notifications";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { authClient } from "@/lib/auth-client";
-import {
-  announceNavPopoverOpen,
-  formatBadgeCount,
-  isOtherNavPopoverEvent,
-  NAV_POPOVER_OPEN_EVENT,
-} from "@/lib/nav-popovers";
+import { announceNavPopoverOpen, formatBadgeCount } from "@/lib/nav-popovers";
+import { useCloseOnOtherNavPopover, useEscapeToClose } from "@/lib/use-nav-popover";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { NotificationTypeBadge } from "./notification-type-badge";
 
@@ -35,7 +31,7 @@ export const orderedSections: NotificationSection[] = ["today", "this-week", "ea
 // on every render when logged out.
 const EMPTY_NOTIFICATIONS: NotificationItem[] = [];
 
-export function notificationHref(notification: NotificationItem) {
+function notificationHref(notification: NotificationItem) {
   if (
     notification.type === "report_resolved" ||
     notification.type === "report_dismissed" ||
@@ -87,7 +83,7 @@ export function notificationHref(notification: NotificationItem) {
   return `/p/${notification.targetArticle?.id ?? "on-slow-reading"}`;
 }
 
-export function notificationText(notification: NotificationItem) {
+function notificationText(notification: NotificationItem) {
   // Report/moderation outcomes render as from "Bookween" (see
   // src/server/notifications.ts) — commentPreview carries a short excerpt
   // of the reported/removed content so the reader knows which report or
@@ -395,6 +391,7 @@ export function NotificationsSystem() {
   const { data: session } = authClient.useSession();
   const [fetchedNotifications, setFetchedNotifications] = useState<NotificationItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const close = useCallback(() => setIsOpen(false), []);
   const [activeTab, setActiveTab] = useState<NotificationTab>("all");
   // Derived, not stored — a logged-out visitor never has anything fetched to
   // show in the first place, so there's no separate "clear on logout" state
@@ -439,28 +436,8 @@ export function NotificationsSystem() {
     [visibleNotifications],
   );
 
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setIsOpen(false);
-      }
-    }
-
-    document.addEventListener("keydown", handleEscape);
-    return () => document.removeEventListener("keydown", handleEscape);
-  }, []);
-
-  useEffect(() => {
-    function handleNavPopoverOpen(event: Event) {
-      if (isOtherNavPopoverEvent(event, "notifications")) {
-        setIsOpen(false);
-      }
-    }
-
-    window.addEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
-    return () =>
-      window.removeEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
-  }, []);
+  useEscapeToClose(close);
+  useCloseOnOtherNavPopover("notifications", close);
 
   function toggleOpen() {
     // Mobile uses its dedicated full-page notifications route. The desktop

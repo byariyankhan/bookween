@@ -50,19 +50,4 @@ export type PostPreview = {
   };
 };
 
-export type WriterStat = {
-  label: string;
-  value: string;
-};
 
-export type WriterProfile = {
-  id: string;
-  username: string;
-  name: string;
-  initials: string;
-  color: AvatarColor;
-  location: string;
-  isOnline: boolean;
-  bio: string;
-  stats: WriterStat[];
-};

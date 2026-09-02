@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { ReportsManager } from "@/components/admin/reports-manager";
 import { requireAdminPage } from "@/server/admin-auth";
 import {
@@ -100,34 +101,7 @@ export default async function AdminReportsPage({ searchParams }: PageProps<"/adm
             Showing {rangeStart}&ndash;{rangeEnd} of {total.toLocaleString("en-US")} report
             {total === 1 ? "" : "s"}
           </p>
-          {pageCount > 1 && (
-            <nav className="flex items-center gap-2" aria-label="Pagination">
-              {page > 1 ? (
-                <Link
-                  href={pageHref(page - 1)}
-                  className="rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-muted hover:text-text"
-                >
-                  Previous
-                </Link>
-              ) : (
-                <span className="cursor-not-allowed rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-faint">
-                  Previous
-                </span>
-              )}
-              {page < pageCount ? (
-                <Link
-                  href={pageHref(page + 1)}
-                  className="rounded-md bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover"
-                >
-                  Next
-                </Link>
-              ) : (
-                <span className="cursor-not-allowed rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-faint">
-                  Next
-                </span>
-              )}
-            </nav>
-          )}
+          <AdminPagination page={page} pageCount={pageCount} hrefFor={pageHref} />
         </div>
       </div>
     </>

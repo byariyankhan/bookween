@@ -1,5 +1,5 @@
 import { sql } from "kysely";
-import type { SearchTagResult, SearchWriterResult } from "@/lib/fixtures/search-results";
+import type { SearchTagResult, SearchWriterResult } from "@/lib/search";
 import type { PostPreview } from "@/lib/types";
 import { colorForId } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
@@ -9,6 +9,61 @@ import { commentCountExpr, postPreviewSelect, toPostPreview } from "@/server/pos
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 
 const RESULT_LIMIT = 20;
+
+// A writer row's two live numbers, batched for the page of results — the
+// Writers tab and the Writers-to-Follow rail both need them, and both used
+// to run these two grouped queries as separate copies.
+async function writerCounts(userIds: string[]) {
+  const [followerCounts, articleCounts] = await Promise.all([
+    db
+      .selectFrom("follow")
+      .select(["followingId", (eb) => eb.fn.countAll<string>().as("count")])
+      .where("followingId", "in", userIds)
+      .groupBy("followingId")
+      .execute(),
+    db
+      .selectFrom("post")
+      .select(["authorId", (eb) => eb.fn.countAll<string>().as("count")])
+      .where("authorId", "in", userIds)
+      .where("publishedAt", "is not", null)
+      .groupBy("authorId")
+      .execute(),
+  ]);
+  return {
+    followerCountById: new Map(followerCounts.map((row) => [row.followingId, Number(row.count)])),
+    articleCountById: new Map(articleCounts.map((row) => [row.authorId, Number(row.count)])),
+  };
+}
+
+type WriterRow = {
+  id: string;
+  name: string;
+  image: string | null;
+  bio: string | null;
+  code: string | null;
+  badgeSlug: string | null;
+};
+
+function toWriterResult(
+  row: WriterRow,
+  followerCountById: Map<string, number>,
+  articleCountById: Map<string, number>,
+  isFollowing: boolean,
+): SearchWriterResult {
+  return {
+    id: row.id,
+    username: row.code ?? "",
+    name: row.name,
+    bio: row.bio ?? "",
+    badgeSlug: row.badgeSlug,
+    initials: getInitials(row.name),
+    color: colorForId(row.id),
+    image: row.image,
+    followers: followerCountById.get(row.id) ?? 0,
+    articles: articleCountById.get(row.id) ?? 0,
+    isFollowing,
+  };
+}
 
 // Search results are the same card as the feed (founder, 2026-08-27), so
 // they are the same shape as the feed: PostPreview, built by the same
@@ -67,22 +122,7 @@ export async function searchWriters(
 
   const userIds = rows.map((row) => row.id);
 
-  const followerCounts = await db
-    .selectFrom("follow")
-    .select(["followingId", (eb) => eb.fn.countAll<string>().as("count")])
-    .where("followingId", "in", userIds)
-    .groupBy("followingId")
-    .execute();
-  const followerCountById = new Map(followerCounts.map((row) => [row.followingId, Number(row.count)]));
-
-  const articleCounts = await db
-    .selectFrom("post")
-    .select(["authorId", (eb) => eb.fn.countAll<string>().as("count")])
-    .where("authorId", "in", userIds)
-    .where("publishedAt", "is not", null)
-    .groupBy("authorId")
-    .execute();
-  const articleCountById = new Map(articleCounts.map((row) => [row.authorId, Number(row.count)]));
+  const { followerCountById, articleCountById } = await writerCounts(userIds);
 
   const followingIds = currentUserId
     ? new Set(
@@ -97,19 +137,9 @@ export async function searchWriters(
       )
     : new Set<string>();
 
-  return rows.map((row) => ({
-    id: row.id,
-    username: row.code ?? "",
-    name: row.name,
-    bio: row.bio ?? "",
-    badgeSlug: row.badgeSlug,
-    initials: getInitials(row.name),
-    color: colorForId(row.id),
-    image: row.image,
-    followers: followerCountById.get(row.id) ?? 0,
-    articles: articleCountById.get(row.id) ?? 0,
-    isFollowing: followingIds.has(row.id),
-  }));
+  return rows.map((row) =>
+    toWriterResult(row, followerCountById, articleCountById, followingIds.has(row.id)),
+  );
 }
 
 export async function searchTags(query: string): Promise<SearchTagResult[]> {
@@ -185,34 +215,7 @@ export async function getSuggestedWriters(
   if (rows.length === 0) return [];
 
   const userIds = rows.map((row) => row.id);
-  const followerCounts = await db
-    .selectFrom("follow")
-    .select(["followingId", (eb) => eb.fn.countAll<string>().as("count")])
-    .where("followingId", "in", userIds)
-    .groupBy("followingId")
-    .execute();
-  const followerCountById = new Map(followerCounts.map((row) => [row.followingId, Number(row.count)]));
+  const { followerCountById, articleCountById } = await writerCounts(userIds);
 
-  const articleCounts = await db
-    .selectFrom("post")
-    .select(["authorId", (eb) => eb.fn.countAll<string>().as("count")])
-    .where("authorId", "in", userIds)
-    .where("publishedAt", "is not", null)
-    .groupBy("authorId")
-    .execute();
-  const articleCountById = new Map(articleCounts.map((row) => [row.authorId, Number(row.count)]));
-
-  return rows.map((row) => ({
-    id: row.id,
-    username: row.code ?? "",
-    name: row.name,
-    bio: row.bio ?? "",
-    badgeSlug: row.badgeSlug,
-    initials: getInitials(row.name),
-    color: colorForId(row.id),
-    image: row.image,
-    followers: followerCountById.get(row.id) ?? 0,
-    articles: articleCountById.get(row.id) ?? 0,
-    isFollowing: false,
-  }));
+  return rows.map((row) => toWriterResult(row, followerCountById, articleCountById, false));
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ConversationActionsSheet } from "@/components/messages/conversation-actions-sheet";
 import { ConversationAvatar, ConversationRow } from "@/components/messages/conversation-row";
 import { MessageComposer } from "@/components/messages/message-composer";
@@ -22,11 +22,10 @@ import type { ConversationSummary } from "@/server/messages";
 import {
   announceNavPopoverOpen,
   formatBadgeCount,
-  isOtherNavPopoverEvent,
-  NAV_POPOVER_OPEN_EVENT,
   OPEN_CONVERSATION_EVENT,
   type OpenConversationDetail,
 } from "@/lib/nav-popovers";
+import { useCloseOnOtherNavPopover } from "@/lib/use-nav-popover";
 
 const tabs = ["all", "unread", "requests"] as const;
 type MessagesTab = (typeof tabs)[number];
@@ -79,6 +78,7 @@ function localConversation(
 export function MessagesSystem() {
   const { data: session } = authClient.useSession();
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const closeDropdown = useCallback(() => setIsDropdownOpen(false), []);
   const [activeTab, setActiveTab] = useState<MessagesTab>("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
@@ -207,17 +207,7 @@ export function MessagesSystem() {
     return () => document.removeEventListener("keydown", handleEscape);
   }, [activeConversationId, isDropdownOpen]);
 
-  useEffect(() => {
-    function handleNavPopoverOpen(event: Event) {
-      if (isOtherNavPopoverEvent(event, "messages")) {
-        setIsDropdownOpen(false);
-      }
-    }
-
-    window.addEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
-    return () =>
-      window.removeEventListener(NAV_POPOVER_OPEN_EVENT, handleNavPopoverOpen);
-  }, []);
+  useCloseOnOtherNavPopover("messages", closeDropdown);
 
   // Lets a "Message" button on another page (e.g. a profile) open a real
   // conversation here instead of navigating anywhere — this popup is the

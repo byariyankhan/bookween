@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { uuidv7 } from "uuidv7";
-import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import {
   MAX_SERVICE_TITLE_LENGTH,
   MAX_WRITER_SERVICES,
   normalizeServiceUrl,
 } from "@/lib/writer-services";
-import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
+import { RATE_LIMITS } from "@/server/rate-limit";
+import { requireWriterSession } from "@/server/writer-gate";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,25 +15,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // profile. Writer-gated the same way as draft/publish: verifiedCategory
 // re-read fresh from the DB per request, never trusted from the client.
 export async function POST(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
-
-  const limited = await enforceRateLimit(request, RATE_LIMITS.writerItem, session.user.id);
-  if (limited) return limited;
-
-  const profile = await db
-    .selectFrom("profile")
-    .select("verifiedCategory")
-    .where("userId", "=", session.user.id)
-    .executeTakeFirst();
-  if (!profile?.verifiedCategory) {
-    return NextResponse.json(
-      { error: "Only verified writers can add items to their profile." },
-      { status: 403 },
-    );
-  }
+  const gate = await requireWriterSession(
+    request,
+    RATE_LIMITS.writerItem,
+    "Only verified writers can add items to their profile.",
+  );
+  if (!gate.ok) return gate.response;
+  const { session } = gate;
 
   const body = await request.json().catch(() => null);
   const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};

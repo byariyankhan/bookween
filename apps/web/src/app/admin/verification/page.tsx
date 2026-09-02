@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { VerificationRequestActions } from "@/components/admin/verification-request-actions";
 import { ShieldCheckIcon } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -182,20 +183,11 @@ export default async function AdminVerificationQueuePage({
             <p className="text-[13px] text-text-muted">
               Showing {rangeStart}&ndash;{rangeEnd} of {total} request{total === 1 ? "" : "s"}
             </p>
-            <div className="flex gap-2">
-              <PageLink
-                href={queueHref(filter, page - 1)}
-                disabled={page <= 1}
-                label="Previous"
-                primary={false}
-              />
-              <PageLink
-                href={queueHref(filter, page + 1)}
-                disabled={page >= pageCount}
-                label="Next"
-                primary
-              />
-            </div>
+            <AdminPagination
+              page={page}
+              pageCount={pageCount}
+              hrefFor={(n) => queueHref(filter, n)}
+            />
           </div>
         )}
       </div>
@@ -230,34 +222,3 @@ function QueueStatCard({
   );
 }
 
-function PageLink({
-  href,
-  disabled,
-  label,
-  primary,
-}: {
-  href: string;
-  disabled: boolean;
-  label: string;
-  primary: boolean;
-}) {
-  if (disabled) {
-    return (
-      <span className="cursor-not-allowed rounded-md border border-admin-border px-3 py-1.5 text-[12px] font-semibold text-text-faint">
-        {label}
-      </span>
-    );
-  }
-  return (
-    <Link
-      href={href}
-      className={`rounded-md px-3 py-1.5 text-[12px] font-semibold transition-colors ${
-        primary
-          ? "bg-accent text-accent-contrast hover:bg-accent-hover"
-          : "border border-admin-border text-text-muted hover:text-text"
-      }`}
-    >
-      {label}
-    </Link>
-  );
-}

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/server/db/migrations/*.ts",
+    "scripts/*.mjs",
+    "scripts/*.ts"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": ["@swc/helpers"]
+}

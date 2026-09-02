@@ -127,17 +127,45 @@ export async function getPendingFriendRequests(userId: string): Promise<PendingF
 
   if (requests.length === 0) return [];
 
-  const friendSets = await getFriendIdSets([userId, ...requests.map((r) => r.id)]);
-  const myFriends = friendSets.get(userId) ?? new Set<string>();
+  const mutuals = await getMutualFriendPreviews(userId, requests.map((r) => r.id));
 
-  // Up to two mutual-friend avatars per request, fetched in one batch.
-  const mutualsByRequester = new Map<string, string[]>();
+  return requests.map((request) => {
+    const mutual = mutuals.get(request.id) ?? { count: 0, previews: [] };
+    return {
+      requesterId: request.id,
+      name: request.name,
+      initials: getInitials(request.name),
+      image: request.image,
+      profileHref: request.code ? `/id/${request.code}` : null,
+      mutualCount: mutual.count,
+      mutualPreviews: mutual.previews,
+    };
+  });
+}
+
+export type MutualFriendPreview = { id: string; name: string; image: string | null };
+
+// "N mutual friends" plus up to two of their avatars, for every `otherId`
+// at once: one friend-set query, one user fetch for the previews. The
+// friends page and the friend-request notification both show this and
+// both used to compute it separately — same numbers now by construction.
+export async function getMutualFriendPreviews(
+  viewerId: string,
+  otherIds: string[],
+): Promise<Map<string, { count: number; previews: MutualFriendPreview[] }>> {
+  const result = new Map<string, { count: number; previews: MutualFriendPreview[] }>();
+  if (otherIds.length === 0) return result;
+
+  const friendSets = await getFriendIdSets([viewerId, ...otherIds]);
+  const mine = friendSets.get(viewerId) ?? new Set<string>();
+
+  const sharedByOther = new Map<string, string[]>();
   const previewIds = new Set<string>();
-  for (const request of requests) {
-    const theirs = friendSets.get(request.id) ?? new Set<string>();
-    const mutuals = [...theirs].filter((id) => myFriends.has(id));
-    mutualsByRequester.set(request.id, mutuals);
-    for (const id of mutuals.slice(0, 2)) previewIds.add(id);
+  for (const otherId of otherIds) {
+    const theirs = friendSets.get(otherId) ?? new Set<string>();
+    const shared = [...theirs].filter((id) => mine.has(id));
+    sharedByOther.set(otherId, shared);
+    for (const id of shared.slice(0, 2)) previewIds.add(id);
   }
 
   const previewUsers =
@@ -150,19 +178,15 @@ export async function getPendingFriendRequests(userId: string): Promise<PendingF
       : [];
   const previewById = new Map(previewUsers.map((user) => [user.id, user]));
 
-  return requests.map((request) => {
-    const mutuals = mutualsByRequester.get(request.id) ?? [];
-    return {
-      requesterId: request.id,
-      name: request.name,
-      initials: getInitials(request.name),
-      image: request.image,
-      profileHref: request.code ? `/id/${request.code}` : null,
-      mutualCount: mutuals.length,
-      mutualPreviews: mutuals
+  for (const otherId of otherIds) {
+    const shared = sharedByOther.get(otherId) ?? [];
+    result.set(otherId, {
+      count: shared.length,
+      previews: shared
         .slice(0, 2)
         .map((id) => previewById.get(id))
-        .filter((user): user is { id: string; name: string; image: string | null } => Boolean(user)),
-    };
-  });
+        .filter((user): user is MutualFriendPreview => Boolean(user)),
+    });
+  }
+  return result;
 }

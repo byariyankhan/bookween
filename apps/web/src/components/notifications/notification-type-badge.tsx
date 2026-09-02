@@ -1,4 +1,4 @@
-import type { NotificationType } from "@/lib/fixtures/notifications";
+import type { NotificationType } from "@/lib/notifications";
 import { notificationIconBackground, NotificationSymbol, type NotificationIconKind } from "@/components/ui/notification-icons";
 
 type NotificationTypeBadgeProps = {

@@ -48,6 +48,9 @@ const AUTH_MARKERS = [
   "auth.api.getSession",
   "requireAdminSession",
   "requireStaffSession",
+  // The verified-writer gate (server/writer-gate.ts) reads the session
+  // itself; a route that calls it has checked one.
+  "requireWriterSession",
 ];
 
 function* walk(dir) {

@@ -1,5 +1,9 @@
 import type { AvatarColor } from "@/lib/types";
 
+// The per-user colour ramp behind an initials avatar. The initials-only
+// <Avatar> that lived here is gone — UserAvatar (photo-or-initials) is the
+// one avatar everywhere, and it reads this map.
+
 export const colorClass: Record<AvatarColor, string> = {
   1: "bg-avatar-1",
   2: "bg-avatar-2",
@@ -14,28 +18,3 @@ export const colorClass: Record<AvatarColor, string> = {
   11: "bg-avatar-11",
   12: "bg-avatar-12",
 };
-
-const sizeClass = {
-  xxs: "size-[22px] text-[8px]",
-  xs: "size-[30px] text-[9px]",
-  sm: "size-8 text-xs",
-  md: "size-9 text-sm",
-} as const;
-
-export function Avatar({
-  initials,
-  color,
-  size = "md",
-}: {
-  initials: string;
-  color: AvatarColor;
-  size?: keyof typeof sizeClass;
-}) {
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-text ${colorClass[color]} ${sizeClass[size]}`}
-    >
-      {initials}
-    </span>
-  );
-}

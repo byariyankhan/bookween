@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { HubLinkRow, TaxonomyHub } from "@/components/taxonomy/taxonomy-hub";
+import { collectionPageJsonLd, serializeJsonLd } from "@/lib/collection-page-json-ld";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { getPublishedPostsForTopic, getTopicPage } from "@/server/taxonomy-pages";
 
@@ -55,31 +56,10 @@ export default async function TopicPage({ params }: PageProps<"/topic/[slug]">) 
     },
   ];
 
-  const jsonLd = JSON.stringify([
-    {
-      "@context": "https://schema.org",
-      "@type": "CollectionPage",
-      name: topic.label,
-      description: describe(topic.label),
-      url,
-      isPartOf: { "@id": `${PUBLIC_SITE_URL}/#website` },
-      mainEntity: {
-        "@type": "ItemList",
-        numberOfItems: posts.length,
-        // Only articles with a real slug: a canonical link, never the
-        // /p/{id} redirect a card uses.
-        itemListElement: posts
-          .filter((post): post is typeof post & { slug: string } => Boolean(post.slug))
-          .map((post, index) => ({
-            "@type": "ListItem",
-            position: index + 1,
-            url: `${PUBLIC_SITE_URL}/article/${encodeURIComponent(post.slug)}`,
-            name: post.title,
-          })),
-      },
-    },
+  const jsonLd = serializeJsonLd([
+    collectionPageJsonLd({ name: topic.label, description: describe(topic.label), url, posts }),
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: crumbs },
-  ]).replaceAll("<", "\\u003c");
+  ]);
 
   return (
     <>

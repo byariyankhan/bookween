@@ -8,11 +8,12 @@ import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { Navbar } from "@/components/navigation/navbar";
 import { MembershipSettingsSheet } from "@/components/profile/membership-settings-sheet";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
+import { ProfileLocation } from "@/components/profile/profile-location";
 import { WriterSeriesTab } from "@/components/profile/writer-series-tab";
 import { WriterServicesTab } from "@/components/profile/writer-services-tab";
 import { FollowButton } from "@/components/relationships/follow-button";
 import { MessageButton } from "@/components/relationships/message-button";
-import { ArrowLeftIcon, CrownIcon, MapPinIcon, ShareNodesIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, CrownIcon, ShareNodesIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { CategoryBadge } from "@/components/verification/category-badge";
@@ -282,24 +283,11 @@ export function WriterProfile({
                 isOwnProfile ? "md:col-span-2" : "md:col-span-3"
               }`}
             >
-              {isOwnProfile ? (
-                <button
-                  type="button"
-                  aria-label="Edit or remove location"
-                  onClick={() => setEditingField("location")}
-                  className="inline-flex items-center gap-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent md:gap-1.5"
-                >
-                  <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
-                  {location || <span className="italic">Add location</span>}
-                </button>
-              ) : (
-                location && (
-                  <span className="inline-flex items-center gap-1 md:gap-1.5">
-                    <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
-                    {location}
-                  </span>
-                )
-              )}
+              <ProfileLocation
+                location={location}
+                isOwnProfile={isOwnProfile}
+                onEdit={() => setEditingField("location")}
+              />
               {/* 909:182 draws no divider at desktop — the presence reading is
                   its own chip there instead. */}
               {(location || isOwnProfile) && (

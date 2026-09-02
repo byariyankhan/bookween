@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/server/auth";
 import { MAX_COVER_ALT_LENGTH } from "@/lib/publish-validation";
 import { db } from "@/server/db/client";
 import { emptyTiptapDoc } from "@/lib/tiptap-content";
 import { MAX_TOPIC_TAGS } from "@/lib/taxonomy";
 import { filterActiveTopicsOf, resolveActivePrimary } from "@/server/taxonomy";
-import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
+import { RATE_LIMITS } from "@/server/rate-limit";
+import { requireWriterSession } from "@/server/writer-gate";
 
 const MAX_TAGS = 5;
 
@@ -18,28 +18,14 @@ function asStringArray(value: unknown, max: number): string[] {
 }
 
 export async function PUT(request: Request, { params }: RouteContext<"/api/articles/[id]/draft">) {
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  }
+  const gate = await requireWriterSession(
+    request,
+    RATE_LIMITS.draftSave,
+    "Only verified writers can write articles. Apply for verification from your profile.",
+  );
+  if (!gate.ok) return gate.response;
+  const { session } = gate;
 
-  const limited = await enforceRateLimit(request, RATE_LIMITS.draftSave, session.user.id);
-  if (limited) return limited;
-
-  // Founder's rule: only verified writers write — enforced at the API, not
-  // just the editor UI, so a direct request can't create/edit drafts from
-  // an unverified account. Fresh-read per call (same as the publish gate).
-  const callerProfile = await db
-    .selectFrom("profile")
-    .select("verifiedCategory")
-    .where("userId", "=", session.user.id)
-    .executeTakeFirst();
-  if (!callerProfile?.verifiedCategory) {
-    return NextResponse.json(
-      { error: "Only verified writers can write articles. Apply for verification from your profile." },
-      { status: 403 },
-    );
-  }
 
   const { id } = await params;
   const existing = await db

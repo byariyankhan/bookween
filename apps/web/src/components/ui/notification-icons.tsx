@@ -97,18 +97,3 @@ export function NotificationSymbol({ kind, ...props }: IconProps & { kind: Notif
   }
 }
 
-export function NotificationIconBadge({
-  kind,
-  className = "",
-  iconClassName = "",
-}: {
-  kind: NotificationIconKind;
-  className?: string;
-  iconClassName?: string;
-}) {
-  return (
-    <span className={`inline-flex size-10 items-center justify-center rounded-full ${notificationIconBackground[kind]} ${className}`}>
-      <NotificationSymbol kind={kind} className={`size-5 ${iconClassName}`} aria-hidden="true" />
-    </span>
-  );
-}

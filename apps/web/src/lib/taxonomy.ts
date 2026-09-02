@@ -128,12 +128,6 @@ export const TOPIC_TAGS: TopicTag[] = [
 const primaryBySlug = new Map(PRIMARY_CATEGORIES.map((c) => [c.slug, c]));
 const topicBySlug = new Map(TOPIC_TAGS.map((t) => [t.slug, t]));
 
-export function isPrimarySlug(value: string): boolean {
-  return primaryBySlug.has(value);
-}
-export function isTopicSlug(value: string): boolean {
-  return topicBySlug.has(value);
-}
 export function primaryLabel(slug: string | null): string | null {
   return slug ? (primaryBySlug.get(slug)?.label ?? null) : null;
 }
@@ -142,13 +136,6 @@ export function topicLabel(slug: string): string {
 }
 // A topic belongs to exactly one primary — the picker only offers (and the
 // server only accepts) topics of the article's selected primary category.
-export function isTopicOfPrimary(slug: string, primary: string | null): boolean {
-  return primary !== null && topicBySlug.get(slug)?.primary === primary;
-}
-export function topicsForPrimary(primary: string | null): TopicTag[] {
-  if (!primary) return [];
-  return TOPIC_TAGS.filter((tag) => tag.primary === primary);
-}
 
 // ─── Legacy value maps (migrations 0049/0050 + backward-compat) ─────────
 

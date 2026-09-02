@@ -1,6 +1,6 @@
 import type { PostPreview } from "@/lib/types";
 import { FEED_GRID_COLUMNS } from "@/components/feed/post-card";
-import { PostCard } from "./post-card";
+import { ArticleCard } from "./post-card";
 
 export function FeedGrid({
   posts,
@@ -33,7 +33,7 @@ export function FeedGrid({
     <div className={`grid w-full gap-5 ${gridColsClass}`}>
       {posts.map((post, index) => (
         <div key={post.id} data-post-id={post.id} className="page-enter" style={{ animationDelay: `${50 + index * 50}ms` }}>
-          <PostCard
+          <ArticleCard
             post={post}
             showAuthor={showAuthor}
             showManageActions={showManageActions}

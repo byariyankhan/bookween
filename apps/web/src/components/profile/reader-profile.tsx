@@ -5,13 +5,14 @@ import { useState } from "react";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { Navbar } from "@/components/navigation/navbar";
 import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/profile-field-sheet";
+import { ProfileLocation } from "@/components/profile/profile-location";
 import {
   ReadingActivityCard,
   type ReadingActivityStats,
 } from "@/components/profile/reading-activity-card";
 import { FriendButton, type FriendStatus } from "@/components/relationships/friend-button";
 import { MessageButton } from "@/components/relationships/message-button";
-import { ArrowLeftIcon, MapPinIcon, ShareNodesIcon } from "@/components/ui/icons";
+import { ArrowLeftIcon, ShareNodesIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { interestLabel } from "@/lib/reading-interests";
@@ -165,24 +166,11 @@ export function ReaderProfile({
             <h1 className="text-[22px] font-bold leading-tight text-text md:text-[36px]">{name}</h1>
 
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-text-muted md:text-sm">
-              {isOwnProfile ? (
-                <button
-                  type="button"
-                  aria-label="Edit or remove location"
-                  onClick={() => setEditingField("location")}
-                  className="inline-flex items-center gap-1 hover:text-text focus-visible:ring-2 focus-visible:ring-accent md:gap-1.5"
-                >
-                  <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
-                  {location || <span className="italic">Add location</span>}
-                </button>
-              ) : (
-                location && (
-                  <span className="inline-flex items-center gap-1 md:gap-1.5">
-                    <MapPinIcon className="size-3 md:size-4" aria-hidden="true" />
-                    {location}
-                  </span>
-                )
-              )}
+              <ProfileLocation
+                location={location}
+                isOwnProfile={isOwnProfile}
+                onEdit={() => setEditingField("location")}
+              />
               {(location || isOwnProfile) && (
                 <span className="h-3 w-px bg-border md:hidden" aria-hidden="true" />
               )}

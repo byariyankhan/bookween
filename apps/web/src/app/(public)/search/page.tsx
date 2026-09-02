@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import {
   SearchResultsPage,
 } from "@/components/search/search-results-page";
-import type { SearchTab } from "@/lib/fixtures/search-results";
+import type { SearchTab } from "@/lib/search";
 
 export const metadata: Metadata = {
   title: "Search | bookween",

@@ -1,10 +1,9 @@
-import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { PublishFlow, type PublishDraft } from "@/components/write/publish-flow";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
-import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { getSeriesOptionsForUser } from "@/server/series";
+import { requireWriterPage } from "@/server/writer-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -15,8 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function PublishSettingsRoute({ params }: PageProps<"/write/[id]/publish">) {
   const { id } = await params;
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) redirect("/login");
+  const { session, profile } = await requireWriterPage();
 
   const post = await db
     .selectFrom("post")
@@ -37,14 +35,6 @@ export default async function PublishSettingsRoute({ params }: PageProps<"/write
     .executeTakeFirst();
 
   if (!post || post.authorId !== session.user.id) notFound();
-
-  const profile = await db
-    .selectFrom("profile")
-    .select(["membershipPriceUsdCents", "verifiedCategory"])
-    .where("userId", "=", session.user.id)
-    .executeTakeFirst();
-
-  if (!profile?.verifiedCategory) redirect("/verify-author");
 
   const initial: PublishDraft = {
     title: post.title,

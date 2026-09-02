@@ -1,4 +1,4 @@
-import type { CommentItem } from "@/lib/fixtures/comments";
+import type { CommentItem } from "@/lib/comments";
 import { colorForId } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { db } from "@/server/db/client";

@@ -1,20 +1,17 @@
-import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { ArticleEditor, type InitialArticleState } from "@/components/write/article-editor";
-import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { emptyTiptapDoc } from "@/lib/tiptap-content";
 import { getSeriesOptionsForUser } from "@/server/series";
+import { requireWriterPage } from "@/server/writer-gate";
 
 export default async function WriteEditorRoute({
   params,
 }: PageProps<"/write/[id]">) {
   const { id } = await params;
 
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) {
-    redirect("/login");
-  }
+  // The editor itself is gated, not just publish (server/writer-gate.ts).
+  const { session, profile } = await requireWriterPage();
 
   const post = await db
     .selectFrom("post")
@@ -24,20 +21,6 @@ export default async function WriteEditorRoute({
 
   if (post && post.authorId !== session.user.id) {
     notFound();
-  }
-
-  const profile = await db
-    .selectFrom("profile")
-    .select(["verifiedCategory", "membershipPriceUsdCents"])
-    .where("userId", "=", session.user.id)
-    .executeTakeFirst();
-
-  // Founder's rule: only verified writers write. The editor itself is
-  // gated, not just publish — a direct /write/{id} URL from an unverified
-  // account goes to the verification application, same as every other
-  // Write entry point.
-  if (!profile?.verifiedCategory) {
-    redirect("/verify-author");
   }
 
   // The writer's existing series for the editor's optional picker (0057).

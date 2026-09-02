@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { ArticleAdminActions } from "@/components/admin/article-admin-actions";
 import { FileTextIcon, OpenBookIcon, PencilIcon, StarFilledIcon } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -276,28 +277,7 @@ export default async function AdminArticlesPage({ searchParams }: PageProps<"/ad
             Showing {rangeStart}&ndash;{rangeEnd} of {total.toLocaleString("en-US")} article
             {total === 1 ? "" : "s"} &middot; {ADMIN_ARTICLES_PAGE_SIZE} per page
           </p>
-          {pageCount > 1 && (
-            <nav className="flex items-center gap-2" aria-label="Pagination">
-              {pageNumbers.map((entry, index) =>
-                entry === "gap" ? (
-                  <span key={`gap-${index}`} className="px-1 text-[13px] font-semibold text-text-muted">
-                    &hellip;
-                  </span>
-                ) : (
-                  <Link
-                    key={entry}
-                    href={linkFor(entry)}
-                    aria-current={entry === page ? "page" : undefined}
-                    className={`rounded-md px-3 py-1.5 text-[13px] font-semibold ${
-                      entry === page ? "bg-accent text-accent-contrast" : "text-text-muted hover:text-text"
-                    }`}
-                  >
-                    {entry}
-                  </Link>
-                ),
-              )}
-            </nav>
-          )}
+          <AdminPagination page={page} pageCount={pageCount} hrefFor={linkFor} />
         </div>
 
         <p className="text-xs text-text-muted">

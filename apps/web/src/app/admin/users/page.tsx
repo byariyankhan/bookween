@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { AdminPagination } from "@/components/admin/admin-pagination";
 import { UsersFilters } from "@/components/admin/users-filters";
 import { UserStatusActions } from "@/components/admin/user-status-actions";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -51,15 +51,6 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
 
   // The frame's 1 2 3 … 14 strip, kept honest at any page count: first,
   // last, and the current page's neighbours, with one ellipsis per gap.
-  const pageNumbers: (number | "gap")[] = [];
-  for (let n = 1; n <= pageCount; n += 1) {
-    if (n === 1 || n === pageCount || Math.abs(n - page) <= 1) {
-      pageNumbers.push(n);
-    } else if (pageNumbers[pageNumbers.length - 1] !== "gap") {
-      pageNumbers.push("gap");
-    }
-  }
-
   const rangeStart = total === 0 ? 0 : (page - 1) * ADMIN_USERS_PAGE_SIZE + 1;
   const rangeEnd = Math.min(page * ADMIN_USERS_PAGE_SIZE, total);
 
@@ -171,54 +162,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
             Showing {rangeStart}&ndash;{rangeEnd} of {total.toLocaleString("en-US")} user
             {total === 1 ? "" : "s"}
           </p>
-          {pageCount > 1 && (
-            <nav className="flex items-center gap-2" aria-label="Pagination">
-              {page > 1 ? (
-                <Link
-                  href={linkFor(page - 1)}
-                  className="rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-muted hover:text-text"
-                >
-                  Previous
-                </Link>
-              ) : (
-                <span className="cursor-not-allowed rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-faint">
-                  Previous
-                </span>
-              )}
-              {pageNumbers.map((entry, index) =>
-                entry === "gap" ? (
-                  <span key={`gap-${index}`} className="px-1 text-[13px] font-semibold text-text-muted">
-                    &hellip;
-                  </span>
-                ) : (
-                  <Link
-                    key={entry}
-                    href={linkFor(entry)}
-                    aria-current={entry === page ? "page" : undefined}
-                    className={`rounded-md px-3 py-1.5 text-[13px] font-semibold ${
-                      entry === page
-                        ? "bg-accent text-accent-contrast"
-                        : "text-text-muted hover:text-text"
-                    }`}
-                  >
-                    {entry}
-                  </Link>
-                ),
-              )}
-              {page < pageCount ? (
-                <Link
-                  href={linkFor(page + 1)}
-                  className="rounded-md bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover"
-                >
-                  Next
-                </Link>
-              ) : (
-                <span className="cursor-not-allowed rounded-md border border-admin-border px-3 py-1.5 text-[13px] font-semibold text-text-faint">
-                  Next
-                </span>
-              )}
-            </nav>
-          )}
+          <AdminPagination page={page} pageCount={pageCount} hrefFor={linkFor} />
         </div>
       </div>
     </>
