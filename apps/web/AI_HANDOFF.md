@@ -8,16 +8,18 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 Founder's rule: the writer submits their bank or mobile-banking details;
 staff see them beside the withdrawal request on the Payouts screen and
-transfer manually. 0071 adds holderName/accountNumber/extra to
-payoutAccount — knowingly superseding 0059's "nothing that could move
+transfer manually. 0071 adds holderName/accountNumber to payoutAccount,
+and 0072 replaces its free-text "extra" with required `branch` and
+`country` (ISO alpha-2, the profile convention) — a bank transfer needs
+both, the founder's word. Bank accounts only: the mobile-banking option
+I had added unasked was removed the same night — knowingly superseding 0059's "nothing that could move
 money on its own" stance, because a manual payout needs the number. The
 asymmetry that keeps it sane: POST takes full details in and derives
 last4; GET (writer-facing) returns label + last4 + holder only, so the
 number never rides back to a browser; the ONE place the full number
 renders is the admin withdrawal card (select-all, monospace). The
-Withdraw screen grew the add-account form (bank / mobile toggle, holder,
-number, provider, branch-notes) shown automatically while no account
-exists; legacy pre-0071 rows render on the admin card as "full number
+Withdraw screen grew the add-account form (holder, number, bank name,
+branch, country picker) shown automatically while no account exists; legacy pre-0071 rows render on the admin card as "full number
 not on file — confirm with the writer."
 
 ## 2026-09-02 - Claude - The membership payment screens, built on our own record of each charge

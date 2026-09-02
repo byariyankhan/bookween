@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { formatUsdCents } from "@/lib/earnings";
+import { COUNTRIES } from "@/lib/geo";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 import type { EarningsPayload } from "./use-earnings";
 
@@ -36,7 +38,8 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
   const [newHolder, setNewHolder] = useState("");
   const [newNumber, setNewNumber] = useState("");
   const [newLabel, setNewLabel] = useState("");
-  const [newExtra, setNewExtra] = useState("");
+  const [newBranch, setNewBranch] = useState("");
+  const [newCountry, setNewCountry] = useState("");
   const [isSavingAccount, setIsSavingAccount] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
 
@@ -61,7 +64,8 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
         label: newLabel.trim(),
         holderName: newHolder.trim(),
         accountNumber: newNumber.trim(),
-        extra: newExtra.trim(),
+        branch: newBranch.trim(),
+        country: newCountry,
       }),
     });
     setIsSavingAccount(false);
@@ -83,7 +87,8 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
     setNewHolder("");
     setNewNumber("");
     setNewLabel("");
-    setNewExtra("");
+    setNewBranch("");
+    setNewCountry("");
   }
 
   async function submit() {
@@ -228,11 +233,20 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
                 className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
               />
               <input
-                value={newExtra}
-                onChange={(event) => setNewExtra(event.target.value)}
-                placeholder="Branch / routing (optional)"
-                aria-label="Branch or routing details"
+                value={newBranch}
+                onChange={(event) => setNewBranch(event.target.value)}
+                placeholder="Branch"
+                aria-label="Branch"
                 className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
+              />
+              <SearchableSelect
+                id="payout-country"
+                label="Country"
+                placeholder="Select the account's country"
+                searchPlaceholder="Search countries"
+                options={COUNTRIES.map((country) => ({ value: country.code, label: country.name }))}
+                value={newCountry}
+                onChange={setNewCountry}
               />
               {accountError ? <p className="text-xs text-error">{accountError}</p> : null}
               <button

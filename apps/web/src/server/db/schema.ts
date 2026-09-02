@@ -241,12 +241,14 @@ export interface PayoutAccountTable {
   // Bank", "bKash").
   label: string;
   last4: string | null;
-  // Null only on rows from before 0070; new saves require both.
+  // Null only on rows from before 0071/0072; new saves require all four.
   holderName: string | null;
   accountNumber: string | null;
-  // Branch, routing, reference — whatever the transfer needs beyond the
-  // number. Free text: bank rails differ too much for columns.
-  extra: string | null;
+  // The branch as the bank prints it, and the account's country as ISO
+  // 3166-1 alpha-2 (same convention as profile.countryCode). Both are
+  // required for a transfer — 0072.
+  branch: string | null;
+  country: string | null;
   createdAt: GeneratedTimestamp;
 }
 

@@ -4,11 +4,12 @@ import { db } from "@/server/db/client";
 import { auth } from "@/server/auth";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 import { getMonetizationAccess } from "@/server/monetization-access";
+import { isCountryCode } from "@/lib/geo";
 
-// Where a payout should go. Since 0071 (founder's rule, 2026-09-02) this
-// holds what a manual transfer actually needs — holder name, the full
-// bank account number, and any branch/reference — because staff pay
-// writers by hand from the Payouts screen. The writer-facing form offers
+// Where a payout should go. Since 0071/0072 (founder's rule, 2026-09-02)
+// this holds what a manual transfer actually needs — holder name, the
+// full bank account number, the branch and the country, all required —
+// because staff pay writers by hand from the Payouts screen. The writer-facing form offers
 // bank accounts only; that is what the founder asked for. The asymmetry is deliberate:
 // POST takes the full details in, GET hands back only label + last4, so
 // the number itself never rides back to a browser session that only
@@ -47,7 +48,8 @@ export async function POST(request: Request) {
     label?: unknown;
     holderName?: unknown;
     accountNumber?: unknown;
-    extra?: unknown;
+    branch?: unknown;
+    country?: unknown;
   };
 
   const kind = typeof body.kind === "string" ? body.kind : "";
@@ -83,7 +85,15 @@ export async function POST(request: Request) {
     );
   }
 
-  const extra = typeof body.extra === "string" ? body.extra.trim().slice(0, 200) : "";
+  const branch = typeof body.branch === "string" ? body.branch.trim() : "";
+  if (branch.length < 2 || branch.length > 120) {
+    return NextResponse.json({ error: "Enter the branch name." }, { status: 400 });
+  }
+
+  const country = typeof body.country === "string" ? body.country.trim().toUpperCase() : "";
+  if (!isCountryCode(country)) {
+    return NextResponse.json({ error: "Choose the account's country." }, { status: 400 });
+  }
 
   const id = uuidv7();
   await db
@@ -95,7 +105,8 @@ export async function POST(request: Request) {
       label,
       holderName,
       accountNumber,
-      extra: extra || null,
+      branch,
+      country,
       last4: accountNumber.slice(-4),
     })
     .execute();

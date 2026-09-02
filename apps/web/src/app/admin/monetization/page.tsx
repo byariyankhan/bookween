@@ -4,6 +4,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { WithdrawalActions } from "@/components/admin/withdrawal-actions";
 import { formatUsdCents } from "@/lib/earnings";
 import { formatShortDate } from "@/lib/feed-format";
+import { countryName } from "@/lib/geo";
 import { publicProfileUrl } from "@/lib/public-site";
 import { requireAdminPage } from "@/server/admin-auth";
 import { listWithdrawals } from "@/server/admin-monetization";
@@ -96,7 +97,10 @@ export default async function AdminMonetizationPage() {
                         payout details); confirm with the writer.
                       </p>
                     )}
-                    {request.payoutExtra && <p>{request.payoutExtra}</p>}
+                    {request.payoutBranch && <p>Branch: {request.payoutBranch}</p>}
+                    {request.payoutCountry && (
+                      <p>Country: {countryName(request.payoutCountry) ?? request.payoutCountry}</p>
+                    )}
                   </div>
                 ) : (
                   // Not an error: a writer can request a withdrawal before

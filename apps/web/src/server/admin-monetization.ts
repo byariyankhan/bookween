@@ -26,7 +26,8 @@ export type AdminWithdrawal = {
   // admin Payouts screen, which is the whole reason they are stored.
   payoutHolderName: string | null;
   payoutAccountNumber: string | null;
-  payoutExtra: string | null;
+  payoutBranch: string | null;
+  payoutCountry: string | null;
 };
 
 export async function listWithdrawals(status?: AdminWithdrawal["status"]): Promise<AdminWithdrawal[]> {
@@ -52,7 +53,8 @@ export async function listWithdrawals(status?: AdminWithdrawal["status"]): Promi
       "payoutAccount.last4 as payoutLast4",
       "payoutAccount.holderName as payoutHolderName",
       "payoutAccount.accountNumber as payoutAccountNumber",
-      "payoutAccount.extra as payoutExtra",
+      "payoutAccount.branch as payoutBranch",
+      "payoutAccount.country as payoutCountry",
     ])
     .orderBy("withdrawalRequest.requestedAt", "asc");
 
