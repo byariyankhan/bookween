@@ -13,7 +13,10 @@ import { WriterBadge } from "@/components/verification/writer-badge";
 import { formatUsdCents } from "@/lib/currency";
 import { formatMembershipFullDate, formatMembershipMonth } from "@/lib/memberships";
 import { auth } from "@/server/auth";
-import { getMembershipForReaderByWriterCode } from "@/server/membership-access";
+import {
+  getMembershipForReaderByWriterCode,
+  getMembershipPayments,
+} from "@/server/membership-access";
 
 export const metadata: Metadata = {
   title: "Manage Membership",
@@ -40,6 +43,11 @@ export default async function ManageMembershipPage({
   }
 
   const isActive = membership.status === "active";
+  // Only the count — the rows themselves belong to 08.13. A member should
+  // be able to see from here whether there is anything to look at.
+  const paymentCount = (
+    await getMembershipPayments(session.user.id, membership.writerId)
+  ).length;
 
   return (
     <ScreenShell title="Manage Membership" fallbackHref="/memberships">
@@ -136,20 +144,54 @@ export default async function ManageMembershipPage({
       ) : null}
 
       <MembershipSectionLabel>Billing &amp; payment</MembershipSectionLabel>
-      {/* The frame draws three tappable rows here — payment method, billing
-          history, receipt email — each leading to its own screen (08.12,
-          08.13). None of those can be built honestly: no payment provider
-          has been chosen, so there is no stored payment method, no charge
-          to receipt, and no invoice to list. They are stated as facts
-          rather than shipped as links onto empty screens. */}
+      {/* These three rows were flat text saying "None on file yet" / "No
+          charges yet" / "Memberships aren't billed yet". That was true
+          when this screen shipped and became FALSE the day Paddle went in
+          — a real member with real charges was being told none existed.
+          They are real destinations now (08.12, 08.13), and the ones that
+          still have nothing behind them say so per membership rather than
+          per product. */}
       <div className="divide-y divide-border rounded-card border border-border bg-card px-3.5">
-        <MembershipDetailRow icon="▣" label="Payment method" value="None on file yet" />
-        <MembershipDetailRow icon="≡" label="Billing history" value="No charges yet" />
+        {membership.providerRef ? (
+          <Link
+            href={`/memberships/${code}/payment-method`}
+            className="flex items-center gap-3 py-3 transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            <span aria-hidden="true" className="w-4 text-center text-[13px] text-text-muted">
+              ▣
+            </span>
+            <span className="flex-1 text-[11px] text-text-muted">Payment method</span>
+            <span className="text-[11px] font-semibold text-text">Update</span>
+            <span aria-hidden="true" className="text-base leading-none text-text-muted">
+              &rsaquo;
+            </span>
+          </Link>
+        ) : (
+          <MembershipDetailRow icon="▣" label="Payment method" value="Not billed" />
+        )}
+        <Link
+          href={`/memberships/${code}/billing`}
+          className="flex items-center gap-3 py-3 transition-colors hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <span aria-hidden="true" className="w-4 text-center text-[13px] text-text-muted">
+            ≡
+          </span>
+          <span className="flex-1 text-[11px] text-text-muted">Billing history</span>
+          <span className="text-[11px] font-semibold text-text">
+            {paymentCount === 0
+              ? "None yet"
+              : `${paymentCount} payment${paymentCount === 1 ? "" : "s"}`}
+          </span>
+          <span aria-hidden="true" className="text-base leading-none text-text-muted">
+            &rsaquo;
+          </span>
+        </Link>
         <MembershipDetailRow icon="@" label="Receipt email" value={session.user.email} />
       </div>
       <p className="-mt-1.5 text-[10px] leading-4 text-text-muted">
-        Memberships aren&apos;t billed yet — no payment method has been taken and nothing has
-        been charged. Receipts will go to your account email once they are.
+        {membership.providerRef
+          ? "Renewals are charged by our payment provider, which emails a receipt for every charge to your account email."
+          : "This membership isn't billed through a payment provider."}
       </p>
 
       <MembershipSectionLabel>Manage</MembershipSectionLabel>
@@ -175,8 +217,8 @@ export default async function ManageMembershipPage({
         <div className="rounded-card border border-border bg-card p-3.5">
           <p className="text-xs font-semibold text-text">This membership is canceled</p>
           <p className="mt-1 text-[10px] leading-4 text-text-muted">
-            It won&apos;t renew. Joining again will be possible from{" "}
-            {membership.writerName}&apos;s profile once memberships open.
+            It won&apos;t renew. You can join again any time from{" "}
+            {membership.writerName}&apos;s profile.
           </p>
         </div>
       )}

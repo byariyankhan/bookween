@@ -194,6 +194,26 @@ export interface MembershipTable {
   providerRef: string | null;
 }
 
+// The READER's side of a charge (0070). The ledger records the writer's
+// 80% share; this records what the reader was billed, which is what a
+// billing history and a receipt are made of. Written by the same
+// transaction.completed webhook, from fields it already reads.
+export interface MembershipPaymentTable {
+  id: string;
+  // Null only when the charge arrived before its membership row resolved.
+  membershipId: string | null;
+  readerId: string;
+  writerId: string;
+  provider: string;
+  // Unique — this is the idempotency, same shape as the ledger's [txn] guard.
+  providerTransactionId: string;
+  amountUsdCents: number;
+  paidAt: Timestamp;
+  // The provider's own receipt number when it sends one; never invented.
+  invoiceNumber: string | null;
+  createdAt: GeneratedTimestamp;
+}
+
 // Webhook inbox (0068). One row per provider event, keyed by the
 // provider's own event id — that key is the idempotency: a redelivered
 // event finds its row. processedAt null = arrived but not (successfully)
@@ -684,6 +704,7 @@ export interface Database {
   earningsEntry: EarningsEntryTable;
   membership: MembershipTable;
   paymentEvent: PaymentEventTable;
+  membershipPayment: MembershipPaymentTable;
   payoutAccount: PayoutAccountTable;
   withdrawalRequest: WithdrawalRequestTable;
   verificationDocument: VerificationDocumentTable;

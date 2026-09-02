@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LockIcon } from "@/components/ui/icons";
 import { formatUsdCents } from "@/lib/earnings";
-import { JoinMembershipButton } from "@/components/membership/join-membership-button";
+import { withReturnPath } from "@/lib/return-path";
 
 // The card that ends a locked article (Figma 633:304), sitting under a fade
 // so the teaser reads as text that continues rather than text that stopped.
@@ -12,15 +12,20 @@ import { JoinMembershipButton } from "@/components/membership/join-membership-bu
 // depended on which link they followed, and one of them let the article be
 // read for five seconds first.
 //
-// Join is real when a payment provider is configured (checkoutAvailable) —
-// the flow lives in JoinMembershipButton. Without one, the button stays the
-// honest disabled state this card shipped with.
+// Join is real when a payment provider is configured (checkoutAvailable).
+// It opens 08.02 Membership Checkout rather than a payment overlay in
+// place: the reader reads the offer — price, what it buys, cancel terms —
+// on a screen Bookween owns, and the provider's UI opens one step later.
+// `returnPath` is carried through so the success screen can send them back
+// to the article they were reading. Without a provider the button stays
+// the honest disabled state this card shipped with.
 export function MembershipPaywall({
   writerName,
   writerHref,
   writerCode,
   priceUsdCents,
   checkoutAvailable,
+  returnPath,
 }: {
   writerName: string;
   writerHref: string | null;
@@ -32,6 +37,9 @@ export function MembershipPaywall({
   // price existing — but there is nothing to offer, so the card says so.
   priceUsdCents: number | null;
   checkoutAvailable: boolean;
+  // Where to send the reader after they join — the article they are
+  // standing in. Carried through the flow so success returns them here.
+  returnPath: string;
 }) {
   return (
     <aside className="mt-6 rounded-card border border-border bg-canvas px-4 py-4">
@@ -69,12 +77,12 @@ export function MembershipPaywall({
         <div className="flex flex-col items-end gap-2">
           {priceUsdCents !== null &&
             (checkoutAvailable && writerCode ? (
-              <JoinMembershipButton
-                writerCode={writerCode}
-                className="h-[38px] rounded-pill bg-accent px-6 text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-accent"
+              <Link
+                href={withReturnPath(`/memberships/${writerCode}/join`, returnPath)}
+                className="flex h-[38px] items-center rounded-pill bg-accent px-6 text-sm font-bold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
               >
                 Join membership
-              </JoinMembershipButton>
+              </Link>
             ) : (
               <>
                 {/* Deliberately not a link. Memberships cannot be bought yet,

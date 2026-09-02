@@ -3,15 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useRef, useState } from "react";
 
-// The Join button, finally real. One flow from either surface (article
-// paywall, writer profile): ask our server for a checkout, boot Paddle.js,
-// open the overlay, and when Paddle reports the checkout completed, start
-// refreshing — access itself flips when the webhook lands, which is why
-// this waits and re-renders instead of optimistically unlocking anything.
+// The one place Paddle.js is driven. Ask our server for a provider
+// session, boot Paddle.js, open the overlay, and act on what it reports.
+//
+// The mechanics below are unchanged from the version the founder verified
+// end to end with sandbox cards — only WHERE it is mounted and WHAT
+// follows a completed checkout are now the caller's choice, because the
+// same three steps serve two screens: 08.03 Membership Payment (a new
+// subscription) and 08.12 Update Payment Method (a new card on an
+// existing one).
 //
 // Paddle.js comes from cdn.paddle.com (allowlisted in src/lib/csp.ts) and
-// is injected once per page, on the first click — readers who never tap
-// Join never load a payment script.
+// is injected once per page, on the first click — readers who never reach
+// a payment screen never load a payment script.
 
 type CheckoutResponse = {
   transactionId: string;
@@ -74,16 +78,31 @@ function loadPaddleJs(): Promise<PaddleJs> {
   });
 }
 
-type Phase = "idle" | "starting" | "paying" | "activating" | "error";
+type Phase = "idle" | "starting" | "paying" | "settling" | "error";
 
-export function JoinMembershipButton({
-  writerCode,
+// What a completed provider session means for the caller.
+// - { kind: "navigate", href } — leave for a screen that reports the
+//   outcome (08.03 → 08.04). The destination does its own waiting.
+// - { kind: "refresh", … } — stay put and re-render the server tree until
+//   the webhook lands (08.12: the card changed, nothing navigates).
+export type CompletedAction =
+  | { kind: "navigate"; href: string }
+  | { kind: "refresh"; settlingLabel: string; settledMessage: string };
+
+export function ProviderCheckoutButton({
+  endpoint,
+  payload,
+  completed,
+  busyLabel,
   className,
   children,
 }: {
-  writerCode: string;
-  // Both surfaces keep their own button styling; this component owns only
-  // the behavior and the tiny status line under it.
+  endpoint: string;
+  payload: Record<string, string>;
+  completed: CompletedAction;
+  busyLabel: string;
+  // The caller owns its own button styling; this component owns only the
+  // behaviour and the small status line under it.
   className: string;
   children: React.ReactNode;
 }) {
@@ -92,34 +111,38 @@ export function JoinMembershipButton({
   const [message, setMessage] = useState<string | null>(null);
   const refreshTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const beginActivationWatch = useCallback(() => {
-    setPhase("activating");
-    setMessage("Payment received — unlocking…");
+  const onCompleted = useCallback(() => {
+    if (completed.kind === "navigate") {
+      setPhase("settling");
+      router.push(completed.href);
+      return;
+    }
+    setPhase("settling");
+    setMessage(completed.settlingLabel);
     // The webhook usually lands within seconds. Re-render the server tree
-    // until it does; when access flips, the paywall (and this button)
-    // simply stop being rendered. If it takes longer than ~30s the reader
-    // is told the truth instead of watching a spinner forever.
+    // until it does; if it takes longer than ~30s the reader is told the
+    // truth instead of watching a spinner forever.
     let attempts = 0;
     refreshTimer.current = setInterval(() => {
       attempts += 1;
       router.refresh();
       if (attempts >= 10 && refreshTimer.current) {
         clearInterval(refreshTimer.current);
-        setMessage("Paid — access can take a minute to appear. Refresh if it doesn't.");
+        setMessage(completed.settledMessage);
       }
     }, 3000);
-  }, [router]);
+  }, [completed, router]);
 
-  const join = useCallback(async () => {
-    if (phase === "starting" || phase === "paying" || phase === "activating") return;
+  const begin = useCallback(async () => {
+    if (phase === "starting" || phase === "paying" || phase === "settling") return;
     setPhase("starting");
     setMessage(null);
 
     try {
-      const response = await fetch("/api/checkout/membership", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ writerCode }),
+        body: JSON.stringify(payload),
       });
 
       if (response.status === 401) {
@@ -128,14 +151,14 @@ export function JoinMembershipButton({
       }
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Couldn't start checkout.");
+        throw new Error(body?.error ?? "Couldn't open the payment page.");
       }
 
       const checkout = (await response.json()) as CheckoutResponse;
       const paddle = await loadPaddleJs();
       initializePaddleOnce(paddle, checkout.clientToken, checkout.environment);
       activeCheckoutHandler = (eventName) => {
-        if (eventName === "checkout.completed") beginActivationWatch();
+        if (eventName === "checkout.completed") onCompleted();
         if (eventName === "checkout.closed") {
           setPhase((current) => (current === "paying" ? "idle" : current));
         }
@@ -146,18 +169,18 @@ export function JoinMembershipButton({
       setPhase("error");
       setMessage(error instanceof Error ? error.message : "Something went wrong.");
     }
-  }, [beginActivationWatch, phase, router, writerCode]);
+  }, [endpoint, onCompleted, payload, phase, router]);
 
-  const busy = phase === "starting" || phase === "activating";
+  const busy = phase === "starting" || phase === "settling";
 
   return (
-    <span className="flex flex-col items-end gap-1">
-      <button type="button" onClick={join} disabled={busy} className={className}>
-        {phase === "activating" ? "Unlocking…" : phase === "starting" ? "Starting…" : children}
+    <span className="flex w-full flex-col items-stretch gap-1.5">
+      <button type="button" onClick={begin} disabled={busy} className={className}>
+        {busy ? busyLabel : children}
       </button>
       {message && (
         <span
-          className={`text-[11px] ${phase === "error" ? "text-danger" : "text-text-muted"}`}
+          className={`text-center text-[11px] ${phase === "error" ? "text-error" : "text-text-muted"}`}
           role="status"
         >
           {message}

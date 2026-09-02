@@ -82,6 +82,12 @@ export type ReaderMembership = {
   startedAt: Date | string;
   currentPeriodEnd: Date | string | null;
   canceledAt: Date | string | null;
+  // Which provider bills it and its id there — 08.12 needs both to ask the
+  // provider for an update-payment-method session. Null for a membership
+  // no provider bills, which is what makes that row honest rather than
+  // a button that cannot work.
+  provider: string | null;
+  providerRef: string | null;
 };
 
 const readerMembershipSelect = [
@@ -92,6 +98,8 @@ const readerMembershipSelect = [
   "membership.startedAt as startedAt",
   "membership.currentPeriodEnd as currentPeriodEnd",
   "membership.canceledAt as canceledAt",
+  "membership.provider as provider",
+  "membership.providerRef as providerRef",
   "user.name as writerName",
   "user.image as writerImage",
   "profile.code as writerCode",
@@ -174,4 +182,89 @@ export async function cancelMembership(
     .executeTakeFirst();
 
   return Number(result.numUpdatedRows) > 0 ? "canceled" : "not_found";
+}
+
+// ---------------------------------------------------------------------------
+// 08.02 Membership Checkout / 08.03 Membership Payment (625:2, 625:45).
+// What those two screens show BEFORE the provider's own checkout opens:
+// who is being supported, at what price, on what terms. Deliberately its
+// own query rather than the profile page's — those screens need the offer
+// even for a reader who has no membership row at all, which is every
+// reader who is about to join.
+// ---------------------------------------------------------------------------
+export type MembershipOffer = {
+  writerId: string;
+  writerName: string;
+  writerImage: string | null;
+  writerCode: string;
+  writerBadgeSlug: string | null;
+  // Null when this writer has not opened memberships — the screens refuse
+  // rather than invent a price.
+  priceUsdCents: number | null;
+  // A reader already supporting this writer is sent to Manage instead of
+  // being offered a second subscription for the same thing.
+  alreadyMember: boolean;
+};
+
+export async function getMembershipOffer(
+  readerId: string,
+  writerCode: string,
+): Promise<MembershipOffer | undefined> {
+  const writer = await db
+    .selectFrom("profile")
+    .innerJoin("user", "user.id", "profile.userId")
+    .select([
+      "profile.userId as writerId",
+      "profile.code as writerCode",
+      "profile.membershipPriceUsdCents as priceUsdCents",
+      "profile.verifiedCategory as writerBadgeSlug",
+      "user.name as writerName",
+      "user.image as writerImage",
+    ])
+    .where("profile.code", "=", writerCode)
+    .executeTakeFirst();
+  if (!writer) return undefined;
+
+  const existing = await db
+    .selectFrom("membership")
+    .select("id")
+    .where("readerId", "=", readerId)
+    .where("writerId", "=", writer.writerId)
+    .where(GRANTS_ACCESS)
+    .executeTakeFirst();
+
+  return { ...writer, alreadyMember: Boolean(existing) };
+}
+
+// ---------------------------------------------------------------------------
+// 08.13 Billing History & Receipts (664:86). Reads OUR OWN record of each
+// charge (0070) rather than calling the provider on every page load: a
+// reader's billing history has to render when the provider is slow, and
+// every field here arrived in a webhook we already accept.
+// ---------------------------------------------------------------------------
+export type MembershipPaymentRow = {
+  id: string;
+  amountUsdCents: number;
+  paidAt: Date | string;
+  invoiceNumber: string | null;
+  providerTransactionId: string;
+};
+
+export async function getMembershipPayments(
+  readerId: string,
+  writerId: string,
+): Promise<MembershipPaymentRow[]> {
+  return db
+    .selectFrom("membershipPayment")
+    .select([
+      "id",
+      "amountUsdCents",
+      "paidAt",
+      "invoiceNumber",
+      "providerTransactionId",
+    ])
+    .where("readerId", "=", readerId)
+    .where("writerId", "=", writerId)
+    .orderBy("paidAt", "desc")
+    .execute();
 }

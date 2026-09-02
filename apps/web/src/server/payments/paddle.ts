@@ -131,6 +131,24 @@ export class PaddleProvider implements PaymentProvider {
     };
   }
 
+  // Paddle returns a transaction whose sole purpose is re-collecting a
+  // payment method; opened with Paddle.js exactly like a checkout, and on
+  // success Paddle moves the subscription onto the new card itself. We
+  // store nothing about the card either way — the row this updates is the
+  // subscription id we already hold.
+  async createPaymentMethodUpdate(providerRef: string): Promise<MembershipCheckout> {
+    const created = await paddleRequest<{ data: { id: string } }>(
+      this.config,
+      "GET",
+      `/subscriptions/${providerRef}/update-payment-method-transaction`,
+    );
+    return {
+      transactionId: created.data.id,
+      clientToken: this.config.clientToken,
+      environment: this.config.environment,
+    };
+  }
+
   async cancelSubscription(providerRef: string): Promise<void> {
     await paddleRequest(this.config, "POST", `/subscriptions/${providerRef}/cancel`, {
       // End of the paid period, never immediately: the reader paid for the

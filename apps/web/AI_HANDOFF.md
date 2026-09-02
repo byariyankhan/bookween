@@ -4,6 +4,100 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-02 - Claude - The membership payment screens, built on our own record of each charge
+
+The founder: a test payment gateway is live, so build the screens that were
+still only drawn. Six of them, from the Figma frames — and one of them was
+lying to real paying members, which is the find of this pass.
+
+### 08.05 Manage Membership was telling a paying member nothing was ever billed
+
+Its billing block was written before Paddle existed and never revisited:
+**"Payment method — None on file yet"**, **"Billing history — No charges
+yet"**, and a cancelled-state line reading "once memberships open". By the
+time the founder ran four real sandbox memberships through it, all three
+were false. They are real rows now — a live payment count linking to 08.13,
+and a link to 08.12 — and the canceled copy states the real rule (access
+runs to the end of the paid period).
+
+### Billing history is built from OUR rows, not a provider call
+
+`0070` adds `membershipPayment` — one row per settled charge, with the
+provider's transaction id **unique**, so a webhook redelivery cannot write a
+second one. `handleTransactionCompleted` writes it before the ledger row,
+taking `invoice_number` only when the payload actually carries a string.
+
+Two reasons it is not a live Paddle call on page load. A reader's billing
+history has to render when the provider is slow. And every field in it
+arrived in a webhook this repo already accepts and the founder already
+verified end to end — nothing here depends on an API shape nobody has run.
+The migration also **backfills from `paymentEvent`**, parsing each stored
+payload defensively and skipping a malformed one rather than failing: the
+memberships that were bought before this table existed still have their
+history.
+
+### The one thing that could not be verified from here
+
+`PaddleProvider.createPaymentMethodUpdate` calls
+`GET /subscriptions/{id}/update-payment-method-transaction`. Egress to
+paddle.com is blocked from this container, so **that endpoint's shape is
+unverified** — it is written from the documented contract, not from a
+response anyone has seen. 08.12 needs one click in sandbox from the founder,
+the same way checkout was proven. Until a provider is configured the screen
+says so honestly instead of showing a button that cannot work; that is the
+state in the reviewed screenshot.
+
+The subscription id is **never accepted from the request**. The route looks
+it up from the caller's own session, so the endpoint cannot be pointed at
+someone else's subscription.
+
+### The screens
+
+- **08.02 `/memberships/{code}/join`** — the offer: writer, price, what a
+  membership gets you, cancel-anytime. Redirects an existing member to
+  Manage, a signed-out reader to `/login?next=`.
+- **08.03 `/pay`** — order summary, due-now/then, the tax note, and the
+  provider's own checkout opened by Paddle.js. **The checkout mechanics were
+  moved, not rewritten** — the founder's sandbox-verified path is
+  byte-identical inside the new `ProviderCheckoutButton`.
+- **08.04 `/welcome`** — rendered from the REAL membership row. When the
+  webhook has not landed yet it says "Confirming your payment" and
+  `MembershipActivationWatch` refreshes every 3s, ten times, then says the
+  truthful thing rather than spinning forever.
+- **08.13 `/billing`** — `Receipt {invoiceNumber}` when there is one, else
+  `Ref {providerTransactionId}`; distinguishes "first payment settling" from
+  "no charges on file".
+- **08.12 `/payment-method`** — deliberately shows **no card**. We store a
+  provider reference, not card details, and inventing a "•••• 4242" from
+  nothing is exactly the fabrication this project bans.
+
+`safeReturnPath` (`lib/return-path.ts`) guards every `?next=`: it refuses
+anything not starting with `/`, and refuses `//` and `/\` — `//evil.example`
+is protocol-relative and passes a naive `startsWith("/")` check.
+
+### Verified
+
+`tsc`, `eslint`, `node scripts/check-architecture.mjs`, **233 tests** and
+`NODE_USE_ENV_PROXY=1 next build` clean — then a throwaway stack (Postgres
+with all 70 migrations, Redis, the production build served):
+
+- **0070 backfill**: three seeded `paymentEvent` rows, two valid and one
+  malformed, `down` then `up` → exactly 2 `membershipPayment` rows with
+  correct amounts, dates, membership links and `BKW-0001` on the one that
+  had it. The malformed event was skipped, not fatal.
+- **Live webhook**: `recordAndProcessPaddleEvent` driven directly — first
+  delivery processed, redelivery `already_processed`, 1 payment row, 1
+  ledger row at the writer's 80%.
+- **All six screens at 390px**: 200, zero horizontal overflow. Guards proven
+  — `/join` and `/pay` redirect an existing member to Manage; `/pay`
+  redirects to `/join` when no provider is configured. Screenshots reviewed.
+
+**Deliberately not built**: 09.03 Earnings History and 09.04.01/09.04.02
+Payout Account. Paddle collects money; it does not pay Bangladeshi writers
+out. Those screens need a payout provider that does not exist yet, and the
+founder's decision on which — the same refusal as the original 08 checkout
+screens, for the same reason.
+
 ## 2026-09-01 (still later) - Claude - Rewards lose their join; refunds claw back
 
 Three founder rules, same evening:

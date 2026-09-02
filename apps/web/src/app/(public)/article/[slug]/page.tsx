@@ -496,6 +496,7 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
               writerCode={post.authorCode}
               priceUsdCents={post.authorMembershipPriceUsdCents}
               checkoutAvailable={isCheckoutConfigured()}
+              returnPath={`/article/${encodeURIComponent(post.slug)}`}
             />
           ) : null
         }

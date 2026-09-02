@@ -11,7 +11,6 @@ import { ProfileFieldSheet, type ProfileEditField } from "@/components/profile/p
 import { WriterSeriesTab } from "@/components/profile/writer-series-tab";
 import { WriterServicesTab } from "@/components/profile/writer-services-tab";
 import { FollowButton } from "@/components/relationships/follow-button";
-import { JoinMembershipButton } from "@/components/membership/join-membership-button";
 import { MessageButton } from "@/components/relationships/message-button";
 import { ArrowLeftIcon, CrownIcon, MapPinIcon, ShareNodesIcon } from "@/components/ui/icons";
 import { Toast, useToast } from "@/components/ui/toast";
@@ -375,12 +374,15 @@ export function WriterProfile({
                   Manage
                 </Link>
               ) : checkoutAvailable ? (
-                <JoinMembershipButton
-                  writerCode={code}
-                  className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast transition-opacity hover:opacity-90 disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-accent"
+                // 08.02 Membership Checkout, not a payment overlay in
+                // place: the offer — price, what it buys, cancel terms —
+                // is Bookween's to state before any card field appears.
+                <Link
+                  href={`/memberships/${code}/join`}
+                  className="shrink-0 rounded-pill bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   Join {formatUsdCents(membershipPriceUsdCents ?? 0)}/mo
-                </JoinMembershipButton>
+                </Link>
               ) : (
                 // No payment provider configured. A disabled button with the
                 // reason under it says so where the reader already is —

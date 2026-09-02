@@ -161,6 +161,37 @@ async function handleTransactionCompleted(event: PaddleEvent): Promise<WebhookOu
     .executeTakeFirst();
   if (alreadyCredited) return "already_processed";
 
+  // The reader's own record of the charge (0070). Written before the
+  // ledger row so a failure here retries the whole event rather than
+  // leaving a credited writer with no receipt for the reader. Its unique
+  // index on the transaction id is what makes the retry safe.
+  await db
+    .insertInto("membershipPayment")
+    .values({
+      id: uuidv7(),
+      membershipId: subscriptionId
+        ? ((
+            await db
+              .selectFrom("membership")
+              .select("id")
+              .where("providerRef", "=", subscriptionId)
+              .executeTakeFirst()
+          )?.id ?? null)
+        : null,
+      readerId: customData.readerId,
+      writerId: customData.writerId,
+      provider: "paddle",
+      providerTransactionId: transactionId,
+      amountUsdCents: customData.priceUsdCents,
+      paidAt: asDate(event.occurred_at) ?? new Date(),
+      // Paddle sends an invoice number on a completed transaction; taken
+      // when present, left null when not. Never derived from anything.
+      invoiceNumber:
+        typeof event.data.invoice_number === "string" ? event.data.invoice_number : null,
+    })
+    .onConflict((oc) => oc.column("providerTransactionId").doNothing())
+    .execute();
+
   const share = writerShareUsdCents(customData.priceUsdCents);
   await recordEarnings({
     id: uuidv7(),
