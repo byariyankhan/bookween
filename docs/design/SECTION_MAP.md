@@ -349,10 +349,11 @@ Server: `server/messages.ts`. Message shapes and time formatting:
 | 08.08–08.10 Member-only content | (states) | `article/members-only-badge.tsx`, `article/membership-paywall.tsx` |
 | 08.11 Cancel confirmation | `/memberships/[code]/cancel` | `memberships/cancel-membership.tsx` |
 
-**08.02, 08.03, 08.04, 08.12 and 08.13 do not exist**, and that is
-deliberate: they are checkout, payment, success, payment-method and billing
-history, and no payment provider has been chosen. See the 08 entry in
-`AI_HANDOFF.md` before building them.
+08.02 Join, 08.03 Pay, 08.04 Welcome, 08.12 Payment method and 08.13
+Billing history exist under `/memberships/[code]/{join,pay,welcome,
+payment-method,billing}` (`components/memberships/`), built on the Paddle
+provider seam in `server/payments/` — see the 2026-09-02 entry in
+`AI_HANDOFF.md`.
 
 Shared pieces: `memberships/membership-parts.tsx` (stat tile, status pill,
 detail row, info note), `membership-row.tsx`, `membership-list.tsx` — used
@@ -522,10 +523,11 @@ per bone** — an inline `background` on top of the `.skeleton` class
 silently replaces the animated gradient with a static fill, which is how
 an earlier implementation shipped skeletons that never shimmered.
 
-### 13.04, 13.06 and 13.07 are not built
+### 13.04 is a stopgap; 13.06 and 13.07 are not built
 
-- **13.04 Content Not Found** — there is no `not-found.tsx` anywhere, so a
-  missing article or profile falls to Next's default 404 page.
+- **13.04 Content Not Found** — `app/not-found.tsx` is a plain stopgap
+  (navbar, one line, link home), not the frame; 13.04 as drawn is still
+  unbuilt.
 - **13.06 Account Restricted** (665:27) and **13.07 Maintenance**
   (665:43) — both frames are 375x114, banner strips rather than pages, and
   neither has anything behind it: there is no "restricted" account state
