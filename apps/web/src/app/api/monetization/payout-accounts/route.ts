@@ -5,12 +5,13 @@ import { auth } from "@/server/auth";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 import { getMonetizationAccess } from "@/server/monetization-access";
 
-// Where a payout should go, kept deliberately provider-neutral: no payment
-// provider has been chosen, and nothing stored here could move money on its
-// own. A kind, a label the writer will recognise on their own statement, and
-// the last four digits so staff and writer can confirm they mean the same
-// account. When a provider is chosen, its identifiers get added alongside
-// these rather than replacing them.
+// Where a payout should go. Since 0070 (founder's rule, 2026-09-02) this
+// holds what a manual transfer actually needs — holder name, the full
+// account or wallet number, and any branch/reference — because staff pay
+// writers by hand from the Payouts screen. The asymmetry is deliberate:
+// POST takes the full details in, GET hands back only label + last4, so
+// the number itself never rides back to a browser session that only
+// needs to recognise the account.
 
 const KINDS = new Set(["bank", "mobile"]);
 
@@ -20,7 +21,7 @@ export async function GET(request: Request) {
 
   const accounts = await db
     .selectFrom("payoutAccount")
-    .select(["id", "kind", "label", "last4", "createdAt"])
+    .select(["id", "kind", "label", "last4", "holderName", "createdAt"])
     .where("userId", "=", session.user.id)
     .orderBy("createdAt", "desc")
     .execute();
@@ -43,7 +44,9 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as {
     kind?: unknown;
     label?: unknown;
-    last4?: unknown;
+    holderName?: unknown;
+    accountNumber?: unknown;
+    extra?: unknown;
   };
 
   const kind = typeof body.kind === "string" ? body.kind : "";
@@ -54,27 +57,47 @@ export async function POST(request: Request) {
   const label = typeof body.label === "string" ? body.label.trim() : "";
   if (label.length < 2 || label.length > 80) {
     return NextResponse.json(
-      { error: "Give the account a name between 2 and 80 characters." },
+      { error: "Enter the bank or provider name (2–80 characters)." },
       { status: 400 },
     );
   }
 
-  // Digits only, and only the last four: this is for recognition, not for
-  // reconstructing an account number. Anything longer is refused rather than
-  // truncated, so a writer who pastes a full number is told, not silently
-  // half-stored.
-  const rawLast4 = typeof body.last4 === "string" ? body.last4.trim() : "";
-  if (rawLast4 && !/^\d{4}$/.test(rawLast4)) {
+  const holderName = typeof body.holderName === "string" ? body.holderName.trim() : "";
+  if (holderName.length < 2 || holderName.length > 80) {
     return NextResponse.json(
-      { error: "Enter only the last 4 digits, or leave it blank." },
+      { error: "Enter the account holder's name exactly as the account shows it." },
       { status: 400 },
     );
   }
+
+  // Spaces and dashes are how people copy numbers; strip them and keep the
+  // identifier. Alphanumeric because IBANs exist; length caps generous
+  // enough for any real rail (a BD mobile wallet is 11 digits, an IBAN can
+  // reach 34 characters).
+  const rawNumber = typeof body.accountNumber === "string" ? body.accountNumber : "";
+  const accountNumber = rawNumber.replace(/[\s-]/g, "");
+  if (!/^[A-Za-z0-9]{6,34}$/.test(accountNumber)) {
+    return NextResponse.json(
+      { error: "Enter the full account or wallet number (6–34 letters/digits)." },
+      { status: 400 },
+    );
+  }
+
+  const extra = typeof body.extra === "string" ? body.extra.trim().slice(0, 200) : "";
 
   const id = uuidv7();
   await db
     .insertInto("payoutAccount")
-    .values({ id, userId: session.user.id, kind: kind as "bank" | "mobile", label, last4: rawLast4 || null })
+    .values({
+      id,
+      userId: session.user.id,
+      kind: kind as "bank" | "mobile",
+      label,
+      holderName,
+      accountNumber,
+      extra: extra || null,
+      last4: accountNumber.slice(-4),
+    })
     .execute();
 
   return NextResponse.json({ id });

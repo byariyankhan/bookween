@@ -22,6 +22,11 @@ export type AdminWithdrawal = {
   payoutLabel: string | null;
   payoutKind: string | null;
   payoutLast4: string | null;
+  // The details staff actually transfer to (0070) — shown ONLY on the
+  // admin Payouts screen, which is the whole reason they are stored.
+  payoutHolderName: string | null;
+  payoutAccountNumber: string | null;
+  payoutExtra: string | null;
 };
 
 export async function listWithdrawals(status?: AdminWithdrawal["status"]): Promise<AdminWithdrawal[]> {
@@ -45,6 +50,9 @@ export async function listWithdrawals(status?: AdminWithdrawal["status"]): Promi
       "payoutAccount.label as payoutLabel",
       "payoutAccount.kind as payoutKind",
       "payoutAccount.last4 as payoutLast4",
+      "payoutAccount.holderName as payoutHolderName",
+      "payoutAccount.accountNumber as payoutAccountNumber",
+      "payoutAccount.extra as payoutExtra",
     ])
     .orderBy("withdrawalRequest.requestedAt", "asc");
 

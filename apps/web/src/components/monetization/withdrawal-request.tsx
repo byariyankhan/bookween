@@ -6,7 +6,13 @@ import { formatUsdCents } from "@/lib/earnings";
 import { MobileMonetizationShell } from "./mobile-monetization-shell";
 import type { EarningsPayload } from "./use-earnings";
 
-type PayoutAccount = { id: string; kind: string; label: string; last4: string | null };
+type PayoutAccount = {
+  id: string;
+  kind: string;
+  label: string;
+  last4: string | null;
+  holderName: string | null;
+};
 
 // 09.05 Withdrawal Request — Writer (596:2). The screen states plainly that the
 // amount is reserved immediately — that is the part writers are most likely
@@ -22,6 +28,18 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // The add-account form (founder's rule, 2026-09-02: the writer submits
+  // their bank or mobile-banking details; staff transfer manually from the
+  // dashboard). Shown automatically while no account exists.
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newKind, setNewKind] = useState<"bank" | "mobile">("bank");
+  const [newHolder, setNewHolder] = useState("");
+  const [newNumber, setNewNumber] = useState("");
+  const [newLabel, setNewLabel] = useState("");
+  const [newExtra, setNewExtra] = useState("");
+  const [isSavingAccount, setIsSavingAccount] = useState(false);
+  const [accountError, setAccountError] = useState<string | null>(null);
+
   useEffect(() => {
     void (async () => {
       const response = await fetch("/api/monetization/payout-accounts");
@@ -31,6 +49,42 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
       if (body.accounts[0]) setAccountId(body.accounts[0].id);
     })();
   }, []);
+
+  async function saveAccount() {
+    setIsSavingAccount(true);
+    setAccountError(null);
+    const response = await fetch("/api/monetization/payout-accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kind: newKind,
+        label: newLabel.trim(),
+        holderName: newHolder.trim(),
+        accountNumber: newNumber.trim(),
+        extra: newExtra.trim(),
+      }),
+    });
+    setIsSavingAccount(false);
+    if (!response.ok) {
+      const body = (await response.json().catch(() => ({}))) as { error?: string };
+      setAccountError(body.error ?? "Couldn't save the account.");
+      return;
+    }
+    const { id } = (await response.json()) as { id: string };
+    // Re-read rather than hand-build the row: the server derives last4 and
+    // owns the ordering.
+    const listResponse = await fetch("/api/monetization/payout-accounts");
+    if (listResponse.ok) {
+      const body = (await listResponse.json()) as { accounts: PayoutAccount[] };
+      setAccounts(body.accounts);
+    }
+    setAccountId(id);
+    setShowAddForm(false);
+    setNewHolder("");
+    setNewNumber("");
+    setNewLabel("");
+    setNewExtra("");
+  }
 
   async function submit() {
     const typed = amount.trim();
@@ -112,16 +166,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
           Payout method
         </p>
         <section className="mt-2 rounded-card border border-border bg-canvas px-4 py-4">
-          {accounts.length === 0 ? (
-            // Honest rather than aspirational: no payment provider is chosen
-            // yet, so there is nothing to connect to. The request still goes
-            // through and staff arrange it directly.
-            <p className="text-xs leading-5 text-text-muted">
-              No payout account yet. Bookween has not finished choosing a payout provider — you
-              can still request a withdrawal, and staff will arrange the transfer with you
-              directly.
-            </p>
-          ) : (
+          {accounts.length > 0 && (
             <div className="space-y-2">
               {accounts.map((account) => (
                 <label key={account.id} className="flex items-center gap-3 text-sm text-text">
@@ -134,10 +179,94 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
                   <span>
                     {account.label}
                     {account.last4 ? ` ····${account.last4}` : ""}{" "}
-                    <span className="text-text-muted">({account.kind})</span>
+                    <span className="text-text-muted">
+                      ({account.kind === "mobile" ? "mobile banking" : "bank"}
+                      {account.holderName ? ` · ${account.holderName}` : ""})
+                    </span>
                   </span>
                 </label>
               ))}
+              {!showAddForm && (
+                <button
+                  type="button"
+                  onClick={() => setShowAddForm(true)}
+                  className="text-xs font-semibold text-accent-bright"
+                >
+                  + Add another account
+                </button>
+              )}
+            </div>
+          )}
+
+          {(accounts.length === 0 || showAddForm) && (
+            <div className={accounts.length > 0 ? "mt-3 space-y-2" : "space-y-2"}>
+              {accounts.length === 0 && (
+                <p className="text-xs leading-5 text-text-muted">
+                  Add the account your payouts should go to. Bookween staff transfer approved
+                  withdrawals to it manually in the monthly payout window.
+                </p>
+              )}
+              <div className="flex gap-2">
+                {(
+                  [
+                    ["bank", "Bank account"],
+                    ["mobile", "Mobile banking (bKash, Nagad…)"],
+                  ] as const
+                ).map(([value, title]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setNewKind(value)}
+                    className={`rounded-pill border px-3 py-1.5 text-xs font-semibold ${
+                      newKind === value
+                        ? "border-accent bg-accent/15 text-text"
+                        : "border-border text-text-muted"
+                    }`}
+                  >
+                    {title}
+                  </button>
+                ))}
+              </div>
+              <input
+                value={newHolder}
+                onChange={(event) => setNewHolder(event.target.value)}
+                placeholder="Account holder's name"
+                aria-label="Account holder's name"
+                className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
+              />
+              <input
+                value={newNumber}
+                onChange={(event) => setNewNumber(event.target.value)}
+                inputMode={newKind === "mobile" ? "tel" : "text"}
+                placeholder={newKind === "mobile" ? "Wallet number" : "Account number"}
+                aria-label={newKind === "mobile" ? "Wallet number" : "Account number"}
+                className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
+              />
+              <input
+                value={newLabel}
+                onChange={(event) => setNewLabel(event.target.value)}
+                placeholder={newKind === "mobile" ? "Provider (e.g. bKash)" : "Bank name"}
+                aria-label={newKind === "mobile" ? "Provider name" : "Bank name"}
+                className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
+              />
+              <input
+                value={newExtra}
+                onChange={(event) => setNewExtra(event.target.value)}
+                placeholder={
+                  newKind === "mobile" ? "Notes (optional)" : "Branch / routing (optional)"
+                }
+                aria-label="Additional payout details"
+                className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
+              />
+              {accountError ? <p className="text-xs text-error">{accountError}</p> : null}
+              <button
+                type="button"
+                onClick={saveAccount}
+                disabled={isSavingAccount}
+                className="rounded-control border border-border px-4 py-2 text-xs font-bold text-text disabled:opacity-50"
+              >
+                {isSavingAccount ? "Saving…" : "Save payout account"}
+              </button>
             </div>
           )}
         </section>

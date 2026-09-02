@@ -4,6 +4,22 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-02 - Claude - Payout accounts hold what a manual transfer needs
+
+Founder's rule: the writer submits their bank or mobile-banking details;
+staff see them beside the withdrawal request on the Payouts screen and
+transfer manually. 0071 adds holderName/accountNumber/extra to
+payoutAccount — knowingly superseding 0059's "nothing that could move
+money on its own" stance, because a manual payout needs the number. The
+asymmetry that keeps it sane: POST takes full details in and derives
+last4; GET (writer-facing) returns label + last4 + holder only, so the
+number never rides back to a browser; the ONE place the full number
+renders is the admin withdrawal card (select-all, monospace). The
+Withdraw screen grew the add-account form (bank / mobile toggle, holder,
+number, provider, branch-notes) shown automatically while no account
+exists; legacy pre-0071 rows render on the admin card as "full number
+not on file — confirm with the writer."
+
 ## 2026-09-02 - Claude - The membership payment screens, built on our own record of each charge
 
 The founder: a test payment gateway is live, so build the screens that were

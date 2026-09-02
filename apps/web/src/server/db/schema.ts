@@ -228,14 +228,25 @@ export interface PaymentEventTable {
   error: string | null;
 }
 
-// Where a payout goes. Provider-neutral on purpose: no provider is chosen,
-// and nothing here could move money on its own.
+// Where a payout goes. 0070 (founder's rule, 2026-09-02): the writer
+// submits the full account details and staff transfer manually from the
+// Payouts screen — so holderName/accountNumber/extra now hold what a
+// transfer needs. Admin-eyes-only: the writer-facing API returns label +
+// last4, never the stored number.
 export interface PayoutAccountTable {
   id: string;
   userId: string;
   kind: "bank" | "mobile";
+  // The bank or provider name the writer recognises (e.g. "Dutch-Bangla
+  // Bank", "bKash").
   label: string;
   last4: string | null;
+  // Null only on rows from before 0070; new saves require both.
+  holderName: string | null;
+  accountNumber: string | null;
+  // Branch, routing, reference — whatever the transfer needs beyond the
+  // number. Free text: bank rails differ too much for columns.
+  extra: string | null;
   createdAt: GeneratedTimestamp;
 }
 

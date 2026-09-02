@@ -73,14 +73,39 @@ export default async function AdminMonetizationPage() {
                   </p>
                 </div>
 
-                <p className="mt-2 text-xs text-text-muted">
-                  {request.payoutLabel
-                    ? `Payout to ${request.payoutLabel}${request.payoutLast4 ? ` ····${request.payoutLast4}` : ""} (${request.payoutKind})`
-                    : // Not an error: no payment provider is chosen yet, so a
-                      // writer can request a withdrawal before there is
-                      // anywhere to send it. Staff arrange it directly.
-                      "No payout account on file — arrange it with the writer."}
-                </p>
+                {request.payoutLabel ? (
+                  // The transfer sheet (founder's rule, 2026-09-02): staff
+                  // pay manually, so the full details the writer submitted
+                  // are right here — this admin screen is the one place
+                  // they appear.
+                  <div className="mt-2 rounded-card border border-admin-border bg-admin-surface px-3 py-2 text-xs text-text-muted">
+                    <p className="font-semibold text-text">
+                      {request.payoutLabel} (
+                      {request.payoutKind === "mobile" ? "mobile banking" : "bank"})
+                    </p>
+                    {request.payoutHolderName && <p>Holder: {request.payoutHolderName}</p>}
+                    {request.payoutAccountNumber ? (
+                      <p>
+                        {request.payoutKind === "mobile" ? "Wallet" : "Account"}:{" "}
+                        <span className="select-all font-mono text-text">
+                          {request.payoutAccountNumber}
+                        </span>
+                      </p>
+                    ) : (
+                      <p>
+                        ····{request.payoutLast4} — full number not on file (account predates
+                        payout details); confirm with the writer.
+                      </p>
+                    )}
+                    {request.payoutExtra && <p>{request.payoutExtra}</p>}
+                  </div>
+                ) : (
+                  // Not an error: a writer can request a withdrawal before
+                  // adding an account. Staff arrange it directly.
+                  <p className="mt-2 text-xs text-text-muted">
+                    No payout account on file — arrange it with the writer.
+                  </p>
+                )}
 
                 <WithdrawalActions id={request.id} status={request.status} />
               </li>
