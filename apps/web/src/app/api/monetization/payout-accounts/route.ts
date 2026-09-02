@@ -5,10 +5,11 @@ import { auth } from "@/server/auth";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 import { getMonetizationAccess } from "@/server/monetization-access";
 
-// Where a payout should go. Since 0070 (founder's rule, 2026-09-02) this
+// Where a payout should go. Since 0071 (founder's rule, 2026-09-02) this
 // holds what a manual transfer actually needs — holder name, the full
-// account or wallet number, and any branch/reference — because staff pay
-// writers by hand from the Payouts screen. The asymmetry is deliberate:
+// bank account number, and any branch/reference — because staff pay
+// writers by hand from the Payouts screen. The writer-facing form offers
+// bank accounts only; that is what the founder asked for. The asymmetry is deliberate:
 // POST takes the full details in, GET hands back only label + last4, so
 // the number itself never rides back to a browser session that only
 // needs to recognise the account.
@@ -57,7 +58,7 @@ export async function POST(request: Request) {
   const label = typeof body.label === "string" ? body.label.trim() : "";
   if (label.length < 2 || label.length > 80) {
     return NextResponse.json(
-      { error: "Enter the bank or provider name (2–80 characters)." },
+      { error: "Enter the bank name (2–80 characters)." },
       { status: 400 },
     );
   }
@@ -72,13 +73,12 @@ export async function POST(request: Request) {
 
   // Spaces and dashes are how people copy numbers; strip them and keep the
   // identifier. Alphanumeric because IBANs exist; length caps generous
-  // enough for any real rail (a BD mobile wallet is 11 digits, an IBAN can
-  // reach 34 characters).
+  // enough for any real bank (an IBAN can reach 34 characters).
   const rawNumber = typeof body.accountNumber === "string" ? body.accountNumber : "";
   const accountNumber = rawNumber.replace(/[\s-]/g, "");
   if (!/^[A-Za-z0-9]{6,34}$/.test(accountNumber)) {
     return NextResponse.json(
-      { error: "Enter the full account or wallet number (6–34 letters/digits)." },
+      { error: "Enter the full account number (6–34 letters/digits)." },
       { status: 400 },
     );
   }

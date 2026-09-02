@@ -29,10 +29,10 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // The add-account form (founder's rule, 2026-09-02: the writer submits
-  // their bank or mobile-banking details; staff transfer manually from the
-  // dashboard). Shown automatically while no account exists.
+  // their bank account; staff transfer manually from the dashboard). Bank
+  // accounts only — exactly what was asked for. Shown automatically while
+  // no account exists.
   const [showAddForm, setShowAddForm] = useState(false);
-  const [newKind, setNewKind] = useState<"bank" | "mobile">("bank");
   const [newHolder, setNewHolder] = useState("");
   const [newNumber, setNewNumber] = useState("");
   const [newLabel, setNewLabel] = useState("");
@@ -57,7 +57,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        kind: newKind,
+        kind: "bank",
         label: newLabel.trim(),
         holderName: newHolder.trim(),
         accountNumber: newNumber.trim(),
@@ -180,7 +180,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
                     {account.label}
                     {account.last4 ? ` ····${account.last4}` : ""}{" "}
                     <span className="text-text-muted">
-                      ({account.kind === "mobile" ? "mobile banking" : "bank"}
+                      ({account.kind}
                       {account.holderName ? ` · ${account.holderName}` : ""})
                     </span>
                   </span>
@@ -202,31 +202,10 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
             <div className={accounts.length > 0 ? "mt-3 space-y-2" : "space-y-2"}>
               {accounts.length === 0 && (
                 <p className="text-xs leading-5 text-text-muted">
-                  Add the account your payouts should go to. Bookween staff transfer approved
-                  withdrawals to it manually in the monthly payout window.
+                  Add the bank account your payouts should go to. Bookween staff transfer
+                  approved withdrawals to it manually in the monthly payout window.
                 </p>
               )}
-              <div className="flex gap-2">
-                {(
-                  [
-                    ["bank", "Bank account"],
-                    ["mobile", "Mobile banking (bKash, Nagad…)"],
-                  ] as const
-                ).map(([value, title]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setNewKind(value)}
-                    className={`rounded-pill border px-3 py-1.5 text-xs font-semibold ${
-                      newKind === value
-                        ? "border-accent bg-accent/15 text-text"
-                        : "border-border text-text-muted"
-                    }`}
-                  >
-                    {title}
-                  </button>
-                ))}
-              </div>
               <input
                 value={newHolder}
                 onChange={(event) => setNewHolder(event.target.value)}
@@ -237,25 +216,22 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
               <input
                 value={newNumber}
                 onChange={(event) => setNewNumber(event.target.value)}
-                inputMode={newKind === "mobile" ? "tel" : "text"}
-                placeholder={newKind === "mobile" ? "Wallet number" : "Account number"}
-                aria-label={newKind === "mobile" ? "Wallet number" : "Account number"}
+                placeholder="Account number"
+                aria-label="Account number"
                 className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
               />
               <input
                 value={newLabel}
                 onChange={(event) => setNewLabel(event.target.value)}
-                placeholder={newKind === "mobile" ? "Provider (e.g. bKash)" : "Bank name"}
-                aria-label={newKind === "mobile" ? "Provider name" : "Bank name"}
+                placeholder="Bank name"
+                aria-label="Bank name"
                 className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
               />
               <input
                 value={newExtra}
                 onChange={(event) => setNewExtra(event.target.value)}
-                placeholder={
-                  newKind === "mobile" ? "Notes (optional)" : "Branch / routing (optional)"
-                }
-                aria-label="Additional payout details"
+                placeholder="Branch / routing (optional)"
+                aria-label="Branch or routing details"
                 className="w-full rounded-control border border-border bg-input px-3 py-2 text-sm text-text"
               />
               {accountError ? <p className="text-xs text-error">{accountError}</p> : null}
@@ -265,7 +241,7 @@ export function WithdrawalRequest({ data }: { data: EarningsPayload }) {
                 disabled={isSavingAccount}
                 className="rounded-control border border-border px-4 py-2 text-xs font-bold text-text disabled:opacity-50"
               >
-                {isSavingAccount ? "Saving…" : "Save payout account"}
+                {isSavingAccount ? "Saving…" : "Save bank account"}
               </button>
             </div>
           )}

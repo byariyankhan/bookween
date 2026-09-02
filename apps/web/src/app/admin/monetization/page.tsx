@@ -80,13 +80,12 @@ export default async function AdminMonetizationPage() {
                   // they appear.
                   <div className="mt-2 rounded-card border border-admin-border bg-admin-surface px-3 py-2 text-xs text-text-muted">
                     <p className="font-semibold text-text">
-                      {request.payoutLabel} (
-                      {request.payoutKind === "mobile" ? "mobile banking" : "bank"})
+                      {request.payoutLabel} ({request.payoutKind})
                     </p>
                     {request.payoutHolderName && <p>Holder: {request.payoutHolderName}</p>}
                     {request.payoutAccountNumber ? (
                       <p>
-                        {request.payoutKind === "mobile" ? "Wallet" : "Account"}:{" "}
+                        Account:{" "}
                         <span className="select-all font-mono text-text">
                           {request.payoutAccountNumber}
                         </span>
