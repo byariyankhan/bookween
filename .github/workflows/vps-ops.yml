@@ -66,6 +66,14 @@ name: VPS ops
 #                       answers with genuine ISO data, and a logged-out
 #                       visitor is sent to log in rather than into a form
 #                       that cannot save.
+#   restore-nginx     — put the tracked nginx site files back, after a diff
+#                       and a timestamped backup, with nginx -t as the gate.
+#                       Written for one real accident: certbot, asked for a
+#                       hostname no server block claimed, appended two
+#                       api.joinasr.io blocks to Bookween's site file.
+#                       Bookween's own blocks were untouched, but the file
+#                       stopped matching its version of record. Does nothing
+#                       to a file that already matches.
 #   fix-dns-resolver  — point the host at 1.1.1.1/8.8.8.8 instead of the
 #                       provider resolver that still answers from the
 #                       pre-Cloudflare zone. Verifies the media domain
@@ -148,6 +156,7 @@ on:
           - test-rate-limits
           - dump-infra
           - check-infra-drift
+          - restore-nginx
           - media-report
           - monetization-audit
           - migrate-media-domain
@@ -2121,6 +2130,56 @@ jobs:
       # live Redis password into a workflow log by printing a whole value —
       # that is the mistake this filter exists to prevent. It also lists what
       # it redacted, so nothing silently disappears from the copy in git.
+      # The steps infra/README.md documents for applying a change, run for
+      # you: back up the live file, show what is being undone, copy the
+      # tracked copy over it, and let nginx -t decide whether the reload
+      # happens. A file that already matches is left alone, so this is safe
+      # to run twice.
+      - name: Restore the tracked nginx sites
+        if: ${{ inputs.mode == 'restore-nginx' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          changed=0
+          for site in bookween bookween-dashboard; do
+            live=/etc/nginx/sites-available/$site
+            repo=/opt/bookween/src/infra/nginx/$site
+            echo "=== $site"
+            [ -f "$repo" ] || { echo "no tracked copy at $repo"; exit 1; }
+            if [ "$(printf "%s\n" "$(cat "$live")")" = "$(printf "%s\n" "$(cat "$repo")")" ]; then
+              echo "already matches git, left alone"
+              continue
+            fi
+            echo "what is being undone (live < , repo > ):"
+            diff "$live" "$repo" || true
+            stamp=$(date -u +%Y%m%d%H%M%S)
+            cp "$live" "$live.bak-$stamp"
+            cp "$repo" "$live"
+            echo "restored; previous file kept at $live.bak-$stamp"
+            changed=1
+          done
+          if [ "$changed" -eq 0 ]; then
+            echo "=== nothing to do"
+            exit 0
+          fi
+          echo "=== nginx -t"
+          nginx -t
+          systemctl reload nginx
+          echo "=== reloaded; comparing again"
+          for site in bookween bookween-dashboard; do
+            live=/etc/nginx/sites-available/$site
+            repo=/opt/bookween/src/infra/nginx/$site
+            if [ "$(printf "%s\n" "$(cat "$live")")" = "$(printf "%s\n" "$(cat "$repo")")" ]; then
+              echo "$site matches git"
+            else
+              echo "$site STILL differs"
+              exit 1
+            fi
+          done
+          REMOTE
+
       - name: Dump infrastructure config
         if: ${{ inputs.mode == 'dump-infra' }}
         env:
