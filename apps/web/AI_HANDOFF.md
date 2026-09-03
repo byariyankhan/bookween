@@ -4,6 +4,113 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-03 - Claude - Pagination everywhere it was missing: home feed, hubs, comments (three first), message threads
+
+The founder, on the four "no pagination" findings from the sweep: build
+all of them — and the comment thread opens with **three** comments, the
+rest on demand. Before this: the home feed stopped dead at 24 cards, a
+category or topic hub at 48, an article pulled its whole comment thread on
+every load with a "Load more" that only revealed what was already
+downloaded, and the messages popup refetched the **entire** thread every
+four seconds for as long as it was open.
+
+### Home feed — two kinds of page, one definition
+
+`getHomeFeedPage` (`server/home-feed.ts`) is the one place that decides
+what a request's home feed is; the page's first render and every "Load
+more" (`POST /api/feed/page`, new) go through it, so they cannot disagree.
+
+- **Signed in**: the ranking is personal and moves as the reader reads, so
+  a numeric offset would drift between pages. The client sends the ids it
+  has already shown (`excludeIds`, capped at `HOME_FEED_MAX_EXCLUDE`, 480)
+  and the same pipeline runs over everything else — page two is "the best
+  of what you have not seen", exactly as page one was. Dismissed cards ride
+  along in that list so a "Not interested" cannot come back as new.
+- **Guest**: trending is the same for everyone, so a plain offset.
+
+`HomeFeedGrid` now owns the button; impressions and "Not interested" are
+personal-only (`mode`), a guest has nothing to fade.
+
+### Hubs — `?page=N`, server-rendered
+
+A hub is an archive, so its pages are URLs a crawler can walk, not a
+button: `?page=2` renders on the server with `rel="prev"`/`rel="next"`
+links, its own canonical and a `· Page N` title. `parseHubPage` treats
+anything that is not a positive integer as page 1 (a stale link should
+still land); a page past the end is a real **404**. A hub under one page
+draws no pager at all. `getPublishedPostsInCategory`/`ForTopic` return a
+`HubPage` (posts, total, page, pageCount) through one shared `hubPage()`.
+
+### Comments — three, then ten at a time, sorted on the server
+
+`getCommentsForPost` returns one PAGE: `limit` top-level threads in `sort`
+order from `offset`, each with **all** its replies (a thread is read whole;
+paging inside one would cut a conversation in half), plus the post's real
+`totalCount` and `threadCount` so the heading and the button are right
+before a second request. `COMMENTS_FIRST_PAGE = 3`, `COMMENTS_PAGE_SIZE =
+10` (`lib/comments.ts`). Sorting moved to the server (`recent` / `liked` /
+`oldest` — `liked` is a correlated like-count) because the client no
+longer holds the thread to sort. New `GET /api/articles/{id}/comments`
+serves the rest; `limit` is capped server-side so a URL edit cannot ask for
+the whole thread. Re-sorting keeps the thread the size the reader has
+opened it to (three until they asked for more, at most ten) rather than
+jumping.
+
+### Messages — poll only what is new, load history backwards
+
+`getMessagesForConversation` takes a cursor: none → the newest 60
+(`MESSAGE_PAGE_SIZE`), `?after={id}` → only newer (the poll), `?before={id}`
+→ the 60 older ("Load earlier"). The comparison is on `(createdAt, id)` —
+two messages in the same millisecond still page without a gap.
+
+**A bug found by running it, not by reading it:** the first version read
+the anchor's `createdAt` into a JS `Date` and sent it back. The column
+holds **microseconds**, a `Date` holds milliseconds, so the anchor was
+"newer than" its own truncated time and every poll returned the last
+message again. The tuple is now compared against a subquery inside the
+statement; the value never leaves Postgres. Worth remembering for any
+future cursor on a `timestamptz`.
+
+`lib/use-conversation-thread.ts` (new) is the one hook both the popup
+window and the full page read a thread through — open, poll, load
+earlier, optimistic append/replace — threads keyed by conversation so
+switching shows an empty thread by deriving it. `MessageThread` restores
+the scroll position after a prepend (`useLayoutEffect`: same distance from
+the bottom, so the message you were looking at does not move) and scrolls
+to the end only when the last id changes.
+
+### Also
+
+- `lib/uuid.ts` — `isUuidLike`. Every new input that reaches an id column
+  (`excludeIds`, message cursors, the comments route's post id) is checked
+  first; Postgres answers a malformed uuid with an error, not an empty
+  result, and that would have been a 500.
+- `RATE_LIMITS.browse` (300/min) on the three read endpoints — generous,
+  but the poll and "Load more" were unlimited.
+
+### Verified
+
+`tsc`, `eslint`, `check-architecture`, `knip` (0), **238 tests**,
+`NODE_USE_ENV_PROXY=1 next build` — then a throwaway stack (Postgres with
+all 72 migrations, Redis, the production build) seeded with two real
+signups, 60 published articles (55 in one category, 50 on one topic), a
+post with 8 threads + 2 replies + likes, and a 150-message conversation.
+**37 API checks and 13 browser checks**: guest and signed-in feeds each
+reach all 60 cards in three pages with no repeat and the button then
+disappears; garbage `excludeIds` / offsets answer 200 with page one;
+hub page 1 → 2 → 404 past the end, `?page=abc` → page 1, the small hub
+draws no pager, real `Older`/`Newer` clicks; the article renders exactly
+three threads with "5 more", the click brings the rest and the button
+goes, `liked` orders 5 (3 likes), 8 (1), then recency, sort before
+expanding stays at three, `limit=999` is capped, a non-uuid id is 404;
+the thread opens at 91..150, "Load earlier" prepends 31..90 with
+"Message 91" measured at the same pixel before and after (270.5 → 270.3),
+then 1..30 and no more, the poll after the newest returns nothing, a sent
+message shows once after two polls, `?after=garbage` falls back to the
+newest page, anonymous is 401; 390px article page has no horizontal
+overflow. The only console errors are the sandbox refusing
+googletagmanager.com.
+
 ## 2026-09-02 (later) - Claude - The dead and duplicate code sweep, measured first
 
 The founder: analyse the whole project, find the dead and duplicated code,

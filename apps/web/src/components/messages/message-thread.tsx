@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { formatMessageDay, formatMessageTime, type ChatMessage } from "@/lib/messages";
 
 // 07.02's message list: sent bubbles right, received left, a real time
@@ -17,21 +17,62 @@ export function MessageThread({
   // and the phone have nothing like that measure, so the cap travels with
   // the shell rather than living in the bubble.
   bubbleClassName = "",
+  // Older history exists beyond the first loaded message; "Load earlier"
+  // asks for the page before it (use-conversation-thread.ts).
+  hasEarlier = false,
+  loadingEarlier = false,
+  onLoadEarlier,
 }: {
   messages: ChatMessage[];
   emptyMessage: string;
   className?: string;
   bubbleClassName?: string;
+  hasEarlier?: boolean;
+  loadingEarlier?: boolean;
+  onLoadEarlier?: () => void;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  // Set when "Load earlier" is clicked: the scroll height before the older
+  // page arrives, so the view can be held in place once it has.
+  const restoreRef = useRef<number | null>(null);
+  const lastIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
+  useLayoutEffect(() => {
+    const container = scrollRef.current;
+    const lastId = messages.length > 0 ? messages[messages.length - 1].id : null;
+    if (restoreRef.current !== null && container) {
+      // Older messages were prepended: keep what the reader was looking at
+      // exactly where it was, instead of jumping to the bottom.
+      container.scrollTop += container.scrollHeight - restoreRef.current;
+      restoreRef.current = null;
+    } else if (lastId !== lastIdRef.current) {
+      endRef.current?.scrollIntoView({ block: "end" });
+    }
+    lastIdRef.current = lastId;
   }, [messages]);
 
+  function handleLoadEarlier() {
+    if (!onLoadEarlier || loadingEarlier) return;
+    restoreRef.current = scrollRef.current?.scrollHeight ?? null;
+    onLoadEarlier();
+  }
+
   return (
-    <div className={`min-h-0 flex-1 overflow-y-auto px-3 py-3 ${className}`}>
+    <div ref={scrollRef} className={`min-h-0 flex-1 overflow-y-auto px-3 py-3 ${className}`}>
       <div className="flex min-h-full flex-col justify-end gap-2">
+        {hasEarlier && onLoadEarlier && (
+          <div className="pb-2 text-center">
+            <button
+              type="button"
+              onClick={handleLoadEarlier}
+              disabled={loadingEarlier}
+              className="rounded-pill bg-surface px-3 py-1.5 text-[12px] font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text disabled:opacity-60"
+            >
+              {loadingEarlier ? "Loading…" : "Load earlier messages"}
+            </button>
+          </div>
+        )}
         {messages.length === 0 && (
           <p className="py-8 text-center text-[13px] text-text-muted">{emptyMessage}</p>
         )}

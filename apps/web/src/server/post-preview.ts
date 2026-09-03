@@ -144,6 +144,9 @@ export async function getRecentPublishedPosts(
   // ranking boost — matching posts rank higher, nothing is excluded. A
   // device locale is not a declaration of what someone can read.
   softBoostLanguages?: string[],
+  // Guest paging: the ranking is the same for everyone, so a plain offset
+  // is stable enough between two clicks of "Load more".
+  offset = 0,
 ): Promise<PostPreview[]> {
   // Reach-ranked (Reach Engine Phase B): engagement quality × freshness,
   // not newest-first. Scores refresh on demand when stale (feed-ranking.ts);
@@ -167,6 +170,7 @@ export async function getRecentPublishedPosts(
   const rows = await query
     .orderBy(boost, "desc")
     .orderBy("post.publishedAt", "desc")
+    .offset(offset)
     .limit(limit)
     .execute();
 

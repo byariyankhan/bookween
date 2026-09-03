@@ -1,7 +1,11 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { FeedGrid } from "@/components/feed/feed-grid";
 import { Navbar } from "@/components/navigation/navbar";
 import type { PostPreview } from "@/lib/types";
+
+const PAGE_LINK =
+  "rounded-pill bg-surface px-4 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text";
 
 // One shell for both hub kinds. A category page and a topic page differ only
 // in what they say above the grid and where they point sideways, so they are
@@ -11,6 +15,10 @@ export function TaxonomyHub({
   title,
   description,
   posts,
+  total,
+  page,
+  pageCount,
+  hrefFor,
   crossLinks,
   emptyMessage,
 }: {
@@ -18,6 +26,13 @@ export function TaxonomyHub({
   title: string;
   description?: string | null;
   posts: PostPreview[];
+  // Real count across every page, and where this page sits. Prev/Next are
+  // plain links to `?page=N` — server-rendered, so a crawler walks the whole
+  // archive the same way a reader does.
+  total: number;
+  page: number;
+  pageCount: number;
+  hrefFor: (page: number) => string;
   crossLinks?: ReactNode;
   emptyMessage: string;
 }) {
@@ -31,7 +46,8 @@ export function TaxonomyHub({
           <p className="mt-2 max-w-[560px] text-sm leading-6 text-text-secondary">{description}</p>
         )}
         <p className="mt-2 text-sm text-text-muted">
-          {posts.length} {posts.length === 1 ? "article" : "articles"}
+          {total} {total === 1 ? "article" : "articles"}
+          {pageCount > 1 && ` · page ${page} of ${pageCount}`}
         </p>
         {crossLinks}
         <div className="mt-8">
@@ -41,6 +57,24 @@ export function TaxonomyHub({
             <p className="py-12 text-center text-sm text-text-muted">{emptyMessage}</p>
           )}
         </div>
+        {pageCount > 1 && (
+          <nav aria-label="Pages" className="mt-10 flex items-center justify-between gap-4">
+            {page > 1 ? (
+              <Link rel="prev" href={hrefFor(page - 1)} className={PAGE_LINK}>
+                ← Newer
+              </Link>
+            ) : (
+              <span />
+            )}
+            {page < pageCount ? (
+              <Link rel="next" href={hrefFor(page + 1)} className={PAGE_LINK}>
+                Older →
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
+        )}
       </main>
     </div>
   );

@@ -19,9 +19,26 @@ import type { PostPreview } from "@/lib/types";
 // site no longer files anything under would be exactly the thin page a
 // search engine should not be asked to index.
 
-// A hub is an archive, not a feed page. Deliberately generous: these pages
-// exist so older writing stays reachable by something other than a sitemap.
+// A hub is an archive, not a feed page: newest first, and PAGED — `?page=2`
+// is a real server-rendered URL a crawler can follow, which is what keeps
+// the forty-ninth article under a subject reachable by something other
+// than the sitemap. 48 per page is deliberately generous.
 export const TAXONOMY_PAGE_LIMIT = 48;
+
+export type HubPage = {
+  posts: PostPreview[];
+  total: number;
+  page: number;
+  pageCount: number;
+};
+
+// `?page=` as the reader typed it, or 1. Anything that is not a positive
+// integer is page 1 rather than a 404 — a stale link should still land.
+export function parseHubPage(value: string | string[] | undefined): number {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isInteger(n) && n > 0 ? n : 1;
+}
 
 export type CategoryPage = {
   slug: string;
@@ -81,42 +98,52 @@ export async function getTopicPage(slug: string): Promise<TopicPage | null> {
   };
 }
 
-export async function getPublishedPostsInCategory(
-  slug: string,
-  limit = TAXONOMY_PAGE_LIMIT,
-): Promise<PostPreview[]> {
-  const rows = await db
+function hubPostsQuery() {
+  return db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
+    .where("post.publishedAt", "is not", null);
+}
+
+async function hubPage(
+  base: ReturnType<typeof hubPostsQuery>,
+  page: number,
+  limit: number,
+): Promise<HubPage> {
+  const [countRow] = await base
+    .select((eb) => eb.fn.countAll<string>().as("total"))
+    .execute();
+  const total = Number(countRow?.total ?? 0);
+  const pageCount = Math.max(1, Math.ceil(total / limit));
+  const rows = await base
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
-    .where("post.publishedAt", "is not", null)
-    .where("post.primaryCategory", "=", slug)
     .orderBy("post.publishedAt", "desc")
+    .offset((page - 1) * limit)
     .limit(limit)
     .execute();
-
   const labelMap = await getTaxonomyLabelMap();
-  return rows.map((row) => toPostPreview(row, labelMap));
+  return { posts: rows.map((row) => toPostPreview(row, labelMap)), total, page, pageCount };
+}
+
+export async function getPublishedPostsInCategory(
+  slug: string,
+  page = 1,
+  limit = TAXONOMY_PAGE_LIMIT,
+): Promise<HubPage> {
+  return hubPage(hubPostsQuery().where("post.primaryCategory", "=", slug), page, limit);
 }
 
 export async function getPublishedPostsForTopic(
   slug: string,
+  page = 1,
   limit = TAXONOMY_PAGE_LIMIT,
-): Promise<PostPreview[]> {
-  const rows = await db
-    .selectFrom("post")
-    .innerJoin("user", "user.id", "post.authorId")
-    .leftJoin("profile", "profile.userId", "user.id")
-    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
-    .where("post.publishedAt", "is not", null)
-    .where(sql<boolean>`${slug} = any("post"."topicTags")`)
-    .orderBy("post.publishedAt", "desc")
-    .limit(limit)
-    .execute();
-
-  const labelMap = await getTaxonomyLabelMap();
-  return rows.map((row) => toPostPreview(row, labelMap));
+): Promise<HubPage> {
+  return hubPage(
+    hubPostsQuery().where(sql<boolean>`${slug} = any("post"."topicTags")`),
+    page,
+    limit,
+  );
 }
 
 // Every published article's language, for a hub page's own `lang` decision.

@@ -33,3 +33,10 @@ export type CommentItem = {
   user: CommentUser;
   replies: CommentItem[];
 };
+
+// Paging (see server/comments.ts getCommentsForPost): the article page
+// renders COMMENTS_FIRST_PAGE threads, and each "Load more" asks for
+// COMMENTS_PAGE_SIZE more. Here rather than in server/ because the
+// client sends the page size in the request.
+export const COMMENTS_FIRST_PAGE = 3;
+export const COMMENTS_PAGE_SIZE = 10;

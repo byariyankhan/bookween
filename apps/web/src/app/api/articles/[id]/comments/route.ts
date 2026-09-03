@@ -2,10 +2,43 @@ import { NextResponse } from "next/server";
 import { uuidv7 } from "uuidv7";
 import { colorForId, formatRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
+import { isUuidLike } from "@/lib/uuid";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import {
+  COMMENTS_PAGE_SIZE,
+  getCommentsForPost,
+  isCommentSort,
+} from "@/server/comments";
 import { createNotification } from "@/server/notifications";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
+
+// One page of the thread — what "Load more comments" asks for. Comments are
+// public, so the session is only consulted for `isLiked` / `isOwn`; the
+// page size is capped server-side so the query cannot be asked for the
+// whole thread by editing a number in the URL.
+export async function GET(request: Request, { params }: RouteContext<"/api/articles/[id]/comments">) {
+  const session = await auth.api.getSession({ headers: request.headers });
+  const limited = await enforceRateLimit(request, RATE_LIMITS.browse, session?.user.id);
+  if (limited) return limited;
+
+  const { id: postId } = await params;
+  if (!isUuidLike(postId)) {
+    return NextResponse.json({ error: "Article not found" }, { status: 404 });
+  }
+  const url = new URL(request.url);
+  const sortParam = url.searchParams.get("sort") ?? "recent";
+  const sort = isCommentSort(sortParam) ? sortParam : "recent";
+  const offset = Math.max(0, Number.parseInt(url.searchParams.get("offset") ?? "0", 10) || 0);
+  const limitParam = Number.parseInt(url.searchParams.get("limit") ?? "", 10);
+  const limit = Math.min(
+    COMMENTS_PAGE_SIZE,
+    Number.isInteger(limitParam) && limitParam > 0 ? limitParam : COMMENTS_PAGE_SIZE,
+  );
+
+  const page = await getCommentsForPost(postId, session?.user.id ?? null, { sort, offset, limit });
+  return NextResponse.json(page);
+}
 
 export async function POST(request: Request, { params }: RouteContext<"/api/articles/[id]/comments">) {
   const session = await auth.api.getSession({ headers: request.headers });

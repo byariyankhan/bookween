@@ -12,12 +12,24 @@ export async function GET(
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+  // The poll fires every few seconds; the limit is generous but real.
+  const limited = await enforceRateLimit(request, RATE_LIMITS.browse, session.user.id);
+  if (limited) return limited;
   const { conversationId } = await params;
-  const messages = await getMessagesForConversation(conversationId, session.user.id);
-  if (messages === null) {
+  // ?after={messageId}: only what arrived since (the poll).
+  // ?before={messageId}: the page older than that ("Load earlier").
+  // Neither: the newest page (opening the chat). See getMessagesForConversation.
+  const url = new URL(request.url);
+  const after = url.searchParams.get("after") ?? undefined;
+  const before = url.searchParams.get("before") ?? undefined;
+  const page = await getMessagesForConversation(conversationId, session.user.id, {
+    after,
+    before: after ? undefined : before,
+  });
+  if (page === null) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
-  return NextResponse.json({ messages });
+  return NextResponse.json(page);
 }
 
 export async function POST(

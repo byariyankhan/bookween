@@ -1,18 +1,14 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { FeedGrid } from "@/components/feed/feed-grid";
 import { HomeFeedGrid } from "@/components/feed/home-feed-grid";
 import { LanguagePromptBanner } from "@/components/feed/language-prompt-banner";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
 import { PencilIcon } from "@/components/ui/icons";
 import { HomeFeedSkeleton } from "@/components/ui/mobile-page-skeleton";
-import { languageIdsFromAcceptLanguage } from "@/lib/languages";
 import { auth } from "@/server/auth";
-import { db } from "@/server/db/client";
-import { getHomeFeed } from "@/server/home-feed";
-import { getRecentPublishedPosts } from "@/server/post-preview";
+import { getHomeFeedPage } from "@/server/home-feed";
 
 // Without this, `next build` tries to statically prerender `/` at build
 // time — where there's no database to reach — since Kysely calls aren't one
@@ -22,47 +18,19 @@ import { getRecentPublishedPosts } from "@/server/post-preview";
 export const dynamic = "force-dynamic";
 
 async function HomeFeed() {
-  // The hard language filter (Reach Engine Phase A): a signed-in reader
-  // with chosen languages only ever sees posts in those languages. A
-  // reader who hasn't chosen yet sees everything plus a one-time prompt
-  // (never a silent guess); guests see everything.
+  // One definition of the feed for this request — page one here, every
+  // "Load more" through /api/feed/page — see getHomeFeedPage.
   const session = await auth.api.getSession({ headers: await headers() });
-  let languages: string[] | undefined;
-  let needsLanguagePrompt = false;
-  if (session) {
-    const profile = await db
-      .selectFrom("profile")
-      .select("languages")
-      .where("userId", "=", session.user.id)
-      .executeTakeFirst();
-    if (profile && profile.languages.length > 0) {
-      languages = profile.languages;
-    } else {
-      needsLanguagePrompt = true;
-    }
-  }
-
-  // Signed-in readers get the personalized, no-repeat feed; guests get
-  // trending — all languages, with the browser's Accept-Language as a
-  // soft ranking boost only (a device locale is not a declaration of
-  // what someone can read, so it never filters).
-  const posts = session
-    ? await getHomeFeed(session.user.id, languages)
-    : await getRecentPublishedPosts(
-        24,
-        undefined,
-        languageIdsFromAcceptLanguage((await headers()).get("accept-language")),
-      );
+  const { posts, hasMore, languages, needsLanguagePrompt } = await getHomeFeedPage({
+    session,
+    acceptLanguage: (await headers()).get("accept-language"),
+  });
 
   return (
     <>
       {needsLanguagePrompt && <LanguagePromptBanner />}
       {posts.length > 0 ? (
-        session ? (
-          <HomeFeedGrid posts={posts} />
-        ) : (
-          <FeedGrid posts={posts} />
-        )
+        <HomeFeedGrid posts={posts} hasMore={hasMore} mode={session ? "personal" : "guest"} />
       ) : languages ? (
         <div className="flex flex-col items-center gap-4 py-24 text-center">
           <p className="text-lg font-semibold text-text">Nothing in your languages yet</p>

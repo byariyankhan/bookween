@@ -12,13 +12,57 @@ import { FeedGrid } from "./feed-grid";
 //   weight (see the API route).
 //   "Not interested": the card's × control — hides the post from their
 //   home for good, removed optimistically and rolled back on failure.
-export function HomeFeedGrid({ posts: initialPosts }: { posts: PostPreview[] }) {
+//   "Load more": the next page from /api/feed/page. A signed-in reader's
+//   page is "the best of what you have not been shown" (the ids on screen
+//   travel with the request); a guest's is the same trending list at an
+//   offset. Both stop offering the button when a page comes back short.
+export function HomeFeedGrid({
+  posts: initialPosts,
+  hasMore: initialHasMore,
+  mode,
+}: {
+  posts: PostPreview[];
+  hasMore: boolean;
+  mode: "personal" | "guest";
+}) {
   const [posts, setPosts] = useState(initialPosts);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Everything ever shown this visit, hidden cards included — a card the
+  // reader dismissed must not come back as "new" on the next page.
+  const shownIdsRef = useRef<string[]>(initialPosts.map((post) => post.id));
   const containerRef = useRef<HTMLDivElement>(null);
   const reportedRef = useRef<Set<string>>(new Set());
   const pendingRef = useRef<Set<string>>(new Set());
 
+  async function loadMore() {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const response = await fetch("/api/feed/page", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          mode === "personal"
+            ? { excludeIds: shownIdsRef.current }
+            : { offset: shownIdsRef.current.length },
+        ),
+      });
+      if (!response.ok) return;
+      const data = (await response.json()) as { posts: PostPreview[]; hasMore: boolean };
+      const seen = new Set(shownIdsRef.current);
+      const fresh = data.posts.filter((post) => !seen.has(post.id));
+      shownIdsRef.current = [...shownIdsRef.current, ...fresh.map((post) => post.id)];
+      setPosts((current) => [...current, ...fresh]);
+      setHasMore(data.hasMore && fresh.length > 0);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
   useEffect(() => {
+    // Impressions are a signed-in signal; a guest has nothing to fade.
+    if (mode !== "personal") return;
     const container = containerRef.current;
     if (!container) return;
 
@@ -74,7 +118,7 @@ export function HomeFeedGrid({ posts: initialPosts }: { posts: PostPreview[] }) 
       document.removeEventListener("visibilitychange", onHide);
       flush();
     };
-  }, [posts]);
+  }, [posts, mode]);
 
   async function handleNotInterested(postId: string) {
     const previous = posts;
@@ -89,7 +133,22 @@ export function HomeFeedGrid({ posts: initialPosts }: { posts: PostPreview[] }) 
 
   return (
     <div ref={containerRef}>
-      <FeedGrid posts={posts} onNotInterested={handleNotInterested} />
+      <FeedGrid
+        posts={posts}
+        onNotInterested={mode === "personal" ? handleNotInterested : undefined}
+      />
+      {hasMore && (
+        <div className="pt-10 text-center">
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            className="rounded-pill bg-surface px-5 py-2.5 text-sm font-medium text-text-secondary transition-colors hover:bg-surface-hover hover:text-text disabled:opacity-60"
+          >
+            {loadingMore ? "Loading…" : "Load more"}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

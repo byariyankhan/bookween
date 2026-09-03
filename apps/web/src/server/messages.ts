@@ -1,4 +1,6 @@
+import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
+import { isUuidLike } from "@/lib/uuid";
 import type { ChatMessage } from "@/lib/messages";
 import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
@@ -124,25 +126,99 @@ async function isParticipant(conversationId: string, userId: string): Promise<bo
   return row !== undefined;
 }
 
+// How many messages a thread opens with. Older history comes in on demand
+// ("Load earlier") rather than all at once — a two-year-old conversation
+// should not cost two years of rows to glance at.
+export const MESSAGE_PAGE_SIZE = 60;
+
+export type MessagePage = {
+  messages: ChatMessage[];
+  // True when there are messages older than the first one returned — the
+  // client shows "Load earlier" off this instead of guessing from length.
+  hasEarlier: boolean;
+};
+
+// A window of a conversation, never the whole thread:
+//   - no cursor: the newest MESSAGE_PAGE_SIZE messages (opening the chat);
+//   - `after`: only messages newer than that one (the 4-second poll — the
+//     poll used to refetch the entire thread every tick, which is what a
+//     2,000-message conversation would have paid every four seconds);
+//   - `before`: the MESSAGE_PAGE_SIZE messages older than that one
+//     ("Load earlier").
+// A cursor is a message id. Ids are UUIDv7, but the order the thread is
+// read in is createdAt, so the comparison is on (createdAt, id) — two
+// messages in the same millisecond still page without a repeat or a gap.
 export async function getMessagesForConversation(
   conversationId: string,
   userId: string,
-): Promise<ChatMessage[] | null> {
+  cursor: { after?: string; before?: string } = {},
+): Promise<MessagePage | null> {
   if (!(await isParticipant(conversationId, userId))) return null;
 
-  const rows = await db
+  // A cursor that is not even uuid-shaped (ids are UUIDv7 text) is treated
+  // as no cursor rather than sent into the query.
+  const after = isUuidLike(cursor.after) ? cursor.after : undefined;
+  const before = isUuidLike(cursor.before) ? cursor.before : undefined;
+  const cursorId = after ?? before;
+  let anchorExists = false;
+  if (cursorId) {
+    const anchor = await db
+      .selectFrom("message")
+      .select("id")
+      .where("id", "=", cursorId)
+      .where("conversationId", "=", conversationId)
+      .executeTakeFirst();
+    anchorExists = anchor !== undefined;
+    // An unknown cursor (a message deleted under an open window) falls back
+    // to the newest page rather than an error the client cannot act on.
+  }
+  // The anchor's createdAt is compared INSIDE the query, never read into a
+  // JS Date and sent back: the column holds microseconds, a Date holds
+  // milliseconds, and the round trip made the anchor itself "newer than"
+  // its own truncated time — every poll returned the last message again.
+  const anchorTuple = (id: string) =>
+    sql`(select "createdAt", "id" from "message" where "id" = ${id})`;
+
+  let query = db
     .selectFrom("message")
     .select(["id", "senderId", "body", "createdAt"])
-    .where("conversationId", "=", conversationId)
-    .orderBy("createdAt", "asc")
-    .execute();
+    .where("conversationId", "=", conversationId);
 
-  return rows.map((row) => ({
+  if (anchorExists && after) {
+    const rows = await query
+      .where(sql<boolean>`("message"."createdAt", "message"."id") > ${anchorTuple(after)}`)
+      .orderBy("createdAt", "asc")
+      .orderBy("id", "asc")
+      .execute();
+    return { messages: rows.map((row) => toChatMessage(row, userId)), hasEarlier: false };
+  }
+
+  if (anchorExists && before) {
+    query = query.where(
+      sql<boolean>`("message"."createdAt", "message"."id") < ${anchorTuple(before)}`,
+    );
+  }
+  // Newest first to take the tail, then flipped so the thread reads down.
+  const rows = await query
+    .orderBy("createdAt", "desc")
+    .orderBy("id", "desc")
+    .limit(MESSAGE_PAGE_SIZE + 1)
+    .execute();
+  const hasEarlier = rows.length > MESSAGE_PAGE_SIZE;
+  const page = rows.slice(0, MESSAGE_PAGE_SIZE).reverse();
+  return { messages: page.map((row) => toChatMessage(row, userId)), hasEarlier };
+}
+
+function toChatMessage(
+  row: { id: string; senderId: string; body: string; createdAt: Date },
+  userId: string,
+): ChatMessage {
+  return {
     id: row.id,
     from: row.senderId === userId ? "me" : "them",
     text: row.body,
     createdAt: new Date(row.createdAt).toISOString(),
-  }));
+  };
 }
 
 export async function sendMessageToConversation(

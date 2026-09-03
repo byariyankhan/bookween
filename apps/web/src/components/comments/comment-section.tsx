@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import type { FormEvent, KeyboardEvent, ReactNode } from "react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { WriterBadge } from "@/components/verification/writer-badge";
 import { ArticleEngagementIcon } from "@/components/article/engagement-icons";
 import { ReportArticleSheet } from "@/components/article/report-article-sheet";
 import type { CommentItem, CommentUser } from "@/lib/comments";
+import { COMMENTS_FIRST_PAGE, COMMENTS_PAGE_SIZE } from "@/lib/comments";
 
 type SortValue = "recent" | "liked" | "oldest";
 
@@ -263,13 +264,6 @@ function deleteFromCommentTree(comments: CommentItem[], id: string): CommentItem
     }));
 }
 
-function countVisibleComments(comments: CommentItem[]): number {
-  return comments.reduce(
-    (total, comment) => total + 1 + countVisibleComments(comment.replies),
-    0,
-  );
-}
-
 function findComment(comments: CommentItem[], id: string): CommentItem | undefined {
   for (const comment of comments) {
     if (comment.id === id) return comment;
@@ -483,46 +477,90 @@ function CommentRow({
 export function CommentSection({
   articleId,
   initialComments,
+  initialTotalCount,
+  initialThreadCount,
   currentUser,
 }: {
   articleId: string;
+  // The FIRST PAGE only (COMMENTS_FIRST_PAGE threads, newest first) — the
+  // rest comes from GET /api/articles/{id}/comments on "Load more". The
+  // two counts are the post's real totals so the heading and the button
+  // are right before any further page is fetched.
   initialComments: CommentItem[];
+  initialTotalCount: number;
+  initialThreadCount: number;
   currentUser: CommentUser | null;
 }) {
   const [comments, setComments] = useState<CommentItem[]>(initialComments);
-  const [sort, setSort] = useState<SortValue>("recent");
+  const [totalCount, setTotalCount] = useState(initialTotalCount);
+  const [threadCount, setThreadCount] = useState(initialThreadCount);
+  const [sort, setSortState] = useState<SortValue>("recent");
   const [isSortOpen, setIsSortOpen] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(7);
+  const [isLoadingPage, setIsLoadingPage] = useState(false);
   const [activeReplyThreadId, setActiveReplyThreadId] = useState<string | null>(null);
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState("");
   const [reportCommentId, setReportCommentId] = useState<string | null>(null);
 
-  const sortedComments = useMemo(() => {
-    const nextComments = [...comments];
+  // Sorting is the server's job now that the thread is paged — a client
+  // sort over one loaded page would only reorder that page. Changing the
+  // sort refetches page one in the new order.
+  async function fetchPage(nextSort: SortValue, offset: number, limit = COMMENTS_PAGE_SIZE) {
+    const params = new URLSearchParams({
+      sort: nextSort,
+      offset: String(offset),
+      limit: String(limit),
+    });
+    const response = await fetch(`/api/articles/${articleId}/comments?${params}`);
+    if (!response.ok) return null;
+    return (await response.json()) as {
+      comments: CommentItem[];
+      totalCount: number;
+      threadCount: number;
+    };
+  }
 
-    if (sort === "liked") {
-      return nextComments.sort((a, b) => b.likeCount - a.likeCount);
-    }
-
-    if (sort === "oldest") {
-      return nextComments.sort(
-        (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+  async function setSort(nextSort: SortValue) {
+    if (nextSort === sort || isLoadingPage) return;
+    setSortState(nextSort);
+    setIsLoadingPage(true);
+    try {
+      // Re-sorting keeps the thread the size the reader has already opened
+      // it to — three until they asked for more, never a jump to ten.
+      const page = await fetchPage(
+        nextSort,
+        0,
+        Math.min(COMMENTS_PAGE_SIZE, Math.max(COMMENTS_FIRST_PAGE, comments.length)),
       );
+      if (!page) return;
+      setComments(page.comments);
+      setTotalCount(page.totalCount);
+      setThreadCount(page.threadCount);
+    } finally {
+      setIsLoadingPage(false);
     }
+  }
 
-    return nextComments.sort(
-      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-    );
-  }, [comments, sort]);
+  async function loadMore() {
+    if (isLoadingPage) return;
+    setIsLoadingPage(true);
+    try {
+      const page = await fetchPage(sort, comments.length);
+      if (!page) return;
+      const seen = new Set(comments.map((comment) => comment.id));
+      setComments((current) => [...current, ...page.comments.filter((c) => !seen.has(c.id))]);
+      setTotalCount(page.totalCount);
+      setThreadCount(page.threadCount);
+    } finally {
+      setIsLoadingPage(false);
+    }
+  }
 
-  const visibleComments = sortedComments.slice(0, visibleLimit);
+  const visibleComments = comments;
+  const hasMore = comments.length < threadCount;
   const currentSortLabel =
     SORT_OPTIONS.find((option) => option.value === sort)?.label ?? "Most Recent";
-  // `comments` is always the full set fetched up front — visibleLimit only
-  // slices what's rendered, so a plain recursive count over the real state
-  // is the true total, unlike the fixture version's separate tracked delta.
-  const displayedCount = countVisibleComments(comments);
+  const displayedCount = totalCount;
 
   async function handlePostComment(body: string) {
     const response = await fetch(`/api/articles/${articleId}/comments`, {
@@ -533,7 +571,8 @@ export function CommentSection({
     if (!response.ok) return;
     const comment = (await response.json()) as CommentItem;
     setComments((currentComments) => [comment, ...currentComments]);
-    setVisibleLimit((currentLimit) => Math.max(currentLimit, 3));
+    setTotalCount((count) => count + 1);
+    setThreadCount((count) => count + 1);
   }
 
   async function handlePostReply(threadId: string, body: string) {
@@ -551,6 +590,7 @@ export function CommentSection({
           : comment,
       ),
     );
+    setTotalCount((count) => count + 1);
     setActiveReplyThreadId(null);
   }
 
@@ -618,7 +658,11 @@ export function CommentSection({
     const response = await fetch(`/api/comments/${id}`, { method: "DELETE" });
     if (!response.ok) return;
 
+    const target = findComment(comments, id);
+    const removed = target ? 1 + target.replies.length : 1;
     setComments((currentComments) => deleteFromCommentTree(currentComments, id));
+    setTotalCount((count) => Math.max(0, count - removed));
+    if (target && target.parentId === null) setThreadCount((count) => Math.max(0, count - 1));
   }
 
   return (
@@ -655,7 +699,7 @@ export function CommentSection({
                   key={option.value}
                   type="button"
                   onClick={() => {
-                    setSort(option.value);
+                    void setSort(option.value);
                     setIsSortOpen(false);
                   }}
                   className={`block w-full rounded-md px-3 py-2 text-left text-xs transition-colors hover:bg-surface-hover ${
@@ -768,14 +812,19 @@ export function CommentSection({
             </article>
           ))}
 
-          {visibleLimit < sortedComments.length && (
-            <div className="hidden pt-6 text-center md:block">
+          {hasMore && (
+            // Both widths: a phone starts with the same three threads and
+            // needs the same way to the rest.
+            <div className="px-4 pt-2 pb-6 text-center md:px-0 md:pt-6 md:pb-0">
               <button
                 type="button"
-                onClick={() => setVisibleLimit((currentLimit) => currentLimit + 3)}
-                className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent"
+                onClick={() => void loadMore()}
+                disabled={isLoadingPage}
+                className="text-[13px] font-medium text-accent transition-colors hover:text-accent-hover focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
               >
-                Load more comments
+                {isLoadingPage
+                  ? "Loading…"
+                  : `Load more comments (${threadCount - comments.length} more)`}
               </button>
             </div>
           )}

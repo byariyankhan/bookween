@@ -392,10 +392,11 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
       )
     : false;
 
-  const { comments, totalCount: commentCount } = await getCommentsForPost(
-    post.id,
-    session?.user.id ?? null,
-  );
+  const {
+    comments,
+    totalCount: commentCount,
+    threadCount,
+  } = await getCommentsForPost(post.id, session?.user.id ?? null);
   // Related-articles rail obeys the reader's hard language filter, same
   // as the home feed (it's a suggestion surface).
   const viewerLanguages = session
@@ -522,6 +523,8 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
           <CommentSection
             articleId={post.id}
             initialComments={comments}
+            initialTotalCount={commentCount}
+            initialThreadCount={threadCount}
             currentUser={currentUser}
           />
         }

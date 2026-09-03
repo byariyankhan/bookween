@@ -17,6 +17,9 @@ import {
   personalizeAndRank,
 } from "@/server/feed-ranking";
 import { memberOfWriterIds } from "@/server/membership-access";
+import { getRecentPublishedPosts } from "@/server/post-preview";
+import { languageIdsFromAcceptLanguage } from "@/lib/languages";
+import type { auth } from "@/server/auth";
 import {
   commentCountExpr,
   postPreviewSelect,
@@ -34,10 +37,21 @@ import {
 //      personalizeAndRank — pure app code over a 120-candidate pool,
 //      swappable for a ranking service later without touching this query
 //      (plan §08).
+//
+// Paging: the ranking is personal and changes as the reader reads, so a
+// numeric offset would drift between pages. Instead the client sends the
+// ids it has already shown (`excludeIds`) and the same pipeline runs over
+// everything else — page two is simply "the best of what you have not
+// seen", exactly as page one was. A "Load more" is bounded by
+// HOME_FEED_MAX_EXCLUDE ids, which is more than anyone scrolls in a sitting.
+export const HOME_FEED_PAGE_SIZE = 24;
+export const HOME_FEED_MAX_EXCLUDE = 480;
+
 export async function getHomeFeed(
   viewerId: string,
   languages: string[] | undefined,
-  limit = 24,
+  limit = HOME_FEED_PAGE_SIZE,
+  excludeIds: string[] = [],
 ): Promise<PostPreview[]> {
   await ensureFreshScores();
 
@@ -123,6 +137,9 @@ export async function getHomeFeed(
     );
   if (languages && languages.length > 0) {
     query = query.where("post.language", "in", languages);
+  }
+  if (excludeIds.length > 0) {
+    query = query.where("post.id", "not in", excludeIds);
   }
 
   const candidates = await query
@@ -245,7 +262,7 @@ export async function getHomeFeed(
   // rest becomes a demotion when content is scarce, never a blank screen.
   // Only two exclusions stay absolute: "Not interested" and the hard
   // language filter.
-  const pickedIds = new Set(page.map((post) => post.id));
+  const pickedIds = new Set([...page.map((post) => post.id), ...excludeIds]);
   let backfillQuery = db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
@@ -279,4 +296,62 @@ export async function getHomeFeed(
 
   const backfillLabels = await getTaxonomyLabelMap();
   return [...page, ...backfill.map((row) => toPostPreview(row, backfillLabels, memberWriterIds))];
+}
+
+export type HomeFeedPage = {
+  posts: PostPreview[];
+  // Whether another "Load more" is worth offering. A short page means the
+  // catalogue (after the reader's own filters) has run out.
+  hasMore: boolean;
+  // Signed-in readers only: the languages the hard filter applied, so the
+  // page can print the right empty state.
+  languages: string[] | undefined;
+  needsLanguagePrompt: boolean;
+};
+
+type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
+
+// One definition of "the home feed for this request", shared by the page
+// (first render) and the /api/feed/page route (every "Load more"), so the
+// two cannot disagree about who sees what:
+//   signed in  → the personalized feed, hard-filtered to their languages,
+//                paged by the ids already shown;
+//   signed out → trending, all languages, Accept-Language as a soft boost,
+//                paged by offset.
+export async function getHomeFeedPage({
+  session,
+  acceptLanguage,
+  excludeIds = [],
+  offset = 0,
+  limit = HOME_FEED_PAGE_SIZE,
+}: {
+  session: Session;
+  acceptLanguage: string | null;
+  excludeIds?: string[];
+  offset?: number;
+  limit?: number;
+}): Promise<HomeFeedPage> {
+  if (!session) {
+    const posts = await getRecentPublishedPosts(
+      limit,
+      undefined,
+      languageIdsFromAcceptLanguage(acceptLanguage),
+      offset,
+    );
+    return { posts, hasMore: posts.length === limit, languages: undefined, needsLanguagePrompt: false };
+  }
+
+  const profile = await db
+    .selectFrom("profile")
+    .select("languages")
+    .where("userId", "=", session.user.id)
+    .executeTakeFirst();
+  const languages = profile && profile.languages.length > 0 ? profile.languages : undefined;
+  const posts = await getHomeFeed(session.user.id, languages, limit, excludeIds);
+  return {
+    posts,
+    hasMore: posts.length === limit && excludeIds.length + posts.length < HOME_FEED_MAX_EXCLUDE,
+    languages,
+    needsLanguagePrompt: !languages,
+  };
 }

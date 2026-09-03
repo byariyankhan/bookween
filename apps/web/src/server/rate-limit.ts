@@ -217,6 +217,13 @@ export const RATE_LIMITS = {
 
   // --- reads that cost real query time (per IP) ---
   search: { name: "search", limit: 90, windowSeconds: 60 },
+  /**
+   * Paged reads: the next page of the home feed, of a comment thread, of a
+   * message thread. Generous — a reader scrolling or a chat polling every
+   * few seconds must never meet it — but a limit, so a script cannot page a
+   * thread to the end thousands of times a minute.
+   */
+  browse: { name: "browse", limit: 300, windowSeconds: 60 },
 } as const satisfies Record<string, RateLimitPolicy>;
 
 /**

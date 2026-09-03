@@ -10,6 +10,7 @@ import { ConversationAvatar, ConversationRow } from "@/components/messages/conve
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
 import { MessageThread } from "@/components/messages/message-thread";
+import { useConversationThread } from "@/lib/use-conversation-thread";
 import { NewChatPicker } from "@/components/messages/new-chat-picker";
 import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
 import { WriterBadge } from "@/components/verification/writer-badge";
@@ -19,7 +20,6 @@ import { useMountedSession } from "@/lib/use-mounted-session";
 import type { ConversationSummary } from "@/server/messages";
 
 const TABS = ["all", "unread", "requests"] as const;
-const EMPTY_MESSAGES: ChatMessage[] = [];
 type Tab = (typeof TABS)[number];
 
 function BackIcon() {
@@ -52,7 +52,9 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
   // empty thread by DERIVING it rather than by clearing state in an effect —
   // the latter is a cascading render, and it flashed the previous person's
   // messages for a frame on the way in.
-  const [thread, setThread] = useState<{ id: string; items: ChatMessage[] } | null>(null);
+  // Open, poll and "Load earlier" for the open thread — the same hook the
+  // navbar popup uses, so the two surfaces read a conversation identically.
+  const thread = useConversationThread(conversationId ?? null, Boolean(session && conversationId));
   const [actionsOpen, setActionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -67,11 +69,6 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
 
   useEffect(() => {
     if (!session || !conversationId) return;
-    fetch(`/api/messages/${conversationId}`)
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: { messages: ChatMessage[] } | null) => {
-        setThread({ id: conversationId, items: data?.messages ?? [] });
-      });
     void fetch(`/api/messages/${conversationId}/read`, { method: "POST" });
   }, [conversationId, session]);
 
@@ -79,18 +76,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
     if (!isPending && !session) router.replace("/login");
   }, [isPending, router, session]);
 
-  const messages = useMemo(
-    () => (thread && thread.id === conversationId ? thread.items : EMPTY_MESSAGES),
-    [thread, conversationId],
-  );
-
-  function updateMessages(updater: (current: ChatMessage[]) => ChatMessage[]) {
-    setThread((current) => {
-      if (!conversationId) return current;
-      const items = current && current.id === conversationId ? current.items : [];
-      return { id: conversationId, items: updater(items) };
-    });
-  }
+  const messages = thread.messages;
 
   const filtered = useMemo(
     () =>
@@ -124,7 +110,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
       text,
       createdAt: new Date().toISOString(),
     };
-    updateMessages((current) => [...current, optimistic]);
+    thread.append(optimistic);
     const response = await fetch(`/api/messages/${conversationId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -135,9 +121,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
       if (data.message) {
         // Swap in the server's real id and timestamp — the optimistic one
         // carried the sender's clock, which is not what anyone else sees.
-        updateMessages((current) =>
-          current.map((message) => (message.id === optimistic.id ? data.message! : message)),
-        );
+        thread.replace(optimistic.id, data.message);
       }
     }
   }
@@ -349,6 +333,9 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                     className="md:px-10 md:py-7"
                     bubbleClassName="md:max-w-[520px]"
                     emptyMessage="No messages yet — say something."
+                    hasEarlier={thread.hasEarlier}
+                    loadingEarlier={thread.loadingEarlier}
+                    onLoadEarlier={() => void thread.loadEarlier()}
                   />
                   <MessageComposer
                     onSend={send}

@@ -7,6 +7,7 @@ import { ConversationAvatar, ConversationRow } from "@/components/messages/conve
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
 import { MessageThread } from "@/components/messages/message-thread";
+import { useConversationThread } from "@/lib/use-conversation-thread";
 import { NewChatPicker, type ComposeWriter } from "@/components/messages/new-chat-picker";
 import {
   DotsIcon,
@@ -36,7 +37,6 @@ type MessagesTab = (typeof tabs)[number];
 // field behind the real one twice.
 
 const EMPTY_CONVERSATIONS: ConversationSummary[] = [];
-const POLL_INTERVAL_MS = 4000;
 
 // A conversation opened from somewhere other than the list — the New chat
 // picker, or a profile's Message button — before /api/messages has been
@@ -87,9 +87,7 @@ export function MessagesSystem() {
   const [isMinimized, setIsMinimized] = useState(false);
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
   const [fetchedConversations, setFetchedConversations] = useState<ConversationSummary[]>([]);
-  const [messagesByConversation, setMessagesByConversation] = useState<
-    Record<string, ChatMessage[]>
-  >({});
+  const thread = useConversationThread(activeConversationId, Boolean(activeConversationId) && !isMinimized);
   const [isComposing, setIsComposing] = useState(false);
 
   const chatRef = useRef<HTMLDivElement>(null);
@@ -115,9 +113,7 @@ export function MessagesSystem() {
     ? conversations.find((conversation) => conversation.id === activeConversationId)
     : undefined;
 
-  const activeMessages = activeConversationId
-    ? (messagesByConversation[activeConversationId] ?? [])
-    : [];
+  const activeMessages = thread.messages;
 
   // Drop a conversation from the popup after delete/block and close the
   // open chat. Locally-started (not-yet-fetched) conversations just close.
@@ -244,34 +240,8 @@ export function MessagesSystem() {
       window.removeEventListener(OPEN_CONVERSATION_EVENT, handleOpenConversation);
   }, []);
 
-  // Loads a conversation's thread on open, then polls while it stays open
-  // and un-minimized — the closest approximation of live delivery without
-  // standing up a WebSocket server for a message volume this low.
-  useEffect(() => {
-    if (!activeConversationId || isMinimized) return;
-    const conversationId = activeConversationId;
-
-    let cancelled = false;
-    function fetchMessages() {
-      fetch(`/api/messages/${conversationId}`)
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data: { messages: ChatMessage[] } | null) => {
-          if (!cancelled && data) {
-            setMessagesByConversation((current) => ({
-              ...current,
-              [conversationId]: data.messages,
-            }));
-          }
-        });
-    }
-
-    fetchMessages();
-    const interval = window.setInterval(fetchMessages, POLL_INTERVAL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
-    };
-  }, [activeConversationId, isMinimized]);
+  // The thread itself — open, poll, load earlier — lives in
+  // useConversationThread, shared with the full /messages page.
 
   // Accept keeps the thread (moves it to All); Delete removes the whole
   // conversation server-side (declined strangers keep no thread).
@@ -340,16 +310,10 @@ export function MessagesSystem() {
 
     const conversationId = activeConversation.id;
     const optimisticId = `pending-${Date.now()}`;
-    setMessagesByConversation((current) => ({
-      ...current,
-      [conversationId]: [
-        ...(current[conversationId] ?? []),
-        // createdAt is real from the moment it is drawn: 07.02 prints a time
-        // under every bubble, and the server's own timestamp swaps in when
-        // the send resolves a moment later.
-        { id: optimisticId, from: "me", text, createdAt: new Date().toISOString() },
-      ],
-    }));
+    // createdAt is real from the moment it is drawn: 07.02 prints a time
+    // under every bubble, and the server's own timestamp swaps in when
+    // the send resolves a moment later.
+    thread.append({ id: optimisticId, from: "me", text, createdAt: new Date().toISOString() });
 
     fetch(`/api/messages/${conversationId}`, {
       method: "POST",
@@ -358,12 +322,7 @@ export function MessagesSystem() {
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { message: ChatMessage } | null) => {
-        setMessagesByConversation((current) => ({
-          ...current,
-          [conversationId]: (current[conversationId] ?? []).map((message) =>
-            message.id === optimisticId ? (data?.message ?? message) : message,
-          ),
-        }));
+        if (data?.message) thread.replace(optimisticId, data.message);
       });
 
     setFetchedConversations((current) =>
@@ -628,6 +587,9 @@ export function MessagesSystem() {
               <MessageThread
                 messages={activeMessages}
                 emptyMessage="No messages yet — say something."
+                hasEarlier={thread.hasEarlier}
+                loadingEarlier={thread.loadingEarlier}
+                onLoadEarlier={() => void thread.loadEarlier()}
               />
               <MessageComposer
                 onSend={sendMessage}
