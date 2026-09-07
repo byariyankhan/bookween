@@ -3,6 +3,28 @@ name: Deploy to production
 on:
   push:
     branches: [main]
+    # A deploy rebuilds the image, runs migrations and recreates the web
+    # container. A change that cannot reach any of those should not spend
+    # four minutes and a container restart proving it — merging a handoff
+    # note used to do exactly that.
+    #
+    # Only genuinely inert paths belong here, and two near-misses are
+    # deliberately absent:
+    #
+    #   infra/**  — the manual apply in infra/README.md copies FROM
+    #               /opt/bookween/src/infra/, which is the VPS checkout the
+    #               deploy itself updates. Skip the deploy and that copy
+    #               reads a stale file, which is worse than a wasted build.
+    #
+    #   this file — a change to the pipeline should be exercised by the
+    #               pipeline, on the next merge, not taken on trust.
+    #
+    # GitHub skips the run only when EVERY changed file matches, so a
+    # commit touching a doc and a component still deploys.
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - ".github/workflows/vps-ops.yml"
 
 jobs:
   # Nothing stood between a push and production before this. A typo that
