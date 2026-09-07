@@ -4,6 +4,149 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-07 - Claude - The security sweep: verification was a page rule only, and a caret range was one refresh away from breaking signup
+
+The founder: audit the whole site, find every security risk and bug, fix
+them. Most of what was checked came back clean — that is the headline, and
+it is worth stating before the three findings.
+
+### Verified sound, by reading the code rather than trusting the notes
+
+CSP (containment policy, `unsafe-inline` deliberate and documented), the
+admin dashboard's own auth (TOTP with a replay guard, recovery codes, a
+per-email AND per-IP lockout, first-run claim only at zero admins with the
+race closed inside the transaction), Paddle's HMAC over the raw body with a
+timing-safe compare and a replay window, IDOR on every id-addressed route
+(all scoped by `session.user.id`), DM privacy (`isParticipant` first, cursor
+scoped to the conversation), SQL injection (every `sql` template is
+parameterised or `sql.lit` over constants), JSON-LD XSS (all four sites
+escape `<`), SSRF (the only variable-URL `fetch` reads a hardcoded crawler
+list), open redirect (`safeReturnPath` refuses `//` and `/\`), client-IP
+handling (LAST X-Forwarded-For entry — the first-entry mistake would forge
+every per-IP limit), verification documents (a separate private bucket,
+staff-proxied), committed secrets (none), security headers.
+
+Two hypotheses were disproven by testing rather than argued away. Tiptap
+`javascript:`/`data:` hrefs are neutralised to `href=""`, and the
+`mergeAttributes` prototype-pollution advisory below is **not exploitable
+through this app**: ProseMirror's schema strips undeclared attribute keys
+before `mergeAttributes` ever sees them, proven end-to-end on the exact
+vulnerable build across node attrs, mark attrs and image attrs.
+
+### 1. Email verification governed what a browser NAVIGATED to, not what it could CALL
+
+`proxy.ts`'s matcher excluded `api`, so the site-wide gate — the one whose
+own comment says it exists "in the one place a per-page check couldn't be
+forgotten on a new route" — never ran for a route handler. **The API is
+precisely where it was forgotten.**
+
+Better-Auth grants a full session the moment `/sign-up/email` succeeds,
+before the OTP is entered. So an account opened on an address nobody owns
+could not browse the site, but could comment, open DMs, file reports,
+follow, react, upload an avatar and apply for verification by calling the
+routes directly. Not a data breach — an abuse surface that defeated the
+stated purpose of mandatory verification.
+
+`api` is out of the matcher and `apiVerificationGate` runs first. Three
+things about its shape are deliberate:
+
+- **JSON, never a redirect.** A `fetch()` follows a 302 silently and parses
+  an HTML login page as JSON; the caller would see a syntax error instead
+  of "you are not verified".
+- **Verification off the SESSION, not the database.** The page gate re-reads
+  `user.status` per request because suspension must bite instantly. This
+  branch runs on every API call the app makes, so a second query per request
+  would be a real cost for no behavioural gain. Suspension needs no re-check
+  here at all: suspending deletes every session in the same transaction that
+  sets the status, and the `session.create.before` hook refuses a new one.
+- **It never demands a session.** Only a session that is present AND known
+  to be unverified is refused, so a public route, or one that answers 401
+  itself, is untouched — no existing caller changes behaviour.
+
+`lib/public-api-routes.ts` is the exemption list, each entry with its
+reason. `/api/auth/` is the load-bearing one: it is where verification
+HAPPENS, so gating it would make the account permanently unable to leave
+the state the gate checks for. `/api/admin/` is exempt for a different
+reason worth keeping straight — the dashboard runs its own auth system
+entirely, so a site session has no standing there; letting this gate speak
+would only ever refuse a staff member who also holds an unverified reader
+account, while doing nothing to an attacker, who has no site session at
+all. This list is NOT the same thing as `check-architecture.mjs`'s
+`PUBLIC_API_ROUTES`, which answers a different question ("does this route
+check a session at all"); both are correct and both are needed.
+
+Seven tests, mutation-checked rather than assumed: dropping the trailing
+slash from the prefixes fails the segment-boundary test (`/api/authors`
+would have been silently public), and `includes()` instead of
+`startsWith()` fails the containment test.
+
+**Proven end to end on a real stack** — local Postgres, all 74 migrations,
+the real dev server, a real signup: the session cookie really is issued
+before the OTP; `/api/notifications`, `/api/user/profile`, `/api/messages`
+and `POST /api/conversations` all answered **403** for it; the account was
+then verified with its real OTP read from the `verification` table and
+every one of those same routes answered **200**; public routes served both
+before and after; the admin API stayed 401 throughout.
+
+### 2. `@tiptap/core` was pinned to a vulnerable version in the lockfile
+
+`pnpm audit` flagged GHSA-cp6q-959q-f8rh (patched in 3.30.4). The committed
+lockfile pinned **3.30.2** — and the Dockerfile installs with
+`--frozen-lockfile`, so that is what production shipped. Local
+`node_modules` had drifted to the patched 3.31.3, which is exactly why the
+first XSS probe came back clean: **the drift was masking the vulnerable
+version from every local test.**
+
+Lockfile moved to 3.31.3 and the manifest floor raised, so a fresh resolve
+cannot pick a vulnerable version again. Audit is clean. As established
+above this was never exploitable here — version hygiene, reported as such.
+
+### 3. The one that would have taken the site down: a caret range on `better-auth`
+
+Found by standing up a real database. Signup failed with `SCHEMA_MISMATCH`:
+*"Required columns Better Auth never writes: account.issuer. Inserts into
+account will fail."*
+
+`0002_account_issuer.ts` made `account.issuer` NOT NULL because 1.7.1 writes
+it and enforces uniqueness on `(issuer, accountId)`. From **1.7.3** the
+library stopped writing that column and refuses to run against it. Local
+`node_modules` had drifted to 1.7.3 (the same drift pattern as tiptap, in
+the opposite direction); production runs the lockfile's 1.7.1 and is fine
+**today**.
+
+The hazard is the `^1.7.1` range. A routine lockfile refresh — exactly what
+this pass did for tiptap — resolves 1.7.3 and ships a site where **nobody
+can create an account**. And nothing in CI catches it: the schema check runs
+at runtime against a real database, and the `checks` job has none. Green
+build, dead signup.
+
+`better-auth` is pinned to an exact `1.7.1`. The reasoning lives in
+`server/auth.ts` above the config, because `package.json` cannot hold a
+comment and a bare pin gets tidied away by the next person: upgrading is a
+deliberate migration (make `issuer` nullable or drop it and its unique
+index, decide what replaces that uniqueness guarantee, follow Better-Auth's
+1.7 upgrade guide), not a version bump.
+
+### Flagged, not fixed
+
+`/api/users/[id]/block` has no rate limit. The other three abuse-prone
+routes each carry their own hourly cap (reports 10, tickets 5, verification
+uploads 10 — verified, not assumed); the rest of the unlimited mutating
+routes are admin-gated, HMAC-gated, or cheap per-user writes. A blanket
+sweep across ~36 routes is its own change with its own regression risk, and
+block/unblock is idempotent and affects only the caller's own view.
+
+### Verified
+
+`check-architecture`, `tsc`, `eslint src`, **262 tests** (255 + 7 new),
+`knip` (0), `pnpm install --frozen-lockfile` (so CI's own gate passes after
+the manifest change), and `NODE_USE_ENV_PROXY=1 next build` with
+`ƒ Proxy (Middleware)` compiling — plus the live end-to-end run above.
+
+One process note for whoever reads this next: `pkill -f "next dev"` killed
+my own shell again (exit 144). Kill by pid. That is now the third time this
+file has recorded it.
+
 ## 2026-09-07 - Claude - The rules got written down, and the pipeline stopped rebuilding production for paragraphs
 
 Housekeeping, all of it prompted by the founder, none of it application
