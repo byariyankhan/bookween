@@ -50,6 +50,19 @@ export const IMPRESSION_FADE = 0.6; // per unclicked on-screen show
 export const CLAMP_MIN = 0.35; // combined multiplier bounds — one perfect match
 export const CLAMP_MAX = 2.5; //   can never bury everything else (or vice versa)
 
+// ─── Explicit topic controls (0073) — "More/Less like this" ────────────
+// Everything above is INFERRED: what they ticked at onboarding, what they
+// read, who they follow. These two are what the reader ASKED for, out
+// loud, at the end of an article — so they are stronger per match than
+// the history boost, and they apply OUTSIDE the clamp above (see
+// personalizeAndRank). The clamp is there so no inference can bury the
+// feed; a reader's own instruction is not an inference, and clamping it
+// to the same band would make the control feel broken.
+export const TOPIC_MORE_BOOST = 1.4; // per tag they asked for more of
+export const TOPIC_MORE_CAP = 2.0;
+export const TOPIC_LESS_FADE = 0.5; // per tag they asked for less of
+export const TOPIC_LESS_FLOOR = 0.2; // still a demotion, never a filter
+
 // ─── Repetition control (plan §05) ─────────────────────────────────────
 export const IMPRESSION_REST_COUNT = 4; // shows with no click → rest
 export const IMPRESSION_REST_DAYS = 14;
@@ -85,6 +98,10 @@ export type PersonalizationContext = {
   historyTags: Set<string>;
   followedAuthorIds: Set<string>;
   impressionCounts: Map<string, number>;
+  // Topic slugs the reader explicitly asked for more / less of (0073).
+  // Optional so callers that predate the control still type-check.
+  topicMore?: Set<string>;
+  topicLess?: Set<string>;
 };
 
 // Pure ranking: multiply the base reach score by the reader's clamped
@@ -112,8 +129,23 @@ export function personalizeAndRank<T extends RankableCandidate>(
     const history = Math.min(Math.pow(HISTORY_BOOST, historyMatches), HISTORY_CAP);
     const follow = ctx.followedAuthorIds.has(candidate.authorId) ? FOLLOW_BOOST : 1;
     const fade = Math.pow(IMPRESSION_FADE, ctx.impressionCounts.get(candidate.id) ?? 0);
-    const multiplier = Math.min(Math.max(interest * history * follow * fade, CLAMP_MIN), CLAMP_MAX);
-    return { candidate, finalScore: candidate.baseScore * multiplier };
+    // Inferred signals, clamped together: no amount of guessing about a
+    // reader may bury the rest of the feed.
+    const inferred = Math.min(Math.max(interest * history * follow * fade, CLAMP_MIN), CLAMP_MAX);
+    // What they actually asked for, applied on top of the clamp. An
+    // article can carry both a 'more' tag and a 'less' one — the two then
+    // largely cancel, which is the honest reading of "more history, less
+    // economics" on a piece about economic history.
+    const moreMatches = ctx.topicMore
+      ? candidate.matchTags.filter((tag) => ctx.topicMore?.has(tag)).length
+      : 0;
+    const lessMatches = ctx.topicLess
+      ? candidate.matchTags.filter((tag) => ctx.topicLess?.has(tag)).length
+      : 0;
+    const asked =
+      Math.min(Math.pow(TOPIC_MORE_BOOST, moreMatches), TOPIC_MORE_CAP) *
+      Math.max(Math.pow(TOPIC_LESS_FADE, lessMatches), TOPIC_LESS_FLOOR);
+    return { candidate, finalScore: candidate.baseScore * inferred * asked };
   });
   scored.sort((a, b) => b.finalScore - a.finalScore);
 

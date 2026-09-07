@@ -490,6 +490,17 @@ export interface FeedPreferenceTable {
   createdAt: GeneratedTimestamp;
 }
 
+// Reader topic controls (0073) — the explicit twin of the history-tag
+// boost the ranker already infers. One row per (reader, topic slug):
+// 'more' boosts every article carrying the tag, 'less' demotes them.
+// A demotion, never a filter — see the migration for why.
+export interface FeedTopicPreferenceTable {
+  userId: string;
+  tag: string;
+  state: "more" | "less";
+  createdAt: GeneratedTimestamp;
+}
+
 export interface BookmarkTable {
   userId: string;
   postId: string;
@@ -729,6 +740,7 @@ export interface Database {
   postScore: PostScoreTable;
   postImpression: PostImpressionTable;
   feedPreference: FeedPreferenceTable;
+  feedTopicPreference: FeedTopicPreferenceTable;
   bookmarkFolder: BookmarkFolderTable;
   bookmarkFolderItem: BookmarkFolderItemTable;
   comment: CommentTable;

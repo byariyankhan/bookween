@@ -4,6 +4,118 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-07 - Claude - "Show me more/less like this": the feed control moved from one article to its topics
+
+The founder, reading his own article, on the line under the engagement bar:
+what does "You've read this — it's resting from your home feed. Show again"
+actually do, and could it be "show me more of this type" instead?
+
+He is right, and the diagnosis is worth keeping: **the control was correct
+but pointed at the wrong grain.** "Show again" writes `feedPreference` with
+`state: 'restore'`, which overrides the read-rest window (90 days after a
+meaningful read, 14 after a bare open) for **that one article**. A reader who
+has just finished a piece is not forming an opinion about the piece — they
+are forming one about the subject, and that is the most valuable signal the
+Reach Engine can get, at the one moment it is free to ask for. It was being
+thrown away.
+
+He chose the full scope: both directions, not just the positive one.
+
+### The grain: topics, not posts
+
+`0073` adds `feedTopicPreference (userId, tag, state)` — the explicit twin of
+the `HISTORY_BOOST` the ranker already infers from reading history. Per the
+founder's core taxonomy rule (topic tags are where personalization strength
+lives, primaries are broad buckets), the control stores the article's
+**match set** — its topic tags plus its primary. The primary is in there only
+so a sparsely tagged article still has something to act on; leaving it out
+would make the button silently do nothing on those.
+
+**The client sends only a `postId`.** The route reads the tags off the post
+row itself. A client that could name its own tags could write arbitrary
+strings into a reader's profile, and this way the control can never disagree
+with what the article is actually filed under.
+
+### 'less' is a demotion, never a filter
+
+Deliberately unlike the per-post `hidden` ("Not interested"), which is a
+permanent no. A topic a reader is cool on should thin out, not vanish —
+tastes move, and an empty feed is worse than an unwanted card. Same reasoning
+as the thin-catalog backfill.
+
+### The one design decision worth arguing with
+
+The controls are applied **outside** the inference clamp. Everything above
+them — interests, history, follows, impression fade — is a guess about the
+reader, and `CLAMP_MIN`/`CLAMP_MAX` exist so no guess can bury the feed. A
+reader's own instruction is not a guess. Clamping it into the same band would
+cap "I asked for less of this" at *as ignored as the ranker's worst guess*,
+which is not what they asked for and would make the control feel broken.
+
+So: `finalScore = base x clamp(interest x history x follow x fade) x asked`,
+where `asked` is `min(1.4^more, 2.0) x max(0.5^less, 0.2)`. An article can
+carry both a boosted and a demoted tag — "more history, less economics" on a
+piece about economic history — and the two largely cancel, which is the
+honest reading of that instruction.
+
+### The UI
+
+The topic control leads, in the bar's own pill language; "Show again" stays
+underneath in quieter type. The headline names the real topic labels, so what
+the reader is shown to be adjusting is exactly what moves: *"More Empires and
+History in your home feed."* Pressing the pill you are already on is the undo,
+same convention as the like/dislike pills above it. Guests see it and are sent
+to login on click — the file's own "never hide these outright" rule.
+
+`/admin/feed` gained three cards (more / less / readers tuning topics).
+Silence there means the control is invisible, not that the feed is perfect.
+
+### Verified
+
+`tsc`, `eslint`, `check-architecture`, `knip` (0), **246 tests**, and
+`NODE_USE_ENV_PROXY=1 next build` — then a throwaway stack (Postgres with all
+74 migrations, Redis, the dev server) with three real signed-up accounts and
+real published articles.
+
+**API (10 checks):** anonymous 401, invalid state 400, unknown post 404; a
+`more` stored exactly the article's three match tags and nothing else;
+`more` and `less` coexisting on different articles independently; flipping
+more→less replacing in place rather than duplicating; undo removing only that
+article's tags; preferences strictly per-reader.
+
+**The real feed (6 checks), through `getHomeFeed` itself, not a stand-in:**
+three equally-scored posts ranked `tech, econ, hist`; a `more` on history put
+it **first**; a `less` put it **last** while keeping it in the feed; undo
+restored the original order exactly. Plus a real third reader whose feed came
+back byte-identical while reader two's changed.
+
+**The page:** the control renders on a real article with the real label
+("Empires"), the state copy round-trips after a real POST (exactly one pill
+`aria-pressed="true"`), a guest sees it with no state, and the "Show again"
+row still renders beside it.
+
+**8 new unit tests** in `server/feed-ranking.test.ts` (the ranker had none).
+Mutation-tested rather than assumed: applying the controls inside the clamp
+instead of outside fails 6 of the 8. Two of my own assertions were weak on
+the first pass (a `toBeDefined()` and a trivial `> 0`) and were replaced with
+real ones — the clamp test now proves two `less` tags (0.25) sink below an
+article the inference layer has already floored at `CLAMP_MIN` (0.35), which
+is the actual property under test.
+
+### Two things a future session should know
+
+The founder-facing gap that remains: the ranker still has **no "less" path in
+the thin-catalog backfill** — a demoted topic can still surface there when
+the primary pipeline runs dry. That is correct (an empty feed is worse), but
+it means a reader who demotes everything still sees those articles last
+rather than never, and the copy does not promise otherwise.
+
+And a test-writing note: the draft route validates topics against the **live**
+`contentTopic` table (active rows only). Two of my first E2E runs "failed" on
+tags I had invented (`trade`) or that were deactivated in 0066 (`markets`) —
+the route was correctly dropping them. Read the table before choosing tags for
+a fixture; a dropped tag looks exactly like a bug in whatever you are testing.
+
 ## 2026-09-03 - Claude - Pagination everywhere it was missing: home feed, hubs, comments (three first), message threads
 
 The founder, on the four "no pagination" findings from the sweep: build

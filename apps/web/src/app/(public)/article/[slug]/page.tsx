@@ -30,6 +30,8 @@ import { getCommentsForPost } from "@/server/comments";
 import { db } from "@/server/db/client";
 import { getSuggestedPosts } from "@/server/post-preview";
 import { activeCategoryLabel } from "@/server/taxonomy-pages";
+import { getTaxonomyLabelMap } from "@/server/taxonomy";
+import { articleMatchTags } from "@/lib/taxonomy";
 
 async function getPublishedPost(rawSlug: string) {
   const post = await db
@@ -54,6 +56,7 @@ async function getPublishedPost(rawSlug: string) {
       "post.updatedAt",
       "post.language",
       "post.primaryCategory",
+      "post.topicTags",
       "post.visibility",
       "user.id as authorId",
       "user.name as authorName",
@@ -419,6 +422,43 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
     if (prefRow?.state === "restore") feedRestState = "restored";
     else if (readRow) feedRestState = "resting";
   }
+  // 'More/Less like this' (0073): the topics this article is filed under,
+  // and where the reader currently stands on them. Shown to guests too
+  // (with no state) — same "still show it, send to login on click"
+  // convention the bar's other actions follow.
+  const topicSlugs = [...articleMatchTags(post.primaryCategory, post.topicTags)];
+  let feedTopic: { state: "more" | "less" | null; labels: string[] } | null = null;
+  if (topicSlugs.length > 0) {
+    const [labelMap, topicPrefRows] = await Promise.all([
+      getTaxonomyLabelMap(),
+      session
+        ? db
+            .selectFrom("feedTopicPreference")
+            .select("state")
+            .where("userId", "=", session.user.id)
+            .where("tag", "in", topicSlugs)
+            .execute()
+        : Promise.resolve([]),
+    ]);
+    // One control over several tags, so the tags have to agree on what it
+    // reads as. 'less' wins a split: an article half-demoted is one the
+    // reader has already said no to some part of, and showing "more" over
+    // that would misreport their own instruction back to them.
+    const state = topicPrefRows.some((row) => row.state === "less")
+      ? "less"
+      : topicPrefRows.some((row) => row.state === "more")
+        ? "more"
+        : null;
+    feedTopic = {
+      state,
+      // Topic tags first — they are the specific ones, and the primary is
+      // only in the set so a sparsely tagged article still has something
+      // to name.
+      labels: [...post.topicTags, post.primaryCategory]
+        .filter((slug): slug is string => Boolean(slug))
+        .map((slug) => labelMap.get(slug) ?? slug),
+    };
+  }
   // 7 fetched: below 1180px the See-more list expands 3 → 7; the sticky
   // rail above that keeps showing its usual first 4.
   const suggestedPosts = await getSuggestedPosts(
@@ -517,6 +557,7 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
             shareUrl={shareUrl}
             shareTitle={post.title}
             feedRestState={feedRestState}
+            feedTopic={feedTopic}
           />
         }
         comments={

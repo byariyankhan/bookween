@@ -241,6 +241,14 @@ Engagement bar: `article/engagement-bar.tsx` + `article/engagement-icons.tsx`
 — **the only place article action icons are drawn**, so mobile and desktop
 cannot disagree about them.
 
+Under the bar sit the two feed controls, in this order deliberately: the
+topic control ("Show me more" / "Show me less", 0073 — an opinion about the
+SUBJECT, which is what a reader has just formed) leads, and "Show again" (an
+opinion about this one article, which almost nobody has on the way out) is
+the quieter line beneath it. Both are drawn in `engagement-bar.tsx`; the
+topic control writes through `/api/feed/topic-preference` and the article's
+own topic labels are resolved server-side in the article route.
+
 ### Desktop geometry (847:6, redrawn 2026-08-28)
 
 | Screen | Frame | Column |

@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 // here is computed live from the real signal tables; nothing is sampled
 // or estimated. The completion-vs-open gap is the clickbait detector.
 async function getFeedMetrics() {
-  const [reads, impressions, prefs, posts] = await Promise.all([
+  const [reads, impressions, prefs, topicPrefs, posts] = await Promise.all([
     db
       .selectFrom("postRead")
       .select([
@@ -40,6 +40,17 @@ async function getFeedMetrics() {
         sql<number>`count(*) filter (where "state" = 'restore')::int`.as("restored"),
       ])
       .executeTakeFirstOrThrow(),
+    // The explicit topic controls (0073). Readers pressing these is the
+    // signal that personalization is worth arguing with — silence here
+    // means the control is invisible, not that the feed is perfect.
+    db
+      .selectFrom("feedTopicPreference")
+      .select([
+        sql<number>`count(*) filter (where "state" = 'more')::int`.as("more"),
+        sql<number>`count(*) filter (where "state" = 'less')::int`.as("less"),
+        sql<number>`count(distinct "userId")::int`.as("readers"),
+      ])
+      .executeTakeFirstOrThrow(),
     db
       .selectFrom("post")
       .leftJoin("postScore", "postScore.postId", "post.id")
@@ -57,7 +68,7 @@ async function getFeedMetrics() {
       .limit(30)
       .execute(),
   ]);
-  return { reads, impressions, prefs, posts };
+  return { reads, impressions, prefs, topicPrefs, posts };
 }
 
 function rate(part: number, whole: number): string {
@@ -69,7 +80,7 @@ export default async function AdminFeedPage() {
   const admin = await requireAdminPage();
   if (!admin.ok) notFound();
 
-  const { reads, impressions, prefs, posts } = await getFeedMetrics();
+  const { reads, impressions, prefs, topicPrefs, posts } = await getFeedMetrics();
 
   const summary = [
     { label: "Card shows (impressions)", value: impressions.totalShows, hint: "actually on screen ≥1s" },
@@ -81,6 +92,9 @@ export default async function AdminFeedPage() {
     { label: "Impression-rested pairs", value: impressions.restedPairs, hint: "shown 4+ times, no click" },
     { label: "Not interested", value: prefs.hidden, hint: "reader hides" },
     { label: "Show again", value: prefs.restored, hint: "reader restores" },
+    { label: "Topic: show me more", value: topicPrefs.more, hint: "tags boosted by readers" },
+    { label: "Topic: show me less", value: topicPrefs.less, hint: "tags demoted by readers" },
+    { label: "Readers tuning topics", value: topicPrefs.readers, hint: "used More/Less like this" },
   ];
 
   return (

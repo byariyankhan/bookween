@@ -33,7 +33,9 @@ import {
 //      on-screen shows in the last 14 days), never their own posts;
 //   S3 base reach score (postScore, COALESCEd to the freshness baseline
 //      for brand-new posts);
-//   S4 personalization multipliers and S5 author/category caps in
+//   S4 personalization multipliers — inferred (interests, read history,
+//      follows, impression fade) and the reader's own explicit topic
+//      controls, "More/Less like this" (0073) — and S5 author/category caps in
 //      personalizeAndRank — pure app code over a 120-candidate pool,
 //      swappable for a ranking service later without touching this query
 //      (plan §08).
@@ -163,8 +165,8 @@ export async function getHomeFeed(
   if (candidates.length > 0) {
   const candidateIds = candidates.map((row) => row.id);
 
-  // Personalization context — four cheap point lookups in parallel.
-  const [profileRow, followRows, impressionRows, historyRows] = await Promise.all([
+  // Personalization context — five cheap point lookups in parallel.
+  const [profileRow, followRows, impressionRows, historyRows, topicPrefRows] = await Promise.all([
     db.selectFrom("profile").select("interests").where("userId", "=", viewerId).executeTakeFirst(),
     db.selectFrom("follow").select("followingId").where("followerId", "=", viewerId).execute(),
     db
@@ -184,6 +186,14 @@ export async function getHomeFeed(
       .where("postRead.meaningfulAt", "is not", null)
       .orderBy("postRead.meaningfulAt", "desc")
       .limit(50)
+      .execute(),
+    // What the reader explicitly asked for more / less of (0073) — the
+    // whole set, not just the candidates': it is keyed by tag, and a
+    // reader accumulates a handful of these, not thousands.
+    db
+      .selectFrom("feedTopicPreference")
+      .select(["tag", "state"])
+      .where("userId", "=", viewerId)
       .execute(),
   ]);
 
@@ -244,6 +254,12 @@ export async function getHomeFeed(
       historyTags,
       followedAuthorIds: new Set(followRows.map((row) => row.followingId)),
       impressionCounts: new Map(impressionRows.map((row) => [row.postId, row.count])),
+      topicMore: new Set(
+        topicPrefRows.filter((row) => row.state === "more").map((row) => row.tag),
+      ),
+      topicLess: new Set(
+        topicPrefRows.filter((row) => row.state === "less").map((row) => row.tag),
+      ),
     },
     limit,
     explorationRows.map((row) => row.id),
