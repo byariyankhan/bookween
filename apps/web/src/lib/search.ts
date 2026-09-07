@@ -21,10 +21,3 @@ export type SearchWriterResult = {
   articles: number;
   isFollowing: boolean;
 };
-
-export type SearchTagResult = {
-  name: string;
-  displayName: string;
-  articleCount: number;
-  followerCount: number;
-};

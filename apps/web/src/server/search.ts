@@ -1,5 +1,4 @@
-import { sql } from "kysely";
-import type { SearchTagResult, SearchWriterResult } from "@/lib/search";
+import type { SearchWriterResult } from "@/lib/search";
 import type { PostPreview } from "@/lib/types";
 import { colorForId } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
@@ -75,20 +74,24 @@ export async function searchArticles(
   currentUserId: string | null,
 ): Promise<PostPreview[]> {
   const trimmed = query.trim();
+  // A blank query returns nothing rather than the whole table. It used to
+  // mean "no filter", which made simply opening /search dump every
+  // published article — see the note in api/search/route.ts. Guarding it
+  // here as well as at the route means no future caller can bring that
+  // back by accident.
+  if (trimmed === "") return [];
   const rows = await db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
     .where("post.publishedAt", "is not", null)
-    .$if(trimmed !== "", (qb) =>
-      qb.where((eb) =>
-        eb.or([
-          eb("post.title", "ilike", `%${trimmed}%`),
-          eb("post.excerpt", "ilike", `%${trimmed}%`),
-          eb("user.name", "ilike", `%${trimmed}%`),
-        ]),
-      ),
+    .where((eb) =>
+      eb.or([
+        eb("post.title", "ilike", `%${trimmed}%`),
+        eb("post.excerpt", "ilike", `%${trimmed}%`),
+        eb("user.name", "ilike", `%${trimmed}%`),
+      ]),
     )
     .orderBy("post.publishedAt", "desc")
     .limit(RESULT_LIMIT)
@@ -109,11 +112,12 @@ export async function searchWriters(
   currentUserId: string | null,
 ): Promise<SearchWriterResult[]> {
   const trimmed = query.trim();
+  if (trimmed === "") return [];
   const rows = await db
     .selectFrom("user")
     .leftJoin("profile", "profile.userId", "user.id")
     .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code", "profile.verifiedCategory as badgeSlug"])
-    .$if(trimmed !== "", (qb) => qb.where("user.name", "ilike", `%${trimmed}%`))
+    .where("user.name", "ilike", `%${trimmed}%`)
     .orderBy("user.createdAt", "desc")
     .limit(RESULT_LIMIT)
     .execute();
@@ -142,80 +146,5 @@ export async function searchWriters(
   );
 }
 
-export async function searchTags(query: string): Promise<SearchTagResult[]> {
-  const trimmed = query.trim().replace(/^#/, "");
-  const rows = await sql<{ tag: string; article_count: string }>`
-    select tag, count(*) as article_count
-    from (
-      select unnest("categoryTags") as tag from post where "publishedAt" is not null
-      union all
-      select unnest(keywords) as tag from post where "publishedAt" is not null
-    ) tags
-    ${trimmed ? sql`where tag ilike ${`%${trimmed}%`}` : sql``}
-    group by tag
-    order by article_count desc
-    limit ${RESULT_LIMIT}
-  `.execute(db);
 
-  return rows.rows.map((row) => ({
-    name: row.tag,
-    displayName: row.tag,
-    articleCount: Number(row.article_count),
-    // No tag-follow feature exists — an honest 0, not a fabricated number.
-    followerCount: 0,
-  }));
-}
 
-export async function getRelatedTags(limit = 8): Promise<string[]> {
-  const result = await sql<{ tag: string }>`
-    select tag, count(*) as article_count
-    from (
-      select unnest("categoryTags") as tag from post where "publishedAt" is not null
-      union all
-      select unnest(keywords) as tag from post where "publishedAt" is not null
-    ) tags
-    group by tag
-    order by article_count desc
-    limit ${limit}
-  `.execute(db);
-
-  return result.rows.map((row) => row.tag);
-}
-
-export async function getSuggestedWriters(
-  currentUserId: string | null,
-  limit = 3,
-): Promise<SearchWriterResult[]> {
-  let rows = await db
-    .selectFrom("user")
-    .leftJoin("profile", "profile.userId", "user.id")
-    .select(["user.id", "user.name", "user.image", "profile.bio", "profile.code", "profile.verifiedCategory as badgeSlug"])
-    // Strict role rule: only writers can be followed, so only writers
-    // belong in a Writers to Follow rail.
-    .where("profile.verifiedCategory", "is not", null)
-    .$if(currentUserId !== null, (qb) => qb.where("user.id", "!=", currentUserId!))
-    .orderBy("user.createdAt", "desc")
-    .limit(limit + 10)
-    .execute();
-
-  if (currentUserId) {
-    const alreadyFollowing = new Set(
-      (
-        await db
-          .selectFrom("follow")
-          .select("followingId")
-          .where("followerId", "=", currentUserId)
-          .execute()
-      ).map((row) => row.followingId),
-    );
-    rows = rows.filter((row) => !alreadyFollowing.has(row.id));
-  }
-
-  rows = rows.slice(0, limit);
-  if (rows.length === 0) return [];
-
-  const userIds = rows.map((row) => row.id);
-  const { followerCountById, articleCountById } = await writerCounts(userIds);
-
-  return rows.map((row) => toWriterResult(row, followerCountById, articleCountById, false));
-}
