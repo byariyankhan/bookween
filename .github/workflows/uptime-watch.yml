@@ -1,0 +1,143 @@
+name: Uptime watchdog
+
+# Is the site actually answering, asked from somewhere that is not the site.
+#
+# Everything else that watches Bookween runs ON the VPS, which means none of
+# it can report the one failure that matters most: the machine, the
+# container, or the route to them being gone. Silence from a server is
+# indistinguishable from health unless something outside is counting. So
+# this runs on GitHub's schedule and reaches production the same way a
+# reader does — over the public internet, through Cloudflare.
+#
+# Two independent alert paths, the same design as backup-watch.yml:
+#   1. /opt/bookween/alert.sh emails through the VPS's own Resend key.
+#   2. The job FAILS, and the owner receives GitHub's "Run failed" mail
+#      (confirmed 2026-08-26) — which still arrives when the VPS is too
+#      broken to send anything, because then step 1 could not have run.
+#
+# HOURLY on purpose. This repository is private, so every run bills Actions
+# minutes (rounded up to a whole minute), and a check every 30 seconds would
+# spend the monthly allowance on watching an idle site. An hour is a floor,
+# not a target: point any free uptime service at the same
+# /api/health endpoint for minute-resolution alerts at no cost, and treat
+# this as the backstop that keeps working if that service lapses.
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Is production answering?
+        id: probe
+        run: |
+          set -uo pipefail
+
+          # Two questions, because either can fail on its own:
+          #   /api/health  — can this container reach Postgres and Redis?
+          #                  A web process whose database is gone answers
+          #                  every page with an error while still accepting
+          #                  TCP, so a port check would call it healthy.
+          #   /            — does the site actually render? The health
+          #                  endpoint can be fine while the build that
+          #                  serves pages is broken.
+          probe() {
+            curl -sS -m 20 -o /tmp/body -w '%{http_code}' "$1" 2>/tmp/err || echo "000"
+          }
+
+          # Three attempts, 20s apart. A deploy recreates the web container,
+          # so there is a real window in which production is legitimately
+          # unreachable; alerting on a single miss would cry wolf on every
+          # merge. Three consecutive failures across a minute is not that.
+          attempt=1
+          while [ "$attempt" -le 3 ]; do
+            health=$(probe https://bookween.com/api/health)
+            body=$(cat /tmp/body 2>/dev/null | head -c 300)
+            home=$(probe https://bookween.com/)
+            echo "attempt $attempt: /api/health -> $health $body | / -> $home"
+            if [ "$health" = "200" ] && [ "$home" = "200" ]; then
+              echo "uptime watchdog: healthy"
+              exit 0
+            fi
+            attempt=$((attempt + 1))
+            [ "$attempt" -le 3 ] && sleep 20
+          done
+
+          {
+            echo "health_status=$health"
+            echo "home_status=$home"
+            echo "health_body<<EOF"
+            echo "$body"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "uptime watchdog: PROBLEM — three consecutive failures"
+          exit 1
+
+      - uses: actions/checkout@v4
+        if: failure()
+
+      # Only reached when production already failed the probe. The VPS may
+      # itself be the thing that is down — in which case this step fails
+      # too, and GitHub's run-failure mail is the alert that gets through.
+      - name: Tell someone
+        if: failure()
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          HEALTH_STATUS: ${{ steps.probe.outputs.health_status }}
+          HOME_STATUS: ${{ steps.probe.outputs.home_status }}
+          HEALTH_BODY: ${{ steps.probe.outputs.health_body }}
+        run: |
+          set -uo pipefail
+          mkdir -p ~/.ssh
+          echo "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          # Same pinned host key as every other workflow here: never scanned,
+          # never auto-accepted. A changed key means a rebuilt server or
+          # someone in the middle, and both deserve a human.
+          : > ~/.ssh/known_hosts
+          while read -r type key rest; do
+            case "$type" in ""|\#*) continue ;; esac
+            printf "%s %s %s\n" "$VPS_HOST" "$type" "$key" >> ~/.ssh/known_hosts
+          done < infra/vps-host-key.pub
+          chmod 600 ~/.ssh/known_hosts
+          printf "Host *\n  StrictHostKeyChecking yes\n  UserKnownHostsFile ~/.ssh/known_hosts\n" > ~/.ssh/config
+          chmod 600 ~/.ssh/config
+
+          if ! ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 root@"$VPS_HOST" true; then
+            echo "The VPS is unreachable over SSH as well — this is not just the app."
+            echo "No mail could be sent from it; GitHub's run-failure notification is the alert."
+            exit 1
+          fi
+
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" \
+            "HEALTH_STATUS='$HEALTH_STATUS' HOME_STATUS='$HOME_STATUS' bash -s" <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+
+          # Gathered on the machine because the failure is usually visible
+          # here and nowhere else — a container in a restart loop, a disk
+          # that filled, a migration that never finished.
+          /opt/bookween/alert.sh "Bookween is not answering" \
+            "The uptime watchdog could not reach production at $(date -u +'%Y-%m-%d %H:%M UTC'),
+          three times in a row, from outside the VPS.
+
+          https://bookween.com/api/health -> HTTP ${HEALTH_STATUS}
+          https://bookween.com/           -> HTTP ${HOME_STATUS}
+
+          Containers:
+          $(docker compose ps 2>&1 </dev/null | head -20)
+
+          Last 25 lines from web:
+          $(docker compose logs --tail 25 web 2>&1 </dev/null)
+
+          Disk:
+          $(df -h / 2>&1 | tail -2)" || true
+          REMOTE
+
+          # Fail regardless of whether the mail went out.
+          exit 1

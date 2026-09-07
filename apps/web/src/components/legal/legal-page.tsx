@@ -16,7 +16,7 @@ export function LegalPage({ policyKey }: { policyKey: PolicyKey }) {
           <header className="border-b border-border pb-9">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Bookween policy</p>
             <h1 className="mt-3 text-3xl font-bold text-text sm:text-4xl">{content.title}</h1>
-            <p className="mt-3 text-sm text-text-muted">Last updated: 24 August 2026</p>
+            <p className="mt-3 text-sm text-text-muted">Last updated: {content.updated}</p>
             <div className="mt-7 space-y-4 text-base leading-7 text-body">
               {content.intro.map((paragraph) => <p key={paragraph}><InlineContent value={paragraph} /></p>)}
             </div>

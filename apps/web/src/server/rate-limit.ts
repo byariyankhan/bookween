@@ -89,6 +89,25 @@ function localHit(key: string, windowMs: number) {
   return { count: existing.count, resetAt: existing.resetAt };
 }
 
+/**
+ * Is Redis actually answering right now?
+ *
+ * Lives here because this module owns the only Redis connection in the app —
+ * a health check that opened its own would be reporting on a socket nothing
+ * else uses. Never throws: an unreachable Redis is a `false`, which is the
+ * answer the caller wants, not an exception to handle. `commandTimeout`
+ * above bounds how long it can take.
+ */
+export async function redisReachable(): Promise<boolean> {
+  const client = redisClient();
+  if (!client) return false;
+  try {
+    return (await client.ping()) === "PONG";
+  } catch {
+    return false;
+  }
+}
+
 export type RateLimitPolicy = {
   /** Distinguishes one limit from another in the key space. */
   name: string;

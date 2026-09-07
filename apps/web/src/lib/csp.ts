@@ -5,8 +5,8 @@
 // frame-ancestors, or setting the latter would silently strip the rest).
 //
 // This is a containment CSP, not a nonce-strict one. `script-src` keeps
-// 'unsafe-inline' because Next.js boots hydration through inline scripts
-// and the GA snippet is inline; per-request nonces would also break the
+// 'unsafe-inline' because Next.js boots hydration through inline
+// scripts; per-request nonces would also break the
 // statically-generated pages, whose HTML is baked at build time. What this
 // policy DOES shut is everything else an injected payload needs: loading a
 // script from an attacker's domain, eval (production has no
@@ -16,17 +16,16 @@
 // HTML. Moving to a nonce-based strict-dynamic policy is the known next
 // step and needs the static pages made dynamic first.
 //
-// GA hosts are Google's own documented set for gtag.js. Images come only
+// The site loads no analytics and no third-party tracker of any kind
+// (Google Analytics was removed 2026-09-07, founder's call), so no
+// analytics host appears below and none should be added back without one.
+// Images come only
 // from our own R2 (media.bookween.com now; *.r2.dev still resolves for
 // anything cached from before the media-domain migration), data: (the
 // admin TOTP QR is a server-rendered data URL) and blob: (the editor's
 // local upload previews).
 
 const MEDIA_HOSTS = "https://media.bookween.com https://*.r2.dev";
-const GA_SCRIPT = "https://www.googletagmanager.com";
-const GA_CONNECT =
-  "https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://stats.g.doubleclick.net";
-
 // Paddle checkout (join-membership-button.tsx): Paddle.js from their CDN,
 // the overlay itself as an iframe from their buy hosts, and its API calls.
 // Sandbox hosts are listed unconditionally — which environment is ACTIVE
@@ -50,7 +49,6 @@ export function contentSecurityPolicy({
   const scriptSrc = [
     "'self'",
     "'unsafe-inline'",
-    GA_SCRIPT,
     PADDLE_SCRIPT,
     ...(isDev ? ["'unsafe-eval'"] : []),
   ].join(" ");
@@ -59,11 +57,11 @@ export function contentSecurityPolicy({
     "default-src 'self'",
     `script-src ${scriptSrc}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' data: blob: ${MEDIA_HOSTS} ${GA_CONNECT}`,
+    `img-src 'self' data: blob: ${MEDIA_HOSTS}`,
     "font-src 'self' data:",
     // Dev only: next dev's hot-reload runs over a same-host websocket, and
     // not every browser lets 'self' match the ws: scheme.
-    `connect-src 'self' ${GA_CONNECT} ${PADDLE_CONNECT}${isDev ? " ws:" : ""}`,
+    `connect-src 'self' ${PADDLE_CONNECT}${isDev ? " ws:" : ""}`,
     `media-src 'self' ${MEDIA_HOSTS}`,
     // The checkout overlay is a Paddle-hosted iframe; everything else that
     // frames stays same-origin.
