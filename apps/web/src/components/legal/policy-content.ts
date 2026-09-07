@@ -6,6 +6,18 @@ export type PolicySection = {
 
 export type PolicyDocument = {
   title: string;
+  /**
+   * When THIS document last changed, as the reader is told.
+   *
+   * Per document, not one date for all twelve. It used to be a single
+   * hardcoded string in legal-page.tsx, which meant editing one policy left
+   * the other eleven claiming a change they had not had — and, worse, left
+   * the edited one claiming a date that was now a lie. A reader deciding
+   * whether they have already read the current terms depends on this being
+   * a fact. Move the date on the document you actually edited, and only
+   * that one.
+   */
+  updated: string;
   description: string;
   intro: string[];
   sections: PolicySection[];
@@ -45,6 +57,7 @@ export const policyRoutes = {
 export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   terms: {
     title: "Terms of Service",
+    updated: "24 August 2026",
     description: "Read the terms governing accounts, publishing, verification, content and use of Bookween.",
     intro: ["Welcome to Bookween. By creating an account, accessing, or using Bookween, you agree to these Terms of Service."],
     sections: [
@@ -73,6 +86,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   privacy: {
     title: "Privacy Policy",
+    updated: "24 August 2026",
     description: "Learn how Bookween handles account, activity, verification and privacy information.",
     intro: ["Bookween respects your privacy and is committed to handling personal information responsibly and transparently.", "This Privacy Policy describes the types of information Bookween may process, why it may be processed, when it may be shared, and what choices may be available to users."],
     sections: [
@@ -102,6 +116,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   dataControls: {
     title: "Your Data & Controls",
+    updated: "24 August 2026",
     description: "Learn about the settings and choices that shape your Bookween account and reading experience.",
     intro: ["Bookween gives you control over key information used to shape your account and reading experience.", "For the full legal privacy disclosure, read our [Privacy Policy](/privacy)."],
     sections: [
@@ -122,6 +137,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   security: {
     title: "Security",
+    updated: "24 August 2026",
     description: "Learn how Bookween approaches account safety, verification evidence and security reporting.",
     intro: ["Bookween is built around trust, and account security is part of that trust.", "This page explains the security practices users should understand without exposing sensitive infrastructure details."],
     sections: [
@@ -138,6 +154,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   verification: {
     title: "Verification Policy",
+    updated: "24 August 2026",
     description: "Learn how Bookween verifies authors, professionals and other eligible publishers.",
     intro: ["Bookween does not use verification simply to show that an account exists.", "Verification explains why a person has been recognized by Bookween in a specific professional, creative, academic, or established category.", "Publishing on Bookween is reserved for members with at least one active verification."],
     sections: [
@@ -162,6 +179,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   communityGuidelines: {
     title: "Community Guidelines",
+    updated: "24 August 2026",
     description: "The standards for respectful participation, discussion and interaction on Bookween.",
     intro: ["Bookween is designed for thoughtful publishing and meaningful discussion.", "These guidelines apply to readers, publishers, comments, messages, profiles, and other social interactions."],
     sections: [
@@ -181,6 +199,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   publishingStandards: {
     title: "Content & Publishing Standards",
+    updated: "24 August 2026",
     description: "Learn the quality, originality and long-form standards for publishing on Bookween.",
     intro: ["Bookween is not built to maximize the number of posts.", "It is built to make reading worth the time it requires."],
     sections: [
@@ -201,6 +220,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   moderation: {
     title: "Moderation Policy",
+    updated: "24 August 2026",
     description: "Learn how Bookween reviews content and enforces platform safety and publishing standards.",
     intro: ["Bookween moderates content to protect readers, publishers, platform integrity, and the quality of the publishing environment."],
     sections: [
@@ -219,6 +239,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   copyright: {
     title: "Copyright & Intellectual Property Policy",
+    updated: "24 August 2026",
     description: "Learn how Bookween handles original work, copyright reports and intellectual-property concerns.",
     intro: ["Bookween respects the rights of writers, photographers, artists, publishers, businesses, and other rights holders."],
     sections: [
@@ -237,6 +258,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   appeals: {
     title: "Appeals & Enforcement Policy",
+    updated: "24 August 2026",
     description: "Learn how Bookween handles policy enforcement and eligible requests for reconsideration.",
     intro: ["Bookween aims to apply platform rules consistently while recognizing that moderation and verification decisions can sometimes require reconsideration."],
     sections: [
@@ -257,6 +279,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   advertising: {
     title: "Advertising & Sponsored Content Policy",
+    updated: "24 August 2026",
     description: "Learn the standards for advertising, sponsorship and commercial content on Bookween.",
     intro: ["Bookween may support advertising, sponsorship, promoted content, or other commercial formats as the platform evolves.", "Commercial content should not undermine Bookween's trust model."],
     sections: [
@@ -275,6 +298,7 @@ export const policyDocuments: Record<PolicyKey, PolicyDocument> = {
   },
   monetization: {
     title: "Monetization Policy",
+    updated: "24 August 2026",
     description: "How Bookween collects payments, records publisher earnings, and pays out — eligibility, thresholds, schedules, fees, and protections.",
     intro: [
       "Bookween's monetization system is designed to allow eligible verified publishers to earn from their writing, readership, memberships, advertising, and other approved monetization programs while Bookween centrally manages payment collection, accounting, fraud protection, refunds, adjustments, and payouts.",

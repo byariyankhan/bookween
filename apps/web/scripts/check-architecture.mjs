@@ -38,6 +38,10 @@ const PUBLIC_API_ROUTES = new Set([
   "app/api/admin/auth/setup/confirm/route.ts",
   "app/api/taxonomy/route.ts", // public category/topic list
   "app/api/geo/regions/route.ts", // public ISO region list
+  // Liveness, polled from outside the VPS on a schedule. A session check
+  // would defeat the point: the caller is a workflow, not a browser, and
+  // the answer must survive the app being too broken to issue sessions.
+  "app/api/health/route.ts",
   "app/api/verification/categories/route.ts", // public category roster
   // Paddle calling us, not a browser — gated by the HMAC signature over
   // the raw body (verifyPaddleSignature), not by a session.

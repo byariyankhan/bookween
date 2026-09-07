@@ -6,7 +6,6 @@ import {
   webSiteJsonLd,
 } from "@/lib/site-identity";
 import { Inter, Noto_Sans_Bengali, Noto_Serif_Bengali, Source_Serif_4 } from "next/font/google";
-import { AnalyticsGate } from "@/components/analytics/analytics-gate";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import "./globals.css";
 
@@ -67,7 +66,6 @@ const notoSerifBengali = Noto_Serif_Bengali({
 // vars are inlined at `next build` time, so a plain runtime `.env` entry
 // silently does nothing unless the Dockerfile's builder stage also passes it
 // as a build ARG.
-const GA_MEASUREMENT_ID = "G-Z0S52NYNBL";
 
 // `||`, not `??` — an unset Docker build ARG (see Dockerfile) becomes an
 // empty string, not `undefined`, and `??` doesn't fall through for that;
@@ -132,9 +130,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           }}
         />
         <PresenceHeartbeat />
-        {/* GA loads on the public site only — never on /admin (dashboard
-            traffic must not show up in Analytics; see AnalyticsGate). */}
-        <AnalyticsGate gaId={GA_MEASUREMENT_ID} />
         {children}
       </body>
     </html>

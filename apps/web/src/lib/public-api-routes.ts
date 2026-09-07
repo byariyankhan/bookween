@@ -45,6 +45,11 @@ const PUBLIC_API_PATHS = new Set([
   "/api/verification/categories",
   // Country/region options for the onboarding location step.
   "/api/geo/regions",
+  // Liveness, polled from outside the VPS. Exempt for a stronger reason
+  // than the others: the gate reads a session, and a health check that
+  // needs Better-Auth to answer cannot report on an app whose auth tables
+  // are the thing that is broken. It must depend on as little as possible.
+  "/api/health",
 ]);
 
 export function isPublicApiPath(pathname: string): boolean {

@@ -25,7 +25,15 @@ used only for rate-limit counters. Better-Auth 1.7.1 for sessions.
 
 External services: **Cloudflare R2** (three buckets — public media, private
 verification documents, private database backups), **Resend** (transactional
-email), **Paddle** (payments, Merchant of Record), **Google Analytics**.
+email), **Paddle** (payments, Merchant of Record).
+
+**No analytics, and no third-party tracker of any kind.** Google Analytics
+was removed on 2026-09-07 at the founder's instruction, along with its CSP
+allowances and the `@next/third-parties` dependency. The site therefore
+needs no cookie-consent banner for tracking, and the Privacy Policy's
+promise of "appropriate choices for non-essential tracking" is kept by there
+being none. Do not add an analytics script back without deciding the consent
+question first.
 
 Deliberately NOT used, despite what an older architecture document specified:
 OpenSearch, Redpanda/Kafka, ClickHouse, read replicas, background workers.
@@ -256,6 +264,10 @@ atomic conditional `UPDATE` so two reviewers cannot double-decide.
   never to no limit, behind a 10-second circuit breaker.
 - **Uploads** are validated by magic bytes, never the client's declared
   content type; 4 MB cap in one shared constant.
+- **Nothing leaks through an error screen.** `src/app/error.tsx` and
+  `global-error.tsx` show the reader a written page and Next's opaque
+  `digest`, never a message or a stack — the real error stays in the
+  container log, which is where it is useful.
 - Security headers, HSTS, and a `nosniff`/`no-store`/`DENY` set on every
   dashboard response including the ones middleware terminates itself.
 
@@ -278,8 +290,16 @@ checkout that only a deploy updates) and **not `deploy.yml` itself**.
 
 `vps-ops.yml` is the hands for everything else — read-only modes
 (`diagnose`, `disk-report`, `dns-report`, `check-*`) are the intended path.
-`backup-watch.yml` runs on GitHub's schedule because a machine cannot report
-that it never woke up.
+`backup-watch.yml` and `uptime-watch.yml` run on GitHub's schedule for the
+same reason: a machine cannot report that it never woke up. The uptime one
+asks `GET /api/health` (Postgres + Redis, both really round-tripped) and
+`GET /` from outside the VPS, three times before it believes a failure — a
+deploy legitimately makes production unreachable for a moment. It alerts
+twice over: `alert.sh` mails through the VPS's Resend key, and the job fails
+so GitHub mails too, which is the path that still works when the VPS is the
+thing that is down. Hourly, because this repository is private and every run
+bills Actions minutes; any free uptime service pointed at the same endpoint
+gives minute-resolution for nothing.
 
 Backups: nightly `pg_dump` at 03:00 Dhaka plus a pre-migration snapshot on
 every deploy, 14 days local / 35 offsite in their own private bucket, with a
@@ -379,7 +399,14 @@ cost it once.
   admin decision flow are built and provider-neutral; money does not move.
 - No background job runner. Score refresh is on-demand; anything that wants a
   cron has nowhere to live.
-- No alerting beyond backup failures.
+- **Notifications are in-app only, on purpose** (founder's call, 2026-09-07:
+  the email budget is small). A reader learns about a reply, a friend
+  request or a moderation decision by returning to the site. Do not "fix"
+  this by wiring Resend into `createNotification`.
+- The offsite backup upload logs a `501 NotImplemented` on its first attempt
+  each night and succeeds on the second. Left alone deliberately: the retry
+  is doing its job, the cause cannot be reproduced without touching the one
+  system that protects the data, and quieter logs are not worth that risk.
 - Search is `ILIKE` over Postgres. Fine at this volume, not at ten times it.
 - Tags have no identity of their own — a tag is a string that appears in some
   post's arrays, so tag "follower" counts are honestly zero.
