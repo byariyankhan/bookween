@@ -177,6 +177,7 @@ on:
           - migrate-backups-bucket
           - apply-paddle
           - paddle-diagnose
+          - language-mix
       indexnow_paths:
         description: "indexnow-ping only: space-separated site paths to submit, e.g. / /article/some-slug"
         required: false
@@ -2489,4 +2490,34 @@ jobs:
 
           echo "=== 4. recent web logs mentioning paddle/checkout:"
           docker compose logs web --since 90m 2>&1 | grep -iE "paddle|checkout" | tail -30 || echo "  (nothing logged)"
+          REMOTE
+
+      # Read-only. Answers the one question a language-aware feed cannot be
+      # designed without: what is actually published, per language. A quota
+      # tuned against a guessed mix is a number pulled out of the air.
+      - name: Language mix (read-only)
+        if: ${{ inputs.mode == 'language-mix' }}
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=15 root@"$VPS_HOST" "bash -s" <<'REMOTE'
+          set -uo pipefail
+          cd /opt/bookween
+          psql() { docker compose exec -T postgres psql -U bookween -d bookween "$@" </dev/null; }
+
+          echo "=== published articles per language:"
+          psql -c "select coalesce(language,'(null)') as language, count(*) as published
+                   from post where \"publishedAt\" is not null
+                   group by 1 order by 2 desc"
+
+          echo "=== readers' chosen languages (signed-in profiles):"
+          psql -c "select coalesce(l,'(none chosen)') as language, count(*) as readers
+                   from profile left join lateral unnest(
+                     case when array_length(languages,1) is null then array['(none chosen)'] else languages end
+                   ) as l on true
+                   group by 1 order by 2 desc"
+
+          echo "=== how many readers chose MORE THAN ONE language:"
+          psql -c "select coalesce(array_length(languages,1),0) as languages_chosen, count(*) as readers
+                   from profile group by 1 order by 1"
           REMOTE
