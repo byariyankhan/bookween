@@ -61,8 +61,8 @@ export const auth = betterAuth({
   // one to arrive through.
   user: {
     additionalFields: {
-      // Collected at signup for future content/ad personalization — see
-      // docs/ARCHITECTURE.md and the 0003 migration. Required on signup
+      // Collected at signup for future content/ad personalization — see the
+      // 0003 migration. Nothing reads either field yet. Required on signup
       // (enforced client-side in auth-form.tsx), so no default value.
       dateOfBirth: {
         type: "date",

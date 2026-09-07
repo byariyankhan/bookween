@@ -56,7 +56,7 @@ Current token groups (see the file for exact values, this list is just so you kn
 
 ## 2. Reuse existing components — don't redesign global chrome per-page
 
-The top nav (`Navbar`), the left sidebar, the profile dropdown, notifications/messages panels, and the post-card grid are **global** and already built. Reuse them unchanged. If a new page needs one of these, wrap it in the existing component — don't rebuild your own version of the nav bar because it's convenient for a mockup. A page-specific brief (like the existing `docs/design/post-page-brief.md`) will call this out explicitly when it applies; treat that as the default assumption everywhere else too.
+The top nav (`Navbar`), the left sidebar, the profile dropdown, notifications/messages panels, and the post-card grid are **global** and already built. Reuse them unchanged. If a new page needs one of these, wrap it in the existing component — don't rebuild your own version of the nav bar because it's convenient for a mockup. A page-specific brief will call this out explicitly when it applies; treat it as the default assumption everywhere else too.
 
 New components go in `apps/web/src/components/<feature>/`, following the existing folder-per-feature pattern (`comments/`, `messages/`, `notifications/`, `search/`, etc.). Match the naming already in use rather than inventing a new convention.
 

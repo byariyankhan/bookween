@@ -25,9 +25,14 @@ it cannot: `tsc --noEmit`, `eslint src`, `vitest run`,
 `node scripts/check-architecture.mjs`, `knip` (from `apps/web`), and
 `NODE_USE_ENV_PROXY=1 next build`.
 
-Note that `deploy.yml` triggers on **any** push to main with no path
-filter, so merging a docs- or workflow-only change still runs a full build,
-migration and `up -d web --force-recreate`. Say so before merging one.
+`deploy.yml` carries `paths-ignore` for `**/*.md`, `docs/**` and
+`vps-ops.yml`, so a docs-only merge runs no deploy at all. **Anything else
+does** — a code change means a full build, migration and
+`up -d web --force-recreate` on merge. Say so before merging one.
+
+`infra/**` and `deploy.yml` itself are deliberately NOT ignored: the manual
+infra apply copies from the VPS checkout that only a deploy updates, and a
+pipeline change should be exercised by the pipeline.
 
 ## Infrastructure tracked in the repo changes in the repo first
 

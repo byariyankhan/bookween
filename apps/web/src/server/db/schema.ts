@@ -432,7 +432,8 @@ export interface PostTable {
   slug: string;
   title: string;
   subtitle: string | null;
-  content: unknown; // structured JSON document (ProseMirror/Tiptap) — see docs/ARCHITECTURE.md §0.2
+  content: unknown; // structured JSON document (ProseMirror/Tiptap), never HTML — see
+  // docs/ARCHITECTURE.md, "Content is structured, never HTML"
   excerpt: string | null;
   categoryTags: string[];
   // Canonical taxonomy (0049, src/lib/taxonomy.ts): one broad primary slug
