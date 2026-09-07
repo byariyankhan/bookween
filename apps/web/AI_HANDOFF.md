@@ -4,6 +4,91 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-07 - Claude - The rules got written down, and the pipeline stopped rebuilding production for paragraphs
+
+Housekeeping, all of it prompted by the founder, none of it application
+code.
+
+### CLAUDE.md now carries the deployment rules
+
+They were stated in conversation, which is where rules go to die: the next
+session does not have the transcript. `CLAUDE.md` (not `AGENTS.md` — `next
+dev` rewrites that one) now holds them:
+
+GitHub is the source of truth — repo, validated, committed, pushed, merged,
+deployed by the Actions pipeline, and nothing else deploys. **Never edit
+application source on the VPS**, where the deploy's own `git reset --hard
+origin/main` discards it silently and until then production runs code no
+commit describes. Tracked infrastructure changes in the repo first. Secrets
+never reach git, and a credential that reaches a chat message or a workflow
+log is burned. **The production database is not a test fixture** — read-only
+queries, a throwaway database, fixtures, or a rolling-back transaction, in
+that order, never a mutation without approval. Production infrastructure is
+not restarted or reconfigured without approval, the pipeline excepted.
+
+One of those lines is a correction of mine and worth keeping visible: a
+check that seeds rows, reads them back and deletes them is **not read-only**,
+and describing it that way is exactly the report this file exists to
+prevent. Name the database it ran against, and say so even when that
+database was a local throwaway.
+
+### The diagnose check had been answering nothing for weeks
+
+`vps-ops` mode `diagnose` asked for `profile.monetizedAt`, which 0059
+removed with the rest of the Partner Program, so every run printed
+`ERROR: column p.monetizedAt does not exist` where an answer belonged. **A
+check that reports nothing looks exactly like a check that found nothing**,
+which is the worst way for a diagnostic to fail.
+
+Under the ledger model the question changed shape: access is being a
+verified publisher, money is rows in `earningsEntry`. The check now asks
+both at once — who is verified, how many ledger rows they have, what those
+rows sum to. The left join deliberately keeps a verified writer with an
+empty ledger visible: they can earn and have not yet, which is a real
+state.
+
+`clear-monetization` is marked BROKEN rather than left looking usable. It
+deletes from `monetizationApplication` and nulls `profile.monetizedAt` — a
+table, a column and a user-facing flow 0059 all removed — and runs under
+`set -eu` with no fallback on the DELETE, so it aborts partway. Not fixed in
+place on purpose: whether a monetization reset means anything under the
+ledger model is a product decision, not a rewrite to make a dead mode run.
+
+### deploy.yml stopped deploying for things that cannot reach production
+
+It triggered on any push to main with no path filter, so merging a handoff
+note ran a full build, a migration pass and `up -d web --force-recreate` —
+four minutes and a container restart to ship a paragraph. Three merges did
+that in one afternoon. `paths-ignore` now covers `**/*.md`, `docs/**` and
+the vps-ops workflow.
+
+**Two near-misses are deliberately NOT ignored**, and both would have been
+quiet bugs:
+
+- **`infra/**`** — the manual apply in `infra/README.md` copies FROM
+  `/opt/bookween/src/infra/`, the VPS checkout that only the deploy
+  updates. Skip the deploy and that copy reads a stale file: it fails
+  silently and looks like it worked.
+- **`deploy.yml` itself** — a pipeline change should be exercised by the
+  pipeline on the next merge, not taken on trust.
+
+Inertness was checked rather than assumed: no source file imports a `.md`,
+and neither `next.config.ts`, `package.json` nor the Dockerfile reads
+`docs/`. GitHub skips a run only when EVERY changed file matches, so a
+commit touching a doc and a component still deploys.
+
+**This entry is the test.** It is markdown only, so merging it should
+produce no deploy run at all — which is the first real proof the filter
+works, as opposed to the YAML merely parsing.
+
+### One thing a future session should know about pushing
+
+`git push origin main` is refused outright by this environment's safety
+check on production pushes. Landing on main goes through a PR merged
+immediately — same pipeline, same source of truth, one extra step. Do not
+read those PRs as a review process nobody asked for; they are the merge
+vehicle.
+
 ## 2026-09-07 - Claude - The feed reads behaviour now; both "tell us what you want" controls are gone
 
 This entry SUPERSEDES the one it replaces (the "Show me more/less like this"
