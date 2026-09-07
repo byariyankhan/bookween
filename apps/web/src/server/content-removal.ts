@@ -10,8 +10,8 @@ type Trx = Transaction<Database>;
 // that points at a post has to be cleared here by hand; a table missed here
 // leaves orphaned rows every other page then has to defend against. (The
 // author-delete route used to carry its own inline copy of this list, which
-// silently fell behind when postScore/postImpression/feedPreference/
-// bookmarkFolderItem arrived — that gap is why this module exists.)
+// silently fell behind when postScore/postImpression/bookmarkFolderItem
+// arrived — that gap is why this module exists.)
 export async function deletePostRows(trx: Trx, postId: string): Promise<void> {
   const comments = await trx.selectFrom("comment").select("id").where("postId", "=", postId).execute();
   if (comments.length > 0) {
@@ -28,7 +28,7 @@ export async function deletePostRows(trx: Trx, postId: string): Promise<void> {
   await trx.deleteFrom("postReaction").where("postId", "=", postId).execute();
   await trx.deleteFrom("postScore").where("postId", "=", postId).execute();
   await trx.deleteFrom("postImpression").where("postId", "=", postId).execute();
-  await trx.deleteFrom("feedPreference").where("postId", "=", postId).execute();
+  await trx.deleteFrom("postShare").where("postId", "=", postId).execute();
   // Engagement notifications ("liked your article…") make no sense once the
   // post is gone — but moderation OUTCOME notifications are records about a
   // report, not about the post, and must survive its deletion (otherwise

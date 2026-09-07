@@ -2,6 +2,7 @@
 
 import { BookmarkFilledIcon, BookmarkIcon, ShareIcon } from "@/components/ui/icons";
 import { useArticleBookmark } from "@/lib/use-article-bookmark";
+import { shareArticle } from "@/lib/share-article";
 
 // Save + Share for one article — 234:16 puts them in the phone's own header
 // bar, 975:83 puts the same pair at the right of the desktop byline. One
@@ -13,7 +14,8 @@ import { useArticleBookmark } from "@/lib/use-article-bookmark";
 // Save shares one state with the engagement row's Save through
 // useArticleBookmark — the frames draw the same article's saved state twice
 // on one screen, and two private booleans would let them disagree after a
-// single tap.
+// single tap. Share goes through shareArticle for the same reason: both
+// copies have to record the share, or half of them stop counting.
 export function ArticleActions({
   gap = "tight",
   postId,
@@ -32,16 +34,7 @@ export function ArticleActions({
   const { isBookmarked, isSaving, toggle } = useArticleBookmark(postId, initiallyBookmarked);
 
   async function share() {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: shareTitle, url: shareUrl });
-      } catch {
-        // Dismissing the native share sheet is not an error.
-      }
-      return;
-    }
-
-    await navigator.clipboard?.writeText(shareUrl);
+    await shareArticle({ postId, url: shareUrl, title: shareTitle });
   }
 
   return (

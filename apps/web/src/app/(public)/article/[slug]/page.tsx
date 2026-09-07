@@ -408,17 +408,6 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
           .executeTakeFirst()
       )?.languages
     : undefined;
-  // 'Show again' control state: has this reader read the post (it's
-  // resting from their feed), and did they already restore it?
-  let feedRestState: "resting" | "restored" | null = null;
-  if (session && session.user.id !== post.authorId) {
-    const [readRow, prefRow] = await Promise.all([
-      db.selectFrom("postRead").select("userId").where("postId", "=", post.id).where("userId", "=", session.user.id).executeTakeFirst(),
-      db.selectFrom("feedPreference").select("state").where("postId", "=", post.id).where("userId", "=", session.user.id).executeTakeFirst(),
-    ]);
-    if (prefRow?.state === "restore") feedRestState = "restored";
-    else if (readRow) feedRestState = "resting";
-  }
   // 7 fetched: below 1180px the See-more list expands 3 → 7; the sticky
   // rail above that keeps showing its usual first 4.
   const suggestedPosts = await getSuggestedPosts(
@@ -516,7 +505,6 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
             commentCount={commentCount}
             shareUrl={shareUrl}
             shareTitle={post.title}
-            feedRestState={feedRestState}
           />
         }
         comments={

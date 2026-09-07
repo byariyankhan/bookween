@@ -241,6 +241,17 @@ Engagement bar: `article/engagement-bar.tsx` + `article/engagement-icons.tsx`
 — **the only place article action icons are drawn**, so mobile and desktop
 cannot disagree about them.
 
+**Nothing sits under the bar.** Two feed controls did — "Not interested" on
+the card and "Show again" / "Show me more-or-less" here — and 0073 removed
+both (founder's call, 2026-09-07): the feed reads what a reader DOES, so a
+control asking them to state it in words is a question with a cost and no
+new answer. Every button in the bar is now also a personalization signal —
+like, dislike, comment, save, share — and Share additionally pings
+`POST /api/articles/{id}/share` through `lib/share-article.ts`, which both
+Share buttons on the page call for the same reason both Saves share one
+hook. Do not add a "tune my feed" control back here without reading that
+handoff entry first.
+
 ### Desktop geometry (847:6, redrawn 2026-08-28)
 
 | Screen | Frame | Column |

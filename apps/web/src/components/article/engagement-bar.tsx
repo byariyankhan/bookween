@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMountedSession } from "@/lib/use-mounted-session";
 import { useArticleBookmark } from "@/lib/use-article-bookmark";
+import { shareArticle } from "@/lib/share-article";
 import { ArticleEngagementIcon } from "./engagement-icons";
 import { ReportArticleSheet } from "./report-article-sheet";
 
@@ -51,7 +52,6 @@ export function EngagementBar({
   commentCount,
   shareUrl,
   shareTitle,
-  feedRestState = null,
 }: {
   postId: string;
   initialLikeCount: number;
@@ -60,42 +60,18 @@ export function EngagementBar({
   commentCount: number;
   shareUrl: string;
   shareTitle: string;
-  // Reach Engine 'Show again' control: 'resting' = this reader has read
-  // the article so it's resting from their home feed; 'restored' = they
-  // asked for it back. null/undefined = no row to show (guests, unread).
-  feedRestState?: "resting" | "restored" | null;
 }) {
   const router = useRouter();
   const { data: session } = useMountedSession();
   const [reaction, setReaction] = useState<ReactionValue>(initialReaction);
   const [likeCount, setLikeCount] = useState(initialLikeCount);
   const [isReacting, setIsReacting] = useState(false);
-  const [restState, setRestState] = useState(feedRestState);
   const [shareStatus, setShareStatus] = useState<"idle" | "copied">("idle");
   const [isReportOpen, setIsReportOpen] = useState(false);
   // Shared with the article header's own Save button — the frame draws
   // Save in both places, so they cannot each own a private boolean.
   const { isBookmarked, isSaving: isBookmarkSaving, toggle: toggleBookmark } =
     useArticleBookmark(postId, initiallyBookmarked);
-
-  async function toggleShowAgain() {
-    if (!restState) return;
-    const next = restState === "resting" ? "restored" : "resting";
-    setRestState(next);
-    const response =
-      next === "restored"
-        ? await fetch("/api/feed/preference", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ postId, state: "restore" }),
-          })
-        : await fetch("/api/feed/preference", {
-            method: "DELETE",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ postId }),
-          });
-    if (!response.ok) setRestState(restState);
-  }
 
   // Same "still show it, send to login on click" convention as
   // Follow/Message — never hide these outright for a logged-out visitor.
@@ -138,19 +114,10 @@ export function EngagementBar({
   }
 
   async function handleShare() {
-    const nav = typeof navigator === "undefined" ? null : navigator;
-    if (nav?.share) {
-      try {
-        await nav.share({ title: shareTitle, url: shareUrl });
-      } catch {
-        // User dismissed the native share sheet — not an error.
-      }
-      return;
+    if ((await shareArticle({ postId, url: shareUrl, title: shareTitle })) === "copied") {
+      setShareStatus("copied");
+      window.setTimeout(() => setShareStatus("idle"), 2000);
     }
-
-    await nav?.clipboard.writeText(shareUrl);
-    setShareStatus("copied");
-    window.setTimeout(() => setShareStatus("idle"), 2000);
   }
 
   function openReport() {
@@ -232,20 +199,6 @@ export function EngagementBar({
           </button>
         </div>
       </div>
-      {restState && (
-        <p className="mt-2 px-1 text-xs text-text-muted">
-          {restState === "resting"
-            ? "You've read this — it's resting from your home feed."
-            : "This will show in your home feed again."}{" "}
-          <button
-            type="button"
-            onClick={() => void toggleShowAgain()}
-            className="font-medium text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {restState === "resting" ? "Show again" : "Undo"}
-          </button>
-        </p>
-      )}
       {isReportOpen && (
         <ReportArticleSheet
           targetType="article"

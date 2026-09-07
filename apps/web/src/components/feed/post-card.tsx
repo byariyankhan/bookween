@@ -155,9 +155,6 @@ type ArticleCardProps = {
   // as showBookmarkAction (different pages), but both use the same
   // top-right thumbnail corner.
   showManageActions?: boolean;
-  // Home-feed only: renders a small dismiss control — "Not interested" —
-  // that hides this post from the reader's feed for good (Reach Engine).
-  onNotInterested?: (postId: string) => void;
   onDelete?: (postId: string) => void;
   onCoverImageChange?: (postId: string, url: string) => void;
   // On for profile-page grids: a members-only post's link carries
@@ -172,7 +169,6 @@ export function ArticleCard({
   showAuthor = true,
   onBookmarkRemove,
   showManageActions = false,
-  onNotInterested,
   onDelete,
   onCoverImageChange,
 }: ArticleCardProps) {
@@ -261,21 +257,6 @@ export function ArticleCard({
             }}
           >
             <BookmarkFilledIcon className="h-[18px] w-3.5" aria-hidden="true" />
-          </button>
-        )}
-        {onNotInterested && (
-          <button
-            type="button"
-            aria-label={`Not interested in ${post.title}`}
-            title="Not interested"
-            className="tap-target absolute right-3 top-3 z-30 inline-flex size-7 items-center justify-center rounded-full bg-black/55 text-text-muted transition-colors hover:text-error focus-visible:ring-2 focus-visible:ring-accent"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              onNotInterested(post.id);
-            }}
-          >
-            <span aria-hidden="true" className="text-sm leading-none">&times;</span>
           </button>
         )}
         {showManageActions && (
