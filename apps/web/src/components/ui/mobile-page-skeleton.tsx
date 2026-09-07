@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import {
   CARD_AVATAR,
   CARD_META_PADDING,
@@ -11,43 +10,20 @@ import {
 // from the Figma frames mobile-skeleton-home-feed (341:12),
 // mobile-skeleton-article (341:69), and mobile-skeleton-profile (341:105).
 //
-// Two bone shades, dim and bright, each with its own shimmer highlight.
+// Two bone shades, dim and bright — `.skeleton-bone` and
+// `.skeleton-bone-strong`, both defined in globals.css out of the same
+// tokens every real surface uses.
 //
-// They used to be the frames' blue-tinted slate (#1E293B / #334155), drawn
-// when the whole dark ramp was blue-tinted. The palette moved to neutral
-// near-black in the 01 pass — canvas #060608, border #24242b — and these
-// did not follow, so every skeleton in the app shimmered blue-grey on a
-// neutral page. These are the same lightness steps with the tint removed,
-// sitting in the same family as the real tokens (R=G, a hair more blue).
-//
-// Each bone carries its own animated gradient built from its shade
-// (reusing the `shimmer` keyframes in globals.css); a plain inline
-// `background` on top of the `.skeleton` class would silently replace the
-// animated gradient with a static fill, which is the bug an earlier
-// implementation had — its bones never actually shimmered.
-
-// Lifted with the rest of the ladder (the canvas went from L* 2.8 to 7.4):
-// a bone has to stay clearly above the ground it sits on, and these are
-// literal hexes rather than tokens because a shimmer needs a gradient, not
-// a fill. DIM is +8.1 L* over the canvas, BRIGHT +17.4 — pulled down
-// with the surfaces when the stack above the canvas was compressed.
-const DIM = "#26262e";
-const BRIGHT = "#3a3a45";
-const DIM_HI = "#303039";
-const BRIGHT_HI = "#464652";
-
-function boneStyle(emphasis: boolean): CSSProperties {
-  const base = emphasis ? BRIGHT : DIM;
-  const highlight = emphasis ? BRIGHT_HI : DIM_HI;
-  return {
-    background: `linear-gradient(90deg, ${base} 25%, ${highlight} 50%, ${base} 75%)`,
-    backgroundSize: "200% 100%",
-    animation: "shimmer 1500ms ease-in-out infinite",
-  };
-}
-
+// This file deliberately names NO colour. It used to carry four literal
+// hexes, and a repaint left them behind twice: the frames' blue slate
+// survived the move to a neutral ramp, and the faintly cool greys that
+// replaced it survived the move to true greys — so every loading screen
+// shimmered blue on a grey page while the real page around it did not.
+// Colour lives beside the palette now; this file only says which of the
+// two shades a given bone is.
 function Bone({ className, emphasis = false }: { className: string; emphasis?: boolean }) {
-  return <div aria-hidden="true" className={className} style={boneStyle(emphasis)} />;
+  const shade = emphasis ? "skeleton-bone-strong" : "skeleton-bone";
+  return <div aria-hidden="true" className={`${shade} ${className}`} />;
 }
 
 /* ------------------------------- home feed ------------------------------ */
@@ -231,11 +207,7 @@ function BottomTabBarSkeleton({ activeIndex }: { activeIndex: number }) {
 function ProfileIdentitySkeleton() {
   return (
     <>
-      <div
-        aria-hidden="true"
-        className="size-20 rounded-full border-2 border-border md:size-[104px]"
-        style={boneStyle(false)}
-      />
+      <Bone className="size-20 rounded-full border-2 border-border md:size-[104px]" />
 
       {/* Reserving the real line box for each of these, with a shorter bone
           inside it, is what keeps the page from shifting when the text
