@@ -10,33 +10,21 @@ import { Navbar } from "@/components/navigation/navbar";
 import { ArrowLeftIcon, SearchIcon, XIcon } from "@/components/ui/icons";
 import { FeedGrid } from "@/components/feed/feed-grid";
 import type { PostPreview } from "@/lib/types";
-import type {
-  SearchTagResult,
-  SearchTab,
-  SearchWriterResult,
-} from "@/lib/search";
+import type { SearchTab, SearchWriterResult } from "@/lib/search";
 
 type SearchResponse = {
   articles: PostPreview[];
   writers: SearchWriterResult[];
-  tags: SearchTagResult[];
-  relatedTags: string[];
-  suggestedWriters: SearchWriterResult[];
 };
 
-const EMPTY_RESULTS: SearchResponse = {
-  articles: [],
-  writers: [],
-  tags: [],
-  relatedTags: [],
-  suggestedWriters: [],
-};
+const EMPTY_RESULTS: SearchResponse = { articles: [], writers: [] };
 
 // 03.03 (890:167) draws two filter pills, Articles and Writers. Tags is
 // gone: it had no destination of its own — a tag "result" only ever ran the
 // same search again with the tag as the query — and the articles tab already
-// matches a tag typed into the box. `searchTags` and the API's `tags` field
-// are left alone; nothing renders them now.
+// matches a tag typed into the box. `searchTags`, `getRelatedTags` and
+// `getSuggestedWriters` went with it; they were still being run and
+// serialised on every request long after the last thing that drew them.
 const tabs: Array<{ value: SearchTab; label: string }> = [
   { value: "articles", label: "Articles" },
   { value: "writers", label: "Writers" },
@@ -173,15 +161,23 @@ function WriterResultRow({
   );
 }
 
+// Two states, not one. Before this screen fetched nothing on open, an
+// empty box could only ever mean "no matches", so it said so — and with a
+// blank query that read as `No results for ""`, which is both wrong and a
+// little insulting to someone who has not typed anything yet.
 function EmptyState({ query }: { query: string }) {
+  const hasQuery = query.trim().length > 0;
+
   return (
-    <section className="flex min-h-[360px] flex-col items-center justify-center border-b border-border px-4 text-center">
-      <SearchIcon className="size-10 text-text-muted" aria-hidden="true" />
+    <section className="flex flex-col items-center justify-center px-4 py-14 text-center">
+      <SearchIcon className="size-9 text-text-muted" aria-hidden="true" />
       <h2 className="mt-4 text-base font-medium text-text">
-        No results for &quot;{query}&quot;
+        {hasQuery ? `No results for "${query}"` : "Search bookween"}
       </h2>
       <p className="mt-1 text-[13px] text-text-muted">
-        Try different keywords or check your spelling
+        {hasQuery
+          ? "Try different keywords or check your spelling"
+          : "Find articles by title or topic, and writers by name."}
       </p>
     </section>
   );
@@ -215,7 +211,18 @@ export function SearchResultsPage({
     router.replace(getSearchHref(debouncedQuery, activeTab), { scroll: false });
   }, [activeTab, debouncedQuery, router]);
 
+  // No request at all until there is a query. Opening this screen used to
+  // fetch immediately with an empty q, which the server answered with every
+  // published article — a full scan and a full page of results nobody had
+  // asked for, on every visit.
+  //
+  // Clearing the box does not need to clear `results`: what is shown is
+  // DERIVED from hasQuery below, so the stale rows are simply not read.
+  // Blanking them here instead would be a setState in an effect body, which
+  // costs a second render to reach the same screen.
   useEffect(() => {
+    if (!debouncedQuery.trim()) return;
+
     let cancelled = false;
     fetch(`/api/search?q=${encodeURIComponent(debouncedQuery)}`)
       .then((response) => (response.ok ? response.json() : null))
@@ -228,7 +235,12 @@ export function SearchResultsPage({
     };
   }, [debouncedQuery]);
 
-  const activeResults = activeTab === "articles" ? results.articles : results.writers;
+  const hasQuery = debouncedQuery.trim().length > 0;
+  const activeResults = !hasQuery
+    ? EMPTY_RESULTS.articles
+    : activeTab === "articles"
+      ? results.articles
+      : results.writers;
   const visibleResults = activeResults.slice(0, visibleLimit);
   const hasMore = visibleLimit < activeResults.length;
   const count = activeResults.length;
@@ -266,17 +278,28 @@ export function SearchResultsPage({
           column runs the full measure. Dropped rather than hidden at a
           breakpoint, the same call 03.01 forces for the home sidebar; the
           founder's to reverse. */}
-      <main className="mx-auto w-full max-w-[1640px] px-4 pb-20 pt-6 sm:px-8 lg:px-10 lg:pt-10">
+      {/* The top of this screen was mostly air: 24px above the back button,
+          then 16 to the search bar, 20 to the count, 16 to the pills and 36
+          to the first card — 112px of gaps before any content, on a phone
+          where the fold is the whole design. Tightened to a single rhythm
+          (12 / 12 / 16 / 16 / 24) so the search bar is the first thing under
+          the navbar and results start above the fold. */}
+      <main className="mx-auto w-full max-w-[1640px] px-4 pb-20 pt-3 sm:px-8 lg:px-10 lg:pt-6">
+        {/* -ml-3, not -ml-2: at -8px the icon's BOX lined up with the search
+            bar's left edge, but the arrow is drawn from x=5 of a 24-unit
+            viewBox, so its ink landed ~4px inside and read as indented.
+            -12px aligns what the eye actually sees; the 36px hit area is
+            unchanged. */}
         <button
           type="button"
           onClick={() => router.back()}
           aria-label="Back"
-          className="-ml-2 flex size-9 items-center justify-center rounded-full text-text transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent"
+          className="-ml-3 flex size-9 items-center justify-center rounded-full text-text transition-colors hover:bg-surface focus-visible:ring-2 focus-visible:ring-accent"
         >
           <ArrowLeftIcon className="size-5" aria-hidden="true" />
         </button>
 
-        <div className="mt-4">
+        <div className="mt-3">
           <LargeSearchBar
             query={query}
             onQueryChange={setQuery}
@@ -286,10 +309,14 @@ export function SearchResultsPage({
 
         {/* The frame stacks these: the count on its own line, the pills
             under it — not opposite ends of one row, which at the 1560px
-            measure stranded the pills at the far right. */}
-        <p className="mt-5 text-[13px] text-text-muted">
-          {count} results for &quot;{debouncedQuery}&quot;
-        </p>
+            measure stranded the pills at the far right. The count only
+            exists once a search has run; before that there is no number to
+            report and printing one is a claim about nothing. */}
+        {hasQuery && (
+          <p className="mt-4 text-[13px] text-text-muted">
+            {count} {count === 1 ? "result" : "results"} for &quot;{debouncedQuery}&quot;
+          </p>
+        )}
 
         <div className="mt-4 flex gap-2 overflow-x-auto">
           {tabs.map((tab) => {
@@ -312,7 +339,7 @@ export function SearchResultsPage({
           })}
         </div>
 
-        <section aria-label="Search results" className="mt-9 min-w-0">
+        <section aria-label="Search results" className="mt-6 min-w-0">
           {visibleResults.length > 0 ? (
             <>
               {/* The same card the feed uses. This was a bespoke
