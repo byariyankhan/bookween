@@ -9,6 +9,24 @@ import {
 } from "./email";
 import { createProfileForUser } from "./profile-code";
 
+// `better-auth` is pinned to an EXACT version in package.json (1.7.1), not a
+// caret range. That is deliberate and load-bearing:
+//
+// 0002_account_issuer.ts added `account.issuer` as NOT NULL, because 1.7.1
+// writes it and enforces uniqueness on (issuer, accountId). From 1.7.3 the
+// library stopped writing that column at all, and its startup schema check
+// refuses to run against it — "Required columns Better Auth never writes:
+// account.issuer. Inserts into account will fail." That is SIGNUP, broken.
+//
+// The reason the pin matters more than usual: nothing in CI can catch it.
+// The check runs at runtime against a real database, and the checks job has
+// none — so a caret range would let a routine lockfile refresh ship a
+// site where nobody can create an account, with every check green.
+//
+// Upgrading past 1.7.1 is therefore a deliberate migration, not a version
+// bump: make `issuer` nullable (or drop it and its unique index), decide
+// what replaces that uniqueness guarantee, and follow
+// https://www.better-auth.com/docs/guides/1-7-upgrade-guide first.
 export const auth = betterAuth({
   database: {
     db,

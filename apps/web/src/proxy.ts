@@ -5,6 +5,7 @@ import { auth } from "@/server/auth";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { db } from "@/server/db/client";
 import { firstMissingStep, ONBOARDING_PATHS, stepPath } from "@/lib/onboarding";
+import { isPublicApiPath } from "@/lib/public-api-routes";
 
 // Verification has no "skip" anymore (see AuthForm/EmailOtpForm) — this is
 // what actually makes that mean something. Better-Auth grants a full,
@@ -87,8 +88,47 @@ function hardenAdminResponse(response: NextResponse, isDashboardHost: boolean): 
   return response;
 }
 
+// The verification gate for /api, which is a different shape from the page
+// one below and must come before it.
+//
+// Three differences drive the separate branch:
+//   * It answers with JSON, never a redirect. A fetch() follows a 302
+//     silently and hands the caller an HTML login page parsed as JSON —
+//     the client sees a syntax error instead of "you are not verified".
+//   * It reads verification off the SESSION, not the database. The page
+//     gate below already re-reads `user.status` per request because
+//     suspension has to bite instantly; verification does not need that,
+//     and this branch runs on every API call the app makes, so a second
+//     query per request would be a real cost for no behavioural gain.
+//   * It never demands a session. A route that is public, or that answers
+//     401 itself, keeps doing exactly what it did — this only refuses a
+//     session that is present AND known to be unverified, so no existing
+//     caller changes behaviour.
+//
+// Suspension is deliberately not re-checked here: suspending deletes every
+// session in the same transaction that sets the status, and auth.ts's
+// session.create.before hook refuses to issue a new one, so a suspended
+// account has no session to arrive with. The page gate's fresh read exists
+// to catch REINSTATEMENT quickly, which an API caller does not need.
+async function apiVerificationGate(request: NextRequest, pathname: string) {
+  if (isPublicApiPath(pathname)) return NextResponse.next();
+
+  const session = await auth.api.getSession({ headers: request.headers });
+  if (session && !session.user.emailVerified) {
+    return NextResponse.json(
+      { error: "Verify your email address to use this feature." },
+      { status: 403 },
+    );
+  }
+  return NextResponse.next();
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith("/api/")) {
+    return apiVerificationGate(request, pathname);
+  }
 
   if (GUEST_ONLY_PATHS.has(pathname)) {
     const session = await auth.api.getSession({ headers: request.headers });
@@ -226,5 +266,11 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|og/|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|feed.xml).*)"],
+  // `api` is no longer excluded: the email-verification gate has to cover
+  // route handlers too, or it only ever governed what a browser NAVIGATES
+  // to and not what it can call (see apiVerificationGate). Everything else
+  // in this negative lookahead is a static asset or a crawler file with no
+  // session to check, and stays excluded so the middleware never runs for
+  // them.
+  matcher: ["/((?!og/|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|feed.xml).*)"],
 };
