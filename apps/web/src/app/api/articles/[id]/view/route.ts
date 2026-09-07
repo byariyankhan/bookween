@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { rememberSeenLanguage } from "@/server/visitor-language";
 
 // Every view counts, including repeat visits from the same person and the
 // author's own views on their own post — deliberately not deduplicated, per
@@ -16,7 +17,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
 
   const post = await db
     .selectFrom("post")
-    .select("id")
+    .select(["id", "language"])
     .where("id", "=", id)
     .where("publishedAt", "is not", null)
     .executeTakeFirst();
@@ -37,6 +38,16 @@ export async function POST(request: Request, { params }: RouteContext<"/api/arti
       .onConflict((oc) => oc.columns(["postId", "userId"]).doNothing())
       .execute();
   }
+
+  // What a signed-out visitor has actually read is the strongest signal we
+  // have about which languages to compose their home feed in — stronger
+  // than their country or their browser's locale, both of which are wrong
+  // for exactly the readers who need us most (see lib/visitor-language.ts).
+  // It rides along on a request that already has the post in hand, so it
+  // costs no extra query, and it lives in that browser's own cookie: no
+  // row, no profile, nothing recorded about who read what. Signed-in
+  // readers are excluded — they have chosen their languages for real.
+  if (!session) await rememberSeenLanguage(post.language);
 
   await db
     .updateTable("post")

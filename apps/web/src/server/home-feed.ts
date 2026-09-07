@@ -25,8 +25,8 @@ import {
   type TopicSignalRow,
 } from "@/server/feed-ranking";
 import { memberOfWriterIds } from "@/server/membership-access";
-import { getRecentPublishedPosts } from "@/server/post-preview";
-import { languageIdsFromAcceptLanguage } from "@/lib/languages";
+import { getPublishedLanguages, getRecentPublishedPosts } from "@/server/post-preview";
+import type { VisitorLanguages } from "@/lib/visitor-language";
 import type { auth } from "@/server/auth";
 import {
   commentCountExpr,
@@ -320,6 +320,11 @@ export type HomeFeedPage = {
   // page can print the right empty state.
   languages: string[] | undefined;
   needsLanguagePrompt: boolean;
+  // Signed-out visitors only: the mix this page was composed with, and the
+  // languages there is actually anything to read in — together they are
+  // everything the language bar needs to state the truth and offer a change.
+  visitorLanguages?: VisitorLanguages | null;
+  publishedLanguages?: string[];
 };
 
 type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
@@ -329,29 +334,37 @@ type Session = Awaited<ReturnType<typeof auth.api.getSession>>;
 // two cannot disagree about who sees what:
 //   signed in  → the personalized feed, hard-filtered to their languages,
 //                paged by the ids already shown;
-//   signed out → trending, all languages, Accept-Language as a soft boost,
-//                paged by offset.
+//   signed out → trending, every language present, composed so the visitor's
+//                own language leads and a second language is offered rather
+//                than crowding it out (server/visitor-language.ts), paged by
+//                offset.
 export async function getHomeFeedPage({
   session,
-  acceptLanguage,
+  visitorLanguages,
   excludeIds = [],
   offset = 0,
   limit = HOME_FEED_PAGE_SIZE,
 }: {
   session: Session;
-  acceptLanguage: string | null;
+  /** Signed-out visitors only; null when nothing about them is known. */
+  visitorLanguages: VisitorLanguages | null;
   excludeIds?: string[];
   offset?: number;
   limit?: number;
 }): Promise<HomeFeedPage> {
   if (!session) {
-    const posts = await getRecentPublishedPosts(
-      limit,
-      undefined,
-      languageIdsFromAcceptLanguage(acceptLanguage),
-      offset,
-    );
-    return { posts, hasMore: posts.length === limit, languages: undefined, needsLanguagePrompt: false };
+    const [posts, publishedLanguages] = await Promise.all([
+      getRecentPublishedPosts(limit, visitorLanguages, offset),
+      getPublishedLanguages(),
+    ]);
+    return {
+      posts,
+      hasMore: posts.length === limit,
+      languages: undefined,
+      needsLanguagePrompt: false,
+      visitorLanguages,
+      publishedLanguages,
+    };
   }
 
   const profile = await db

@@ -101,7 +101,6 @@ export const CANDIDATE_POOL_SIZE = 120;
 export const EXPLORATION_SLOT_INTERVAL = 8; // 1 card in 8
 export const EXPLORATION_MAX_AGE_DAYS = 7; // "recent" = this young
 export const EXPLORATION_MAX_IMPRESSIONS = 100; // audition budget: total shows
-export const ANON_LANGUAGE_BOOST = 1.25; // guests: browser language, soft boost only
 
 export type RankableCandidate = {
   id: string;

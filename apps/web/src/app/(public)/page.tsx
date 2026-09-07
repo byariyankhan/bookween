@@ -3,12 +3,14 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { HomeFeedGrid } from "@/components/feed/home-feed-grid";
 import { LanguagePromptBanner } from "@/components/feed/language-prompt-banner";
+import { VisitorLanguageBar } from "@/components/feed/visitor-language-bar";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Navbar } from "@/components/navigation/navbar";
 import { PencilIcon } from "@/components/ui/icons";
 import { HomeFeedSkeleton } from "@/components/ui/mobile-page-skeleton";
 import { auth } from "@/server/auth";
 import { getHomeFeedPage } from "@/server/home-feed";
+import { visitorLanguagesForRequest } from "@/server/visitor-language";
 
 // Without this, `next build` tries to statically prerender `/` at build
 // time — where there's no database to reach — since Kysely calls aren't one
@@ -21,14 +23,23 @@ async function HomeFeed() {
   // One definition of the feed for this request — page one here, every
   // "Load more" through /api/feed/page — see getHomeFeedPage.
   const session = await auth.api.getSession({ headers: await headers() });
-  const { posts, hasMore, languages, needsLanguagePrompt } = await getHomeFeedPage({
-    session,
-    acceptLanguage: (await headers()).get("accept-language"),
-  });
+  // Only a signed-out visitor needs guessing about: a signed-in reader has
+  // answered the question themselves.
+  const { posts, hasMore, languages, needsLanguagePrompt, visitorLanguages, publishedLanguages } =
+    await getHomeFeedPage({
+      session,
+      visitorLanguages: session ? null : await visitorLanguagesForRequest(),
+    });
 
   return (
     <>
       {needsLanguagePrompt && <LanguagePromptBanner />}
+      {!session && publishedLanguages && publishedLanguages.length > 1 && (
+        <VisitorLanguageBar
+          languages={visitorLanguages ?? null}
+          published={publishedLanguages}
+        />
+      )}
       {posts.length > 0 ? (
         <HomeFeedGrid posts={posts} hasMore={hasMore} mode={session ? "personal" : "guest"} />
       ) : languages ? (
