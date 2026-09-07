@@ -16,6 +16,7 @@ export const W_LIKE = 6;
 export const W_BOOKMARK = 10;
 export const W_COMMENT = 14; // a reader's comment
 export const W_AUTHOR_REPLY = 8; // the author replying on their own post
+export const W_SHARE = 12; // handed to someone outside Bookween
 
 // Freshness: reach = (1 + ln(1+E)) / (1 + age_hours/DECAY_HOURS)^DECAY_POWER.
 // The leading 1 is the freshness baseline INSIDE the score — a brand-new
@@ -27,7 +28,8 @@ export const DECAY_HOURS = 72;
 export const DECAY_POWER = 1.3;
 
 // Bump when the formula changes so mixed-version rows are detectable.
-export const SCORE_VERSION = 2;
+// 3 = shares joined the ladder.
+export const SCORE_VERSION = 3;
 
 // How stale postScore may get before a feed request triggers a refresh.
 // This app has no job scheduler; refresh-on-demand behind an advisory
@@ -43,25 +45,45 @@ export const FRESH_BASELINE = 1.0;
 // ─── Personalization (plan §04) — per-reader multipliers, clamped ──────
 export const INTEREST_BOOST = 1.25; // per matching tag with profile.interests
 export const INTEREST_CAP = 1.75;
-export const HISTORY_BOOST = 1.15; // per matching tag with their real reading history
-export const HISTORY_CAP = 1.45;
 export const FOLLOW_BOOST = 1.2; // author they follow (Following tab serves the full need)
 export const IMPRESSION_FADE = 0.6; // per unclicked on-screen show
 export const CLAMP_MIN = 0.35; // combined multiplier bounds — one perfect match
 export const CLAMP_MAX = 2.5; //   can never bury everything else (or vice versa)
 
-// ─── Explicit topic controls (0073) — "More/Less like this" ────────────
-// Everything above is INFERRED: what they ticked at onboarding, what they
-// read, who they follow. These two are what the reader ASKED for, out
-// loud, at the end of an article — so they are stronger per match than
-// the history boost, and they apply OUTSIDE the clamp above (see
-// personalizeAndRank). The clamp is there so no inference can bury the
-// feed; a reader's own instruction is not an inference, and clamping it
-// to the same band would make the control feel broken.
-export const TOPIC_MORE_BOOST = 1.4; // per tag they asked for more of
-export const TOPIC_MORE_CAP = 2.0;
-export const TOPIC_LESS_FADE = 0.5; // per tag they asked for less of
-export const TOPIC_LESS_FLOOR = 0.2; // still a demotion, never a filter
+// ─── Topic affinity (0073) — what the reader's own behaviour says ──
+// The founder's rule: we already know what someone likes. A like, a
+// bookmark, a share, a comment, a long read are each a statement about
+// the SUBJECT, not just the article — so they roll up onto the article's
+// match tags (topicTags + primary) and move every future article on those
+// topics. A dislike says the opposite. Nobody is asked to tick a box.
+//
+// The weights are a ladder of cost-to-the-reader, same idea as the reach
+// weights above: a share or a bookmark takes deliberate effort, a
+// meaningful read is one signal among a hundred.
+export const AFF_MEANINGFUL_READ = 1; // ≥30s dwell + ≥40% scroll
+export const AFF_COMPLETED_READ = 2; // reached the end (counts instead of, not on top of)
+export const AFF_LIKE = 3;
+export const AFF_COMMENT = 3;
+export const AFF_BOOKMARK = 4; // kept it
+export const AFF_SHARE = 4; // handed it to someone else
+export const AFF_DISLIKE = -5; // per disliked post on the topic, once the guard below opens
+
+// One dislike is a verdict on the ARTICLE — the argument, the writer, the
+// day. It takes a second one on the same topic before we let it become a
+// verdict on the topic, which is the difference between a feed that
+// listens and a feed that overreacts to a single bad piece.
+export const DISLIKE_TOPIC_MIN = 2;
+
+// Only recent behaviour counts. A reader who spent last spring on one
+// subject should not be held to it forever.
+export const AFFINITY_WINDOW_DAYS = 180;
+
+// Logarithmic and symmetric: the first few signals on a topic move the
+// feed a lot, the hundredth barely moves it at all. Without the log a
+// heavy reader's oldest interest would run away with the whole feed.
+export const AFFINITY_SLOPE = 0.35;
+export const AFFINITY_CAP = 1.9;
+export const AFFINITY_FLOOR = 0.4;
 
 // ─── Repetition control (plan §05) ─────────────────────────────────────
 export const IMPRESSION_REST_COUNT = 4; // shows with no click → rest
@@ -74,7 +96,6 @@ export const IMPRESSION_RETENTION_DAYS = 90; // rows expire after this
 export const AUTHOR_CAP_PER_PAGE = 2;
 export const CATEGORY_CAP_PER_PAGE = 4;
 export const CANDIDATE_POOL_SIZE = 120;
-export const HISTORY_TOP_TAGS = 5;
 
 // ─── Exploration (plan §06) — new articles get a fair audition ─────────
 export const EXPLORATION_SLOT_INTERVAL = 8; // 1 card in 8
@@ -95,14 +116,45 @@ export type RankableCandidate = {
 
 export type PersonalizationContext = {
   interests: Set<string>;
-  historyTags: Set<string>;
+  // Per-tag affinity, positive or negative, from the reader's own
+  // behaviour — see buildTopicAffinity.
+  topicAffinity: Map<string, number>;
   followedAuthorIds: Set<string>;
   impressionCounts: Map<string, number>;
-  // Topic slugs the reader explicitly asked for more / less of (0073).
-  // Optional so callers that predate the control still type-check.
-  topicMore?: Set<string>;
-  topicLess?: Set<string>;
 };
+
+// One row per (tag) for one reader: the weighted sum of their positive
+// signals on that topic, and how many separate posts carrying it they
+// disliked. Kept apart because the two combine under a rule (below)
+// rather than simply adding up.
+export type TopicSignalRow = {
+  tag: string;
+  positive: number;
+  dislikedPosts: number;
+};
+
+// Fold the raw signal rows into the affinity map the ranker reads.
+// The dislike side only opens once DISLIKE_TOPIC_MIN separate posts on
+// that topic were disliked — see the constant.
+export function buildTopicAffinity(rows: TopicSignalRow[]): Map<string, number> {
+  const affinity = new Map<string, number>();
+  for (const row of rows) {
+    const penalty =
+      row.dislikedPosts >= DISLIKE_TOPIC_MIN ? AFF_DISLIKE * row.dislikedPosts : 0;
+    const raw = row.positive + penalty;
+    if (raw !== 0) affinity.set(row.tag, raw);
+  }
+  return affinity;
+}
+
+// Symmetric log curve around 1: heavy history damps instead of running
+// away, and a strong dislike can demote without ever filtering.
+export function affinityMultiplier(raw: number): number {
+  if (raw === 0) return 1;
+  return raw > 0
+    ? Math.min(1 + AFFINITY_SLOPE * Math.log1p(raw), AFFINITY_CAP)
+    : Math.max(1 - AFFINITY_SLOPE * Math.log1p(-raw), AFFINITY_FLOOR);
+}
 
 // Pure ranking: multiply the base reach score by the reader's clamped
 // personalization, sort, then compose the page under the author/category
@@ -124,28 +176,25 @@ export function personalizeAndRank<T extends RankableCandidate>(
 ): T[] {
   const scored = candidates.map((candidate) => {
     const interestMatches = candidate.matchTags.filter((tag) => ctx.interests.has(tag)).length;
-    const historyMatches = candidate.matchTags.filter((tag) => ctx.historyTags.has(tag)).length;
     const interest = Math.min(Math.pow(INTEREST_BOOST, interestMatches), INTEREST_CAP);
-    const history = Math.min(Math.pow(HISTORY_BOOST, historyMatches), HISTORY_CAP);
+    // Affinity sums across the article's match tags BEFORE the curve, so a
+    // piece on two topics the reader loves outranks one on a single topic
+    // — but the sum is what gets damped, not each tag separately.
+    const affinityRaw = candidate.matchTags.reduce(
+      (total, tag) => total + (ctx.topicAffinity.get(tag) ?? 0),
+      0,
+    );
+    const affinity = affinityMultiplier(affinityRaw);
     const follow = ctx.followedAuthorIds.has(candidate.authorId) ? FOLLOW_BOOST : 1;
     const fade = Math.pow(IMPRESSION_FADE, ctx.impressionCounts.get(candidate.id) ?? 0);
-    // Inferred signals, clamped together: no amount of guessing about a
-    // reader may bury the rest of the feed.
-    const inferred = Math.min(Math.max(interest * history * follow * fade, CLAMP_MIN), CLAMP_MAX);
-    // What they actually asked for, applied on top of the clamp. An
-    // article can carry both a 'more' tag and a 'less' one — the two then
-    // largely cancel, which is the honest reading of "more history, less
-    // economics" on a piece about economic history.
-    const moreMatches = ctx.topicMore
-      ? candidate.matchTags.filter((tag) => ctx.topicMore?.has(tag)).length
-      : 0;
-    const lessMatches = ctx.topicLess
-      ? candidate.matchTags.filter((tag) => ctx.topicLess?.has(tag)).length
-      : 0;
-    const asked =
-      Math.min(Math.pow(TOPIC_MORE_BOOST, moreMatches), TOPIC_MORE_CAP) *
-      Math.max(Math.pow(TOPIC_LESS_FADE, lessMatches), TOPIC_LESS_FLOOR);
-    return { candidate, finalScore: candidate.baseScore * inferred * asked };
+    // Everything here is read off the reader's own behaviour, and it is
+    // all clamped together: no reading of a reader may bury the rest of
+    // the feed outright.
+    const personal = Math.min(
+      Math.max(interest * affinity * follow * fade, CLAMP_MIN),
+      CLAMP_MAX,
+    );
+    return { candidate, finalScore: candidate.baseScore * personal };
   });
   scored.sort((a, b) => b.finalScore - a.finalScore);
 
@@ -191,6 +240,10 @@ export function personalizeAndRank<T extends RankableCandidate>(
 }
 
 // Recompute every published post's reach score in one statement.
+// Dislikes are deliberately NOT in this formula: the global score is what
+// every reader sees, and letting a coordinated group bury a post for
+// everyone is a different product. A dislike is per-reader only (see the
+// affinity constants above).
 // Self-engagement is excluded in every term: the author's own postRead
 // rows (the view route records them for unread-badge purposes), their
 // reactions and their bookmarks are all filtered out by each subquery,
@@ -223,6 +276,7 @@ export async function refreshScores(): Promise<void> {
           + ${sql.lit(W_BOOKMARK)}::float * coalesce(b."bookmarks", 0)
           + ${sql.lit(W_COMMENT)}::float * coalesce(c."readerComments", 0)
           + ${sql.lit(W_AUTHOR_REPLY)}::float * coalesce(c."authorReplies", 0)
+          + ${sql.lit(W_SHARE)}::float * coalesce(sh."shares", 0)
         )))
         / power(1 + (extract(epoch from (now() - p."publishedAt")) / 3600.0) / ${sql.lit(DECAY_HOURS)}::float, ${sql.lit(DECAY_POWER)}::float)
         as "score",
@@ -254,6 +308,11 @@ export async function refreshScores(): Promise<void> {
         from "comment" x
         where x."postId" = p."id"
       ) c on true
+      left join lateral (
+        select count(*) as "shares"
+        from "postShare" x
+        where x."postId" = p."id" and x."userId" != p."authorId"
+      ) sh on true
       where p."publishedAt" is not null
       on conflict ("postId") do update set
         "score" = excluded."score",

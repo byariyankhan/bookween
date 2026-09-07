@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 // here is computed live from the real signal tables; nothing is sampled
 // or estimated. The completion-vs-open gap is the clickbait detector.
 async function getFeedMetrics() {
-  const [reads, impressions, prefs, topicPrefs, posts] = await Promise.all([
+  const [reads, impressions, signals, posts] = await Promise.all([
     db
       .selectFrom("postRead")
       .select([
@@ -33,24 +33,22 @@ async function getFeedMetrics() {
         sql<number>`count(*) filter (where "count" >= 4)::int`.as("restedPairs"),
       ])
       .executeTakeFirstOrThrow(),
-    db
-      .selectFrom("feedPreference")
-      .select([
-        sql<number>`count(*) filter (where "state" = 'hidden')::int`.as("hidden"),
-        sql<number>`count(*) filter (where "state" = 'restore')::int`.as("restored"),
-      ])
-      .executeTakeFirstOrThrow(),
-    // The explicit topic controls (0073). Readers pressing these is the
-    // signal that personalization is worth arguing with — silence here
-    // means the control is invisible, not that the feed is perfect.
-    db
-      .selectFrom("feedTopicPreference")
-      .select([
-        sql<number>`count(*) filter (where "state" = 'more')::int`.as("more"),
-        sql<number>`count(*) filter (where "state" = 'less')::int`.as("less"),
-        sql<number>`count(distinct "userId")::int`.as("readers"),
-      ])
-      .executeTakeFirstOrThrow(),
+    // The signals personalization is actually built on (0073). Nothing
+    // here is a button anyone was asked to press: these are the acts
+    // readers were already performing, now read as statements about the
+    // subject. Shares and dislikes are the two thinnest, so they are the
+    // two worth watching — a feed learning from almost no negative signal
+    // is a feed that can only ever agree with itself.
+    sql<{ shares: number; sharers: number; likes: number; dislikes: number; dislikers: number }>`
+      select
+        (select count(*)::int from "postShare") as "shares",
+        (select count(distinct "userId")::int from "postShare") as "sharers",
+        (select count(*)::int from "postReaction" where "value" = 'like') as "likes",
+        (select count(*)::int from "postReaction" where "value" = 'dislike') as "dislikes",
+        (select count(distinct "userId")::int from "postReaction" where "value" = 'dislike') as "dislikers"
+    `
+      .execute(db)
+      .then((result) => result.rows[0]),
     db
       .selectFrom("post")
       .leftJoin("postScore", "postScore.postId", "post.id")
@@ -61,14 +59,15 @@ async function getFeedMetrics() {
         sql<number>`(select count(*)::int from "postRead" pr where pr."postId" = "post"."id" and pr."userId" != "post"."authorId")`.as("opens"),
         sql<number>`(select count(*)::int from "postRead" pr where pr."postId" = "post"."id" and pr."userId" != "post"."authorId" and pr."completedAt" is not null)`.as("completed"),
         sql<number>`(select count(*)::int from "bookmark" b where b."postId" = "post"."id" and b."userId" != "post"."authorId")`.as("bookmarks"),
-        sql<number>`(select count(*)::int from "feedPreference" fp where fp."postId" = "post"."id" and fp."state" = 'hidden')`.as("hides"),
+        sql<number>`(select count(*)::int from "postShare" ps where ps."postId" = "post"."id" and ps."userId" != "post"."authorId")`.as("shares"),
+        sql<number>`(select count(*)::int from "postReaction" px where px."postId" = "post"."id" and px."value" = 'dislike' and px."userId" != "post"."authorId")`.as("dislikes"),
       ])
       .where("post.publishedAt", "is not", null)
       .orderBy(sql`"postScore"."score"`, "desc")
       .limit(30)
       .execute(),
   ]);
-  return { reads, impressions, prefs, topicPrefs, posts };
+  return { reads, impressions, signals, posts };
 }
 
 function rate(part: number, whole: number): string {
@@ -80,7 +79,7 @@ export default async function AdminFeedPage() {
   const admin = await requireAdminPage();
   if (!admin.ok) notFound();
 
-  const { reads, impressions, prefs, topicPrefs, posts } = await getFeedMetrics();
+  const { reads, impressions, signals, posts } = await getFeedMetrics();
 
   const summary = [
     { label: "Card shows (impressions)", value: impressions.totalShows, hint: "actually on screen ≥1s" },
@@ -90,11 +89,11 @@ export default async function AdminFeedPage() {
     { label: "Completed reads", value: reads.completed, hint: "reached the end" },
     { label: "Completion rate", value: rate(reads.completed, reads.opens), hint: "the clickbait detector" },
     { label: "Impression-rested pairs", value: impressions.restedPairs, hint: "shown 4+ times, no click" },
-    { label: "Not interested", value: prefs.hidden, hint: "reader hides" },
-    { label: "Show again", value: prefs.restored, hint: "reader restores" },
-    { label: "Topic: show me more", value: topicPrefs.more, hint: "tags boosted by readers" },
-    { label: "Topic: show me less", value: topicPrefs.less, hint: "tags demoted by readers" },
-    { label: "Readers tuning topics", value: topicPrefs.readers, hint: "used More/Less like this" },
+    { label: "Likes", value: signals?.likes ?? 0, hint: "boosts the topic for that reader" },
+    { label: "Shares", value: signals?.shares ?? 0, hint: "the strongest positive signal" },
+    { label: "Readers who shared", value: signals?.sharers ?? 0, hint: "distinct accounts" },
+    { label: "Dislikes", value: signals?.dislikes ?? 0, hint: "per-reader only, never global" },
+    { label: "Readers who disliked", value: signals?.dislikers ?? 0, hint: "distinct accounts" },
   ];
 
   return (
@@ -139,7 +138,8 @@ export default async function AdminFeedPage() {
                 <th className="px-3 py-2 text-right font-semibold">Completed</th>
                 <th className="px-3 py-2 text-right font-semibold">Compl. rate</th>
                 <th className="px-3 py-2 text-right font-semibold">Bookmarks</th>
-                <th className="px-3 py-2 text-right font-semibold">Hides</th>
+                <th className="px-3 py-2 text-right font-semibold">Shares</th>
+                <th className="px-3 py-2 text-right font-semibold">Dislikes</th>
               </tr>
             </thead>
             <tbody>
@@ -152,7 +152,8 @@ export default async function AdminFeedPage() {
                   <td className="px-3 py-2 text-right tabular-nums">{post.completed}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{rate(post.completed, post.opens)}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{post.bookmarks}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{post.hides}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{post.shares}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">{post.dislikes}</td>
                 </tr>
               ))}
             </tbody>

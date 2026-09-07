@@ -481,23 +481,12 @@ export interface PostImpressionTable {
   lastShownAt: GeneratedTimestamp;
 }
 
-// Reader feed controls (0048): hidden (Not interested — never show) or
-// restore (Show again — overrides the read-rest window).
-export interface FeedPreferenceTable {
+// Every engagement act this app records (0073). Sharing was the one it
+// never did — and it is the strongest positive a reader gives, so the
+// feed's affinity model was blind to it. One row per (reader, post).
+export interface PostShareTable {
   userId: string;
   postId: string;
-  state: "hidden" | "restore";
-  createdAt: GeneratedTimestamp;
-}
-
-// Reader topic controls (0073) — the explicit twin of the history-tag
-// boost the ranker already infers. One row per (reader, topic slug):
-// 'more' boosts every article carrying the tag, 'less' demotes them.
-// A demotion, never a filter — see the migration for why.
-export interface FeedTopicPreferenceTable {
-  userId: string;
-  tag: string;
-  state: "more" | "less";
   createdAt: GeneratedTimestamp;
 }
 
@@ -739,8 +728,7 @@ export interface Database {
   bookmark: BookmarkTable;
   postScore: PostScoreTable;
   postImpression: PostImpressionTable;
-  feedPreference: FeedPreferenceTable;
-  feedTopicPreference: FeedTopicPreferenceTable;
+  postShare: PostShareTable;
   bookmarkFolder: BookmarkFolderTable;
   bookmarkFolderItem: BookmarkFolderItemTable;
   comment: CommentTable;

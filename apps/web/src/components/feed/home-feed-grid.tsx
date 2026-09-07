@@ -10,8 +10,6 @@ import { FeedGrid } from "./feed-grid";
 //   each card at most once per page load, batched every few seconds.
 //   Impressions fade what the reader keeps ignoring; they carry no global
 //   weight (see the API route).
-//   "Not interested": the card's × control — hides the post from their
-//   home for good, removed optimistically and rolled back on failure.
 //   "Load more": the next page from /api/feed/page. A signed-in reader's
 //   page is "the best of what you have not been shown" (the ids on screen
 //   travel with the request); a guest's is the same trending list at an
@@ -28,8 +26,8 @@ export function HomeFeedGrid({
   const [posts, setPosts] = useState(initialPosts);
   const [hasMore, setHasMore] = useState(initialHasMore);
   const [loadingMore, setLoadingMore] = useState(false);
-  // Everything ever shown this visit, hidden cards included — a card the
-  // reader dismissed must not come back as "new" on the next page.
+  // Everything shown this visit — page two is "the best of what you have
+  // not seen", so what page one showed has to travel with the request.
   const shownIdsRef = useRef<string[]>(initialPosts.map((post) => post.id));
   const containerRef = useRef<HTMLDivElement>(null);
   const reportedRef = useRef<Set<string>>(new Set());
@@ -120,23 +118,9 @@ export function HomeFeedGrid({
     };
   }, [posts, mode]);
 
-  async function handleNotInterested(postId: string) {
-    const previous = posts;
-    setPosts((current) => current.filter((post) => post.id !== postId));
-    const response = await fetch("/api/feed/preference", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ postId, state: "hidden" }),
-    });
-    if (!response.ok) setPosts(previous);
-  }
-
   return (
     <div ref={containerRef}>
-      <FeedGrid
-        posts={posts}
-        onNotInterested={mode === "personal" ? handleNotInterested : undefined}
-      />
+      <FeedGrid posts={posts} />
       {hasMore && (
         <div className="pt-10 text-center">
           <button

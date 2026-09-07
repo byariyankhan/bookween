@@ -4,117 +4,180 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
-## 2026-09-07 - Claude - "Show me more/less like this": the feed control moved from one article to its topics
+## 2026-09-07 - Claude - The feed reads behaviour now; both "tell us what you want" controls are gone
 
-The founder, reading his own article, on the line under the engagement bar:
-what does "You've read this — it's resting from your home feed. Show again"
-actually do, and could it be "show me more of this type" instead?
+This entry SUPERSEDES the one it replaces (the "Show me more/less like this"
+topic control, shipped and reverted the same day). What that control did is
+described below only because the reasoning against it is worth keeping.
 
-He is right, and the diagnosis is worth keeping: **the control was correct
-but pointed at the wrong grain.** "Show again" writes `feedPreference` with
-`state: 'restore'`, which overrides the read-rest window (90 days after a
-meaningful read, 14 after a bare open) for **that one article**. A reader who
-has just finished a piece is not forming an opinion about the piece — they
-are forming one about the subject, and that is the most valuable signal the
-Reach Engine can get, at the one moment it is free to ask for. It was being
-thrown away.
+The founder, on a screenshot of the engagement bar, after I had just built
+it: *"আমাদের থাম্বনেইল এ ক্রস চিনহ ও আর্টিকেল শেষ এ গুলো কেন শুধু শুধু দরকার?
+আমাদের কাছেত ইউজার এর activity ই আছে?"* — why do we need the card's ✕ and
+the controls at the end of an article at all, when we already have the
+reader's activity? A like, a share, a long read, a save all say they liked
+it; a dislike says they did not. Show them more of the one and less of the
+other. Why ask them separately?
 
-He chose the full scope: both directions, not just the positive one.
+**He is right, and the investigation found his premise was stronger than he
+put it.** The signals existed and were almost entirely unused:
 
-### The grain: topics, not posts
+| Signal | Effect on that reader's own feed, before this |
+|---|---|
+| Onboarding interests | ✅ ×1.25/tag |
+| Follow | ✅ ×1.2 |
+| Impression fade | ✅ ×0.6 per unclicked show |
+| Meaningful read | ✅ top-5 tags only, ×1.15 |
+| Like / Bookmark / Comment / Completed read | ❌ global `postScore` only |
+| **Dislike** | ❌ **nothing, anywhere** |
+| **Share** | ❌ **not recorded at all** |
 
-`0073` adds `feedTopicPreference (userId, tag, state)` — the explicit twin of
-the `HISTORY_BOOST` the ranker already infers from reading history. Per the
-founder's core taxonomy rule (topic tags are where personalization strength
-lives, primaries are broad buckets), the control stores the article's
-**match set** — its topic tags plus its primary. The primary is in there only
-so a sparsely tagged article still has something to act on; leaving it out
-would make the button silently do nothing on those.
+So the app was asking readers to state a preference it was already being
+told, and throwing away the telling.
 
-**The client sends only a `postId`.** The route reads the tags off the post
-row itself. A client that could name its own tags could write arbitrary
-strings into a reader's profile, and this way the control can never disagree
-with what the article is actually filed under.
+### What replaced it
 
-### 'less' is a demotion, never a filter
+`historyTags: Set<string>` (top five tags of recent meaningful reads, a
+flat on/off) becomes `topicAffinity: Map<string, number>` — every act a
+reader performs, weighted, rolled up onto the article's match tags
+(`topicTags` + primary). One SQL statement, a `union all` over postRead,
+postReaction, bookmark, comment and postShare, joined to `post` and
+unnested onto tags:
 
-Deliberately unlike the per-post `hidden` ("Not interested"), which is a
-permanent no. A topic a reader is cool on should thin out, not vanish —
-tastes move, and an empty feed is worse than an unwanted card. Same reasoning
-as the thin-catalog backfill.
+    meaningful read 1 · completed read 2 · like 3 · comment 3
+    bookmark 4 · share 4 · dislike -5
 
-### The one design decision worth arguing with
+A ladder of cost-to-the-reader, same shape as the reach weights: a share
+takes deliberate effort, a read is one of a hundred. Comments count once
+per post — a long thread is one opinion about the subject, not five. Own
+articles are excluded; reading your own piece back says nothing.
 
-The controls are applied **outside** the inference clamp. Everything above
-them — interests, history, follows, impression fade — is a guess about the
-reader, and `CLAMP_MIN`/`CLAMP_MAX` exist so no guess can bury the feed. A
-reader's own instruction is not a guess. Clamping it into the same band would
-cap "I asked for less of this" at *as ignored as the ranker's worst guess*,
-which is not what they asked for and would make the control feel broken.
+**The multiplier is logarithmic and symmetric**:
+`raw ≥ 0 ? min(1 + 0.35·ln(1+raw), 1.9) : max(1 − 0.35·ln(1−raw), 0.4)`.
+The first few signals on a topic move the feed a lot, the hundredth barely
+moves it — without that, a heavy reader's oldest interest runs away with
+the whole feed. Affinity SUMS across an article's match tags before the
+curve, so a piece on two loved topics outranks one on a single topic, but
+the sum is what gets damped. Bounded by a 180-day window: a taste someone
+has moved on from fades out.
 
-So: `finalScore = base x clamp(interest x history x follow x fade) x asked`,
-where `asked` is `min(1.4^more, 2.0) x max(0.5^less, 0.2)`. An article can
-carry both a boosted and a demoted tag — "more history, less economics" on a
-piece about economic history — and the two largely cancel, which is the
-honest reading of that instruction.
+### The two decisions worth arguing with
 
-### The UI
+**One dislike is not a verdict on the topic.** It is a verdict on the
+article — the argument, the writer, the day. The penalty only opens once
+the reader has disliked ≥2 separate posts carrying that tag
+(`DISLIKE_TOPIC_MIN`). Without that guard, one bad piece costs a reader a
+whole subject, and they never find out why.
 
-The topic control leads, in the bar's own pill language; "Show again" stays
-underneath in quieter type. The headline names the real topic labels, so what
-the reader is shown to be adjusting is exactly what moves: *"More Empires and
-History in your home feed."* Pressing the pill you are already on is the undo,
-same convention as the like/dislike pills above it. Guests see it and are sent
-to login on click — the file's own "never hide these outright" rule.
+**Dislikes are per-reader and never global.** `W_SHARE = 12` joins the
+reach formula (`SCORE_VERSION` → 3); dislike deliberately does not. The
+global score is what every reader sees, and letting a coordinated group
+bury a post for everyone is a different product.
 
-`/admin/feed` gained three cards (more / less / readers tuning topics).
-Silence there means the control is invisible, not that the feed is perfect.
+Affinity is applied INSIDE the `CLAMP_MIN`/`CLAMP_MAX` band, unlike the
+explicit control it replaces, which was applied outside it. That was the
+right call then and the wrong one now: the old argument was "a reader's own
+instruction is not a guess". There are no instructions any more — all of it
+is a reading of a reader, so all of it is clamped together, and no reading
+of a reader may bury the feed.
+
+### What was removed
+
+- The card's **✕ "Not interested"** (`post-card.tsx`, `home-feed-grid.tsx`,
+  `feed-grid.tsx`) and its `POST/DELETE /api/feed/preference`.
+- **"Show again"** and the **"Show me more/less"** row under the engagement
+  bar, and `/api/feed/topic-preference`.
+- `feedPreference` and `feedTopicPreference` tables (0073 drops the first,
+  and the migration that would have created the second was deleted before
+  it ever ran anywhere).
+
+**"Show again" was not on the founder's list and is removed anyway** — it is
+the same category of thing (asking the reader to state what the system
+should already know) and leaving it would have made the bar inconsistent
+with the argument that emptied the rest of it. Easy to put back; flagging it
+rather than burying it.
+
+**The read-rest behaviour itself is untouched** — 90 days after a meaningful
+read, 14 after a bare open, plus impression-rest and the hard language
+filter. Only the two manual overrides on top of them are gone.
+
+**One irreversible thing, and the founder can still veto it:** dropping
+`feedPreference` discards stored hide/restore rows written by deployed
+migration 0048. They are inert the moment nothing reads them, and `down()`
+restores the table's shape but not the rows. This branch is not deployed, so
+the veto is one revert away.
+
+### Share is a real signal now
+
+`postShare (userId, postId, createdAt)` — one row per pair, so sharing the
+same piece twice is not twice the evidence, which is also what makes the
+ping safe to fire on every press. `POST /api/articles/{id}/share`,
+session-gated, `on conflict do nothing`.
+
+**The page draws Share twice** (the byline/header pair and the engagement
+row), exactly as it draws Save twice. Save already shares one hook for that
+reason; the first version of this pinged from only one of them, which the
+browser test caught. `lib/share-article.ts` is now the one definition both
+call — the ping plus the native-sheet/clipboard fallback.
+
+The ping is fire-and-forget: a share must never wait on us, and a failed
+ping is a lost signal, never a failed share.
+
+`/admin/feed` swapped its hide/restore/topic-control cards for the signals
+personalization actually runs on — likes, shares and distinct sharers,
+dislikes and distinct dislikers — plus per-post share and dislike columns.
+Shares and dislikes are the two thinnest signals, so they are the two worth
+watching: a feed learning from almost no negative signal can only ever agree
+with itself.
 
 ### Verified
 
-`tsc`, `eslint`, `check-architecture`, `knip` (0), **246 tests**, and
-`NODE_USE_ENV_PROXY=1 next build` — then a throwaway stack (Postgres with all
-74 migrations, Redis, the dev server) with three real signed-up accounts and
-real published articles.
+`tsc`, `eslint`, `check-architecture`, `knip` (0), **255 tests**, and
+`NODE_USE_ENV_PROXY=1 next build` — then the real stack (Postgres with all
+73 migrations, Redis, the dev server, real accounts).
 
-**API (10 checks):** anonymous 401, invalid state 400, unknown post 404; a
-`more` stored exactly the article's three match tags and nothing else;
-`more` and `less` coexisting on different articles independently; flipping
-more→less replacing in place rather than duplicating; undo removing only that
-article's tags; preferences strictly per-reader.
+**17 unit tests** on the ranker, mutation-tested rather than assumed:
+opening the dislike guard fails 1, making the curve linear fails 2, taking
+max instead of sum across match tags fails 4, ignoring affinity entirely
+fails 6, and applying affinity outside the clamp fails 1 — that last one
+SURVIVED the first version of the suite, whose clamp test only asserted an
+ordering. It now asserts the number: a rejected topic and a heavily ignored
+card multiply out to ~0.02 and the clamp has to catch that at 0.35.
 
-**The real feed (6 checks), through `getHomeFeed` itself, not a stand-in:**
-three equally-scored posts ranked `tech, econ, hist`; a `more` on history put
-it **first**; a `less` put it **last** while keeping it in the feed; undo
-restored the original order exactly. Plus a real third reader whose feed came
-back byte-identical while reader two's changed.
+**12 checks through `getHomeFeed` itself**, five seeded posts, one author
+each (the author cap is 2/page — with one author the backfill fills the
+rest in pure score order and hides the personalization entirely; my first
+run measured exactly that and looked like a broken engine):
 
-**The page:** the control renders on a real article with the real label
-("Empires"), the state copy round-trips after a real POST (exactly one pill
-`aria-pressed="true"`), a guest sees it with no state, and the "Show again"
-row still renders beside it.
+    baseline (freshness)     Econ A > Econ B > Tech > Hist A > Hist B
+    like+save+share Hist A   Hist A > Hist B > Econ A > Econ B > Tech
+    one econ dislike         (unchanged — the guard)
+    two econ dislikes        Hist A > Hist B > Tech > Econ A > Econ B
+    the share aged 200 days  back to the baseline relation
 
-**8 new unit tests** in `server/feed-ranking.test.ts` (the ranker had none).
-Mutation-tested rather than assumed: applying the controls inside the clamp
-instead of outside fails 6 of the 8. Two of my own assertions were weak on
-the first pass (a `toBeDefined()` and a trivial `> 0`) and were replaced with
-real ones — the clamp test now proves two `less` tags (0.25) sink below an
-article the inference layer has already floored at `CLAMP_MIN` (0.35), which
-is the actual property under test.
+So: engaging with ONE history article lifted a DIFFERENT one from last to
+second; a single dislike moved nothing; the second demoted the topic below
+an untouched one without filtering it; a 200-day-old signal stopped
+counting; a third reader's feed was unaffected. Also proven: a share raises
+the post's global score and a dislike does not, and `scoreVersion` is 3.
+The reader's onboarding interests are `{history, technology}` — parked for
+the run and restored after, so what was measured was affinity alone.
 
-### Two things a future session should know
+**API:** anonymous share 401, unknown post 404, real share 200, the same
+share twice → still exactly one row.
 
-The founder-facing gap that remains: the ranker still has **no "less" path in
-the thin-catalog backfill** — a demoted topic can still surface there when
-the primary pipeline runs dry. That is correct (an empty feed is worse), but
-it means a reader who demotes everything still sees those articles last
-rather than never, and the copy does not promise otherwise.
+**Browser** (real Chromium, real session, 1280 and 390): the article page
+carries none of "Show me more" / "Show me less" / "Show again" / "resting
+from your home feed"; both Share buttons each fire the ping and the row
+lands; the feed cards have no ✕; no horizontal overflow at either width.
+Screenshots reviewed.
 
-And a test-writing note: the draft route validates topics against the **live**
-`contentTopic` table (active rows only). Two of my first E2E runs "failed" on
-tags I had invented (`trade`) or that were deactivated in 0066 (`markets`) —
-the route was correctly dropping them. Read the table before choosing tags for
-a fixture; a dropped tag looks exactly like a bug in whatever you are testing.
+Two testing notes worth keeping. `next dev` answers **403 on every JS
+chunk** when the browser's origin is `127.0.0.1` rather than `localhost` —
+the page still renders, nothing hydrates, and every click silently does
+nothing, which looks exactly like a broken handler. And the first affinity
+E2E "failed" twice on assertions that were confounded by freshness and by
+the reader's own onboarding interests, not by the engine; both were fixed
+by isolating the variable rather than by loosening the assertion.
 
 ## 2026-09-03 - Claude - Pagination everywhere it was missing: home feed, hubs, comments (three first), message threads
 

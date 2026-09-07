@@ -4,17 +4,25 @@ import { articleMatchTags } from "@/lib/taxonomy";
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { db } from "@/server/db/client";
 import {
+  AFF_BOOKMARK,
+  AFF_COMMENT,
+  AFF_COMPLETED_READ,
+  AFF_LIKE,
+  AFF_MEANINGFUL_READ,
+  AFF_SHARE,
+  AFFINITY_WINDOW_DAYS,
+  buildTopicAffinity,
   CANDIDATE_POOL_SIZE,
   ensureFreshScores,
   EXPLORATION_MAX_AGE_DAYS,
   EXPLORATION_MAX_IMPRESSIONS,
   FRESH_BASELINE,
-  HISTORY_TOP_TAGS,
   IMPRESSION_REST_COUNT,
   IMPRESSION_REST_DAYS,
   MEANINGFUL_REST_DAYS,
   OPEN_REST_DAYS,
   personalizeAndRank,
+  type TopicSignalRow,
 } from "@/server/feed-ranking";
 import { memberOfWriterIds } from "@/server/membership-access";
 import { getRecentPublishedPosts } from "@/server/post-preview";
@@ -27,18 +35,21 @@ import {
 } from "@/server/post-preview";
 
 // The personalized home feed (Reach Engine Phase C). Stages, per plan §02:
-//   S2 hard filters in SQL — language, "Not interested" (hidden for good),
-//      read-rest (90d after a meaningful read / 14d after a bare open,
-//      unless the reader hit "Show again"), impression-rest (4+ unclicked
+//   S2 hard filters in SQL — language, read-rest (90d after a meaningful
+//      read / 14d after a bare open), impression-rest (4+ unclicked
 //      on-screen shows in the last 14 days), never their own posts;
 //   S3 base reach score (postScore, COALESCEd to the freshness baseline
 //      for brand-new posts);
-//   S4 personalization multipliers — inferred (interests, read history,
-//      follows, impression fade) and the reader's own explicit topic
-//      controls, "More/Less like this" (0073) — and S5 author/category caps in
-//      personalizeAndRank — pure app code over a 120-candidate pool,
-//      swappable for a ranking service later without touching this query
-//      (plan §08).
+//   S4 personalization multipliers — onboarding interests, topic affinity
+//      read off the reader's own likes/saves/shares/comments/reads and
+//      dislikes (0073), follows, impression fade — and S5 author/category
+//      caps in personalizeAndRank — pure app code over a 120-candidate
+//      pool, swappable for a ranking service later without touching this
+//      query (plan §08).
+//
+// Nothing here asks the reader anything. The founder's rule: we already
+// know what someone likes from what they do, so the feed reads that
+// instead of putting buttons in front of them.
 //
 // Paging: the ranking is personal and changes as the reader reads, so a
 // numeric offset would drift between pages. Instead the client sends the
@@ -48,6 +59,63 @@ import {
 // HOME_FEED_MAX_EXCLUDE ids, which is more than anyone scrolls in a sitting.
 export const HOME_FEED_PAGE_SIZE = 24;
 export const HOME_FEED_MAX_EXCLUDE = 480;
+
+// Everything this reader has DONE, rolled up onto the topics the articles
+// carry. One statement rather than six round trips, and bounded by
+// AFFINITY_WINDOW_DAYS so a taste they have moved on from fades out.
+//
+// Their own articles are excluded: reading your own piece back says
+// nothing about what you want to be shown. Comments are counted once per
+// post — a long thread is one opinion about the subject, not five.
+async function readerTopicSignals(viewerId: string): Promise<TopicSignalRow[]> {
+  const since = sql<Date>`now() - make_interval(days => ${sql.lit(AFFINITY_WINDOW_DAYS)})`;
+  const result = await sql<TopicSignalRow>`
+    with "signal" as (
+      select
+        pr."postId" as "postId",
+        case when pr."completedAt" is not null
+             then ${sql.lit(AFF_COMPLETED_READ)}::float
+             else ${sql.lit(AFF_MEANINGFUL_READ)}::float end as "weight",
+        false as "isDislike"
+      from "postRead" pr
+      where pr."userId" = ${viewerId}
+        and (pr."meaningfulAt" is not null or pr."completedAt" is not null)
+        and coalesce(pr."completedAt", pr."meaningfulAt") > ${since}
+      union all
+      select x."postId", ${sql.lit(AFF_LIKE)}::float, false
+      from "postReaction" x
+      where x."userId" = ${viewerId} and x."value" = 'like' and x."createdAt" > ${since}
+      union all
+      select x."postId", 0::float, true
+      from "postReaction" x
+      where x."userId" = ${viewerId} and x."value" = 'dislike' and x."createdAt" > ${since}
+      union all
+      select b."postId", ${sql.lit(AFF_BOOKMARK)}::float, false
+      from "bookmark" b
+      where b."userId" = ${viewerId} and b."createdAt" > ${since}
+      union all
+      select distinct c."postId", ${sql.lit(AFF_COMMENT)}::float, false
+      from "comment" c
+      where c."authorId" = ${viewerId} and c."createdAt" > ${since}
+      union all
+      select sh."postId", ${sql.lit(AFF_SHARE)}::float, false
+      from "postShare" sh
+      where sh."userId" = ${viewerId} and sh."createdAt" > ${since}
+    )
+    select
+      t."tag" as "tag",
+      coalesce(sum(s."weight"), 0)::float as "positive",
+      (count(distinct s."postId") filter (where s."isDislike"))::int as "dislikedPosts"
+    from "signal" s
+    join "post" p on p."id" = s."postId"
+    cross join lateral unnest(
+      array_remove(array_append(p."topicTags", p."primaryCategory"), null)
+    ) as t("tag")
+    where p."authorId" <> ${viewerId}
+    group by t."tag"
+  `.execute(db);
+  return result.rows;
+}
 
 export async function getHomeFeed(
   viewerId: string,
@@ -70,19 +138,6 @@ export async function getHomeFeed(
     .where((eb) =>
       eb.not(
         eb.exists(
-          eb
-            .selectFrom("feedPreference as fp")
-            .select("fp.userId")
-            .whereRef("fp.postId", "=", "post.id")
-            .where("fp.userId", "=", viewerId)
-            .where("fp.state", "=", "hidden"),
-        ),
-      ),
-    )
-    .where((eb) =>
-      eb.or([
-        eb.not(
-          eb.exists(
             eb
               .selectFrom("postRead as pr")
               .select("pr.userId")
@@ -108,17 +163,8 @@ export async function getHomeFeed(
                   ]),
                 ]),
               ),
-          ),
         ),
-        eb.exists(
-          eb
-            .selectFrom("feedPreference as fr")
-            .select("fr.userId")
-            .whereRef("fr.postId", "=", "post.id")
-            .where("fr.userId", "=", viewerId)
-            .where("fr.state", "=", "restore"),
-        ),
-      ]),
+      ),
     )
     .where((eb) =>
       eb.not(
@@ -165,8 +211,8 @@ export async function getHomeFeed(
   if (candidates.length > 0) {
   const candidateIds = candidates.map((row) => row.id);
 
-  // Personalization context — five cheap point lookups in parallel.
-  const [profileRow, followRows, impressionRows, historyRows, topicPrefRows] = await Promise.all([
+  // Personalization context — four cheap lookups in parallel.
+  const [profileRow, followRows, impressionRows, affinityRows] = await Promise.all([
     db.selectFrom("profile").select("interests").where("userId", "=", viewerId).executeTakeFirst(),
     db.selectFrom("follow").select("followingId").where("followerId", "=", viewerId).execute(),
     db
@@ -175,40 +221,10 @@ export async function getHomeFeed(
       .where("userId", "=", viewerId)
       .where("postId", "in", candidateIds)
       .execute(),
-    // Tags of what they MEANINGFULLY read, recent first — works even when
-    // onboarding interests were skipped, and keeps adapting as taste
-    // changes (plan §04).
-    db
-      .selectFrom("postRead")
-      .innerJoin("post", "post.id", "postRead.postId")
-      .select(["post.topicTags", "post.primaryCategory"])
-      .where("postRead.userId", "=", viewerId)
-      .where("postRead.meaningfulAt", "is not", null)
-      .orderBy("postRead.meaningfulAt", "desc")
-      .limit(50)
-      .execute(),
-    // What the reader explicitly asked for more / less of (0073) — the
-    // whole set, not just the candidates': it is keyed by tag, and a
-    // reader accumulates a handful of these, not thousands.
-    db
-      .selectFrom("feedTopicPreference")
-      .select(["tag", "state"])
-      .where("userId", "=", viewerId)
-      .execute(),
+    readerTopicSignals(viewerId),
   ]);
 
-  const tagCounts = new Map<string, number>();
-  for (const row of historyRows) {
-    for (const tag of articleMatchTags(row.primaryCategory, row.topicTags)) {
-      tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
-    }
-  }
-  const historyTags = new Set(
-    [...tagCounts.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, HISTORY_TOP_TAGS)
-      .map(([tag]) => tag),
-  );
+  const topicAffinity = buildTopicAffinity(affinityRows);
 
   // Exploration queue (plan §06): candidates young enough for an audition
   // and still under their total-impression budget across all readers,
@@ -251,15 +267,9 @@ export async function getHomeFeed(
     })),
     {
       interests: new Set(profileRow?.interests ?? []),
-      historyTags,
+      topicAffinity,
       followedAuthorIds: new Set(followRows.map((row) => row.followingId)),
       impressionCounts: new Map(impressionRows.map((row) => [row.postId, row.count])),
-      topicMore: new Set(
-        topicPrefRows.filter((row) => row.state === "more").map((row) => row.tag),
-      ),
-      topicLess: new Set(
-        topicPrefRows.filter((row) => row.state === "less").map((row) => row.tag),
-      ),
     },
     limit,
     explorationRows.map((row) => row.id),
@@ -276,8 +286,7 @@ export async function getHomeFeed(
   // remaining slots with everything those filters excluded (own posts and
   // resting reads included), score-ranked, BELOW every primary pick — so
   // rest becomes a demotion when content is scarce, never a blank screen.
-  // Only two exclusions stay absolute: "Not interested" and the hard
-  // language filter.
+  // The hard language filter is the one exclusion that stays absolute.
   const pickedIds = new Set([...page.map((post) => post.id), ...excludeIds]);
   let backfillQuery = db
     .selectFrom("post")
@@ -285,19 +294,7 @@ export async function getHomeFeed(
     .leftJoin("profile", "profile.userId", "user.id")
     .leftJoin("postScore", "postScore.postId", "post.id")
     .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
-    .where("post.publishedAt", "is not", null)
-    .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom("feedPreference as fp")
-            .select("fp.userId")
-            .whereRef("fp.postId", "=", "post.id")
-            .where("fp.userId", "=", viewerId)
-            .where("fp.state", "=", "hidden"),
-        ),
-      ),
-    );
+    .where("post.publishedAt", "is not", null);
   if (languages && languages.length > 0) {
     backfillQuery = backfillQuery.where("post.language", "in", languages);
   }
