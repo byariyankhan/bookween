@@ -4,6 +4,45 @@ Claude's running work log for Bookween. (Historical note: until 2026-08-24 this 
 
 **Commit identity (founder's rule, 2026-08-27 — REPLACES the 2026-08-26 rule): author every commit as `Claude <noreply@anthropic.com>`.** Asked to choose between his own attribution rule and the environment's signature check, the founder picked the check: *"সমস্যা নাই, তোমার নামেই কর"*. The repo-local git config now carries this. The previous rule — author as `byariyankhan <byariyankhan@gmail.com>` — is why commits up to `0c4c52e` carry that name; it existed because GitHub had attributed 144 early commits to his OLD `ariyanfiles` account, and it is now superseded rather than forgotten. Note this is GIT identity only — `FOUNDER_EMAIL` in `server/profile-code.ts` is a different thing (his bookween.com SITE account, which gets the digit-free profile code) and is deliberately unchanged.
 
+## 2026-09-07 - Claude - The one route the sweep left open
+
+The founder, on the sweep's own "flagged, not fixed" note: put a rate limit
+on it and deploy. So `/api/users/[id]/block` is closed.
+
+`RATE_LIMITS.relationship` (100/hour, per user) — the existing policy, the
+one `follow` and `friend` already use, because blocking is the same class
+of action and inventing a fourth policy for it would only make the three
+drift apart later.
+
+**POST and DELETE deliberately share one bucket.** The abuse shape here is
+block/unblock toggling, and a budget each verb could spend separately would
+leave that loop running at exactly twice the intended rate. Same reason the
+limit sits after the session check but before any read: an anonymous caller
+must not spend someone else's slot, and the limit has to bite before the
+database work rather than after it.
+
+Worth correcting something the sweep entry said about this route. It called
+block "a cheap per-user write" while arguing the severity down. It is not:
+the POST runs a transaction that deletes the follow both ways, the friend
+request or friendship, and the entire shared conversation with every
+message in it. That is the most expensive thing in the relationship family,
+and it was the one without a limit.
+
+### Verified
+
+`check-architecture`, `tsc`, `eslint src`, 262 tests, `next build` — then
+the real stack (local Postgres, all 74 migrations, two real signed-up and
+OTP-verified accounts, Redis absent so the limiter ran on its documented
+in-process fallback):
+
+    110 POSTs      -> exactly 100 allowed, 429 from request #101
+    the 429 itself -> retry-after 3597, x-ratelimit-limit 100, remaining 0
+    DELETE after   -> 429  (the toggle loop really does share the budget)
+    a second user  -> 200  (per-user, not a global bucket)
+
+The boundary landing exactly on 101 is the point: it is the policy's own
+number, not a limiter that merely refuses eventually.
+
 ## 2026-09-07 - Claude - The security sweep: verification was a page rule only, and a caret range was one refresh away from breaking signup
 
 The founder: audit the whole site, find every security risk and bug, fix
@@ -127,7 +166,7 @@ deliberate migration (make `issuer` nullable or drop it and its unique
 index, decide what replaces that uniqueness guarantee, follow Better-Auth's
 1.7 upgrade guide), not a version bump.
 
-### Flagged, not fixed
+### Flagged, then fixed the same day (see the entry above this one)
 
 `/api/users/[id]/block` has no rate limit. The other three abuse-prone
 routes each carry their own hourly cap (reports 10, tickets 5, verification

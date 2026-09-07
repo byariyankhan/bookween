@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
+import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 // Block a user. Blocking severs the relationship in one transaction:
 // delete any follow (both directions), any friend request/friendship,
@@ -12,6 +13,21 @@ export async function POST(request: Request, { params }: RouteContext<"/api/user
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  // Same policy — and deliberately the same BUCKET — as follow and friend:
+  // blocking is a relationship mutation, and this one is the expensive
+  // shape of it. The transaction below deletes follows both ways, the
+  // friendship, and the whole shared conversation with all its messages.
+  //
+  // POST and DELETE share the budget on purpose: the abuse pattern here is
+  // block/unblock toggling, and a limit that each verb could spend
+  // separately would leave that loop running at twice the intended rate.
+  //
+  // After the session check, before any read: an anonymous caller must not
+  // spend someone's slot, and the limit has to bite before the database
+  // work, not after it (server/writer-gate.ts states the same ordering).
+  const limited = await enforceRateLimit(request, RATE_LIMITS.relationship, session.user.id);
+  if (limited) return limited;
 
   const { id } = await params;
   if (id === session.user.id) {
@@ -83,6 +99,10 @@ export async function DELETE(request: Request, { params }: RouteContext<"/api/us
   if (!session) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  // The other half of the shared budget described on POST above.
+  const limited = await enforceRateLimit(request, RATE_LIMITS.relationship, session.user.id);
+  if (limited) return limited;
 
   const { id } = await params;
   await db
