@@ -124,16 +124,50 @@ reading of a reader can bury the feed:
 reader has disliked ≥2 posts carrying that tag. **Dislikes are per-reader and
 never global**, so a coordinated group cannot bury a post for everyone.
 
-Hard filters (never scores): reader's chosen languages, hidden posts,
-read-rest (90 days after a meaningful read, 14 after a bare open),
-impression-rest (4 shows / 14 days), never your own posts. Page composition
+Hard filters (never scores) — **for signed-in readers only**: their chosen
+languages, hidden posts, read-rest (90 days after a meaningful read, 14 after
+a bare open), impression-rest (4 shows / 14 days), never your own posts. Page composition
 caps at 2 posts per author and 4 per category, with a backfill in pure score
 order when the catalogue is too thin. Every 8th slot goes to the
-least-exposed eligible candidate. Signed-out readers get trending with
-`Accept-Language` as a soft boost, never a filter.
+least-exposed eligible candidate.
+
+**Signed-out visitors get a composed feed, not a filtered one.**
+`src/lib/visitor-language.ts` decides which languages lead, strongest signal
+first: what they chose in the feed's language bar → what they have actually
+read (a cookie of article languages, written by the view endpoint) → a
+*non-English* `Accept-Language` → the country in Cloudflare's `CF-IPCountry`.
+English is added alongside whatever is local, capped at 3 cards of a 24-card
+page. Nothing is ever excluded — an article in another language moves down
+the page, and once the leading language runs out the held-back ones follow,
+so the feed is never empty. When no signal says anything, nothing is
+narrowed: the guess is never invented.
+
+The ordering exists because the obvious version is wrong. In Bangladesh the
+Android default locale is `en-US`, so an English header is nearly no
+information — which is why it loses to the country. And a large part of the
+Bengali-reading world lives in the Gulf, Malaysia, the UK and the US, so
+geolocating them hands exactly the wrong language to the readers who most
+need the right one — which is why what they *read* outranks both. The
+language bar above the feed states the guess out loud and corrects it in one
+tap, because no ordering of signals fixes a visitor we simply guessed wrong
+about. All of it lives in that browser's own cookies: no row, no profile,
+nothing stored about who read what.
+
+This replaced a ×1.25 score boost that never worked: a popular English
+article outscores a good Bengali one by far more than 25%, so the intent
+never survived contact with the ranking. A cap decides an outcome; a boost
+only nudges one.
 
 **There are no manual feed controls.** The card's ✕ and the "show me
-more/less" row were removed: the reader's activity already says it.
+more/less" row were removed: the reader's activity already says it. The
+signed-out language bar is not one of these — it is the only way to correct a
+guess we made about someone who has told us nothing.
+
+**Open question for the founder:** a signed-in reader's chosen languages are
+a *hard* filter, so a bilingual who ticked only Bengali can never discover an
+English article, and the signed-out feed is now the more generous of the two.
+Making it a cap there as well would change every existing reader's feed, so
+it is a product call, not a code cleanup — deliberately left alone.
 
 ---
 

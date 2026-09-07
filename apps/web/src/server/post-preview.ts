@@ -3,10 +3,15 @@ import type { PostPreview } from "@/lib/types";
 import { colorForId, estimateReadMinutes, formatShortDate } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { primaryLabel } from "@/lib/taxonomy";
+import { isLanguageId } from "@/lib/languages";
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { db } from "@/server/db/client";
 import { memberOfWriterIds } from "@/server/membership-access";
-import { ANON_LANGUAGE_BOOST, ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
+import { CANDIDATE_POOL_SIZE, ensureFreshScores, FRESH_BASELINE } from "@/server/feed-ranking";
+import {
+  composeByLanguage,
+  type VisitorLanguages,
+} from "@/lib/visitor-language";
 import type { Database } from "@/server/db/schema";
 
 // The set of `post`/`user`/`profile` columns every PostPreview mapping below
@@ -132,18 +137,29 @@ export function toPostPreview(
   };
 }
 
+/**
+ * How far down the score-ranked list the signed-out feed composes languages.
+ *
+ * Composition permutes items, so it has to run over a pool that does not move
+ * between one "Load more" and the next — otherwise an article held back on
+ * page one reappears on page two. A fixed pool sliced by offset gives every
+ * article exactly once. Past the pool, paging continues in plain score order,
+ * which is where those ranks were never composed in the first place. Same
+ * horizon as the personalized feed's candidate pool, for the same reason.
+ */
+const GUEST_LANGUAGE_POOL = CANDIDATE_POOL_SIZE;
+
 export async function getRecentPublishedPosts(
   limit = 24,
-  // The hard language filter (Reach Engine Phase A): when a signed-in
-  // reader has chosen languages, only posts in those languages reach
-  // their feed — a filter, never a score, so nothing can outweigh it.
-  // Empty/undefined = no filter (guests, and readers who have not
-  // answered the language prompt yet — never a silent guess).
-  languages?: string[],
-  // Guests only (Reach Engine §06): browser Accept-Language as a SOFT
-  // ranking boost — matching posts rank higher, nothing is excluded. A
-  // device locale is not a declaration of what someone can read.
-  softBoostLanguages?: string[],
+  // What this signed-out visitor should be shown, and in what mix
+  // (lib/visitor-language.ts). Null = nothing is known about them, so the
+  // feed does not narrow at all — never a silent guess.
+  //
+  // This is a composition rule, not a filter and not a score: an article in
+  // another language is moved down the page, never removed. Guests are the
+  // only readers that is true of; a signed-in reader's chosen languages stay
+  // a hard filter.
+  visitorLanguages?: VisitorLanguages | null,
   // Guest paging: the ranking is the same for everyone, so a plain offset
   // is stable enough between two clicks of "Load more".
   offset = 0,
@@ -153,32 +169,49 @@ export async function getRecentPublishedPosts(
   // a brand-new post with no score row yet ranks at the freshness baseline
   // instead of being invisible until the next refresh.
   await ensureFreshScores();
-  let query = db
+  const compose = Boolean(visitorLanguages) && offset < GUEST_LANGUAGE_POOL;
+  const rows = await db
     .selectFrom("post")
     .innerJoin("user", "user.id", "post.authorId")
     .leftJoin("profile", "profile.userId", "user.id")
     .leftJoin("postScore", "postScore.postId", "post.id")
-    .select((eb) => [...postPreviewSelect, commentCountExpr(eb)])
-    .where("post.publishedAt", "is not", null);
-  if (languages && languages.length > 0) {
-    query = query.where("post.language", "in", languages);
-  }
-  const boost =
-    softBoostLanguages && softBoostLanguages.length > 0
-      ? sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)}) * (case when "post"."language" in (${sql.join(softBoostLanguages.map((l) => sql.lit(l)))}) then ${sql.lit(ANON_LANGUAGE_BOOST)} else 1 end)`
-      : sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)})`;
-  const rows = await query
-    .orderBy(boost, "desc")
+    .select((eb) => [...postPreviewSelect, "post.language", commentCountExpr(eb)])
+    .where("post.publishedAt", "is not", null)
+    .orderBy(sql`coalesce("postScore"."score", ${sql.lit(FRESH_BASELINE)})`, "desc")
     .orderBy("post.publishedAt", "desc")
-    .offset(offset)
-    .limit(limit)
+    .offset(compose ? 0 : offset)
+    .limit(compose ? GUEST_LANGUAGE_POOL : limit)
     .execute();
+
+  const page = compose
+    ? composeByLanguage(rows, (row) => row.language, visitorLanguages!, {
+        pageSize: limit,
+      }).slice(offset, offset + limit)
+    : rows;
 
   // No viewer here: this is the signed-out / unpersonalized feed, and a
   // reader with no session is a member of nobody. getHomeFeed is the
   // signed-in path and passes real memberships.
   const labelMap = await getTaxonomyLabelMap();
-  return rows.map((row) => toPostPreview(row, labelMap));
+  return page.map((row) => toPostPreview(row, labelMap));
+}
+
+/**
+ * The languages articles have actually been published in.
+ *
+ * Powers the signed-out language bar's choices, so it offers what exists
+ * rather than the whole sixteen-language roster, most of which nobody has
+ * written in yet. Small and cheap — the distinct set over one indexed column.
+ */
+export async function getPublishedLanguages(): Promise<string[]> {
+  const rows = await db
+    .selectFrom("post")
+    .select("language")
+    .distinct()
+    .where("publishedAt", "is not", null)
+    .where("language", "is not", null)
+    .execute();
+  return rows.map((row) => row.language!).filter(isLanguageId);
 }
 
 export async function getBookmarkedPosts(

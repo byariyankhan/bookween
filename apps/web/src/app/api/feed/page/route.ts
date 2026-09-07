@@ -1,8 +1,8 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { isUuidLike } from "@/lib/uuid";
 import { auth } from "@/server/auth";
 import { getHomeFeedPage, HOME_FEED_MAX_EXCLUDE } from "@/server/home-feed";
+import { visitorLanguagesForRequest } from "@/server/visitor-language";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 
 // The next page of the home feed — what "Load more" on / asks for. POST,
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
 
   const page = await getHomeFeedPage({
     session,
-    acceptLanguage: (await headers()).get("accept-language"),
+    visitorLanguages: session ? null : await visitorLanguagesForRequest(),
     excludeIds,
     offset,
   });
