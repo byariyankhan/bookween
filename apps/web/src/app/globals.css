@@ -88,6 +88,26 @@
      has to be able to move one without dragging the other with it. */
   --color-card: #1c1c1c;
 
+  /* Loading bones. Two shades — a quiet one for body lines, a brighter one
+     for what carries the eye (a title, an avatar) — each with the highlight
+     its shimmer sweeps.
+     THEY LIVE HERE, NOT IN THE SKELETON COMPONENT, and that is the point:
+     as literal hexes over there they have been left behind by a repaint
+     TWICE. First the blue slate the frames drew, stranded when the ramp
+     went neutral; then the faintly cool greys that replaced it, stranded
+     again when the ramp went true grey — so every loading screen in the app
+     shimmered blue on a grey page. Three of the four are aliases, so a
+     third repaint of the ladder carries them along on its own. */
+  --color-bone: var(--color-raised);
+  --color-bone-sheen: var(--color-border);
+  --color-bone-strong: var(--color-border-strong);
+  /* The one real value: the bright bone's highlight sits ABOVE the ladder's
+     top rung, so there is nothing to alias — one step past border-strong,
+     the same spacing the pair above it uses. Deliberately not in the @theme
+     block; nothing needs a bg-bone-* utility, it is only ever read by the
+     two classes at the bottom of this file. */
+  --color-bone-strong-sheen: #484848;
+
   --color-text: #edeee9;
   /* The auth frames express secondary text as white at 68% and 50% over the
      canvas. Flattened to solid tokens here: a token can be reasoned about
@@ -498,17 +518,6 @@ textarea:focus {
   outline: none;
 }
 
-.skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--color-surface) 25%,
-    var(--color-border) 50%,
-    var(--color-surface) 75%
-  );
-  background-size: 200% 100%;
-  animation: shimmer 1500ms ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -667,7 +676,44 @@ textarea:focus {
  * containing block anyway, so it needs nothing from this rule but the
  * pseudo element.
  */
+/* The loading skeleton's two bone shades, built from the tokens above.
+ *
+ * A class rather than an inline style on purpose. A shimmer needs a
+ * GRADIENT, not a fill, and an inline `background` on top of a class
+ * silently replaces the animated gradient with a static colour — an early
+ * version of the skeleton had exactly that bug and never actually
+ * shimmered. Setting `background-image` from a class keeps the animation
+ * AND leaves the component naming no colour at all, which is what stops
+ * these drifting away from the palette a third time.
+ *
+ * In the components layer so a Tailwind bg-* utility on a bone would still
+ * win, for the same reason .tap-target is here.
+ */
 @layer components {
+  .skeleton-bone,
+  .skeleton-bone-strong {
+    background-size: 200% 100%;
+    animation: shimmer 1500ms ease-in-out infinite;
+  }
+
+  .skeleton-bone {
+    background-image: linear-gradient(
+      90deg,
+      var(--color-bone) 25%,
+      var(--color-bone-sheen) 50%,
+      var(--color-bone) 75%
+    );
+  }
+
+  .skeleton-bone-strong {
+    background-image: linear-gradient(
+      90deg,
+      var(--color-bone-strong) 25%,
+      var(--color-bone-strong-sheen) 50%,
+      var(--color-bone-strong) 75%
+    );
+  }
+
   @media (max-width: 767px) {
     .tap-target {
       position: relative;
