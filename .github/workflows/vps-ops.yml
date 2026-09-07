@@ -5,19 +5,25 @@ name: VPS ops
 #
 # modes:
 #   diagnose          — read-only: ADMIN_HOST_ONLY state, nginx server_names,
-#                       certbot certs, dashboard admin accounts, backup
+#                       certbot certs, dashboard admin accounts, verified
+#                       publishers and their earnings ledger, backup
 #                       freshness, and email deliverability (EMAIL_FROM +
 #                       Resend sending-domain status). Changes nothing.
 #   apply-dashboard   — set up dashboard.bookween.com: add the subdomain to
 #                       nginx server_name, issue its TLS cert, and disable a
 #                       prematurely-set ADMIN_HOST_ONLY flag (backups taken;
 #                       nginx -t / docker compose config gate every change).
-#   clear-monetization — founder-requested reset (2026-08-26): delete every
-#                       monetizationApplication row and null profile.monetizedAt,
-#                       so every writer starts back at the apply page. Prints
-#                       the affected rows before deleting (the log is the
-#                       audit trail). Membership prices are NOT touched —
-#                       flagged in the output if any survive.
+#   clear-monetization — BROKEN, and kept only so its removal is a decision
+#                       rather than a silent deletion. It was a
+#                       founder-requested reset (2026-08-26) that deleted
+#                       every monetizationApplication row and nulled
+#                       profile.monetizedAt so writers returned to the apply
+#                       page. 0059 dropped that table, that column and the
+#                       apply page itself, so this mode now aborts on its
+#                       own DELETE (it runs under set -eu with no fallback)
+#                       and could not do anything meaningful even if it ran.
+#                       Do not fix it in place: decide first whether a reset
+#                       still means anything under the ledger model.
 #   host-key-report   — read-only: the VPS's own SSH host keys, read from
 #                       /etc/ssh on the host and cross-checked against a scan.
 #                       Use it when the pinned key in infra/vps-host-key.pub
@@ -284,8 +290,12 @@ jobs:
             certbot certificates 2>/dev/null | grep -E "Certificate Name|Domains|Expiry" || echo "(certbot listing unavailable)"
             echo "=== dashboard admin accounts (adminUser — the separate identity system; user.role is dropped, 0054):"
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select email, \"createdAt\", (\"totpSecret\" is not null) as enrolled_2fa from \"adminUser\"" || echo "(query failed)"
-            echo "=== monetized writers (the ledger rebuild replaced the application table, 0059):"
-            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, p.\"monetizedAt\" from profile p join \"user\" u on u.id = p.\"userId\" where p.\"monetizedAt\" is not null order by p.\"monetizedAt\"" || echo "(query failed)"
+            echo "=== who can earn, and what the ledger actually holds for them"
+            echo "(0059 removed the Partner Program: there is no application table and no profile.monetizedAt any more."
+            echo " Access is simply being a verified publisher, and every cent is a row in earningsEntry, so the honest"
+            echo " question is who is verified AND what their append-only ledger sums to. This check asked for the"
+            echo " dropped column for weeks and silently reported nothing but an error.):"
+            docker compose exec -T postgres psql -U bookween -d bookween -t -c "select u.email, p.\"verifiedCategory\", count(e.id) as ledger_rows, coalesce(sum(e.\"amountUsdCents\"), 0) as net_us_cents from profile p join \"user\" u on u.id = p.\"userId\" left join \"earningsEntry\" e on e.\"userId\" = p.\"userId\" where p.\"verifiedCategory\" is not null group by u.email, p.\"verifiedCategory\" order by u.email" || echo "(query failed)"
             echo "=== last 5 applied migrations (this is the direct answer to \"did the deploy migrate\" — the deploy runs migrate under set -e before recreating web, but inference is not evidence):"
             docker compose exec -T postgres psql -U bookween -d bookween -t -c "select name, timestamp from kysely_migration order by timestamp desc limit 5" || echo "(query failed)"
             echo "=== backups: nightly cron installed?"
