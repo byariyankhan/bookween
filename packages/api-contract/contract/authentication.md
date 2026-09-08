@@ -5,7 +5,11 @@ in the Android Keystore or the iOS Keychain, revoke per device, and present on a
 connection a browser API cannot make.
 
 Everything below was read from the pinned package on disk, not from
-documentation. Nothing here is implemented; adding it is Phase 1.
+documentation. **Implemented and verified** — `bearer()` is registered in
+`apps/web/src/server/auth.ts`, and `apps/web/scripts/verify-bearer-auth.mjs`
+drives every claim on this page against a running server with no cookie at
+all. Where the first draft of this page guessed, the harness corrected it;
+those corrections are marked below.
 
 ---
 
@@ -35,9 +39,18 @@ anywhere.
 
 ### The flow, end to end
 
-1. **Sign in** through the existing `/api/auth/sign-in/email`. The app reads the
-   opaque session token — the `token` field already in the response body, or the
-   `set-auth-token` response header once the plugin is on.
+1. **Sign in** through the existing `/api/auth/sign-in/email`. Two credentials
+   come back and they are **not the same string** — assuming they were is the
+   first mistake to avoid:
+
+   | Where | Shape | Example |
+   | --- | --- | --- |
+   | body `token` | the raw session-row token | `eVYBD3rJ…U1` |
+   | `set-auth-token` header | the signed cookie value, `token.signature` | `eVYBD3rJ…U1.dVzcyF7…=` |
+
+   Either works as `Authorization: Bearer …` — verified, both forms. Keep the
+   raw one: it is the value in `session.token`, so a support question about a
+   device can be answered by looking the row up.
 2. **Store it** in EncryptedSharedPreferences backed by the Android Keystore, or
    the iOS Keychain with `kSecAttrAccessibleAfterFirstUnlock` and
    `ThisDeviceOnly`.
@@ -47,7 +60,14 @@ anywhere.
    (24 hours) into its window. The app's only obligation is to reach the API at
    least once every 30 days. Nothing to schedule.
 5. **Sign out** is `POST /api/auth/sign-out` with that device's token, which
-   deletes exactly that `session` row.
+   deletes exactly that `session` row and leaves every other device signed in.
+
+   **It needs a body.** `Content-Type: application/json` and `{}`. A bodyless
+   POST is answered `415 Content-Type is required`, and a JSON content-type
+   carrying nothing is `400 Invalid JSON in request body`. Neither error
+   mentions authentication, so an app that posts an empty sign-out looks to
+   its author like a broken token. The first draft of this page said "with
+   that device's token" and stopped there; the harness found the rest.
 
 ### The SSE stream needs no change
 
@@ -62,6 +82,17 @@ has no such limit, so the constraint that motivates it does not exist here. A
 token in a URL reaches history, access logs and the next request's `Referer`,
 and this codebase has already refused exactly that for password-reset and
 email-change links.
+
+### What registering it changes for the web: nothing
+
+The plugin's `after` hook adds a `set-auth-token` header to auth responses, so
+it is fair to ask whether the web now hands the session token to JavaScript
+that could not read it before. It does not: **Better-Auth already returns the
+raw token in the sign-in and sign-up response body**, with or without this
+plugin. Checked by commenting `bearer()` out and re-running the harness — the
+body-token assertions still passed while every bearer assertion failed. The
+session cookie stays `HttpOnly` either way, and the header appears only on the
+response to a request that carried the credentials in the first place.
 
 ## What was rejected
 
