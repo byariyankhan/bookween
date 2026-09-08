@@ -1,0 +1,2406 @@
+{
+  "note": "Generated from the route files. Facts only — paths, methods, auth gates, status codes. Shapes live in contract/operations.json, which a person writes after reading the handler.",
+  "generatedFrom": {
+    "app": "apps/web/src/app/api",
+    "routeFiles": 95
+  },
+  "totals": {
+    "files": 95,
+    "operations": 113,
+    "byMethod": {
+      "GET": 28,
+      "POST": 59,
+      "PUT": 5,
+      "PATCH": 7,
+      "DELETE": 14
+    },
+    "byAuth": {
+      "admin": 22,
+      "public": 9,
+      "session": 59,
+      "writer-gate": 4,
+      "webhook-hmac": 1
+    }
+  },
+  "routes": [
+    {
+      "path": "/api/admin/articles/[id]",
+      "file": "apps/web/src/app/api/admin/articles/[id]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/change-password",
+      "file": "apps/web/src/app/api/admin/auth/change-password/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/login",
+      "file": "apps/web/src/app/api/admin/auth/login/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        403,
+        429
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/logout",
+      "file": "apps/web/src/app/api/admin/auth/logout/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/regenerate-recovery-codes",
+      "file": "apps/web/src/app/api/admin/auth/regenerate-recovery-codes/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/rotate-totp",
+      "file": "apps/web/src/app/api/admin/auth/rotate-totp/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/rotate-totp/confirm",
+      "file": "apps/web/src/app/api/admin/auth/rotate-totp/confirm/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        410
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/setup",
+      "file": "apps/web/src/app/api/admin/auth/setup/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        409,
+        429
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/auth/setup/confirm",
+      "file": "apps/web/src/app/api/admin/auth/setup/confirm/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        409,
+        410
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/earnings",
+      "file": "apps/web/src/app/api/admin/earnings/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/reports/[id]/resolve",
+      "file": "apps/web/src/app/api/admin/reports/[id]/resolve/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        403,
+        404,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/taxonomy/categories",
+      "file": "apps/web/src/app/api/admin/taxonomy/categories/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/taxonomy/categories/[slug]",
+      "file": "apps/web/src/app/api/admin/taxonomy/categories/[slug]/route.ts",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "pathParams": [
+        "slug"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/taxonomy/topics",
+      "file": "apps/web/src/app/api/admin/taxonomy/topics/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/taxonomy/topics/[slug]",
+      "file": "apps/web/src/app/api/admin/taxonomy/topics/[slug]/route.ts",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "pathParams": [
+        "slug"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/team",
+      "file": "apps/web/src/app/api/admin/team/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/team/[id]",
+      "file": "apps/web/src/app/api/admin/team/[id]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/tickets/[id]/close",
+      "file": "apps/web/src/app/api/admin/tickets/[id]/close/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        403,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/users/[id]/status",
+      "file": "apps/web/src/app/api/admin/users/[id]/status/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/verification/applications",
+      "file": "apps/web/src/app/api/admin/verification/applications/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": true,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/verification/applications/[id]",
+      "file": "apps/web/src/app/api/admin/verification/applications/[id]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/verification/applications/[id]/decide",
+      "file": "apps/web/src/app/api/admin/verification/applications/[id]/decide/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/verification/applications/[id]/documents/[documentId]",
+      "file": "apps/web/src/app/api/admin/verification/applications/[id]/documents/[documentId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [
+        "id",
+        "documentId"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/verification/categories",
+      "file": "apps/web/src/app/api/admin/verification/categories/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/verification/categories/[slug]",
+      "file": "apps/web/src/app/api/admin/verification/categories/[slug]/route.ts",
+      "methods": [
+        "PATCH"
+      ],
+      "pathParams": [
+        "slug"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/admin/withdrawals/[id]/decide",
+      "file": "apps/web/src/app/api/admin/withdrawals/[id]/decide/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "admin",
+      "authMarker": "requireAdminSession",
+      "authNote": "dashboard session — a site session grants nothing here",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]",
+      "file": "apps/web/src/app/api/articles/[id]/route.ts",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]/comments",
+      "file": "apps/web/src/app/api/articles/[id]/comments/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": true,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]/draft",
+      "file": "apps/web/src/app/api/articles/[id]/draft/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "writer-gate",
+      "authMarker": "requireWriterSession",
+      "authNote": "verified writer, re-read per request from profile.verifiedCategory",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]/publish",
+      "file": "apps/web/src/app/api/articles/[id]/publish/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        403,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]/reaction",
+      "file": "apps/web/src/app/api/articles/[id]/reaction/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]/read-progress",
+      "file": "apps/web/src/app/api/articles/[id]/read-progress/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]/share",
+      "file": "apps/web/src/app/api/articles/[id]/share/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/articles/[id]/view",
+      "file": "apps/web/src/app/api/articles/[id]/view/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/auth/[...all]",
+      "file": "apps/web/src/app/api/auth/[...all]/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "pathParams": [
+        "...all"
+      ],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/bookmarks",
+      "file": "apps/web/src/app/api/bookmarks/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/bookmarks/[postId]",
+      "file": "apps/web/src/app/api/bookmarks/[postId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "pathParams": [
+        "postId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/bookmarks/[postId]/folders",
+      "file": "apps/web/src/app/api/bookmarks/[postId]/folders/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "pathParams": [
+        "postId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/bookmarks/folders",
+      "file": "apps/web/src/app/api/bookmarks/folders/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/checkout/membership",
+      "file": "apps/web/src/app/api/checkout/membership/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404,
+        409,
+        502,
+        503
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/checkout/payment-method",
+      "file": "apps/web/src/app/api/checkout/payment-method/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404,
+        501,
+        502,
+        503
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/comments/[id]",
+      "file": "apps/web/src/app/api/comments/[id]/route.ts",
+      "methods": [
+        "PUT",
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/comments/[id]/like",
+      "file": "apps/web/src/app/api/comments/[id]/like/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/conversations",
+      "file": "apps/web/src/app/api/conversations/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/feed/impressions",
+      "file": "apps/web/src/app/api/feed/impressions/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/feed/language",
+      "file": "apps/web/src/app/api/feed/language/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/feed/page",
+      "file": "apps/web/src/app/api/feed/page/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/follow/[userId]",
+      "file": "apps/web/src/app/api/follow/[userId]/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "pathParams": [
+        "userId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/following/feed",
+      "file": "apps/web/src/app/api/following/feed/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/friends/[userId]",
+      "file": "apps/web/src/app/api/friends/[userId]/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "pathParams": [
+        "userId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": true,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/geo/regions",
+      "file": "apps/web/src/app/api/geo/regions/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": true,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/health",
+      "file": "apps/web/src/app/api/health/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": "force-dynamic"
+    },
+    {
+      "path": "/api/memberships/[id]/cancel",
+      "file": "apps/web/src/app/api/memberships/[id]/cancel/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        404,
+        502
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages",
+      "file": "apps/web/src/app/api/messages/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/[conversationId]",
+      "file": "apps/web/src/app/api/messages/[conversationId]/route.ts",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "pathParams": [
+        "conversationId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": true,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/[conversationId]/key",
+      "file": "apps/web/src/app/api/messages/[conversationId]/key/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [
+        "conversationId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/[conversationId]/mute",
+      "file": "apps/web/src/app/api/messages/[conversationId]/mute/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "conversationId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/[conversationId]/read",
+      "file": "apps/web/src/app/api/messages/[conversationId]/read/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "conversationId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/[conversationId]/request",
+      "file": "apps/web/src/app/api/messages/[conversationId]/request/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "conversationId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/[conversationId]/stream",
+      "file": "apps/web/src/app/api/messages/[conversationId]/stream/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [
+        "conversationId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": true,
+      "usesRedis": true,
+      "statusCodes": [
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": "force-dynamic"
+    },
+    {
+      "path": "/api/messages/[conversationId]/typing",
+      "file": "apps/web/src/app/api/messages/[conversationId]/typing/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "conversationId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": true,
+      "statusCodes": [
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/keys",
+      "file": "apps/web/src/app/api/messages/keys/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/messages/keys/peers",
+      "file": "apps/web/src/app/api/messages/keys/peers/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/monetization/intro",
+      "file": "apps/web/src/app/api/monetization/intro/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        403
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/monetization/members",
+      "file": "apps/web/src/app/api/monetization/members/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        403
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/monetization/payout-accounts",
+      "file": "apps/web/src/app/api/monetization/payout-accounts/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        403
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/monetization/summary",
+      "file": "apps/web/src/app/api/monetization/summary/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/monetization/withdrawals",
+      "file": "apps/web/src/app/api/monetization/withdrawals/route.ts",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        403,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/notifications",
+      "file": "apps/web/src/app/api/notifications/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/notifications/[id]/read",
+      "file": "apps/web/src/app/api/notifications/[id]/read/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/notifications/read-all",
+      "file": "apps/web/src/app/api/notifications/read-all/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/presence/heartbeat",
+      "file": "apps/web/src/app/api/presence/heartbeat/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/reports",
+      "file": "apps/web/src/app/api/reports/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404,
+        409,
+        429
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/search",
+      "file": "apps/web/src/app/api/search/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": true,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/series",
+      "file": "apps/web/src/app/api/series/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "writer-gate",
+      "authMarker": "requireWriterSession",
+      "authNote": "verified writer, re-read per request from profile.verifiedCategory",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/series/[id]",
+      "file": "apps/web/src/app/api/series/[id]/route.ts",
+      "methods": [
+        "PATCH",
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/series/[id]/articles",
+      "file": "apps/web/src/app/api/series/[id]/articles/route.ts",
+      "methods": [
+        "PUT"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        403,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/services",
+      "file": "apps/web/src/app/api/services/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "writer-gate",
+      "authMarker": "requireWriterSession",
+      "authNote": "verified writer, re-read per request from profile.verifiedCategory",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/services/[id]",
+      "file": "apps/web/src/app/api/services/[id]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/support-tickets",
+      "file": "apps/web/src/app/api/support-tickets/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        429
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/taxonomy",
+      "file": "apps/web/src/app/api/taxonomy/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/upload/image",
+      "file": "apps/web/src/app/api/upload/image/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "writer-gate",
+      "authMarker": "requireWriterSession",
+      "authNote": "verified writer, re-read per request from profile.verifiedCategory",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        404,
+        503
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/user/avatar",
+      "file": "apps/web/src/app/api/user/avatar/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        503
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/user/email-change",
+      "file": "apps/web/src/app/api/user/email-change/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/user/email-change/verify",
+      "file": "apps/web/src/app/api/user/email-change/verify/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404,
+        409,
+        410,
+        429
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/user/followed-writers",
+      "file": "apps/web/src/app/api/user/followed-writers/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/user/notification-settings",
+      "file": "apps/web/src/app/api/user/notification-settings/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/user/profile",
+      "file": "apps/web/src/app/api/user/profile/route.ts",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        403
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/user/profile-code",
+      "file": "apps/web/src/app/api/user/profile-code/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/users/[id]/block",
+      "file": "apps/web/src/app/api/users/[id]/block/route.ts",
+      "methods": [
+        "POST",
+        "DELETE"
+      ],
+      "pathParams": [
+        "id"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/verification/applications",
+      "file": "apps/web/src/app/api/verification/applications/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        409
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/verification/applications/me",
+      "file": "apps/web/src/app/api/verification/applications/me/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/verification/categories",
+      "file": "apps/web/src/app/api/verification/categories/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "pathParams": [],
+      "auth": "public",
+      "authMarker": null,
+      "authNote": null,
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/verification/documents",
+      "file": "apps/web/src/app/api/verification/documents/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        400,
+        401,
+        429,
+        503
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/webhooks/paddle",
+      "file": "apps/web/src/app/api/webhooks/paddle/route.ts",
+      "methods": [
+        "POST"
+      ],
+      "pathParams": [],
+      "auth": "webhook-hmac",
+      "authMarker": "verifyPaddleSignature",
+      "authNote": "HMAC over the raw body, verified before the payload is parsed",
+      "onRuntimeAllowlist": true,
+      "onArchitectureAllowlist": false,
+      "rateLimited": false,
+      "readsSearchParams": false,
+      "readsBody": true,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
+        404,
+        500
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    }
+  ]
+}
