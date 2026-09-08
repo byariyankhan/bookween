@@ -125,6 +125,7 @@ export function emitSwift(model) {
     scaleBlock("BookweenSize", "Width and height values in use.", scale.size, (e) => `public static let ${e.name}: CGFloat = ${e.px}`),
     scaleBlock("BookweenPosition", "Offsets used for absolute positioning.", scale.position, (e) => `public static let ${e.name}: CGFloat = ${e.px}`),
     scaleBlock("BookweenBorderWidth", "Border widths in use.", scale.borderWidth, (e) => `public static let ${e.name}: CGFloat = ${e.px}`),
+    scaleBlock("BookweenFraction", "Percentages of the parent. Not points — multiply a measured container size, or use .frame with a relative width.", scale.fraction, (e) => `public static let ${e.name}: CGFloat = ${e.number / 100}  // ${e.css}`),
     scaleBlock("BookweenOpacity", "Opacity values in use.", scale.opacity, (e) => `public static let ${e.name}: Double = ${e.unit === "%" ? e.number / 100 : e.number}`),
     scaleBlock("BookweenZIndex", "Stacking order.", scale.zIndex, (e) => `public static let ${e.name}: Double = ${e.number}`),
     scaleBlock("BookweenDuration", "Transition durations in seconds, as SwiftUI animations take them.", scale.duration, (e) => `public static let ${e.name}: Double = ${(e.unit === "s" ? e.number : e.number / 1000)}`),

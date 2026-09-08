@@ -128,6 +128,7 @@ function axisPrefix(axis) {
     case "opacity": return "o";
     case "zIndex": return "z";
     case "duration": return "ms";
+    case "fraction": return "pct";
     default: return "dp";
   }
 }
@@ -164,12 +165,33 @@ function collectUsedScales(utilities, dropped) {
         axes.set(axis, bucket);
         continue;
       }
-      const bucket = axes.get(axis) || new Map();
-      const key = canonicalKey(declaration);
+      // A percentage is a fraction of something the parent decides, so it has
+      // no px value and cannot be a dp. Emitting `${e.px}.dp` for one produced
+      // `val pct54 = null.dp` — thirteen lines of Kotlin that would not
+      // compile, in a file whose whole claim is that it can be trusted. They
+      // belong on their own axis, where both platforms have a real equivalent
+      // (fillMaxWidth(0.54f) / .frame(maxWidth: .infinity) with a multiplier).
+      // Opacity is the exception and stays where it is: there a percentage IS
+      // the value, and collectUsedScales already divides it by 100.
+      const targetAxis = declaration.unit === "%" && axis !== "opacity" ? "fraction" : axis;
+
+      // `rounded-none` compiles to `border-radius: 0` — a UNITLESS zero, which
+      // reduce() leaves with no px because it converts only px, rem and pt. On
+      // a length axis that zero is zero pixels, and without saying so the
+      // emitter wrote `val dp0 = null.dp`: one line of Kotlin that would not
+      // compile, in a file whose whole claim is that it can be trusted.
+      const LENGTH_AXES = new Set(["radius", "spacing", "size", "position", "borderWidth"]);
+      const px =
+        declaration.px === null && declaration.number === 0 && LENGTH_AXES.has(targetAxis)
+          ? 0
+          : declaration.px;
+
+      const bucket = axes.get(targetAxis) || new Map();
+      const key = canonicalKey({ ...declaration, px });
       const entry = bucket.get(key) || {
         css: declaration.css,
         spellings: new Set(),
-        px: declaration.px,
+        px,
         number: declaration.number,
         unit: declaration.unit,
         classes: [],
@@ -177,7 +199,7 @@ function collectUsedScales(utilities, dropped) {
       entry.spellings.add(declaration.css);
       if (entry.classes.length < 40) entry.classes.push(utility.className);
       bucket.set(key, entry);
-      axes.set(axis, bucket);
+      axes.set(targetAxis, bucket);
     }
   }
 

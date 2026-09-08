@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { buildModel } from "../src/model.mjs";
 import { emitKotlin } from "../src/emit/kotlin.mjs";
 import { emitSwift } from "../src/emit/swift.mjs";
+import { lintGenerated } from "../src/lint.mjs";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(packageRoot, "..", "..");
@@ -58,6 +59,22 @@ for (const [name, contents] of files) {
   console.log(`${current === null ? "created" : "updated"}: packages/design-tokens/generated/${name}`);
 }
 
+// There is no Kotlin or Swift toolchain here, so these files cannot be
+// compiled before they are committed — and a generated file that does not
+// compile is discovered by the first Android developer to open the project,
+// which is a poor introduction to a package whose whole claim is that it can be
+// trusted. This is not a compiler; it catches what a GENERATOR gets wrong.
+// It has already earned its place: percentages have no pixel value, so
+// `${e.px}.dp` wrote `val pct54 = null.dp` thirteen times, and `rounded-none`
+// compiles to a unitless zero that did the same once more.
+const lint = lintGenerated({ kotlin: kotlin.text, swift: swift.text });
+if (lint.problems.length) {
+  console.error(`\nthe generated files are not structurally sound (${lint.problems.length}):`);
+  for (const problem of lint.problems) console.error(`  - ${problem}`);
+  console.error("\nThis is a bug in the generator, not in the web app. Fix the emitter.");
+  process.exit(1);
+}
+
 const unparsed = [...kotlin.unparsed, ...swift.unparsed];
 if (unparsed.length) {
   console.warn(`\n${unparsed.length} colour value(s) could not be reduced to channels and are left as comments:`);
@@ -76,7 +93,8 @@ if (check) {
   console.log("design tokens are in sync with the web app");
 } else {
   console.log(
-    `\n${model.customProperties.length} custom properties, ` +
+    `\n${lint.kotlinDeclarations} Kotlin and ${lint.swiftDeclarations} Swift declarations, structurally sound.\n` +
+    `${model.customProperties.length} custom properties, ` +
     `${Object.values(model.usedScales).reduce((n, v) => n + v.length, 0)} distinct values across ${Object.keys(model.usedScales).length} axes, ` +
     `${model.generatedFrom.utilitiesCompiled} utilities.`,
   );

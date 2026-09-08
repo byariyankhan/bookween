@@ -65,6 +65,20 @@ that fixes it in the error message.
 | `generated/BookweenTokens.kt` | Compose constants. |
 | `generated/BookweenTokens.swift` | SwiftUI constants. |
 
+Both generated files are structurally checked before they are written — braces,
+duplicate declarations, legal identifiers, and any value that came out as
+`undefined`, `NaN` or `null`. There is no Kotlin or Swift toolchain here, so
+they cannot be compiled before being committed, and a generated file that does
+not compile would be discovered by the first Android developer to open the
+project.
+
+That check has already paid for itself twice. A percentage has no pixel value,
+so `${e.px}.dp` wrote `val pct54 = null.dp` thirteen times; percentages now have
+their own `BookweenFraction` object, where both platforms have a real equivalent.
+And `rounded-none` compiles to a *unitless* zero, which the reducer left without
+a pixel value because it converts only px, rem and pt — one more line of Kotlin
+that would not have compiled.
+
 ## The naming rule
 
 A constant is named after its **value**, never its role: `sp13`, `dp14`,

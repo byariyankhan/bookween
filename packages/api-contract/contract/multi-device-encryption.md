@@ -80,9 +80,60 @@ There is no partial mitigation worth building. Any fix is a product decision:
    which is a different security model, and squarely the founder's call rather
    than an implementation detail.
 
-Option 2 is the one that matches what the apps are being built to do. Option 1
-is the one that ships without a migration. Nothing here should be chosen by
-whoever writes the code.
+**DECIDED, 2026-09-08 (founder): option 2 — per-device keys. One reader may use
+the web, Android and, later, iOS at the same time.**
+
+### What that requires
+
+1. **`userMessageKey` gains a device dimension.** The primary key becomes
+   `(userId, deviceId)` rather than `userId`, so a reader has as many rows as
+   they have devices. `deviceId` is minted by the client and stored beside the
+   private key in the same place — IndexedDB in a browser, the Keystore or
+   Keychain in an app — so a device cannot lose its id while keeping its key.
+   `publishMessageKey` stops being an upsert-over-the-user and becomes an
+   upsert-over-the-pair; nothing else about it changes.
+
+2. **A sender encrypts once per recipient device.** `getConversationKey` returns
+   a *list*, and `encryptMessage` runs over it, producing one ciphertext per
+   device. This is how every multi-device end-to-end messenger works, and there
+   is no cheaper shape: a message readable by two devices was encrypted twice.
+
+3. **The message row has to hold several ciphertexts.** Today `message.text`
+   holds one. The natural shape is a child table keyed by
+   `(messageId, deviceId)`, which also makes "this device joined after the
+   message was sent" a missing row rather than a decryption failure — a
+   difference the UI needs, because the two deserve different words.
+
+4. **A device list the reader can see and revoke from.** The same screen the
+   `authentication.md` decision already requires for sessions, and it should be
+   one screen rather than two: a reader thinks in devices, not in sessions and
+   keys separately. Revoking a device deletes its key row, and messages sent
+   afterwards are simply not encrypted to it.
+
+5. **Fan-out has a ceiling.** A reader with many devices multiplies every send.
+   Cap the number of active keys per user, and retire the least recently seen
+   when the cap is reached — decided before it is a production incident, not
+   after.
+
+### What it still does not do
+
+**It does not give a new device the old device's history**, and nothing can.
+The server never had the plaintext, and the old device's private key is
+non-extractable by construction. A device added today can read what is sent from
+today. That has to be said in the app, in the reader's own words, at the moment
+they add a device — otherwise the first thing a new phone shows is an empty
+thread that looks like data loss.
+
+Migrating existing readers is the same problem: everyone with a key today has
+one device's worth of it. They keep it, it becomes their first device row, and
+nothing they already have becomes unreadable.
+
+### Order of work
+
+The schema change and the fan-out are Phase 1 and they gate the Android
+messaging work — building the app against the single-key shape and migrating
+later would mean shipping a version whose messages the next version cannot read.
+The device list can follow; the cap should not.
 
 ## Not to be confused with
 

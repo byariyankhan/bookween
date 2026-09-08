@@ -25,6 +25,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractRoutes, listOperations } from "../src/extract.mjs";
 import { extractScreens } from "../src/screens.mjs";
+import { verifyContract } from "../src/verify.mjs";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(packageRoot, "..", "..");
@@ -109,6 +110,28 @@ if (existsSync(operationsPath)) {
 
   if (!check && !undocumented.length && !orphaned.length) {
     console.log(`contract covers all ${served.size} operations`);
+  }
+
+  // Covering every operation is not the same as describing them truthfully.
+  // The shapes were written by people reading handlers, and people reading
+  // handlers invent fields — a field that exists only in this document is a
+  // permanent blank space in two apps, and nothing else in the build would
+  // notice. So every name the contract claims must appear somewhere the
+  // handler can actually reach.
+  const verified = verifyContract({ repoRoot, contract });
+  for (const finding of verified.findings) {
+    problems.push(
+      `${finding.operation} claims ${finding.kind.replace(/-/g, " ")} "${finding.detail}", ` +
+      "which appears nowhere the handler can reach.\n" +
+      "    Either the name is wrong, or it is assembled deeper than this check follows —\n" +
+      "    in which case add it to \"unverifiableNames\" in operations.json with a reason.",
+    );
+  }
+  if (!check && !verified.findings.length) {
+    console.log(
+      `every name checks out: ${verified.fieldsChecked} fields, query params, body fields ` +
+      `and status codes across ${verified.operationsChecked} operations`,
+    );
   }
 } else if (check) {
   problems.push("packages/api-contract/contract/operations.json is missing.");

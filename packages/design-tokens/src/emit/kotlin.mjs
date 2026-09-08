@@ -215,6 +215,12 @@ export function emitKotlin(model) {
     scaleObject("BookweenSpacing", "Padding, margin and gap values in use.", scale.spacing ?? [], (e) => `val ${e.name} = ${e.px}.dp`),
     scaleObject("BookweenSize", "Width and height values in use.", scale.size ?? [], (e) => `val ${e.name} = ${e.px}.dp`),
     scaleObject("BookweenPosition", "Offsets used for absolute positioning.", scale.position ?? [], (e) => `val ${e.name} = ${e.px}.dp`),
+    scaleObject(
+      "BookweenFraction",
+      "Percentages of the parent. Not dp — use fillMaxWidth(f) / fillMaxHeight(f), or a fraction of a measured parent.",
+      scale.fraction ?? [],
+      (e) => `const val ${e.name} = ${e.number / 100}f  // ${e.css}`,
+    ),
     scaleObject("BookweenBorderWidth", "Border widths in use.", scale.borderWidth ?? [], (e) => `val ${e.name} = ${e.px}.dp`),
     scaleObject("BookweenOpacity", "Opacity values in use.", scale.opacity ?? [], (e) => `const val ${e.name} = ${e.unit === "%" ? e.number / 100 : e.number}f`),
     scaleObject("BookweenZIndex", "Stacking order. Compose has no z-index; these map to draw order and zIndex().", scale.zIndex ?? [], (e) => `const val ${e.name} = ${e.number}f`),

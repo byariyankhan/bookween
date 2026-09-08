@@ -566,7 +566,7 @@ object BookweenFontWeight {
 /** Corner radii in use. Note rounded-xs/sm/xl are Bookween's values, not Tailwind's. */
 object BookweenRadius {
     // web: md:rounded-none
-    val dp0 = null.dp
+    val dp0 = 0.dp
     // web: rounded, rounded-bl, rounded-br
     val dp4 = 4.dp
     // web: rounded-md, rounded-xs
@@ -739,40 +739,22 @@ object BookweenSize {
     val dp48 = 48.dp
     // web: h-[52px], lg:h-[52px], lg:w-[52px], min-h-[52px], size-[52px], size-[52px], +1 more
     val dp52 = 52.dp
-    // web: w-[54%]
-    val pct54 = null.dp
-    // web: w-[55%]
-    val pct55 = null.dp
     // web: h-14, md:h-[56px], min-h-14, size-14, size-14, w-14, +1 more
     val dp56 = 56.dp
-    // web: w-[58%]
-    val pct58 = null.dp
     // web: w-[58px]
     val dp58 = 58.dp
     // web: h-[60px], md:h-[60px], w-[60px]
     val dp60 = 60.dp
-    // web: w-[60%]
-    val pct60 = null.dp
     // web: md:h-[62px]
     val dp62 = 62.dp
-    // web: size-[62%], size-[62%], w-[62%]
-    val pct62 = null.dp
     // web: h-16, md:size-16, md:size-16, size-16, size-16, w-[64px]
     val dp64 = 64.dp
     // web: h-[66px]
     val dp66 = 66.dp
-    // web: size-[70%], size-[70%], w-[70%]
-    val pct70 = null.dp
     // web: h-[72px], size-[72px], size-[72px], w-[72px]
     val dp72 = 72.dp
-    // web: w-[72%]
-    val pct72 = null.dp
-    // web: max-w-[75%]
-    val pct75 = null.dp
     // web: h-[76px], md:h-[76px], w-[76px]
     val dp76 = 76.dp
-    // web: w-[76%]
-    val pct76 = null.dp
     // web: md:h-[78px]
     val dp78 = 78.dp
     // web: md:h-nav, size-20, size-20, w-[80px], w-20
@@ -791,8 +773,6 @@ object BookweenSize {
     val dp92 = 92.dp
     // web: h-24, w-24
     val dp96 = 96.dp
-    // web: [&_.drawer-input]:w-full .drawer-input, container, h-full, max-w-full, md:w-full, min-h-full, +4 more
-    val pct100 = null.dp
     // web: w-[100px]
     val dp100 = 100.dp
     // web: md:size-[104px], md:size-[104px], w-[104px]
@@ -1007,8 +987,6 @@ object BookweenPosition {
     val dp40 = 40.dp
     // web: top-12
     val dp48 = 48.dp
-    // web: left-1/2, md:left-1/2, md:top-1/2, top-1/2
-    val pct50 = null.dp
     // web: lg:bottom-16
     val dp64 = 64.dp
     // web: top-[72px]
@@ -1019,10 +997,34 @@ object BookweenPosition {
     val dp92 = 92.dp
     // web: lg:left-24, lg:right-24, lg:top-24
     val dp96 = 96.dp
-    // web: top-full
-    val pct100 = null.dp
     // web: min-[1180px]:top-[104px]
     val dp104 = 104.dp
+}
+
+/** Percentages of the parent. Not dp — use fillMaxWidth(f) / fillMaxHeight(f), or a fraction of a measured parent. */
+object BookweenFraction {
+    // web: left-1/2, md:left-1/2, md:top-1/2, top-1/2
+    const val pct50 = 0.5f  // 50%
+    // web: w-[54%]
+    const val pct54 = 0.54f  // 54%
+    // web: w-[55%]
+    const val pct55 = 0.55f  // 55%
+    // web: w-[58%]
+    const val pct58 = 0.58f  // 58%
+    // web: w-[60%]
+    const val pct60 = 0.6f  // 60%
+    // web: size-[62%], size-[62%], w-[62%]
+    const val pct62 = 0.62f  // 62%
+    // web: size-[70%], size-[70%], w-[70%]
+    const val pct70 = 0.7f  // 70%
+    // web: w-[72%]
+    const val pct72 = 0.72f  // 72%
+    // web: max-w-[75%]
+    const val pct75 = 0.75f  // 75%
+    // web: w-[76%]
+    const val pct76 = 0.76f  // 76%
+    // web: [&_.drawer-input]:w-full .drawer-input, container, h-full, max-w-full, md:w-full, min-h-full, +5 more
+    const val pct100 = 1f  // 100%
 }
 
 /** Border widths in use. */

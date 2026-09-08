@@ -514,7 +514,7 @@ public enum BookweenFontWeight {
 /// Corner radii. rounded-xs/sm/xl carry Bookween's values, not Tailwind's.
 public enum BookweenRadius {
     /// web: md:rounded-none
-    public static let dp0: CGFloat = null
+    public static let dp0: CGFloat = 0
     /// web: rounded, rounded-bl, rounded-br
     public static let dp4: CGFloat = 4
     /// web: rounded-md, rounded-xs
@@ -687,40 +687,22 @@ public enum BookweenSize {
     public static let dp48: CGFloat = 48
     /// web: h-[52px], lg:h-[52px], lg:w-[52px], min-h-[52px], size-[52px], size-[52px], +1 more
     public static let dp52: CGFloat = 52
-    /// web: w-[54%]
-    public static let pct54: CGFloat = null
-    /// web: w-[55%]
-    public static let pct55: CGFloat = null
     /// web: h-14, md:h-[56px], min-h-14, size-14, size-14, w-14, +1 more
     public static let dp56: CGFloat = 56
-    /// web: w-[58%]
-    public static let pct58: CGFloat = null
     /// web: w-[58px]
     public static let dp58: CGFloat = 58
     /// web: h-[60px], md:h-[60px], w-[60px]
     public static let dp60: CGFloat = 60
-    /// web: w-[60%]
-    public static let pct60: CGFloat = null
     /// web: md:h-[62px]
     public static let dp62: CGFloat = 62
-    /// web: size-[62%], size-[62%], w-[62%]
-    public static let pct62: CGFloat = null
     /// web: h-16, md:size-16, md:size-16, size-16, size-16, w-[64px]
     public static let dp64: CGFloat = 64
     /// web: h-[66px]
     public static let dp66: CGFloat = 66
-    /// web: size-[70%], size-[70%], w-[70%]
-    public static let pct70: CGFloat = null
     /// web: h-[72px], size-[72px], size-[72px], w-[72px]
     public static let dp72: CGFloat = 72
-    /// web: w-[72%]
-    public static let pct72: CGFloat = null
-    /// web: max-w-[75%]
-    public static let pct75: CGFloat = null
     /// web: h-[76px], md:h-[76px], w-[76px]
     public static let dp76: CGFloat = 76
-    /// web: w-[76%]
-    public static let pct76: CGFloat = null
     /// web: md:h-[78px]
     public static let dp78: CGFloat = 78
     /// web: md:h-nav, size-20, size-20, w-[80px], w-20
@@ -739,8 +721,6 @@ public enum BookweenSize {
     public static let dp92: CGFloat = 92
     /// web: h-24, w-24
     public static let dp96: CGFloat = 96
-    /// web: [&_.drawer-input]:w-full .drawer-input, container, h-full, max-w-full, md:w-full, min-h-full, +4 more
-    public static let pct100: CGFloat = null
     /// web: w-[100px]
     public static let dp100: CGFloat = 100
     /// web: md:size-[104px], md:size-[104px], w-[104px]
@@ -955,8 +935,6 @@ public enum BookweenPosition {
     public static let dp40: CGFloat = 40
     /// web: top-12
     public static let dp48: CGFloat = 48
-    /// web: left-1/2, md:left-1/2, md:top-1/2, top-1/2
-    public static let pct50: CGFloat = null
     /// web: lg:bottom-16
     public static let dp64: CGFloat = 64
     /// web: top-[72px]
@@ -967,8 +945,6 @@ public enum BookweenPosition {
     public static let dp92: CGFloat = 92
     /// web: lg:left-24, lg:right-24, lg:top-24
     public static let dp96: CGFloat = 96
-    /// web: top-full
-    public static let pct100: CGFloat = null
     /// web: min-[1180px]:top-[104px]
     public static let dp104: CGFloat = 104
 }
@@ -987,6 +963,32 @@ public enum BookweenBorderWidth {
     public static let dp3: CGFloat = 3
     /// web: border-b-8
     public static let dp8: CGFloat = 8
+}
+
+/// Percentages of the parent. Not points — multiply a measured container size, or use .frame with a relative width.
+public enum BookweenFraction {
+    /// web: left-1/2, md:left-1/2, md:top-1/2, top-1/2
+    public static let pct50: CGFloat = 0.5  // 50%
+    /// web: w-[54%]
+    public static let pct54: CGFloat = 0.54  // 54%
+    /// web: w-[55%]
+    public static let pct55: CGFloat = 0.55  // 55%
+    /// web: w-[58%]
+    public static let pct58: CGFloat = 0.58  // 58%
+    /// web: w-[60%]
+    public static let pct60: CGFloat = 0.6  // 60%
+    /// web: size-[62%], size-[62%], w-[62%]
+    public static let pct62: CGFloat = 0.62  // 62%
+    /// web: size-[70%], size-[70%], w-[70%]
+    public static let pct70: CGFloat = 0.7  // 70%
+    /// web: w-[72%]
+    public static let pct72: CGFloat = 0.72  // 72%
+    /// web: max-w-[75%]
+    public static let pct75: CGFloat = 0.75  // 75%
+    /// web: w-[76%]
+    public static let pct76: CGFloat = 0.76  // 76%
+    /// web: [&_.drawer-input]:w-full .drawer-input, container, h-full, max-w-full, md:w-full, min-h-full, +5 more
+    public static let pct100: CGFloat = 1  // 100%
 }
 
 /// Opacity values in use.

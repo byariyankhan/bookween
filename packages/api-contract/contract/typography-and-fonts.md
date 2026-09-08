@@ -113,16 +113,29 @@ multiplies by the reader's system font scale and `.dp` does not; SwiftUI's
 Dynamic Type. At scale 1.0 both choices render identically to the web, so this
 is invisible in testing — testers run at 1.0.
 
-> **Founder's call.** The recommendation is `.sp` / `relativeTo:`, with the
-> heights this app derives from line arithmetic converted to *minimums* — the
-> post card's `h-11` (two 22px lines), the mobile header's `h-14`, the bottom
-> nav's `h-[84px]`. At scale 1.0 nothing moves, so it is not a redesign; above
-> 1.0 the box grows instead of clipping the text.
+> **DECIDED, 2026-09-08 (founder): `.sp`, and support accessibility font
+> scaling. Fidelity to the current mobile web UI holds at the default scale.**
 >
-> The alternative — `.dp` and fixed sizes — is pixel-identical to the web at
-> every setting, and ignores an accessibility control both stores expect. Worth
-> knowing: the web is not entirely unscaled either. Chrome on Android applies
-> its own text-scaling setting to px-sized text; iOS Safari does not.
+> So: Compose uses `.sp` for every text size and SwiftUI uses
+> `Font.custom(_:size:relativeTo:)`. At scale 1.0 both render identically to the
+> web — that is the fidelity promise, and it is exact rather than approximate.
+>
+> What follows from it, and must be built rather than hoped for: **every height
+> this app derives from line arithmetic becomes a minimum, not a fixed value.**
+> The post card's `h-11` is exactly two 22px lines; the mobile header is `h-14`;
+> the bottom nav is `h-[84px]` (`h-16` + `h-5`). Left fixed, those clip at scale
+> 1.3. As minimums they hold their exact size at 1.0 and grow above it.
+>
+> The rejected alternative, recorded so the choice is not silently revisited:
+> `.dp` with fixed sizes is pixel-identical to the web at *every* setting, and
+> ignores an accessibility control both stores expect. Worth knowing either way —
+> the web is not entirely unscaled: Chrome on Android applies its own
+> text-scaling setting to px-sized text, iOS Safari does not.
+>
+> **This will not show up in testing.** At scale 1.0 the two options are
+> indistinguishable, and testers run at 1.0. Every screen has to be checked at a
+> large font scale deliberately, as a step in the definition of done — not
+> noticed.
 
 The three that are routinely got wrong:
 
