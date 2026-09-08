@@ -18,7 +18,15 @@
 import Redis from "ioredis";
 
 export type ConversationEvent =
-  | { type: "message"; id: string; senderId: string; text: string; createdAt: string }
+  | {
+      type: "message";
+      id: string;
+      senderId: string;
+      /** Ciphertext when `encrypted` — this channel never sees plain text either. */
+      text: string;
+      encrypted: boolean;
+      createdAt: string;
+    }
   /** Ephemeral, never stored: someone is composing right now. */
   | { type: "typing"; userId: string }
   /** That participant has read the thread up to `at`. */

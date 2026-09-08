@@ -8,7 +8,17 @@
 export type ChatMessage = {
   id: string;
   from: "me" | "them";
+  /**
+   * The plain text, or — when `encrypted` — the ciphertext exactly as
+   * stored. The server cannot tell which by looking; only the flag says.
+   */
   text: string;
+  /**
+   * End-to-end encrypted (0074). False for every message written before
+   * encryption existed, which stay readable and are marked as such in the
+   * thread rather than quietly presented as protected.
+   */
+  encrypted?: boolean;
   // ISO string. 07.02 prints a time under every bubble; before this the
   // column was selected only to ORDER BY and never returned, so the UI
   // rendered a hardcoded "10:32 AM" under every single message.

@@ -44,12 +44,24 @@ export async function POST(
   const limited = await enforceRateLimit(request, RATE_LIMITS.message, session.user.id);
   if (limited) return limited;
   const { conversationId } = await params;
-  const body = (await request.json().catch(() => ({}))) as { text?: unknown };
-  const text = typeof body?.text === "string" ? body.text.trim() : "";
+  const body = (await request.json().catch(() => ({}))) as {
+    text?: unknown;
+    encrypted?: unknown;
+  };
+  // Ciphertext is base64 and must not be trimmed into a different value;
+  // plain text is trimmed as before. Both are rejected when empty.
+  const encrypted = body.encrypted === true;
+  const raw = typeof body?.text === "string" ? body.text : "";
+  const text = encrypted ? raw : raw.trim();
   if (!text) {
     return NextResponse.json({ error: "Message text is required" }, { status: 400 });
   }
-  const message = await sendMessageToConversation(conversationId, session.user.id, text);
+  const message = await sendMessageToConversation(
+    conversationId,
+    session.user.id,
+    text,
+    encrypted,
+  );
   if (message === null) {
     return NextResponse.json({ error: "Couldn't send message" }, { status: 400 });
   }

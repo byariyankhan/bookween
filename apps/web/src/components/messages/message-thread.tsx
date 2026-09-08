@@ -33,6 +33,11 @@ export function MessageThread({
   // message of mine that this covers, and only that one: a tick under every
   // bubble is noise, and the last one carries the same information.
   otherLastReadAt = null,
+  // Whether this conversation is end-to-end encrypted right now, and why
+  // not when it is not. Drawn as one honest line above the thread rather
+  // than a padlock, which tells a reader nothing about which of their
+  // messages it covers.
+  encryptionStatus,
 }: {
   messages: ChatMessage[];
   emptyMessage: string;
@@ -43,6 +48,7 @@ export function MessageThread({
   onLoadEarlier?: () => void;
   otherTyping?: boolean;
   otherLastReadAt?: string | null;
+  encryptionStatus?: "loading" | "ready" | "waiting" | "off";
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -76,6 +82,16 @@ export function MessageThread({
   return (
     <div ref={scrollRef} className={`min-h-0 flex-1 overflow-y-auto px-3 py-3 ${className}`}>
       <div className="flex min-h-full flex-col justify-end gap-2">
+        {encryptionStatus && encryptionStatus !== "loading" && (
+          <p className="pb-1 text-center text-[11px] leading-4 text-text-muted">
+            {encryptionStatus === "ready" &&
+              "End-to-end encrypted. Only you and the other person can read these messages — Bookween cannot."}
+            {encryptionStatus === "waiting" &&
+              "Not encrypted yet: the other person hasn't opened Bookween since encryption was turned on."}
+            {encryptionStatus === "off" &&
+              "Not encrypted on this device — messages are stored so Bookween can read them."}
+          </p>
+        )}
         {hasEarlier && onLoadEarlier && (
           <div className="pb-2 text-center">
             <button
@@ -117,7 +133,17 @@ export function MessageThread({
                       : "rounded-bl bg-surface text-body"
                   }`}
                 >
-                  {message.text}
+                  {message.encrypted ? (
+                    // Ciphertext this browser could not open: encrypted to
+                    // a key it no longer has, which is what changing device
+                    // or clearing site data does. Say that plainly instead
+                    // of printing base64 at the reader.
+                    <span className="italic text-text-muted">
+                      This message can&rsquo;t be opened on this device
+                    </span>
+                  ) : (
+                    message.text
+                  )}
                 </p>
                 <span className="text-[10px] text-text-muted">
                   {formatMessageTime(message.createdAt)}

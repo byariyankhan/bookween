@@ -72,6 +72,22 @@ const PREVIEW = {
   popup: "text-[13px]",
 } as const;
 
+/**
+ * What this row should print as its preview, or null when it is encrypted
+ * and unreadable here.
+ *
+ * An encrypted preview never comes from the server — it cannot, which is
+ * the point — so it arrives already decrypted from the list
+ * (use-preview-decryption.ts) or not at all.
+ */
+function previewFor(
+  conversation: { preview: string; previewEncrypted: boolean },
+  decrypted: string | undefined,
+): string | null {
+  if (!conversation.previewEncrypted) return conversation.preview;
+  return decrypted ?? null;
+}
+
 export function ConversationRow({
   conversation,
   onOpen,
@@ -79,13 +95,18 @@ export function ConversationRow({
   size = "list",
   // The sidebar marks the thread the panel beside it is showing.
   active = false,
+  // The decrypted last message, when this row's preview is encrypted and
+  // the list managed to read it (use-preview-decryption.ts).
+  decryptedPreview,
 }: {
   conversation: ConversationSummary;
   onOpen: () => void;
   trailing?: ReactNode;
   size?: RowSize;
   active?: boolean;
+  decryptedPreview?: string;
 }) {
+  const previewText = previewFor(conversation, decryptedPreview);
   return (
     <button
       type="button"
@@ -119,7 +140,16 @@ export function ConversationRow({
           {/* "You:" comes from who actually sent the last message, not
               from whether the thread is read. The old rule printed "You:"
               over the other person's words the moment you opened them. */}
-          {conversation.lastMessageFromMe ? `You: ${conversation.preview}` : conversation.preview}
+          {previewText === null ? (
+            // Encrypted, and this device could not read it — no key yet, or
+            // a key it no longer has. Says so rather than showing base64 or
+            // an empty row that reads as a bug.
+            <span className="italic">Encrypted message</span>
+          ) : conversation.lastMessageFromMe ? (
+            `You: ${previewText}`
+          ) : (
+            previewText
+          )}
         </span>
       </span>
       {trailing}

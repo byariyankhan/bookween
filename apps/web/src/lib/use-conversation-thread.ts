@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/messages";
 
 // One thread, as the popup window and the full page both read it:
@@ -45,7 +45,14 @@ type Page = { messages: ChatMessage[]; hasEarlier: boolean; otherLastReadAt: str
 type StreamEvent =
   | { type: "ready" }
   | { type: "unavailable" }
-  | { type: "message"; id: string; senderId: string; text: string; createdAt: string }
+  | {
+      type: "message";
+      id: string;
+      senderId: string;
+      text: string;
+      encrypted: boolean;
+      createdAt: string;
+    }
   | { type: "typing"; userId: string }
   | { type: "read"; userId: string; at: string };
 
@@ -85,7 +92,15 @@ export function pingTyping(conversationId: string) {
   void fetch(`/api/messages/${conversationId}/typing`, { method: "POST" }).catch(() => {});
 }
 
-export function useConversationThread(conversationId: string | null, live: boolean) {
+export function useConversationThread(
+  conversationId: string | null,
+  live: boolean,
+  // Supplied once the conversation key is derived
+  // (use-message-encryption.ts). Absent means nothing is decrypted, which
+  // is the correct state before the keys are ready and forever on a browser
+  // that cannot do encryption at all.
+  decrypt?: (packed: string) => Promise<string | null>,
+) {
   // Keyed by conversation so switching threads shows an empty thread by
   // DERIVING it, never by clearing state in an effect (the flash of the
   // previous person's messages that keying fixed once already).
@@ -95,6 +110,24 @@ export function useConversationThread(conversationId: string | null, live: boole
   // threads does not inherit the previous one's indicator — derived, never
   // cleared in an effect.
   const [typing, setTyping] = useState<{ conversationId: string; at: number } | null>(null);
+  // id → plain text, filled in as ciphertext is decrypted. Kept beside the
+  // messages rather than written into them so the ciphertext is never
+  // overwritten: a re-render, a reconnect or a key that arrives late can
+  // all try again from the original.
+  //
+  // Tagged with the `decrypt` that produced it. When the other person
+  // re-keys, `decrypt` changes identity and every earlier result — the
+  // failures especially — is DERIVED as absent, so the whole thread is
+  // read again with the new key rather than staying stuck on
+  // "can't be opened".
+  const [plainState, setPlain] = useState<{
+    by: unknown;
+    map: Record<string, string>;
+  }>({ by: null, map: {} });
+  const plain = useMemo(
+    () => (plainState.by === decrypt ? plainState.map : {}),
+    [plainState, decrypt],
+  );
   const thread = conversationId ? (threads[conversationId] ?? EMPTY) : EMPTY;
 
   const update = useCallback(
@@ -191,7 +224,13 @@ export function useConversationThread(conversationId: string | null, live: boole
         update(id, (current) => ({
           ...current,
           items: mergeAppend(current.items, [
-            { id: event.id, from: "them", text: event.text, createdAt: event.createdAt },
+            {
+              id: event.id,
+              from: "them",
+              text: event.text,
+              encrypted: event.encrypted,
+              createdAt: event.createdAt,
+            },
           ]),
           loaded: true,
         }));
@@ -228,6 +267,37 @@ export function useConversationThread(conversationId: string | null, live: boole
     // effect must not re-run on every message.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, live, update]);
+
+  useEffect(() => {
+    if (!decrypt) return;
+    const pending = thread.items.filter(
+      (message) => message.encrypted && plain[message.id] === undefined,
+    );
+    if (pending.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      pending.map(async (message) => [message.id, await decrypt(message.text)] as const),
+    ).then((results) => {
+      if (cancelled) return;
+      const next: Record<string, string> = {};
+      for (const [id, text] of results) {
+        // A null result is a message this browser cannot read — encrypted
+        // to a key it no longer has. It is recorded as such rather than
+        // retried forever, and the thread says so instead of showing
+        // base64 at the reader.
+        next[id] = text ?? "";
+      }
+      setPlain((current) => ({
+        by: decrypt,
+        map: current.by === decrypt ? { ...current.map, ...next } : next,
+      }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [decrypt, thread.items, plain]);
 
   useEffect(() => {
     if (!typing) return;
@@ -279,8 +349,19 @@ export function useConversationThread(conversationId: string | null, live: boole
     [conversationId, update],
   );
 
+  // What the thread actually renders: ciphertext replaced by its plain
+  // text where this browser could read it, and left flagged where it could
+  // not, so the UI can say "this message can't be opened on this device"
+  // rather than printing base64.
+  const messages = thread.items.map((message) => {
+    if (!message.encrypted) return message;
+    const text = plain[message.id];
+    if (text === undefined) return { ...message, text: "" };
+    return text === "" ? message : { ...message, text, encrypted: false };
+  });
+
   return {
-    messages: thread.items,
+    messages,
     hasEarlier: thread.hasEarlier,
     loadingEarlier,
     loadEarlier,

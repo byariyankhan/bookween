@@ -268,9 +268,43 @@ marked on open AND when a message arrives into an open thread — but only
 when `document.visibilityState` is `visible`, because a "Seen" that lights
 up while the tab sits in the background is a false statement to the sender.
 
-**Message bodies are stored in plaintext.** Anyone with database access, or
-with the R2 backup credentials, can read every private message. This is the
-known gap below, not a decision anyone made on purpose.
+**Messages are end-to-end encrypted** (0074, `lib/message-crypto.ts`).
+ECDH P-256 → HKDF → AES-GCM, one key pair per person generated in the
+browser as a **non-extractable** CryptoKey in IndexedDB. The server stores
+only public points (`userMessageKey`) and ciphertext; a `pg_dump` of a
+conversation contains no readable text, which is the test that proves it.
+
+P-256 and not X25519 because X25519 only reached Chrome in 2025 and is
+missing from older Android WebViews — most of this audience. The IV is
+random per message and generated inside `encryptMessage`, never passed in.
+
+What it does NOT do, and must be said rather than implied: **no forward
+secrecy** (one key per conversation, no ratchet), and **no protection
+against a compromised server** — a web app serves its own JavaScript, so a
+server that chose to could ship key-stealing code. It protects against a
+stolen database, a leaked backup, and anyone with VPS access. That is the
+realistic threat, and until 0074 all three succeeded.
+
+**A lost key is lost history, permanently.** No backup, no recovery, no
+passphrase — the founder's explicit choice (2026-09-08), and the direct
+consequence of a key the server cannot restore. Clearing site data or
+changing browser starts a new key; messages encrypted to the old one show
+"This message can't be opened on this device".
+
+Messages written before 0074 stay plaintext and stay readable — nobody had
+a key when they were written, so they cannot be converted. `message.encrypted`
+is the honest record of which is which.
+
+Three things the encryption forced, each worth keeping:
+- The conversation-list preview is decrypted **in the browser**
+  (`use-preview-decryption.ts`, one bulk key fetch), because the server
+  cannot write a preview for text it cannot read.
+- The recipient's key is re-checked while absent (10s) and re-derived when
+  it CHANGES (60s). Without the first, a thread opened before the other
+  person ever logged in would send plaintext forever; without the second, a
+  sender would keep encrypting to a key the recipient replaced.
+- If encryption is ready and encrypting fails, the send is **abandoned**. A
+  message the sender believes is protected must never go out in the clear.
 
 **Moderation is a real action.** Resolving a report either removes the
 content — through `src/server/content-removal.ts`, the one shared definition
@@ -444,15 +478,11 @@ cost it once.
   each night and succeeds on the second. Left alone deliberately: the retry
   is doing its job, the cause cannot be reproduced without touching the one
   system that protects the data, and quieter logs are not worth that risk.
-- **Direct messages are not end-to-end encrypted.** Bodies sit in plaintext
-  in Postgres and in the nightly R2 backup, so database access or the backup
-  credentials are enough to read them. The founder has asked for real E2E
-  (2026-09-08) and it is the next piece of messaging work. Two things make
-  it unusually tractable here: nothing on staff side reads messages, and
-  they are not reportable — so unlike most platforms there is no moderation
-  path to break. The honest limit to state when it ships: a web app serves
-  its own JavaScript, so E2E protects against a stolen database or backup,
-  not against a compromised server choosing to serve key-stealing code.
+- Messages sent BEFORE 2026-09-08 are still plaintext in Postgres and in
+  the backups. They cannot be encrypted after the fact and deleting them is
+  a decision for the founder, not a cleanup.
+- E2E has no forward secrecy and cannot protect against a compromised
+  server — see the messaging section for what it does and does not cover.
 - Search is `ILIKE` over Postgres. Fine at this volume, not at ten times it.
 - Tags have no identity of their own — a tag is a string that appears in some
   post's arrays, so tag "follower" counts are honestly zero.
