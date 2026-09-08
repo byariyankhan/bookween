@@ -189,15 +189,15 @@ async function main() {
     check(`${label} reads it`, text === MESSAGE, text === MESSAGE ? "" : `got ${JSON.stringify(text)}`);
   }
 
-  console.log("\n4. a device that joined afterwards cannot\n");
+  console.log("\n4. a device authorized afterwards reads forward, never backward\n");
   const tablet = await newDevice("alice-tablet");
   await alice.call("/api/messages/keys", {
     method: "POST", body: JSON.stringify({ publicKeyJwk: tablet.jwk, deviceId: tablet.deviceId, label: tablet.name }),
   });
   const lateRes = await alice.call(`/api/messages/${conversationId}?deviceId=${tablet.deviceId}`);
   const late = (await lateRes.json()).messages.at(-1);
-  check("the new tablet gets no envelope for the older message", late?.wrappedKey === null, `wrappedKey: ${JSON.stringify(late?.wrappedKey)}`);
-  check("and the server hands it the ciphertext, which it cannot open",
+  check("a device authorized after the message gets no envelope for it — by design", late?.wrappedKey === null, `wrappedKey: ${JSON.stringify(late?.wrappedKey)}`);
+  check("the server still hands it the ciphertext, which it cannot open",
     late?.wrappedKey === null && typeof late?.text === "string");
 
   console.log("\n5. the device screen\n");

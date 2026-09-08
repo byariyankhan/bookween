@@ -264,8 +264,9 @@ export function useConversationThread(
               encrypted: event.encrypted,
               senderDeviceId: event.senderDeviceId ?? null,
               // Ours out of the set, or null when this device was not
-              // addressed — it joined after the message was sent, or it has
-              // been revoked. The thread draws that rather than failing.
+              // addressed: authorized after the message was sent (a device
+              // reads forward from its authorization, by design) or revoked.
+              // The thread draws that rather than failing.
               wrappedKey:
                 event.envelopes?.find((envelope) => envelope.deviceId === deviceId)?.wrappedKey ??
                 null,

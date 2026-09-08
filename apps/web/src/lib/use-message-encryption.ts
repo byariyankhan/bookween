@@ -184,8 +184,11 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
    *     "legacy" device row — and this browser's own key, if it published one
    *     back then, adopted the same id.
    *   - A message with an envelope for this device: the ordinary case.
-   *   - A message with no envelope for this device: it was sent before this
-   *     device existed, or after it was revoked. Null, and the thread says so.
+   *   - A message with no envelope for this device: sent before this device was
+   *     authorized, or after it was revoked. Null, and the thread says so. The
+   *     first of those is deliberate — a device reads forward from the moment it
+   *     is authorized and never backward, so authorizing one grants a window
+   *     rather than a whole history.
    */
   const open = useCallback(
     async (message: {

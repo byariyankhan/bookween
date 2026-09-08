@@ -25,9 +25,11 @@ export type ChatMessage = {
   /**
    * The per-message content key, wrapped for the device that asked (0075).
    *
-   * Null when this device was not addressed — it joined after the message was
-   * sent, or it has been revoked. That is a state the thread draws ("can't be
-   * opened on this device"), not an error.
+   * Null when this device was not addressed. Two causes, neither a fault: the
+   * device was authorized after the message was sent — a device reads FORWARD
+   * from its authorization and never backward, which is the point of the scheme
+   * rather than a shortfall in it — or it has been revoked. Both are states the
+   * thread draws ("can't be opened on this device"), never an error to retry.
    */
   wrappedKey?: string | null;
   /**

@@ -323,10 +323,22 @@ That is why the legacy rows are kept rather than dropped, and why a browser
 that already held a key adopts the id `legacy` rather than minting a new one —
 mint instead and it orphans its own row and loses its own history.
 
-A device that joined after a message was sent gets no envelope for it and
-cannot read it. Nothing can change that: the server never had the plaintext.
-Say so in the UI when a device is added, or a new phone opens on an empty
-thread that looks like data loss.
+**A newly authorized device reads forward, never backward, and that is the
+design.** It receives envelopes for messages sent after it was authorized and
+for none before. This is a security property, not a shortfall to be closed: it
+means authorizing a device — or an attacker who obtains one — grants no
+retroactive access to a conversation's history. Adding a phone opens a window
+from that moment on; it does not hand over everything ever said.
+
+Do not track it as a gap, and do not "fix" it by re-wrapping history for a new
+device. That would be the feature this deliberately does not have, and building
+it would mean a device that is compromised tomorrow can read everything from
+before it existed.
+
+What the device screen must say when it is built: authorizing a device opens a
+window from now on. That is a statement of what the reader has turned on, not an
+apology — and the screen does not exist yet (`GET /api/v1/me/devices` and its
+DELETE do).
 
 P-256 and not X25519 because X25519 only reached Chrome in 2025 and is
 missing from older Android WebViews — most of this audience. The IV is

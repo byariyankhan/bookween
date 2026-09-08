@@ -206,7 +206,13 @@ describe("message-crypto, across devices", () => {
     expect(backOnTheLaptop).toBe("আজ সন্ধ্যায় দেখা হবে");
   });
 
-  it("shuts out a device that was not addressed", async () => {
+  // A device reads FORWARD from the moment it is authorized and never backward.
+  // This is the security property the per-device scheme exists to hold, not a
+  // shortfall in it: authorizing a device — or losing one to somebody else —
+  // opens a window from that moment and never a conversation's whole past. The
+  // test below is its unit-level statement; scripts/verify-e2e-encryption.mjs
+  // states the same thing against the real API and database.
+  it("keeps a message from any device it was not sealed for, which is what makes authorization forward-only", async () => {
     const [sender, addressed, stranger] = await Promise.all([
       device("sender"),
       device("addressed"),
@@ -217,7 +223,9 @@ describe("message-crypto, across devices", () => {
 
     // The stranger has the envelope — it is in the same row everyone else can
     // read — and still cannot open it, because the key it was wrapped with is
-    // one only the sender and the addressed device can compute.
+    // one only the sender and the addressed device can compute. A device
+    // authorized tomorrow is in exactly this position with respect to today's
+    // messages, and stays there: nothing re-wraps history for it, deliberately.
     const stolen = await openMessage(
       stranger.keys.privateKey,
       senderJwk,

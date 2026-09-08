@@ -89,6 +89,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     // purpose: revoking a device must not delete the envelopes already sent to
     // it, or a reader who removes a device would silently rewrite history for
     // everyone else in the thread.
+    //
+    // A device gets rows only for messages sent after it was authorized, and
+    // that is the design rather than a consequence to be worked around: an
+    // authorized device reads forward from that moment, so authorizing one —
+    // or losing one to somebody else — never opens a conversation's past.
     .addColumn("deviceId", "text", (col) => col.notNull())
     // The content key, encrypted to the pair (sender device, this device).
     .addColumn("wrappedKey", "text", (col) => col.notNull())

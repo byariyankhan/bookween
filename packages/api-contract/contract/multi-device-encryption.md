@@ -100,8 +100,8 @@ the web, Android and, later, iOS at the same time.**
 
 3. **The message row has to hold several ciphertexts.** Today `message.text`
    holds one. The natural shape is a child table keyed by
-   `(messageId, deviceId)`, which also makes "this device joined after the
-   message was sent" a missing row rather than a decryption failure — a
+   `(messageId, deviceId)`, which also makes "this device was authorized after
+   the message was sent" a missing row rather than a decryption failure — a
    difference the UI needs, because the two deserve different words.
 
 4. **A device list the reader can see and revoke from.** The same screen the
@@ -115,18 +115,32 @@ the web, Android and, later, iOS at the same time.**
    when the cap is reached — decided before it is a production incident, not
    after.
 
-### What it still does not do
+### Forward-only access is the point, not a shortfall
 
-**It does not give a new device the old device's history**, and nothing can.
-The server never had the plaintext, and the old device's private key is
-non-extractable by construction. A device added today can read what is sent from
-today. That has to be said in the app, in the reader's own words, at the moment
-they add a device — otherwise the first thing a new phone shows is an empty
-thread that looks like data loss.
+**A newly authorized device reads forward, never backward.** It receives
+envelopes for messages sent after it was authorized and for none before.
 
-Migrating existing readers is the same problem: everyone with a key today has
-one device's worth of it. They keep it, it becomes their first device row, and
-nothing they already have becomes unreadable.
+This is deliberate and it is a security property. Authorizing a device grants a
+window that opens at that moment; it does not hand over a conversation's whole
+history. So a device added by someone who briefly has a reader's account — or a
+device the reader authorizes and later regrets — cannot reach back into anything
+said before it existed.
+
+The alternative would be to re-wrap history for each new device, and that is the
+feature this design refuses. It would mean a device compromised tomorrow reads
+everything from before it was ever authorized, which is a strictly worse
+position than the one this scheme takes.
+
+**So it is not tracked as a gap and must not be "fixed".**
+
+What the device screen must say when it is built: authorizing a device opens a
+window from now on. Stated as what the reader has turned on, not as an apology
+for an empty thread. The routes exist (`GET /api/v1/me/devices`,
+`DELETE /api/v1/me/devices/{deviceId}`); the screen does not yet.
+
+Migrating existing readers is not affected: everyone with a key today has one
+device's worth of it, it becomes their first authorized device, and nothing they
+can already read becomes unreadable.
 
 ### Order of work
 

@@ -706,7 +706,7 @@
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "Each message carries senderDeviceId and the wrappedKey for the asking device. A null wrappedKey on an encrypted message is not an error: this device was not addressed, because it joined after the message was sent or has been revoked, and the thread draws that."
+        "reason": "Each message carries senderDeviceId and the wrappedKey for the asking device. A null wrappedKey on an encrypted message is not an error and not a gap: a device reads FORWARD from the moment it was authorized and never backward, which is the security property the per-device scheme is built on — authorizing a device grants a window that opens then, not a conversation's whole history. A null also means a revoked device. The thread draws both; it must never present either as a failure to be retried or fixed."
       }
     },
     "GET /api/messages/[conversationId]/key": {
@@ -2638,7 +2638,7 @@
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "A user can only ever write their OWN key — the row is keyed by the session's user id and the body is not consulted for identity. An app publishes once per install and again whenever the publish that should have followed key creation failed."
+        "reason": "A user can only ever write their OWN key — the row is keyed by the session's user id and the body is not consulted for identity. An app publishes once per install and again whenever the publish that should have followed key creation failed. Publishing a NEW device id authorizes a device from that moment on: it will receive envelopes for messages sent afterwards and for none before, which is intended and is what the app must tell the reader at that moment."
       }
     },
     "POST /api/monetization/intro": {
