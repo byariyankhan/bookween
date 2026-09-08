@@ -32,6 +32,10 @@
 //   pnpm exec next dev --webpack -p 3112 &
 //   node scripts/verify-e2e-encryption.mjs
 //
+// Run it twice in quick succession and the second run fails with 429s and
+// empty device lists — that is the rate limiter, not a regression. Clear it
+// between runs: redis-cli -p 56379 flushall
+//
 // The crypto below is written out rather than imported from src/lib. That is
 // deliberate: importing the app's own functions would prove they are
 // self-consistent and nothing else. Re-deriving the wire format here means the
@@ -55,6 +59,10 @@ const check = (label, ok, detail = "") => {
   console.log(`  ${ok ? "PASS" : "FAIL"}  ${label}${detail ? "  — " + detail : ""}`);
   if (!ok) failures += 1;
 };
+
+// A route that throws mid-render answers 200 with an empty body, so parsing has
+// to be able to say "nothing came back" rather than blow the harness up.
+const json = async (res) => { try { return JSON.parse(await res.text()); } catch { return null; } };
 
 const KEY_ALGORITHM = { name: "ECDH", namedCurve: "P-256" };
 const CIPHER = "AES-GCM";
@@ -199,6 +207,25 @@ async function main() {
   check("a device authorized after the message gets no envelope for it — by design", late?.wrappedKey === null, `wrappedKey: ${JSON.stringify(late?.wrappedKey)}`);
   check("the server still hands it the ciphertext, which it cannot open",
     late?.wrappedKey === null && typeof late?.text === "string");
+
+  // The first load on a brand-new device happens BEFORE that device has minted
+  // an id, so both message routes are called without one. They must still
+  // answer — an empty list here is what the "sent before this device was
+  // authorized" notice would silently become.
+  const noDeviceThread = await alice.call(`/api/messages/${conversationId}`);
+  const noDeviceBody = await json(noDeviceThread);
+  check("the thread answers a caller with no device id yet", noDeviceThread.ok && noDeviceBody !== null,
+    `HTTP ${noDeviceThread.status}${noDeviceBody === null ? ", empty body" : ""}`);
+  check("and still lists the message, with no envelope for it",
+    noDeviceBody?.messages?.length === 1 && noDeviceBody.messages[0]?.wrappedKey === null,
+    `messages: ${noDeviceBody?.messages?.length}, wrappedKey: ${JSON.stringify(noDeviceBody?.messages?.[0]?.wrappedKey)}`);
+  const noDeviceList = await alice.call("/api/messages");
+  const noDeviceListBody = await json(noDeviceList);
+  check("the conversation list answers one too", noDeviceList.ok && noDeviceListBody !== null,
+    `HTTP ${noDeviceList.status}${noDeviceListBody === null ? ", empty body" : ""}`);
+  check("and still shows the conversation",
+    noDeviceListBody?.conversations?.some((c) => c.id === conversationId),
+    `conversations: ${noDeviceListBody?.conversations?.length}`);
 
   console.log("\n5. the device screen\n");
   const devRes = await alice.call("/api/v1/me/devices");

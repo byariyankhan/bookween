@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { lastSeenMessageId, type ChatMessage } from "./messages";
+import {
+  lastSeenMessageId,
+  sentBeforeThisDeviceWasAuthorized,
+  type ChatMessage,
+} from "./messages";
 
 const at = (minute: number, from: "me" | "them", id: string): ChatMessage => ({
   id,
@@ -59,5 +63,38 @@ describe("lastSeenMessageId", () => {
   it("says nothing for a thread with none of my messages in it", () => {
     const read = new Date(Date.UTC(2026, 8, 8, 11, 0)).toISOString();
     expect(lastSeenMessageId([at(1, "them", "t1")], read)).toBeNull();
+  });
+});
+
+describe("sentBeforeThisDeviceWasAuthorized", () => {
+  const message = (extra: Partial<ChatMessage>): ChatMessage => ({
+    ...at(0, "them", "m"),
+    ...extra,
+  });
+
+  it("is true for an encrypted message with no envelope for this device", () => {
+    expect(sentBeforeThisDeviceWasAuthorized(
+      message({ encrypted: true, senderDeviceId: "laptop-1", wrappedKey: null }),
+    )).toBe(true);
+  });
+
+  it("is false once this device has an envelope", () => {
+    expect(sentBeforeThisDeviceWasAuthorized(
+      message({ encrypted: true, senderDeviceId: "laptop-1", wrappedKey: "d3Jh" }),
+    )).toBe(false);
+  });
+
+  it("is false for a message written before per-device keys existed", () => {
+    // No sender device at all: it decrypts through the old user-level pair, so
+    // a missing envelope says nothing about when this device was authorized.
+    expect(sentBeforeThisDeviceWasAuthorized(
+      message({ encrypted: true, senderDeviceId: null, wrappedKey: null }),
+    )).toBe(false);
+  });
+
+  it("is false for a message that was never encrypted", () => {
+    expect(sentBeforeThisDeviceWasAuthorized(
+      message({ encrypted: false, senderDeviceId: "laptop-1", wrappedKey: null }),
+    )).toBe(false);
   });
 });

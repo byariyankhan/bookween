@@ -335,6 +335,23 @@ device. That would be the feature this deliberately does not have, and building
 it would mean a device that is compromised tomorrow can read everything from
 before it existed.
 
+The thread says so in the reader's own words. When a conversation holds any
+message this device was never addressed (`sentBeforeThisDeviceWasAuthorized`
+in `src/lib/messages.ts` — encrypted, sealed by a known device, no envelope
+for us), `MessageThread` draws one notice above the list:
+
+> Bookween is built to protect your privacy.
+>
+> For security, this device can only access messages sent after it was
+> authorized. Earlier messages remain unavailable on this device.
+
+That copy is the founder's, word for word. It is not an error state and must
+not be dressed as one — no red, no warning icon, no "failed". Each affected
+bubble reads "Sent before this device was authorized", which is a different
+sentence from "This message can't be opened on this device": the second is a
+browser that lost its own key (site data cleared), and conflating the two
+tells a reader their history is gone when it is not.
+
 What the device screen must say when it is built: authorizing a device opens a
 window from now on. That is a statement of what the reader has turned on, not an
 apology — and the screen does not exist yet (`GET /api/v1/me/devices` and its

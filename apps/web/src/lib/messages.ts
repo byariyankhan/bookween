@@ -93,3 +93,16 @@ export function formatMessageDay(iso: string): string {
   if (sameDay(date, yesterday)) return "Yesterday";
   return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
+
+/**
+ * Was this message sealed before the reading device was authorized?
+ *
+ * Encrypted, sealed by a known device, and no envelope addressed to us. That
+ * is Bookween's forward-only rule doing its job — not a fault, and not the
+ * same thing as an envelope that will not open (a device that lost its own
+ * key). The thread says so in a notice, and the bubble in its own words; both
+ * ask this, so it is one question asked in one place.
+ */
+export function sentBeforeThisDeviceWasAuthorized(message: ChatMessage): boolean {
+  return Boolean(message.encrypted && message.senderDeviceId && !message.wrappedKey);
+}

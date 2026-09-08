@@ -15,10 +15,12 @@ import { isBlockedEitherWay } from "@/server/blocks";
  * A caller with no device id still gets its messages; it just has no envelope
  * to be given, so the join must match nothing. A null would make the ON clause
  * null rather than false, and Postgres would then... still not match — but
- * saying so with a value no device id can hold (they are [A-Za-z0-9_-]{4,64})
- * is clearer than relying on three-valued logic to mean what we want.
+ * saying so with a value no device id can hold is clearer than relying on
+ * three-valued logic to mean what we want. Device ids are
+ * [A-Za-z0-9_-]{4,64}, so the parentheses and the space here are enough:
+ * this string is valid Postgres text and can never be a real device id.
  */
-const NO_DEVICE = "\u0000no-device";
+const NO_DEVICE = "(no device)";
 
 // Deliberately not `MessageConversation` from the fixtures file — that type
 // bundles a full `messages` array in with the summary, but the list view
