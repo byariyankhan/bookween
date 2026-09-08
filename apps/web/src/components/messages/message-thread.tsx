@@ -121,7 +121,7 @@ export function MessageThread({
             retry. It is a description of a protection the reader has, and the
             founder's words are used verbatim. */}
         {hasPreAuthorizationMessages && (
-          <div className="mx-auto my-3 max-w-[85%] rounded-card border border-border bg-surface px-4 py-3">
+          <div className="mx-auto my-3 max-w-[75%] rounded-card border border-border bg-surface px-4 py-3">
             <p className="text-[13px] font-medium text-text">
               Bookween is built to protect your privacy.
             </p>
