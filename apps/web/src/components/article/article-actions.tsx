@@ -48,7 +48,7 @@ export function ArticleActions({
         className="flex size-9 items-center justify-center rounded-pill text-text focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
       >
         {isBookmarked ? (
-          <BookmarkFilledIcon className="h-5 w-4 text-accent" aria-hidden="true" />
+          <BookmarkFilledIcon className="size-5 text-accent" aria-hidden="true" />
         ) : (
           <BookmarkIcon className="size-5" aria-hidden="true" />
         )}

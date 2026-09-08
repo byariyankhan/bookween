@@ -36,19 +36,39 @@ export function GridIcon(props: IconProps) {
   );
 }
 
+// ── Off-grid icons, placed onto the 24x24 grid ───────────────────────────
+// The four icons below are FILLED artwork with their own wrappers, drawn at
+// their own natural sizes (14x14, 24x18, 18x25, 20x20). Rendered into the
+// same CSS box as everything else they filled it edge to edge: measured by
+// rasterising every icon and reading the painted pixels, all four came out
+// at 24 units against the rest of the set's median of 18 — a third too
+// large. In the account menu the pencil sat at 24 beside neighbours at
+// 17-20, which is what the founder saw.
+//
+// Each is now placed by a <g transform> inside a standard 0 0 24 24 box
+// rather than redrawn. That matters: the artwork is untouched, so a pencil
+// cannot stop looking like a pencil — only the window onto it changes. The
+// scale values were solved numerically against the rasteriser until the
+// PAINTED extent landed on 18.00, because getBBox() ignores stroke width
+// and an analytic answer was wrong twice before the pixels settled it.
+//
+// A transform scales stroke with it, so BellIcon's stroked clapper carries
+// a pre-divided strokeWidth to come out at the set's 1.75.
 export function EnvelopeIcon(props: IconProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 18"
+      viewBox="0 0 24 24"
       fill="currentColor"
       {...props}
     >
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M2.5 0h19A2.5 2.5 0 0 1 24 2.5v13a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 0 15.5v-13A2.5 2.5 0 0 1 2.5 0Zm.9 2.2L12 9l8.6-6.8H3.4Z"
-      />
+      <g transform="translate(3 5.25) scale(0.75)">
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M2.5 0h19A2.5 2.5 0 0 1 24 2.5v13a2.5 2.5 0 0 1-2.5 2.5h-19A2.5 2.5 0 0 1 0 15.5v-13A2.5 2.5 0 0 1 2.5 0Zm.9 2.2L12 9l8.6-6.8H3.4Z"
+        />
+      </g>
     </svg>
   );
 }
@@ -57,20 +77,22 @@ export function BellIcon(props: IconProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 20 20"
+      viewBox="0 0 24 24"
       fill="none"
       {...props}
     >
-      <path
-        fill="currentColor"
-        d="M11 0H9C5 .6 2 4.3 2 8.5V14l-2 3h20l-2-3V8.5C18 4.3 15 .6 11 0Z"
-      />
-      <path
-        stroke="currentColor"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        d="M6.2 17a3.8 3.8 0 0 0 7.6 0"
-      />
+      <g transform="translate(3.8 3.025) scale(0.8204)">
+        <path
+          fill="currentColor"
+          d="M11 0H9C5 .6 2 4.3 2 8.5V14l-2 3h20l-2-3V8.5C18 4.3 15 .6 11 0Z"
+        />
+        <path
+          stroke="currentColor"
+          strokeWidth={2.1331}
+          strokeLinecap="round"
+          d="M6.2 17a3.8 3.8 0 0 0 7.6 0"
+        />
+      </g>
     </svg>
   );
 }
@@ -79,11 +101,13 @@ export function BookmarkFilledIcon(props: IconProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 18 25"
+      viewBox="0 0 24 24"
       fill="currentColor"
       {...props}
     >
-      <path d="M0 1c0-.55.45-1 1-1h16c.55 0 1 .45 1 1v24l-9-5.5L0 25V1Z" />
+      <g transform="translate(5.5 3) scale(0.72)">
+        <path d="M0 1c0-.55.45-1 1-1h16c.55 0 1 .45 1 1v24l-9-5.5L0 25V1Z" />
+      </g>
     </svg>
   );
 }
@@ -124,11 +148,13 @@ export function PencilIcon(props: IconProps) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 14 14"
+      viewBox="0 0 24 24"
       fill="currentColor"
       {...props}
     >
-      <path d="M14 1 12 0h-2L0 10v3l1 1h3l10-10V2Z" />
+      <g transform="translate(3.025 3.025) scale(1.2818)">
+        <path d="M14 1 12 0h-2L0 10v3l1 1h3l10-10V2Z" />
+      </g>
     </svg>
   );
 }
@@ -299,11 +325,19 @@ export function MessageCircleIcon(props: IconProps) {
   );
 }
 
+// Drawn on a 10-unit span where the set draws on ~18, so it painted 11.8
+// against a median of 18 — and it sits at the SAME size-5 as BookmarkIcon
+// (19.8) in the article's two-button action group, which made the share
+// glyph read as 40% smaller than the bookmark beside it. Placed rather than
+// redrawn, like the four above; the stroke is pre-divided by the scale so
+// it still renders at the set's 1.75.
 export function ShareIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
-      <path d="M7 17L17 7" />
-      <path d="M9 7h8v8" />
+      <g transform="translate(-7.55 -7.55) scale(1.6296)" strokeWidth={1.0739}>
+        <path d="M7 17L17 7" />
+        <path d="M9 7h8v8" />
+      </g>
     </svg>
   );
 }

@@ -96,7 +96,7 @@ function FolderModal({
 function EmptyState() {
   return (
     <section className="flex min-h-[360px] flex-col items-center justify-center rounded-card border border-dashed border-border bg-surface/40 px-6 text-center">
-      <BookmarkFilledIcon className="h-12 w-9 text-text-muted" aria-hidden="true" />
+      <BookmarkFilledIcon className="size-16 text-text-muted" aria-hidden="true" />
       <h2 className="mt-5 text-xl font-bold text-text">No saved articles yet</h2>
       <p className="mt-2 max-w-[320px] text-sm leading-6 text-text-muted">
         Start bookmarking articles you want to read later.

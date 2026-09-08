@@ -404,7 +404,7 @@ export function MessagesSystem() {
           className="relative inline-flex size-11 items-center justify-center rounded-control text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
           onClick={toggleDropdown}
         >
-          <EnvelopeIcon className="size-[19px]" aria-hidden="true" />
+          <EnvelopeIcon className="size-6" aria-hidden="true" />
           {unreadCount > 0 && (
             <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-accent-bright text-[10px] font-bold leading-none text-canvas">
               {formatBadgeCount(unreadCount)}

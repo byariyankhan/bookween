@@ -256,7 +256,7 @@ export function ArticleCard({
               onBookmarkRemove?.(post.id);
             }}
           >
-            <BookmarkFilledIcon className="h-[18px] w-3.5" aria-hidden="true" />
+            <BookmarkFilledIcon className="size-6" aria-hidden="true" />
           </button>
         )}
         {showManageActions && (
