@@ -103,21 +103,93 @@ raise.
 
 ## Reproducing a CSS text style natively
 
+**The unit itself is exact.** 1 CSS px = 1 dp = 1 pt for layout, at the same
+reference density mobile Chrome's layout viewport uses. `text-[13px]` is `13.sp`
+and `13pt`; `h-11` is `44.dp` and `44pt`. No scaling factor, no fudge.
+
+**But which text unit is a decision, not a conversion.** Compose's `.sp`
+multiplies by the reader's system font scale and `.dp` does not; SwiftUI's
+`Font.custom(_:size:)` is fixed while `Font.custom(_:size:relativeTo:)` follows
+Dynamic Type. At scale 1.0 both choices render identically to the web, so this
+is invisible in testing — testers run at 1.0.
+
+> **Founder's call.** The recommendation is `.sp` / `relativeTo:`, with the
+> heights this app derives from line arithmetic converted to *minimums* — the
+> post card's `h-11` (two 22px lines), the mobile header's `h-14`, the bottom
+> nav's `h-[84px]`. At scale 1.0 nothing moves, so it is not a redesign; above
+> 1.0 the box grows instead of clipping the text.
+>
+> The alternative — `.dp` and fixed sizes — is pixel-identical to the web at
+> every setting, and ignores an accessibility control both stores expect. Worth
+> knowing: the web is not entirely unscaled either. Chrome on Android applies
+> its own text-scaling setting to px-sized text; iOS Safari does not.
+
 The three that are routinely got wrong:
 
-- **`line-height`.** CSS distributes leading evenly above and below the line;
-  Compose's `lineHeight` is absolute and by default does not, so the first and
-  last lines sit tighter than in a browser — set
-  `LineHeightStyle(trim = None, alignment = Center)`. SwiftUI's `lineSpacing` is
-  the space **between** lines, not the total: the conversion is
-  `lineSpacing = fontSize × ratio − fontSize`. Passing the ratio straight into
-  `lineSpacing` roughly doubles the leading, and it is the single easiest way to
-  make a ported article page look wrong.
+- **`line-height`.** The used height is `L = ratio × fontSize` for a unitless
+  value (`leading-[1.75]` on `text-[18px]` is 31.5px) and simply the number for
+  an absolute one (`leading-[22px]` is 22px at any size). CSS then splits the
+  half-leading `(L − contentArea) / 2` evenly above and below **every** line,
+  the first and last included.
+
+  **Compose** takes it directly — `lineHeight = L.sp` — but does not centre the
+  leading by default, so the first and last lines sit tighter than a browser's.
+  Three parameters fix it together:
+
+      TextStyle(
+        lineHeight = L.sp,
+        lineHeightStyle = LineHeightStyle(
+          alignment = LineHeightStyle.Alignment.Center,
+          trim = LineHeightStyle.Trim.None,
+        ),
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+      )
+
+  With those, an n-line block measures exactly `n × L`. That is what makes the
+  post card's `h-11` reproduce, because 44px is exactly two lines of
+  `leading-[22px]` — a height pinned to line arithmetic, not chosen.
+
+  **SwiftUI is where this goes wrong**, and the wrong version is the one that
+  looks obvious. `.lineSpacing(x)` is extra space **between** lines only: it
+  applies to the n−1 gaps and adds nothing outside the block. So the conversion
+  needs the font's own default line height, `d` — `UIFont(name:size:).lineHeight`,
+  which is ascent + descent + leading and is typically **1.15 to 1.25 times the
+  point size, never equal to it**:
+
+      lineSpacing        = L − d
+      vertical padding   = (L − d) / 2  on the top and the bottom
+
+  which totals `n·d + (n−1)(L−d) + 2·(L−d)/2 = n × L` exactly.
+
+  > **Correction.** An earlier version of this document gave
+  > `lineSpacing = fontSize × ratio − fontSize`. That is the same formula with
+  > `d` replaced by the point size, and `d` is never the point size — so it
+  > over-spaces every block in the app by roughly 15–25% of a line. It is
+  > corrected here rather than quietly edited because it is exactly the sort of
+  > plausible-looking arithmetic that would have shipped.
+
+  Two further traps in the SwiftUI path:
+
+  - **When `L < d`, `lineSpacing` would have to be negative and SwiftUI will not
+    take it.** This app has such lines — the tight `leading-none` cases. There,
+    `.lineSpacing` cannot be used at all: build an `AttributedString` with an
+    `NSParagraphStyle` whose `minimumLineHeight` and `maximumLineHeight` are both
+    `L`.
+  - **`d` must be measured, never quoted.** Read it from the bundled file (hhea
+    ascender/descender/lineGap over unitsPerEm) or from `UIFont` at runtime. It
+    has not been measured for the four faces here.
 - **`letter-spacing` in em.** Relative to the element's own font size:
-  `tracking-[-0.01em]` is −0.3px on a 30px heading and −0.13px on a 13px label.
-  Compose has `TextUnit.Em` and handles it directly. SwiftUI's `.tracking` takes
-  **points**, so it must be multiplied by the font size at the call site. This
-  is why the generator refuses to flatten em to a fixed number.
+  `tracking-[-0.01em]` is −0.3px on the 30px prose h1 and −0.13px on a 13px
+  label. Compose has the unit natively — `letterSpacing = (-0.01).em`. SwiftUI's
+  `.tracking` takes **points**, so `tracking_pt = em × fontSize_pt`:
+  `tracking-[0.08em]` on `text-[11px]` is 0.88pt; `tracking-[0.4em]` on the
+  admin OTP field's `text-lg` is 7.2pt. Pixel values pass straight through.
+  This is why the generator refuses to flatten em to one number.
+
+  **Do not apply tracking to Bengali text.** Space inserted inside a conjunct
+  cluster is shaper-dependent, and the three shapers disagree. Every tracking
+  site in the app today is an uppercase Latin label or the mono OTP field, so
+  nothing is lost by making this a rule.
 - **`font-weight` on a variable font.** Both platforms can hit any weight on the
   axis, but only if the variation axis is actually wired up. Without it they pick
   the nearest static instance and synthesise the rest — which is heavier and
