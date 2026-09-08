@@ -1,0 +1,16 @@
+Inter, Noto Sans Bengali, Noto Serif Bengali and Source Serif 4 are all
+licensed under the SIL Open Font License 1.1, which permits bundling them in
+an application.
+
+    Inter                 https://fonts.google.com/specimen/Inter
+    Noto Sans Bengali     https://fonts.google.com/noto/specimen/Noto+Sans+Bengali
+    Noto Serif Bengali    https://fonts.google.com/noto/specimen/Noto+Serif+Bengali
+    Source Serif 4        https://fonts.google.com/specimen/Source+Serif+4
+
+Each file was downloaded from Google's own CDN (fonts.gstatic.com) as the
+static instance for its weight, then subset with fontTools to the same unicode
+range the website's next/font subset uses — see apps/android/README.md.
+
+The OFL requires that the licence travels with the fonts; the full text is at
+https://openfontlicense.org and is embedded in each file's name table
+(nameID 13/14).
