@@ -464,6 +464,22 @@ build must not lose: no client `page.tsx`/`layout.tsx`, every API route
 checks a session or is on an explicit public allowlist, and no client
 component runtime-imports `@/server/*`.
 
+**Two more gates run in CI, and both fail the deploy before it starts.** They
+are easy to forget because they live outside `apps/web`:
+
+```
+node packages/design-tokens/bin/generate.mjs --check
+node packages/api-contract/bin/inventory.mjs --check
+```
+
+The token check compares the generated Kotlin, Swift and JSON against the
+web app as it now is, and the census inside `tokens.json` counts where each
+value is used — so *adding a className that reuses an existing value* makes
+it stale too, not only introducing a new value. Run the generator without
+`--check` and commit the result. Deploy 303 died on exactly this: a Tailwind
+class added to `message-thread.tsx` with no regeneration, and the whole
+deploy skipped.
+
 ---
 
 ## Standing decisions — do not "fix" these back
