@@ -5,7 +5,14 @@ import { usePathname } from "next/navigation";
 import { useWriteGate } from "@/lib/use-write-gate";
 import { useEffect, useState } from "react";
 import { VerifyAuthorSheet } from "@/components/verification/verify-author-sheet";
-import { EnvelopeIcon, PencilIcon, PersonIcon, SearchIcon, UsersIcon } from "@/components/ui/icons";
+import {
+  EnvelopeIcon,
+  HomeIcon,
+  PencilIcon,
+  PersonIcon,
+  SearchIcon,
+  UsersIcon,
+} from "@/components/ui/icons";
 
 // 12.01 Mobile Navigation Bar — Component (152:3). Home, Search, the
 // outlined Write action, Messages and Following.
@@ -15,16 +22,8 @@ import { EnvelopeIcon, PencilIcon, PersonIcon, SearchIcon, UsersIcon } from "@/c
 // only item that is not a plain link — it asks `useWriteGate` whether this
 // account may publish, and shows the verification sheet if not, so the
 // gate cannot be skipped by the button that leads to it.
-function HomeGlyph() {
-  return (
-    <svg aria-hidden="true" className="size-[22px]" viewBox="0 0 19 20" fill="currentColor">
-      <path d="M11 0.5C10.6 0.18 10.05 0 9.5 0C8.95 0 8.4 0.18 8 0.5L0.5 6.75C0.18 7.02 0 7.4 0 7.8V18C0 18.55 0.2 19.05 0.59 19.41C0.97 19.78 1.47 20 2 20H6.5C7.05 20 7.5 19.55 7.5 19V13.5C7.5 13.22 7.72 13 8 13H11C11.28 13 11.5 13.22 11.5 13.5V19C11.5 19.55 11.95 20 12.5 20H17C17.53 20 18.03 19.78 18.41 19.41C18.8 19.05 19 18.55 19 18V7.8C19 7.4 18.82 7.02 18.5 6.75Z" />
-    </svg>
-  );
-}
-
 const defaultTabs = [
-  { href: "/", label: "Home", icon: HomeGlyph, write: false },
+  { href: "/", label: "Home", icon: HomeIcon, write: false },
   { href: "/search", label: "Search", icon: SearchIcon, write: false },
   { href: "/write", label: "Write", icon: PencilIcon, write: true },
   { href: "/messages", label: "Messages", icon: EnvelopeIcon, write: false },

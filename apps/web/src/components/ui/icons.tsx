@@ -331,6 +331,26 @@ export function MessageCircleIcon(props: IconProps) {
 // glyph read as 40% smaller than the bookmark beside it. Placed rather than
 // redrawn, like the four above; the stroke is pre-divided by the scale so
 // it still renders at the set's 1.75.
+// The mobile bottom nav's Home tab. It lived as an inline <svg> in
+// mobile-bottom-nav.tsx at viewBox 0 0 19 20, so it filled its box and
+// painted 22px in a row whose other four tabs paint 15-17 — the largest
+// thing in the row, and the same fault as the four above. Moved into the
+// set so the grid check covers it, and placed by transform like the rest.
+export function HomeIcon(props: IconProps) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      {...props}
+    >
+      <g transform="translate(3.45 3) scale(0.9)">
+        <path d="M11 0.5C10.6 0.18 10.05 0 9.5 0C8.95 0 8.4 0.18 8 0.5L0.5 6.75C0.18 7.02 0 7.4 0 7.8V18C0 18.55 0.2 19.05 0.59 19.41C0.97 19.78 1.47 20 2 20H6.5C7.05 20 7.5 19.55 7.5 19V13.5C7.5 13.22 7.72 13 8 13H11C11.28 13 11.5 13.22 11.5 13.5V19C11.5 19.55 11.95 20 12.5 20H17C17.53 20 18.03 19.78 18.41 19.41C18.8 19.05 19 18.55 19 18V7.8C19 7.4 18.82 7.02 18.5 6.75Z" />
+      </g>
+    </svg>
+  );
+}
+
 export function ShareIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
