@@ -602,8 +602,25 @@ export interface MessageTable {
   id: string;
   conversationId: string;
   senderId: string;
+  // Ciphertext when `encrypted`, plain text when not. The server cannot
+  // tell the difference by looking, which is the point — the flag is the
+  // only way to know, and it is set by the sender's client.
   body: string;
   createdAt: GeneratedTimestamp;
+  // 0074. False for everything written before end-to-end encryption
+  // existed: those rows cannot be converted, because nobody had a key when
+  // they were written.
+  encrypted: Generated<boolean>;
+}
+
+// 0074 — the PUBLIC half of each person's message key. The private half is
+// generated in the browser as a non-extractable CryptoKey and never leaves
+// it, so there is no column for it and there must never be one.
+export interface UserMessageKeyTable {
+  userId: string;
+  publicKeyJwk: { kty: string; crv: string; x: string; y: string };
+  createdAt: GeneratedTimestamp;
+  updatedAt: GeneratedTimestamp;
 }
 
 // Dashboard-only credential store (0052_admin_auth.ts) — deliberately NOT
@@ -740,4 +757,5 @@ export interface Database {
   conversation: ConversationTable;
   conversationParticipant: ConversationParticipantTable;
   message: MessageTable;
+  userMessageKey: UserMessageKeyTable;
 }

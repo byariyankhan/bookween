@@ -7,10 +7,12 @@ import { Navbar } from "@/components/navigation/navbar";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { ConversationActionsSheet } from "@/components/messages/conversation-actions-sheet";
 import { ConversationAvatar, ConversationRow } from "@/components/messages/conversation-row";
+import { usePreviewDecryption } from "@/lib/use-preview-decryption";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
 import { MessageThread } from "@/components/messages/message-thread";
 import { pingTyping, useConversationThread } from "@/lib/use-conversation-thread";
+import { useMessageEncryption } from "@/lib/use-message-encryption";
 import { NewChatPicker } from "@/components/messages/new-chat-picker";
 import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
 import { WriterBadge } from "@/components/verification/writer-badge";
@@ -54,7 +56,15 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
   // messages for a frame on the way in.
   // Open, poll and "Load earlier" for the open thread — the same hook the
   // navbar popup uses, so the two surfaces read a conversation identically.
-  const thread = useConversationThread(conversationId ?? null, Boolean(session && conversationId));
+  const encryption = useMessageEncryption(session?.user.id ?? null, conversationId ?? null);
+  // The list's own previews: the server cannot write one for an encrypted
+  // message, so the browser decrypts them itself.
+  const previews = usePreviewDecryption(session?.user.id ?? null, conversations);
+  const thread = useConversationThread(
+    conversationId ?? null,
+    Boolean(session && conversationId),
+    encryption.decrypt,
+  );
   const [actionsOpen, setActionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -104,6 +114,17 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
 
   async function send(text: string) {
     if (!conversationId) return;
+    // Encrypt BEFORE anything is drawn or sent. If the key is ready and
+    // encryption fails, the send is abandoned rather than falling back to
+    // plain text — a message the sender believes is protected must never
+    // go out in the clear.
+    const body = encryption.canEncrypt
+      ? await encryption.encrypt(text).then((packed) => (packed ? { text: packed, encrypted: true } : null))
+      : { text, encrypted: false };
+    if (!body) return;
+
+    // The optimistic bubble shows what was TYPED, not the ciphertext: the
+    // sender is the one person who does not need to decrypt it.
     const optimistic: ChatMessage = {
       id: `pending-${Date.now()}`,
       from: "me",
@@ -114,14 +135,15 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
     const response = await fetch(`/api/messages/${conversationId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(body),
     });
     if (response.ok) {
       const data = (await response.json()) as { message?: ChatMessage };
       if (data.message) {
         // Swap in the server's real id and timestamp — the optimistic one
         // carried the sender's clock, which is not what anyone else sees.
-        thread.replace(optimistic.id, data.message);
+        // The text stays what was typed, for the same reason as above.
+        thread.replace(optimistic.id, { ...data.message, text, encrypted: false });
       }
     }
   }
@@ -243,6 +265,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                   key={item.id}
                   conversation={item}
                   active={item.id === conversationId}
+                  decryptedPreview={previews[item.id]}
                   onOpen={() => router.push(`/messages/${item.id}`)}
                 />
               ))
@@ -338,6 +361,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                     onLoadEarlier={() => void thread.loadEarlier()}
                     otherTyping={thread.otherTyping}
                     otherLastReadAt={thread.otherLastReadAt}
+                    encryptionStatus={encryption.status}
                   />
                   <MessageComposer
                     onSend={send}

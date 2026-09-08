@@ -35,6 +35,10 @@ export type ConversationSummary = {
   // Message requests (0036): true while this viewer has not accepted a
   // stranger's first contact.
   isRequest: boolean;
+  /** The last message is ciphertext; `preview` is empty and the client decrypts. */
+  previewEncrypted: boolean;
+  /** That ciphertext, for the client to decrypt. Null when the last message is plain. */
+  previewCiphertext: string | null;
   // 0063 — THIS viewer muted the thread. Per-participant, so it never
   // reads as muted for the other person.
   muted: boolean;
@@ -74,7 +78,7 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
   const lastMessages = await db
     .selectFrom("message")
     .distinctOn("conversationId")
-    .select(["conversationId", "senderId", "body", "createdAt"])
+    .select(["conversationId", "senderId", "body", "createdAt", "encrypted"])
     .where("conversationId", "in", conversationIds)
     .orderBy("conversationId")
     .orderBy("createdAt", "desc")
@@ -102,7 +106,13 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         online: isOnline(row.otherLastSeenAt),
         lastSeenAt: row.otherLastSeenAt ? new Date(row.otherLastSeenAt).toISOString() : null,
         time: lastMessageAt ? formatShortRelativeTime(lastMessageAt) : "",
-        preview: lastMessage?.body ?? "",
+        // An encrypted last message has no preview the SERVER can write —
+        // that is the whole point. The list decrypts it in the browser and
+        // falls back to this line when it cannot (a message encrypted to a
+        // key this device no longer has).
+        preview: lastMessage?.encrypted ? "" : (lastMessage?.body ?? ""),
+        previewEncrypted: Boolean(lastMessage?.encrypted),
+        previewCiphertext: lastMessage?.encrypted ? lastMessage.body : null,
         unread,
         isRequest: row.acceptedAt === null,
         muted: row.mutedAt !== null,
@@ -204,7 +214,7 @@ export async function getMessagesForConversation(
 
   let query = db
     .selectFrom("message")
-    .select(["id", "senderId", "body", "createdAt"])
+    .select(["id", "senderId", "body", "createdAt", "encrypted"])
     .where("conversationId", "=", conversationId);
 
   if (anchorExists && after) {
@@ -233,13 +243,14 @@ export async function getMessagesForConversation(
 }
 
 function toChatMessage(
-  row: { id: string; senderId: string; body: string; createdAt: Date },
+  row: { id: string; senderId: string; body: string; createdAt: Date; encrypted: boolean },
   userId: string,
 ): ChatMessage {
   return {
     id: row.id,
     from: row.senderId === userId ? "me" : "them",
     text: row.body,
+    encrypted: row.encrypted,
     createdAt: new Date(row.createdAt).toISOString(),
   };
 }
@@ -248,6 +259,11 @@ export async function sendMessageToConversation(
   conversationId: string,
   senderId: string,
   body: string,
+  // Set by the sender's browser. The server takes its word for it because
+  // it has no way to check and no business trying: it cannot read either
+  // kind. What it must not do is guess — a plaintext row marked encrypted
+  // would render as an undecryptable message forever.
+  encrypted = false,
 ): Promise<ChatMessage | null> {
   if (!(await isParticipant(conversationId, senderId))) return null;
 
@@ -266,7 +282,7 @@ export async function sendMessageToConversation(
   const createdAt = new Date();
   await db
     .insertInto("message")
-    .values({ id, conversationId, senderId, body, createdAt })
+    .values({ id, conversationId, senderId, body, createdAt, encrypted })
     .execute();
 
   // Replying to a request is accepting it — a person who answers a
@@ -287,10 +303,11 @@ export async function sendMessageToConversation(
     id,
     senderId,
     text: body,
+    encrypted,
     createdAt: createdAt.toISOString(),
   });
 
-  return { id, from: "me", text: body, createdAt: createdAt.toISOString() };
+  return { id, from: "me", text: body, encrypted, createdAt: createdAt.toISOString() };
 }
 
 export async function markConversationRead(conversationId: string, userId: string): Promise<void> {

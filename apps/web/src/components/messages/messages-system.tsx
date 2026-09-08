@@ -4,10 +4,12 @@ import Link from "next/link";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ConversationActionsSheet } from "@/components/messages/conversation-actions-sheet";
 import { ConversationAvatar, ConversationRow } from "@/components/messages/conversation-row";
+import { usePreviewDecryption } from "@/lib/use-preview-decryption";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
 import { MessageThread } from "@/components/messages/message-thread";
 import { pingTyping, useConversationThread } from "@/lib/use-conversation-thread";
+import { useMessageEncryption } from "@/lib/use-message-encryption";
 import { NewChatPicker, type ComposeWriter } from "@/components/messages/new-chat-picker";
 import {
   DotsIcon,
@@ -55,6 +57,8 @@ function localConversation(
     lastSeenAt: null,
     time: "",
     preview: "",
+    previewEncrypted: false,
+    previewCiphertext: null,
     unread: false,
     isRequest: false,
     muted: false,
@@ -87,7 +91,12 @@ export function MessagesSystem() {
   const [isMinimized, setIsMinimized] = useState(false);
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
   const [fetchedConversations, setFetchedConversations] = useState<ConversationSummary[]>([]);
-  const thread = useConversationThread(activeConversationId, Boolean(activeConversationId) && !isMinimized);
+  const encryption = useMessageEncryption(session?.user.id ?? null, activeConversationId);
+  const thread = useConversationThread(
+    activeConversationId,
+    Boolean(activeConversationId) && !isMinimized,
+    encryption.decrypt,
+  );
   const [isComposing, setIsComposing] = useState(false);
 
   const chatRef = useRef<HTMLDivElement>(null);
@@ -95,6 +104,9 @@ export function MessagesSystem() {
   // Derived, not stored — a logged-out visitor never has anything fetched to
   // show in the first place (see NotificationsSystem for the same pattern).
   const conversations = session ? fetchedConversations : EMPTY_CONVERSATIONS;
+  // The list's own previews: the server cannot write one for an encrypted
+  // message, so the browser decrypts them itself.
+  const previews = usePreviewDecryption(session?.user.id ?? null, conversations);
 
   function loadConversations() {
     if (!session) return;
@@ -302,13 +314,22 @@ export function MessagesSystem() {
     setIsDropdownOpen(false);
   }
 
-  function sendMessage(raw: string) {
+  async function sendMessage(raw: string) {
     const text = raw.trim();
     if (!activeConversation || text.length === 0) {
       return;
     }
 
     const conversationId = activeConversation.id;
+    // See the same guard on the full page: with a key ready, a failed
+    // encryption abandons the send rather than quietly sending plain text.
+    const body = encryption.canEncrypt
+      ? await encryption
+          .encrypt(text)
+          .then((packed) => (packed ? { text: packed, encrypted: true } : null))
+      : { text, encrypted: false };
+    if (!body) return;
+
     const optimisticId = `pending-${Date.now()}`;
     // createdAt is real from the moment it is drawn: 07.02 prints a time
     // under every bubble, and the server's own timestamp swaps in when
@@ -318,11 +339,11 @@ export function MessagesSystem() {
     fetch(`/api/messages/${conversationId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(body),
     })
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { message: ChatMessage } | null) => {
-        if (data?.message) thread.replace(optimisticId, data.message);
+        if (data?.message) thread.replace(optimisticId, { ...data.message, text, encrypted: false });
       });
 
     setFetchedConversations((current) =>
@@ -458,6 +479,7 @@ export function MessagesSystem() {
                       <ConversationRow
                         conversation={conversation}
                         size="popup"
+                        decryptedPreview={previews[conversation.id]}
                         onOpen={() => openConversation(conversation)}
                       />
                       {activeTab === "requests" && conversation.isRequest && (
@@ -592,6 +614,7 @@ export function MessagesSystem() {
                 onLoadEarlier={() => void thread.loadEarlier()}
                 otherTyping={thread.otherTyping}
                 otherLastReadAt={thread.otherLastReadAt}
+                encryptionStatus={encryption.status}
               />
               <MessageComposer
                 onSend={sendMessage}
