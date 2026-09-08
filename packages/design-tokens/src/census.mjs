@@ -131,14 +131,21 @@ export function runCensus(roots, repoRoot) {
   const arbitraryProperties = new Map();
   let filesScanned = 0;
 
-  const record = (map, key, entry, file, line) => {
+  // Files, not file-and-line.
+  //
+  // A line number is provenance that lies: adding one line above a class moves
+  // it, so the census churned on edits that changed no design value at all and
+  // failed the drift check for them. A check that cries wolf is one people
+  // learn to run past. The file is the part that answers "which component uses
+  // this size", and it survives an edit.
+  const record = (map, key, entry, file) => {
     const existing = map.get(key);
     if (existing) {
       existing.count += 1;
-      if (existing.sites.length < 12) existing.sites.push({ file, line });
+      if (!existing.files.includes(file) && existing.files.length < 12) existing.files.push(file);
       return;
     }
-    map.set(key, { ...entry, count: 1, sites: [{ file, line }] });
+    map.set(key, { ...entry, count: 1, files: [file] });
   };
 
   for (const root of roots) {
@@ -147,26 +154,24 @@ export function runCensus(roots, repoRoot) {
       const shortPath = relative(repoRoot, file);
       filesScanned += 1;
 
-      const lineAt = (index) => text.slice(0, index).split("\n").length;
-
       for (const match of text.matchAll(ARBITRARY)) {
         const [full, utility, value] = match;
         const after = text[match.index + full.length];
         if (after === ":") continue; // a variant: data-[state=open]:, min-[900px]:
         const axis = axisFor(utility, value);
-        record(values, `${utility}|${value}`, { utility, value, axis, kind: kindFor(value) }, shortPath, lineAt(match.index));
+        record(values, `${utility}|${value}`, { utility, value, axis, kind: kindFor(value) }, shortPath);
       }
 
       for (const match of text.matchAll(ARBITRARY_PROPERTY)) {
         const [full, property, value] = match;
         const after = text[match.index + full.length];
         if (after === ":") continue;
-        record(arbitraryProperties, `${property}|${value}`, { property, value, kind: kindFor(value) }, shortPath, lineAt(match.index));
+        record(arbitraryProperties, `${property}|${value}`, { property, value, kind: kindFor(value) }, shortPath);
       }
 
       for (const match of text.matchAll(TOKEN_ALPHA)) {
         const [, utility, token, alpha] = match;
-        record(alphas, `${utility}|${token}|${alpha}`, { utility, token, alpha }, shortPath, lineAt(match.index));
+        record(alphas, `${utility}|${token}|${alpha}`, { utility, token, alpha }, shortPath);
       }
     }
   }

@@ -14,6 +14,23 @@ export type ChatMessage = {
    */
   text: string;
   /**
+   * The DEVICE that sealed this message (0075), or null for a message written
+   * before per-device keys — those decrypt through the old user-level pair.
+   *
+   * A reader needs it to know which public key to derive against: the sender's
+   * device when reading someone else's message, and the device its envelope
+   * was addressed to when re-reading its own.
+   */
+  senderDeviceId?: string | null;
+  /**
+   * The per-message content key, wrapped for the device that asked (0075).
+   *
+   * Null when this device was not addressed — it joined after the message was
+   * sent, or it has been revoked. That is a state the thread draws ("can't be
+   * opened on this device"), not an error.
+   */
+  wrappedKey?: string | null;
+  /**
    * End-to-end encrypted (0074). False for every message written before
    * encryption existed, which stay readable and are marked as such in the
    * thread rather than quietly presented as protected.

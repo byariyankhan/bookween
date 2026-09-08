@@ -25,6 +25,18 @@ export type ConversationEvent =
       /** Ciphertext when `encrypted` — this channel never sees plain text either. */
       text: string;
       encrypted: boolean;
+      /** Which device sealed it (0075); null for a message from before per-device keys. */
+      senderDeviceId?: string | null;
+      /**
+       * The content key wrapped for each device that may read it.
+       *
+       * All of them, not just the subscriber's: this channel is shared by both
+       * participants and does not know which device is listening. A device
+       * cannot open an envelope addressed to another — that is what the scheme
+       * rests on — so sending them all costs a few hundred bytes and saves a
+       * round trip on the hottest path in the product.
+       */
+      envelopes?: Array<{ deviceId: string; wrappedKey: string }>;
       createdAt: string;
     }
   /** Ephemeral, never stored: someone is composing right now. */

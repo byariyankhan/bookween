@@ -661,17 +661,19 @@
       },
       "rateLimited": false,
       "pathParams": [],
-      "query": [],
+      "query": [
+        "deviceId:string:optional (joins in the envelope addressed to this device, so each preview arrives openable)"
+      ],
       "request": [],
-      "response": "{ conversations: { id: string; name: string; initials: string; color: string; image: string | null; profileHref: string | null; badgeSlug: string | null; otherUserId: string; online: boolean; lastSeenAt: string | null; time: string; preview: string; previewEncrypted: boolean; previewCiphertext: string | null; unread: boolean; isRequest: boolean; muted: boolean; lastMessageFromMe: boolean; kind: \"person\" }[] }",
+      "response": "{ conversations: { id: string; name: string; initials: string; color: string; image: string | null; profileHref: string | null; badgeSlug: string | null; otherUserId: string; online: boolean; lastSeenAt: string | null; time: string; preview: string; previewEncrypted: boolean; previewCiphertext: string | null; previewSenderDeviceId: string | null; previewWrappedKey: string | null; unread: boolean; isRequest: boolean; muted: boolean; lastMessageFromMe: boolean; kind: \"person\" }[] }",
       "statusCodes": [
         "200:conversation summaries, sorted newest-last-message first",
         "401:no session",
         "403:proxy.ts — session present but emailVerified false"
       ],
       "mobile": {
-        "reuse": "needs-change",
-        "reason": "Three native-specific gaps. (1) `time` is a server-formatted ENGLISH relative string (\"now\"/\"5m\"/\"3d\", formatShortRelativeTime in lib/feed-format.ts) and there is NO ISO timestamp for the last message anywhere in the row — a native list held in memory across background/foreground goes stale with nothing to recompute from, and a Bengali UI cannot localise it. `lastSeenAt` IS ISO, so the fix is additive (add lastMessageAt ISO), not a UI change. (2) No pagination at all — getConversationsForUser returns every conversation with no limit or cursor. (3) `color` is a literal hex (#1e7864 …, AVATAR_HEX) and `profileHref` is the web path `/id/{code}` — usable, but the app must map the href to a native route. `preview` is empty when previewEncrypted is true; the client must decrypt previewCiphertext itself (see POST /api/messages/keys)."
+        "reuse": "as-is",
+        "reason": "Send ?deviceId or the list is a column of blanks on every device but the one that happened to send the last message. Note `time` is a server-formatted English relative string — a Bengali UI should format from the message timestamps instead."
       }
     },
     "GET /api/messages/[conversationId]": {
@@ -689,8 +691,9 @@
         "conversationId"
       ],
       "query": [
-        "after:string (message id, must match UUID_RE or it is ignored):optional",
-        "before:string (message id, must match UUID_RE or it is ignored; IGNORED ENTIRELY when after is present):optional"
+        "after:string:optional (message id — only what arrived since; the poll)",
+        "before:string:optional (message id — the page older than that; \"Load earlier\")",
+        "deviceId:string:optional (joins in the envelope addressed to this device)"
       ],
       "request": [],
       "response": "{ messages: { id: string; from: \"me\" | \"them\"; text: string; encrypted?: boolean; createdAt: string }[]; hasEarlier: boolean; otherLastReadAt: string | null }",
@@ -703,7 +706,7 @@
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "Real cursor pagination on a (createdAt, id) tuple compared inside SQL, ISO createdAt on every message, and otherLastReadAt for the Seen mark on every page. Two behaviours the app must encode: with ?after the response ALWAYS has hasEarlier:false (the after branch returns early), so never derive \"load earlier\" from a poll response; and an unknown/deleted anchor id silently falls back to the newest page rather than erroring. MESSAGE_PAGE_SIZE is 60. `text` is ciphertext when `encrypted` is true — the flag is the only thing that says which."
+        "reason": "Each message carries senderDeviceId and the wrappedKey for the asking device. A null wrappedKey on an encrypted message is not an error: this device was not addressed, because it joined after the message was sent or has been revoked, and the thread draws that."
       }
     },
     "GET /api/messages/[conversationId]/key": {
@@ -720,18 +723,20 @@
       "pathParams": [
         "conversationId"
       ],
-      "query": [],
+      "query": [
+        "deviceId:string:optional (the asking device, so it is excluded from its own ownOtherDevices list)"
+      ],
       "request": [],
-      "response": "{ userId: string; publicKeyJwk: { kty: string; crv: string; x: string; y: string } | null }",
+      "response": "{ userId: string; peerDevices: { deviceId: string; publicKeyJwk: { kty: string; crv: string; x: string; y: string } }[]; ownOtherDevices: { deviceId: string; publicKeyJwk: {...} }[] }",
       "statusCodes": [
-        "200:the other participant's id, and their key or null",
+        "200:both device sets. An EMPTY peerDevices is a real answer — they have not opened Bookween on any device since encryption existed — not a miss",
         "401:no session",
-        "403:proxy.ts unverified email",
-        "404:caller is not in this conversation (getConversationKey returned null)"
+        "404:not a participant (CONVERSATION_NOT_FOUND)",
+        "403:proxy.ts — email unverified"
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "Works unchanged. The app must reproduce the web client's two polls (src/lib/use-message-encryption.ts): re-check every 10s while publicKeyJwk is null, and re-derive every 60s when the key CHANGES — without the first a thread opened before the peer ever logged in sends plaintext forever, without the second the sender keeps encrypting to a key the peer replaced. publicKeyJwk:null is a real answer (\"they have no key yet\"), not a miss; 404 is the only \"not in this conversation\"."
+        "reason": "Two sets, and the second is the one easy to forget: without ownOtherDevices a message written on a laptop is unreadable on the same person's phone. Not a directory — scoped to a conversation the caller is already in."
       }
     },
     "GET /api/messages/[conversationId]/stream": {
@@ -775,17 +780,19 @@
       },
       "rateLimited": true,
       "pathParams": [],
-      "query": [],
+      "query": [
+        "deviceId:string:required in practice (without it the honest answer is \"not published\": a caller that has minted no device id has certainly not published a key for one)"
+      ],
       "request": [],
       "response": "{ published: boolean }",
       "statusCodes": [
-        "200:whether this user has a userMessageKey row at all",
+        "200:whether THIS device has published a key",
         "401:no session",
-        "403:proxy.ts unverified email"
+        "403:proxy.ts — session present but email unverified"
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "Trivial boolean. But read it with the POST below: `published: true` says a key exists for this ACCOUNT, not for this device — a fresh app install would see true and wrongly conclude it has nothing to do."
+        "reason": "Per device since 0075. An app asks about its own device id, which it mints and keeps in the Keystore or Keychain beside the private key."
       }
     },
     "GET /api/messages/keys/peers": {
@@ -802,15 +809,15 @@
       "pathParams": [],
       "query": [],
       "request": [],
-      "response": "{ peers: { conversationId: string; publicKeyJwk: { kty: string; crv: string; x: string; y: string } }[] }",
+      "response": "{ conversations: { conversationId: string; devices: { deviceId: string; publicKeyJwk: { kty: string; crv: string; x: string; y: string } }[] }[] }",
       "statusCodes": [
-        "200:one entry per conversation whose counterpart has published a key; conversations whose counterpart has none are simply absent",
+        "200:every device in every conversation this reader is in",
         "401:no session",
-        "403:proxy.ts unverified email"
+        "403:proxy.ts — email unverified"
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "One bulk fetch so the conversation list can decrypt its own previews; scoped to conversations the caller is in, not a directory. A native client can use it unchanged, but only after solving the single-key-per-user problem on POST /api/messages/keys, and it must reimplement lib/message-crypto.ts exactly: ECDH P-256 deriveBits(256) -> HKDF SHA-256, 32 zero bytes of salt, info = \"bookween:dm:v1\" -> AES-GCM 256; the wire format is base64 of (12-byte random IV || ciphertext)."
+        "reason": "One request rather than one per row, so the conversation list can open its own previews cheaply. Both participants' devices, not just the counterpart's: the last message in a thread is as often the reader's own, and opening one's own means deriving against the device its envelope was addressed to. CHANGED IN 0075 — this returned { peers } with one key per conversation before."
       }
     },
     "GET /api/monetization/members": {
@@ -2464,8 +2471,10 @@
       ],
       "query": [],
       "request": [
-        "text:string:required — trimmed when encrypted is falsy, sent verbatim (untrimmed) when encrypted is true because ciphertext is base64",
-        "encrypted:boolean:optional — only the literal `true` counts (body.encrypted === true); anything else is false"
+        "text:string:required (ciphertext when encrypted — NOT trimmed, because trimming base64 changes it; plain text is trimmed)",
+        "encrypted:boolean:optional (the sender's word; the server cannot check and does not guess)",
+        "senderDeviceId:string:optional (which device sealed it; 4-64 of [A-Za-z0-9_-])",
+        "envelopes:{deviceId,wrappedKey}[]:optional (the content key wrapped once per device that may read it; at most 64, each wrappedKey at most 512 chars, duplicates and malformed entries dropped)"
       ],
       "response": "{ message: { id: string; from: \"me\"; text: string; encrypted: boolean; createdAt: string } }",
       "statusCodes": [
@@ -2477,8 +2486,8 @@
         "429:RATE_LIMITS.message — 90 per 300s per user id"
       ],
       "mobile": {
-        "reuse": "needs-change",
-        "reason": "The server stores whatever it is handed and takes `encrypted` entirely on trust (it cannot read either kind and deliberately does not guess). A native client that omits the flag silently writes PLAINTEXT into a thread the user believes is end-to-end encrypted, and it will render as unprotected forever — the web client's own rule is that a failed encryption abandons the send rather than falling back. So this cannot be reused until the app implements lib/message-crypto.ts byte-for-byte AND the one-key-per-user problem on POST /api/messages/keys is solved. Secondary: 400 conflates \"empty text\" with \"blocked / not a participant\", so the app cannot tell the user which happened. Side effect worth knowing: sending sets the sender's acceptedAt, i.e. replying to a request accepts it."
+        "reuse": "as-is",
+        "reason": "The app seals for every device in the conversation — the peer's, its user's others, and itself — and posts the envelopes with the message. Sealing for itself costs one extra envelope and removes the special case: every reader, the sender included, opens the envelope addressed to itself."
       }
     },
     "POST /api/messages/[conversationId]/mute": {
@@ -2615,19 +2624,21 @@
       "pathParams": [],
       "query": [],
       "request": [
-        "publicKeyJwk:{ kty: \"EC\"; crv: \"P-256\"; x: string; y: string }:required — x and y must each be exactly 43 chars matching /^[A-Za-z0-9_-]+$/ (base64url of a P-256 coordinate)"
+        "publicKeyJwk:{kty,crv,x,y}:required (P-256 point; x and y must be 43 base64url characters, anything else is refused rather than stored)",
+        "deviceId:string:required (4-64 of [A-Za-z0-9_-]; minted by the device, never by us. \"legacy\" is valid — it is the id 0075 backfilled)",
+        "label:string:optional (a name the reader recognises on the device screen, trimmed to 60; a device that sends none keeps the name it gave before)"
       ],
       "response": "{ published: true }",
       "statusCodes": [
-        "200:key stored (upsert)",
-        "400:publicKeyJwk fails isPublicKeyJwk (\"Invalid public key\")",
+        "200:stored",
+        "400:invalid public key (INVALID_PUBLIC_KEY) or invalid device id (INVALID_DEVICE_ID)",
         "401:no session",
-        "403:proxy.ts unverified email",
-        "429:RATE_LIMITS.profileUpdate — 60 per 3600s per user id"
+        "429:profileUpdate limit",
+        "403:proxy.ts — email unverified"
       ],
       "mobile": {
-        "reuse": "needs-change",
-        "reason": "THE blocking issue for messaging on native. server/message-keys.ts publishMessageKey upserts ON CONFLICT (userId) — there is exactly ONE key row per person and no device concept in the schema (0074_message_encryption.ts). The web client calls ensureKeyPublished (src/lib/message-key-store.ts) on EVERY page load, so a phone that publishes its own device key and a browser that republishes its own will overwrite each other in a loop, and every message encrypted to the replaced key becomes permanently unreadable (no backup, no recovery — the founder's stated choice). The body is never consulted for identity, so this cannot be exploited across accounts; the problem is entirely multi-device. Fixing it means a per-device key table and a sender that encrypts to every one of a recipient's keys — a schema + protocol change, so NOT Phase 0; it changes existing production behaviour."
+        "reuse": "as-is",
+        "reason": "A user can only ever write their OWN key — the row is keyed by the session's user id and the body is not consulted for identity. An app publishes once per install and again whenever the publish that should have followed key creation failed."
       }
     },
     "POST /api/monetization/intro": {
@@ -3388,6 +3399,61 @@
       "mobile": {
         "reuse": "as-is",
         "reason": "Written for a native client. Accepts a slug or a uuid, so a deep link or a push notification can carry either. Returns the Tiptap document rather than HTML so the app renders it natively with the article styles the design-token package generates; ?include=html is there for a caller that wants the web's exact markup. Carries publishedAt as an ISO string beside the web's pre-formatted publishedDate, so a Bengali UI formats the date itself. The member-only body is truncated server-side by the same teaserFromContent the page uses — verified against a throwaway database: of a ten-paragraph locked article, an anonymous caller receives three paragraphs and 487 characters, and the remaining seven never serialise, in the JSON and in ?include=html alike."
+      }
+    },
+    "GET /api/v1/me/devices": {
+      "file": "apps/web/src/app/api/v1/me/devices/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ devices: { deviceId: string; label: string | null; addedAt: string; lastSeenAt: string }[] }",
+      "statusCodes": [
+        "200:the caller's own devices, most recently seen first",
+        "401:no session (NOT_AUTHENTICATED)",
+        "429:browse limit",
+        "403:proxy.ts — email unverified"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "The settings screen where a reader sees everywhere they can read their messages. A first-party route rather than Better-Auth's /list-sessions, which runs behind freshSessionMiddleware with a 24-hour freshAge and 403s SESSION_NOT_FRESH on every real device-list request — it works the day you build it and is broken the next morning. Returns the device id and never the public key."
+      }
+    },
+    "DELETE /api/v1/me/devices/[deviceId]": {
+      "file": "apps/web/src/app/api/v1/me/devices/[deviceId]/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [
+        "deviceId"
+      ],
+      "query": [],
+      "request": [],
+      "response": "{ removed: true }",
+      "statusCodes": [
+        "200:removed",
+        "401:no session (NOT_AUTHENTICATED)",
+        "404:no such device belonging to the caller (DEVICE_NOT_FOUND) — the same answer as someone else's device, which is what stops this testing whether an id exists",
+        "429:profileUpdate limit",
+        "403:proxy.ts — email unverified"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Stops future messages reaching that device. It deliberately does NOT delete envelopes already addressed to it — they are unreadable by anyone else anyway, and removing them would rewrite what the other participant sees in a thread. It also does not end that device's session: signing a device out and taking away its ability to read are different acts, and the screen must say so rather than quietly doing one and calling it the other."
       }
     }
   }

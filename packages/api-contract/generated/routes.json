@@ -2,22 +2,22 @@
   "note": "Generated from the route files. Facts only — paths, methods, auth gates, status codes. Shapes live in contract/operations.json, which a person writes after reading the handler.",
   "generatedFrom": {
     "app": "apps/web/src/app/api",
-    "routeFiles": 96
+    "routeFiles": 98
   },
   "totals": {
-    "files": 96,
-    "operations": 114,
+    "files": 98,
+    "operations": 116,
     "byMethod": {
-      "GET": 29,
+      "GET": 30,
       "POST": 59,
       "PUT": 5,
       "PATCH": 7,
-      "DELETE": 14
+      "DELETE": 15
     },
     "byAuth": {
       "admin": 22,
       "public": 9,
-      "session": 60,
+      "session": 62,
       "writer-gate": 4,
       "webhook-hmac": 1
     }
@@ -2018,7 +2018,7 @@
       "onRuntimeAllowlist": false,
       "onArchitectureAllowlist": false,
       "rateLimited": false,
-      "readsSearchParams": false,
+      "readsSearchParams": true,
       "readsBody": false,
       "streams": false,
       "usesRedis": false,
@@ -2110,7 +2110,7 @@
       "onRuntimeAllowlist": false,
       "onArchitectureAllowlist": false,
       "rateLimited": false,
-      "readsSearchParams": false,
+      "readsSearchParams": true,
       "readsBody": false,
       "streams": false,
       "usesRedis": false,
@@ -2340,7 +2340,7 @@
       "onRuntimeAllowlist": false,
       "onArchitectureAllowlist": false,
       "rateLimited": true,
-      "readsSearchParams": false,
+      "readsSearchParams": true,
       "readsBody": true,
       "streams": false,
       "usesRedis": false,
@@ -3424,6 +3424,76 @@
       "streams": false,
       "usesRedis": false,
       "statusCodes": [
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/v1/me/devices",
+      "file": "apps/web/src/app/api/v1/me/devices/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/v1/me/devices/[deviceId]",
+      "file": "apps/web/src/app/api/v1/me/devices/[deviceId]/route.ts",
+      "methods": [
+        "DELETE"
+      ],
+      "perMethod": {
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
+      "pathParams": [
+        "deviceId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401,
         404
       ],
       "exportedRuntime": null,

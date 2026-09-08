@@ -41,7 +41,8 @@
         "/api/feed/language",
         "/api/feed/page",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -50,8 +51,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -66,7 +68,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 28,
-      "modulesRead": 72
+      "modulesRead": 73
     },
     {
       "route": "/about",
@@ -77,7 +79,8 @@
       "serverModules": [],
       "endpoints": [
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}/read",
         "/api/messages/${conversationId}",
         "/api/messages/${conversationId}/request",
@@ -451,7 +454,8 @@
         "/api/conversations",
         "/api/follow/${userId}",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -460,8 +464,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -476,7 +481,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 35,
-      "modulesRead": 98
+      "modulesRead": 99
     },
     {
       "route": "/bookmarks",
@@ -504,7 +509,8 @@
         "/api/bookmarks/folders",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -513,9 +519,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -526,8 +534,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 26,
-      "modulesRead": 69
+      "clientComponents": 27,
+      "modulesRead": 70
     },
     {
       "route": "/category/[slug]",
@@ -551,7 +559,8 @@
         "/api/articles/${postId}",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -560,9 +569,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -573,8 +584,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 57
+      "clientComponents": 23,
+      "modulesRead": 58
     },
     {
       "route": "/data-controls",
@@ -590,7 +601,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -599,9 +611,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -611,8 +625,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 21,
-      "modulesRead": 35
+      "clientComponents": 22,
+      "modulesRead": 36
     },
     {
       "route": "/data-privacy",
@@ -641,7 +655,8 @@
         "/api/articles/${pendingDeleteId}",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -650,8 +665,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -664,7 +680,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 25,
-      "modulesRead": 53
+      "modulesRead": 54
     },
     {
       "route": "/following",
@@ -689,7 +705,8 @@
         "/api/articles/${postId}",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -698,8 +715,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -714,7 +732,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 28,
-      "modulesRead": 72
+      "modulesRead": 73
     },
     {
       "route": "/forgot-password",
@@ -745,7 +763,8 @@
         "/api/friends/${friend.id}",
         "/api/friends/${request.requesterId}",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -754,8 +773,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -768,7 +788,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 24,
-      "modulesRead": 53
+      "modulesRead": 54
     },
     {
       "route": "/help",
@@ -779,7 +799,8 @@
       "serverModules": [],
       "endpoints": [
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}/read",
         "/api/messages/${conversationId}",
         "/api/messages/${conversationId}/request",
@@ -801,7 +822,8 @@
       "serverModules": [],
       "endpoints": [
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}/read",
         "/api/messages/${conversationId}",
         "/api/messages/${conversationId}/request",
@@ -824,7 +846,8 @@
       "serverModules": [],
       "endpoints": [
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}/read",
         "/api/messages/${conversationId}",
         "/api/messages/${conversationId}/request",
@@ -847,7 +870,8 @@
       "serverModules": [],
       "endpoints": [
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}/read",
         "/api/messages/${conversationId}",
         "/api/messages/${conversationId}/request",
@@ -891,7 +915,8 @@
         "/api/friends/${requesterId}",
         "/api/friends/${userId}",
         "/api/geo/regions",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -900,9 +925,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -917,8 +944,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 38,
-      "modulesRead": 97
+      "clientComponents": 39,
+      "modulesRead": 98
     },
     {
       "route": "/login",
@@ -964,7 +991,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -973,8 +1001,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -987,7 +1016,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 24,
-      "modulesRead": 61
+      "modulesRead": 62
     },
     {
       "route": "/memberships/[code]",
@@ -1008,7 +1037,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1017,9 +1047,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1029,8 +1061,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 51
+      "clientComponents": 23,
+      "modulesRead": 52
     },
     {
       "route": "/memberships/[code]/billing",
@@ -1051,7 +1083,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1060,9 +1093,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1072,8 +1107,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 50
+      "clientComponents": 23,
+      "modulesRead": 51
     },
     {
       "route": "/memberships/[code]/cancel",
@@ -1095,7 +1130,8 @@
         "/api/conversations",
         "/api/friends/${requesterId}",
         "/api/memberships/${membershipId}/cancel",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1104,9 +1140,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1116,8 +1154,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 23,
-      "modulesRead": 51
+      "clientComponents": 24,
+      "modulesRead": 52
     },
     {
       "route": "/memberships/[code]/join",
@@ -1138,7 +1176,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1147,9 +1186,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1159,8 +1200,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 50
+      "clientComponents": 23,
+      "modulesRead": 51
     },
     {
       "route": "/memberships/[code]/pay",
@@ -1182,7 +1223,8 @@
         "/api/checkout/membership",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1191,9 +1233,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1203,8 +1247,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 23,
-      "modulesRead": 51
+      "clientComponents": 24,
+      "modulesRead": 52
     },
     {
       "route": "/memberships/[code]/payment-method",
@@ -1226,7 +1270,8 @@
         "/api/checkout/payment-method",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1235,9 +1280,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1247,8 +1294,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 23,
-      "modulesRead": 48
+      "clientComponents": 24,
+      "modulesRead": 49
     },
     {
       "route": "/memberships/[code]/welcome",
@@ -1269,7 +1316,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1278,9 +1326,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1290,8 +1340,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 23,
-      "modulesRead": 52
+      "clientComponents": 24,
+      "modulesRead": 53
     },
     {
       "route": "/messages",
@@ -1307,7 +1357,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1316,9 +1367,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1328,8 +1381,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 34
+      "clientComponents": 23,
+      "modulesRead": 35
     },
     {
       "route": "/messages/[conversationId]",
@@ -1345,7 +1398,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1354,9 +1408,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1366,8 +1422,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 34
+      "clientComponents": 23,
+      "modulesRead": 35
     },
     {
       "route": "/monetization",
@@ -1461,7 +1517,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1470,9 +1527,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1482,8 +1541,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 23,
-      "modulesRead": 35
+      "clientComponents": 24,
+      "modulesRead": 36
     },
     {
       "route": "/onboarding/interests",
@@ -1562,7 +1621,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1571,9 +1631,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1583,8 +1645,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 21,
-      "modulesRead": 35
+      "clientComponents": 22,
+      "modulesRead": 36
     },
     {
       "route": "/privacy",
@@ -1600,7 +1662,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1609,9 +1672,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1621,8 +1686,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 21,
-      "modulesRead": 35
+      "clientComponents": 22,
+      "modulesRead": 36
     },
     {
       "route": "/reports",
@@ -1640,7 +1705,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1649,8 +1715,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -1663,7 +1730,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 23,
-      "modulesRead": 53
+      "modulesRead": 54
     },
     {
       "route": "/reset-password",
@@ -1692,7 +1759,8 @@
         "/api/conversations",
         "/api/follow/${writerId}",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1701,9 +1769,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1714,8 +1784,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 23,
-      "modulesRead": 46
+      "clientComponents": 24,
+      "modulesRead": 47
     },
     {
       "route": "/security",
@@ -1731,7 +1801,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1740,9 +1811,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1752,8 +1825,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 21,
-      "modulesRead": 35
+      "clientComponents": 22,
+      "modulesRead": 36
     },
     {
       "route": "/series",
@@ -1773,7 +1846,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1782,9 +1856,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1794,8 +1870,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 51
+      "clientComponents": 23,
+      "modulesRead": 52
     },
     {
       "route": "/series/[id]",
@@ -1821,7 +1897,8 @@
         "/api/articles/${postId}",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1830,8 +1907,9 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
         "/api/messages/keys",
         "/api/messages/keys/peers",
@@ -1845,7 +1923,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 25,
-      "modulesRead": 70
+      "modulesRead": 71
     },
     {
       "route": "/series/[id]/articles",
@@ -1863,7 +1941,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1872,9 +1951,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1885,8 +1966,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 24,
-      "modulesRead": 46
+      "clientComponents": 25,
+      "modulesRead": 47
     },
     {
       "route": "/series/[id]/edit",
@@ -1904,7 +1985,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1913,9 +1995,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1928,8 +2012,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 25,
-      "modulesRead": 47
+      "clientComponents": 26,
+      "modulesRead": 48
     },
     {
       "route": "/series/[id]/manage",
@@ -1947,7 +2031,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1956,9 +2041,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -1968,8 +2055,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 45
+      "clientComponents": 23,
+      "modulesRead": 46
     },
     {
       "route": "/series/new",
@@ -1989,7 +2076,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -1998,9 +2086,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -2013,8 +2103,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 25,
-      "modulesRead": 50
+      "clientComponents": 26,
+      "modulesRead": 51
     },
     {
       "route": "/settings",
@@ -2142,7 +2232,8 @@
       "endpoints": [
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -2151,9 +2242,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -2163,8 +2256,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 21,
-      "modulesRead": 35
+      "clientComponents": 22,
+      "modulesRead": 36
     },
     {
       "route": "/topic/[slug]",
@@ -2188,7 +2281,8 @@
         "/api/articles/${postId}",
         "/api/conversations",
         "/api/friends/${requesterId}",
-        "/api/messages",
+        "/api/messages${deviceId",
+        "/api/messages${deviceId ",
         "/api/messages/${conversation.id}",
         "/api/messages/${conversation.id}/mute",
         "/api/messages/${conversation.id}/read",
@@ -2197,9 +2291,11 @@
         "/api/messages/${conversationId}/read",
         "/api/messages/${conversationId}/request",
         "/api/messages/${conversationId}/typing",
-        "/api/messages/${id}",
-        "/api/messages/${id}${query}",
+        "/api/messages/${id}${withDevice(",
+        "/api/messages/${id}${withDevice(query,",
+        "/api/messages/${id}${withDevice(query, deviceId)}",
         "/api/messages/${id}/stream",
+        "/api/messages/keys",
         "/api/messages/keys/peers",
         "/api/notifications",
         "/api/notifications/${id}/read",
@@ -2210,8 +2306,8 @@
         "/api/users/${conversation.otherUserId}/block",
         "/api/verification/applications/me"
       ],
-      "clientComponents": 22,
-      "modulesRead": 57
+      "clientComponents": 23,
+      "modulesRead": 58
     },
     {
       "route": "/verify-author",

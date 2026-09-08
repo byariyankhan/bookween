@@ -4,6 +4,7 @@ import Link from "next/link";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { ConversationActionsSheet } from "@/components/messages/conversation-actions-sheet";
 import { ConversationAvatar, ConversationRow } from "@/components/messages/conversation-row";
+import { useDeviceId } from "@/lib/message-key-store";
 import { usePreviewDecryption } from "@/lib/use-preview-decryption";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
@@ -59,6 +60,8 @@ function localConversation(
     preview: "",
     previewEncrypted: false,
     previewCiphertext: null,
+    previewSenderDeviceId: null,
+    previewWrappedKey: null,
     unread: false,
     isRequest: false,
     muted: false,
@@ -95,7 +98,8 @@ export function MessagesSystem() {
   const thread = useConversationThread(
     activeConversationId,
     Boolean(activeConversationId) && !isMinimized,
-    encryption.decrypt,
+    encryption.open,
+    encryption.deviceId,
   );
   const [isComposing, setIsComposing] = useState(false);
 
@@ -107,17 +111,24 @@ export function MessagesSystem() {
   // The list's own previews: the server cannot write one for an encrypted
   // message, so the browser decrypts them itself.
   const previews = usePreviewDecryption(session?.user.id ?? null, conversations);
+  const deviceId = useDeviceId(session?.user.id ?? null);
 
   function loadConversations() {
     if (!session) return;
-    fetch("/api/messages")
+    // ?deviceId so each preview arrives with the envelope addressed to this
+    // device. Without it the list is a column of blanks on every device but
+    // the one that happened to send the last message.
+    fetch(`/api/messages${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { conversations: ConversationSummary[] } | null) => {
         if (data) setFetchedConversations(data.conversations);
       });
   }
 
-  useEffect(loadConversations, [session]);
+  // deviceId is a dependency on purpose: it resolves a moment after the session
+  // does, and the first fetch without it returns previews this device cannot
+  // open.
+  useEffect(loadConversations, [session, deviceId]);
 
   const unreadCount = conversations.filter((conversation) => conversation.unread).length;
 
@@ -323,10 +334,20 @@ export function MessagesSystem() {
     const conversationId = activeConversation.id;
     // See the same guard on the full page: with a key ready, a failed
     // encryption abandons the send rather than quietly sending plain text.
+    // Sealed for every device that may read it — see the same note on the full
+    // page. A message sealed only for one key is unreadable on every other
+    // device either person owns.
     const body = encryption.canEncrypt
-      ? await encryption
-          .encrypt(text)
-          .then((packed) => (packed ? { text: packed, encrypted: true } : null))
+      ? await encryption.seal(text).then((sealed) =>
+          sealed
+            ? {
+                text: sealed.ciphertext,
+                encrypted: true,
+                senderDeviceId: encryption.deviceId,
+                envelopes: sealed.envelopes,
+              }
+            : null,
+        )
       : { text, encrypted: false };
     if (!body) return;
 

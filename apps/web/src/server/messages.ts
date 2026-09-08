@@ -9,6 +9,17 @@ import { isOnline } from "@/lib/presence";
 import { db } from "@/server/db/client";
 import { isBlockedEitherWay } from "@/server/blocks";
 
+/**
+ * The join value for "no device asked".
+ *
+ * A caller with no device id still gets its messages; it just has no envelope
+ * to be given, so the join must match nothing. A null would make the ON clause
+ * null rather than false, and Postgres would then... still not match — but
+ * saying so with a value no device id can hold (they are [A-Za-z0-9_-]{4,64})
+ * is clearer than relying on three-valued logic to mean what we want.
+ */
+const NO_DEVICE = "\u0000no-device";
+
 // Deliberately not `MessageConversation` from the fixtures file — that type
 // bundles a full `messages` array in with the summary, but the list view
 // only ever needs the summary (see MessagesSystem's separate
@@ -39,6 +50,10 @@ export type ConversationSummary = {
   previewEncrypted: boolean;
   /** That ciphertext, for the client to decrypt. Null when the last message is plain. */
   previewCiphertext: string | null;
+  /** Which device sealed the preview (0075); null for a pre-0075 message. */
+  previewSenderDeviceId: string | null;
+  /** The content key wrapped for the asking device; null when it was not addressed. */
+  previewWrappedKey: string | null;
   // 0063 — THIS viewer muted the thread. Per-participant, so it never
   // reads as muted for the other person.
   muted: boolean;
@@ -50,7 +65,13 @@ export type ConversationSummary = {
   kind: "person";
 };
 
-export async function getConversationsForUser(userId: string): Promise<ConversationSummary[]> {
+export async function getConversationsForUser(
+  userId: string,
+  // Which device is asking (0075), so each preview arrives with the envelope
+  // addressed to it. Without this the list is a column of blanks on every
+  // device but the one that happened to send the last message.
+  deviceId: string | null = null,
+): Promise<ConversationSummary[]> {
   const participantRows = await db
     .selectFrom("conversationParticipant as cp")
     .innerJoin("conversationParticipant as other", "other.conversationId", "cp.conversationId")
@@ -77,11 +98,26 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
   const conversationIds = participantRows.map((row) => row.conversationId);
   const lastMessages = await db
     .selectFrom("message")
-    .distinctOn("conversationId")
-    .select(["conversationId", "senderId", "body", "createdAt", "encrypted"])
-    .where("conversationId", "in", conversationIds)
-    .orderBy("conversationId")
-    .orderBy("createdAt", "desc")
+    // LEFT: a message with no envelope for this device is not an error, it is a
+    // preview this device cannot open, and the list has to draw that.
+    .leftJoin("messageEnvelope", (join) =>
+      join
+        .onRef("messageEnvelope.messageId", "=", "message.id")
+        .on("messageEnvelope.deviceId", "=", deviceId ?? NO_DEVICE),
+    )
+    .distinctOn("message.conversationId")
+    .select([
+      "message.conversationId",
+      "message.senderId",
+      "message.body",
+      "message.createdAt",
+      "message.encrypted",
+      "message.senderDeviceId",
+      "messageEnvelope.wrappedKey",
+    ])
+    .where("message.conversationId", "in", conversationIds)
+    .orderBy("message.conversationId")
+    .orderBy("message.createdAt", "desc")
     .execute();
   const lastMessageByConversation = new Map(lastMessages.map((row) => [row.conversationId, row]));
 
@@ -113,6 +149,12 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
         preview: lastMessage?.encrypted ? "" : (lastMessage?.body ?? ""),
         previewEncrypted: Boolean(lastMessage?.encrypted),
         previewCiphertext: lastMessage?.encrypted ? lastMessage.body : null,
+        // What this device needs to open that ciphertext: which device sealed
+        // it, and the content key wrapped for this one. Null on either means
+        // the row cannot be opened here, and the list says so rather than
+        // showing base64.
+        previewSenderDeviceId: lastMessage?.senderDeviceId ?? null,
+        previewWrappedKey: lastMessage?.wrappedKey ?? null,
         unread,
         isRequest: row.acceptedAt === null,
         muted: row.mutedAt !== null,
@@ -172,6 +214,11 @@ export async function getMessagesForConversation(
   conversationId: string,
   userId: string,
   cursor: { after?: string; before?: string } = {},
+  // Which device is asking (0075). Its own envelope is joined in, so a thread
+  // arrives ready to open rather than needing a second request per message.
+  // Null means a caller that has not minted a device id yet; it still gets the
+  // messages, just without the wrapped keys it could not use anyway.
+  deviceId: string | null = null,
 ): Promise<MessagePage | null> {
   if (!(await isParticipant(conversationId, userId))) return null;
 
@@ -212,16 +259,31 @@ export async function getMessagesForConversation(
   const anchorTuple = (id: string) =>
     sql`(select "createdAt", "id" from "message" where "id" = ${id})`;
 
+  // A LEFT join: a message with no envelope for this device is not an error,
+  // it is a message this device cannot open, and the thread has to draw that.
   let query = db
     .selectFrom("message")
-    .select(["id", "senderId", "body", "createdAt", "encrypted"])
-    .where("conversationId", "=", conversationId);
+    .leftJoin("messageEnvelope", (join) =>
+      join
+        .onRef("messageEnvelope.messageId", "=", "message.id")
+        .on("messageEnvelope.deviceId", "=", deviceId ?? NO_DEVICE),
+    )
+    .select([
+      "message.id",
+      "message.senderId",
+      "message.body",
+      "message.createdAt",
+      "message.encrypted",
+      "message.senderDeviceId",
+      "messageEnvelope.wrappedKey",
+    ])
+    .where("message.conversationId", "=", conversationId);
 
   if (anchorExists && after) {
     const rows = await query
       .where(sql<boolean>`("message"."createdAt", "message"."id") > ${anchorTuple(after)}`)
-      .orderBy("createdAt", "asc")
-      .orderBy("id", "asc")
+      .orderBy("message.createdAt", "asc")
+      .orderBy("message.id", "asc")
       .execute();
     return { messages: rows.map((row) => toChatMessage(row, userId)), hasEarlier: false, otherLastReadAt };
   }
@@ -233,8 +295,8 @@ export async function getMessagesForConversation(
   }
   // Newest first to take the tail, then flipped so the thread reads down.
   const rows = await query
-    .orderBy("createdAt", "desc")
-    .orderBy("id", "desc")
+    .orderBy("message.createdAt", "desc")
+    .orderBy("message.id", "desc")
     .limit(MESSAGE_PAGE_SIZE + 1)
     .execute();
   const hasEarlier = rows.length > MESSAGE_PAGE_SIZE;
@@ -243,7 +305,15 @@ export async function getMessagesForConversation(
 }
 
 function toChatMessage(
-  row: { id: string; senderId: string; body: string; createdAt: Date; encrypted: boolean },
+  row: {
+    id: string;
+    senderId: string;
+    body: string;
+    createdAt: Date;
+    encrypted: boolean;
+    senderDeviceId?: string | null;
+    wrappedKey?: string | null;
+  },
   userId: string,
 ): ChatMessage {
   return {
@@ -251,9 +321,13 @@ function toChatMessage(
     from: row.senderId === userId ? "me" : "them",
     text: row.body,
     encrypted: row.encrypted,
+    senderDeviceId: row.senderDeviceId ?? null,
+    wrappedKey: row.wrappedKey ?? null,
     createdAt: new Date(row.createdAt).toISOString(),
   };
 }
+
+export type MessageEnvelopeInput = { deviceId: string; wrappedKey: string };
 
 export async function sendMessageToConversation(
   conversationId: string,
@@ -264,6 +338,13 @@ export async function sendMessageToConversation(
   // kind. What it must not do is guess — a plaintext row marked encrypted
   // would render as an undecryptable message forever.
   encrypted = false,
+  // 0075. Which device sealed it, and the content key wrapped once for every
+  // OTHER device that may read it — both participants'. Empty for a plaintext
+  // message and for anything written by a client that predates per-device keys.
+  sealed: { senderDeviceId: string | null; envelopes: MessageEnvelopeInput[] } = {
+    senderDeviceId: null,
+    envelopes: [],
+  },
 ): Promise<ChatMessage | null> {
   if (!(await isParticipant(conversationId, senderId))) return null;
 
@@ -280,10 +361,35 @@ export async function sendMessageToConversation(
 
   const id = uuidv7();
   const createdAt = new Date();
-  await db
-    .insertInto("message")
-    .values({ id, conversationId, senderId, body, createdAt, encrypted })
-    .execute();
+  // One transaction: a message whose envelopes did not land is a message
+  // nobody can open, and it would sit in the thread looking delivered.
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto("message")
+      .values({
+        id,
+        conversationId,
+        senderId,
+        body,
+        createdAt,
+        encrypted,
+        senderDeviceId: sealed.senderDeviceId,
+      })
+      .execute();
+
+    if (sealed.envelopes.length > 0) {
+      await trx
+        .insertInto("messageEnvelope")
+        .values(
+          sealed.envelopes.map((envelope) => ({
+            messageId: id,
+            deviceId: envelope.deviceId,
+            wrappedKey: envelope.wrappedKey,
+          })),
+        )
+        .execute();
+    }
+  });
 
   // Replying to a request is accepting it — a person who answers a
   // stranger has plainly chosen to talk to them.
@@ -304,10 +410,27 @@ export async function sendMessageToConversation(
     senderId,
     text: body,
     encrypted,
+    senderDeviceId: sealed.senderDeviceId,
+    // Every envelope, not just the subscriber's: the channel is shared by both
+    // participants and the stream does not know which device is listening. A
+    // device cannot open an envelope addressed to another one — that is the
+    // property the scheme rests on — so carrying them all costs a few hundred
+    // bytes and saves a round trip on the hottest path in the product.
+    envelopes: sealed.envelopes,
     createdAt: createdAt.toISOString(),
   });
 
-  return { id, from: "me", text: body, encrypted, createdAt: createdAt.toISOString() };
+  return {
+    id,
+    from: "me",
+    text: body,
+    encrypted,
+    senderDeviceId: sealed.senderDeviceId,
+    // The sending device needs no envelope of its own — it can open any it
+    // wrapped — so there is nothing to hand back here.
+    wrappedKey: null,
+    createdAt: createdAt.toISOString(),
+  };
 }
 
 export async function markConversationRead(conversationId: string, userId: string): Promise<void> {

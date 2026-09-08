@@ -8,6 +8,6 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const conversations = await getConversationsForUser(session.user.id);
+  const conversations = await getConversationsForUser(session.user.id, new URL(request.url).searchParams.get("deviceId"));
   return NextResponse.json({ conversations });
 }

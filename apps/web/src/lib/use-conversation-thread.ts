@@ -51,6 +51,14 @@ type StreamEvent =
       senderId: string;
       text: string;
       encrypted: boolean;
+      senderDeviceId?: string | null;
+      /**
+       * Every device's envelope, because the channel is shared by both
+       * participants and does not know which device is listening. This client
+       * picks its own; the rest are unopenable by it, which is the property the
+       * whole scheme rests on.
+       */
+      envelopes?: Array<{ deviceId: string; wrappedKey: string }>;
       createdAt: string;
     }
   | { type: "typing"; userId: string }
@@ -92,14 +100,39 @@ export function pingTyping(conversationId: string) {
   void fetch(`/api/messages/${conversationId}/typing`, { method: "POST" }).catch(() => {});
 }
 
+/**
+ * Append ?deviceId to a query that may already have one parameter.
+ *
+ * The server uses it to join in the envelope addressed to this device, so a
+ * thread arrives ready to open. Omitted when there is no device yet, which is
+ * honest: a caller with no device id has no envelope to be given.
+ */
+function withDevice(query: string, deviceId?: string | null): string {
+  if (!deviceId) return query;
+  const separator = query.includes("?") ? "&" : "?";
+  return `${query}${separator}deviceId=${encodeURIComponent(deviceId)}`;
+}
+
 export function useConversationThread(
   conversationId: string | null,
   live: boolean,
-  // Supplied once the conversation key is derived
-  // (use-message-encryption.ts). Absent means nothing is decrypted, which
-  // is the correct state before the keys are ready and forever on a browser
-  // that cannot do encryption at all.
-  decrypt?: (packed: string) => Promise<string | null>,
+  // Supplied once the conversation's device keys are known
+  // (use-message-encryption.ts). Absent means nothing is decrypted, which is
+  // the correct state before the keys are ready and forever on a browser that
+  // cannot do encryption at all.
+  //
+  // It takes the whole message, not just the ciphertext: since 0075 opening one
+  // needs the device that sealed it and the envelope addressed to this device,
+  // and both travel on the row.
+  decrypt?: (message: {
+    text: string;
+    senderDeviceId?: string | null;
+    wrappedKey?: string | null;
+  }) => Promise<string | null>,
+  // This device's id, so the server can join in the envelope addressed to it.
+  // Null before the key store has been read; the thread still loads, it just
+  // cannot open anything yet.
+  deviceId?: string | null,
 ) {
   // Keyed by conversation so switching threads shows an empty thread by
   // DERIVING it, never by clearing state in an effect (the flash of the
@@ -156,7 +189,7 @@ export function useConversationThread(
     let streamReady = false;
 
     function fetchPage(query: string) {
-      return fetch(`/api/messages/${id}${query}`)
+      return fetch(`/api/messages/${id}${withDevice(query, deviceId)}`)
         .then((response) => (response.ok ? response.json() : null))
         .then((data: Page | null) => (cancelled ? null : data));
     }
@@ -229,6 +262,13 @@ export function useConversationThread(
               from: "them",
               text: event.text,
               encrypted: event.encrypted,
+              senderDeviceId: event.senderDeviceId ?? null,
+              // Ours out of the set, or null when this device was not
+              // addressed — it joined after the message was sent, or it has
+              // been revoked. The thread draws that rather than failing.
+              wrappedKey:
+                event.envelopes?.find((envelope) => envelope.deviceId === deviceId)?.wrappedKey ??
+                null,
               createdAt: event.createdAt,
             },
           ]),
@@ -277,7 +317,7 @@ export function useConversationThread(
 
     let cancelled = false;
     void Promise.all(
-      pending.map(async (message) => [message.id, await decrypt(message.text)] as const),
+      pending.map(async (message) => [message.id, await decrypt(message)] as const),
     ).then((results) => {
       if (cancelled) return;
       const next: Record<string, string> = {};
@@ -312,7 +352,9 @@ export function useConversationThread(
     if (!oldest) return;
     setLoadingEarlier(true);
     try {
-      const response = await fetch(`/api/messages/${id}?before=${encodeURIComponent(oldest.id)}`);
+      const response = await fetch(
+        `/api/messages/${id}${withDevice(`?before=${encodeURIComponent(oldest.id)}`, deviceId)}`,
+      );
       if (!response.ok) return;
       const data = (await response.json()) as Page;
       update(id, (current) => {
@@ -326,7 +368,7 @@ export function useConversationThread(
     } finally {
       setLoadingEarlier(false);
     }
-  }, [conversationId, loadingEarlier, threads, update]);
+  }, [conversationId, loadingEarlier, threads, update, deviceId]);
 
   // The composer's optimistic bubble, then the server's real row in its place.
   const append = useCallback(

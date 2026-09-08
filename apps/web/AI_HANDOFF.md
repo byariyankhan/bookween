@@ -17,7 +17,7 @@ do not append a dated entry underneath it.
 ## The stack, as actually installed
 
 Next.js 16.3.1 (App Router, React 19), TypeScript, Tailwind v4. PostgreSQL
-via Kysely (75 migrations, 0000-0074, `src/server/db/migrations/`). Redis via ioredis,
+via Kysely (76 migrations, 0000-0075, `src/server/db/migrations/`). Redis via ioredis,
 used only for rate-limit counters. Better-Auth 1.7.1 for sessions.
 
 96 API route files carrying 114 operations, 87 pages, 58 server modules, 38
@@ -295,10 +295,38 @@ when `document.visibilityState` is `visible`, because a "Seen" that lights
 up while the tab sits in the background is a false statement to the sender.
 
 **Messages are end-to-end encrypted** (0074, `lib/message-crypto.ts`).
-ECDH P-256 → HKDF → AES-GCM, one key pair per person generated in the
+ECDH P-256 → HKDF → AES-GCM, one key pair per **device**, generated in the
 browser as a **non-extractable** CryptoKey in IndexedDB. The server stores
-only public points (`userMessageKey`) and ciphertext; a `pg_dump` of a
-conversation contains no readable text, which is the test that proves it.
+only public points (`userMessageKey`, keyed by user AND device since 0075) and
+ciphertext; a `pg_dump` of a conversation contains no readable text, which is
+the test that proves it.
+
+**One person, several devices** (0075). 0074 gave every person one key and said
+so: a second device replaced the row. That was the right trade while a browser
+was the only client, and wrong the day an app ships — a reader with a phone and
+a laptop would find that whichever device opened a thread most recently owned
+the key, and the other silently stopped being able to read anything encrypted
+afterwards. No error, no banner.
+
+So a message is encrypted **once** under a random per-message content key, and
+only that key — 32 bytes, whatever the message length — is wrapped per device
+into `messageEnvelope`. Encrypting the body per device instead would store a
+long message once per device; this way each extra device costs one small row.
+`message.senderDeviceId` says which device sealed it, and every reader — the
+sender included — opens the envelope addressed to itself by deriving against
+that device. The sender wraps for itself too: one extra envelope, and a read
+path with no special case.
+
+A message with `senderDeviceId` null was written before 0075 and still decrypts
+through the old user-level pair, which is now the peer's `legacy` device row.
+That is why the legacy rows are kept rather than dropped, and why a browser
+that already held a key adopts the id `legacy` rather than minting a new one —
+mint instead and it orphans its own row and loses its own history.
+
+A device that joined after a message was sent gets no envelope for it and
+cannot read it. Nothing can change that: the server never had the plaintext.
+Say so in the UI when a device is added, or a new phone opens on an empty
+thread that looks like data loss.
 
 P-256 and not X25519 because X25519 only reached Chrome in 2025 and is
 missing from older Android WebViews — most of this audience. The IV is

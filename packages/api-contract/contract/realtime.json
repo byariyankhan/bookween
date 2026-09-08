@@ -23,9 +23,9 @@
   },
   "events": {
     "message": {
-      "shape": "{ type: \"message\"; id: string; senderId: string; text: string; encrypted: boolean; createdAt: string }",
-      "note": "text is CIPHERTEXT when encrypted is true. This channel never sees plain text either.",
-      "durability": "not durable. The row is written to Postgres first and published second; a subscriber that missed an event catches up on its next fetch."
+      "shape": "{ type: \"message\"; id: string; senderId: string; text: string; encrypted: boolean; senderDeviceId?: string | null; envelopes?: { deviceId: string; wrappedKey: string }[]; createdAt: string }",
+      "note": "text is CIPHERTEXT when encrypted is true. This channel never sees plain text either. Since 0075 it also carries which device sealed the message and the content key wrapped for EVERY device that may read it — all of them, because the channel is shared by both participants and does not know which device is listening. A device cannot open an envelope addressed to another; that is the property the scheme rests on, so carrying them all costs a few hundred bytes and saves a round trip on the hottest path in the product. A listening client picks its own by deviceId and treats an absent one as \"not addressed to me\", which is what a device that joined after the message looks like.",
+      "durability": "not durable. The row and its envelopes are written to Postgres in one transaction first and published second; a subscriber that missed an event catches up on its next fetch."
     },
     "typing": {
       "shape": "{ type: \"typing\"; userId: string }",

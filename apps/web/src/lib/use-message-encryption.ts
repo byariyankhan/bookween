@@ -4,10 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import {
   decryptMessage,
   deriveConversationKey,
-  encryptMessage,
+  exportPublicKey,
   importPublicKey,
-  type PublicKeyJwk,
+  openMessage,
+  sealMessage,
+  type DeviceKey,
+  type MessageKeyPair,
+  type SealedMessage,
 } from "@/lib/message-crypto";
+import { LEGACY_DEVICE_ID } from "@/lib/message-devices";
 import { ensureKeyPublished, loadOrCreateKeyPair } from "@/lib/message-key-store";
 
 /**
@@ -15,50 +20,57 @@ import { ensureKeyPublished, loadOrCreateKeyPair } from "@/lib/message-key-store
  * rather than showing a padlock that means nothing:
  *
  *   loading   — still finding the keys.
- *   ready     — both people have keys; messages are encrypted end to end.
- *   waiting   — the other person has not opened Bookween since encryption
- *               was turned on, so there is nothing to encrypt to yet.
+ *   ready     — the other person has at least one device; messages are
+ *               encrypted end to end to every device that may read them.
+ *   waiting   — the other person has not opened Bookween on any device since
+ *               encryption was turned on, so there is nothing to encrypt to.
  *   off       — this browser cannot do it at all (IndexedDB blocked, or a
  *               WebView with no crypto.subtle). Never pretend otherwise.
  */
 export type EncryptionStatus = "loading" | "ready" | "waiting" | "off";
 
-// How often to re-ask for the other person's key.
+// How often to re-ask for the other side's devices.
 //
-// While they have none, often: they may be opening Bookween right now, and
-// until their key exists every message goes out in the clear.
+// While there are none, often: they may be opening Bookween right now, and
+// until a device exists every message goes out in the clear.
 //
-// Once there is one, rarely — but not never. A key CHANGES when someone
-// moves to a new device or clears their site data, and a sender holding the
-// old one would go on encrypting to a key the recipient no longer has, so
-// every message would arrive unreadable and neither side could tell why.
-// Re-deriving when the published point changes is what makes that heal by
-// itself instead of needing a reload nobody knows to do.
+// Once there is one, rarely — but not never. The SET changes whenever either
+// person adds a device, and a sender holding the old set would keep writing
+// messages the new phone cannot open, with neither side able to tell why.
+// Re-reading when the set changes is what makes that heal by itself instead of
+// needing a reload nobody knows to do.
 const KEY_RECHECK_WAITING_MS = 10_000;
 const KEY_RECHECK_READY_MS = 60_000;
 
+type Devices = {
+  /** Everyone who gets an envelope: the peer's devices, this reader's others, and this one. */
+  targets: DeviceKey[];
+  /** This device's own key pair and id, for opening what arrives. */
+  own: { pair: MessageKeyPair; deviceId: string };
+  /** Every device seen in this conversation, by id, for deriving against a sender. */
+  byId: Map<string, DeviceKey>;
+};
+
 /**
- * The keys for one conversation, and the two operations that use them.
+ * The device keys for one conversation, and the two operations that use them.
  *
- * Deriving happens once per conversation and is held for as long as the
- * thread is open. The key itself is a non-extractable CryptoKey — it cannot
- * be read out of here by anything, including this module.
+ * Held for as long as the thread is open. The private key is a non-extractable
+ * CryptoKey — it cannot be read out of here by anything, including this module.
  */
 export function useMessageEncryption(userId: string | null, conversationId: string | null) {
-  // Carries its conversation so switching threads DERIVES "loading" rather
-  // than setting it — a status set synchronously in the effect body costs a
-  // second render to reach the same screen, and would briefly show the
-  // previous conversation's state on the new one.
+  // Carries its conversation so switching threads DERIVES "loading" rather than
+  // setting it — a status set synchronously in the effect body costs a second
+  // render to reach the same screen, and would briefly show the previous
+  // conversation's state on the new one.
   const [resolved, setResolved] = useState<{
     conversationId: string;
     status: EncryptionStatus;
   } | null>(null);
-  // The derived key lives in state, not a ref, on purpose: `encrypt` and
-  // `decrypt` close over it, so when the other person re-keys these
-  // functions change identity. That is what tells the thread to throw away
-  // what it failed to read with the old key and try the whole conversation
-  // again, instead of leaving those messages marked unreadable forever.
-  const [key, setKey] = useState<CryptoKey | null>(null);
+  // In state, not a ref, on purpose: `seal` and `open` close over it, so when
+  // the device set changes these functions change identity. That is what tells
+  // the thread to throw away what it failed to read and try again, instead of
+  // leaving those messages marked unreadable forever.
+  const [devices, setDevices] = useState<Devices | null>(null);
   const status: EncryptionStatus =
     conversationId && resolved?.conversationId === conversationId ? resolved.status : "loading";
 
@@ -66,8 +78,7 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
     if (!userId || !conversationId) return;
     let cancelled = false;
     let retry: number | undefined;
-    const setStatus = (next: EncryptionStatus) =>
-      setResolved({ conversationId, status: next });
+    const setStatus = (next: EncryptionStatus) => setResolved({ conversationId, status: next });
 
     void (async () => {
       const own = await loadOrCreateKeyPair(userId);
@@ -76,51 +87,61 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
         setStatus("off");
         return;
       }
-      // Published on every load, not only on creation: a key can exist in
-      // this browser while the publish that should have followed it failed,
-      // and a key the server never received cannot be written to.
-      await ensureKeyPublished(own.pair);
+      // Published on every load, not only on creation: a key can exist in this
+      // browser while the publish that should have followed it failed, and a
+      // key the server never received cannot be written to.
+      await ensureKeyPublished(own.pair, own.deviceId);
       if (cancelled) return;
 
-      // The other person's key may not exist YET — they may be opening
-      // Bookween in the next minute. Checking once and giving up is how
-      // this feature quietly stops working: the banner would say "not
-      // encrypted" and every message would go out in the clear for as long
-      // as the thread stayed open, even after their key arrived. So keep
-      // asking, at a rate that costs nothing, until there is one.
-      // The point we last derived from, so a re-check only does work when
-      // the other person's key has actually changed.
-      let derivedFrom: string | null = null;
+      const ownJwk = await exportPublicKey(own.pair.publicKey);
+      if (cancelled) return;
+
+      // The set we last built from, so a re-check only does work when the
+      // devices have actually changed.
+      let builtFrom: string | null = null;
 
       const attempt = async (): Promise<void> => {
-        const response = await fetch(`/api/messages/${conversationId}/key`).catch(() => null);
+        const response = await fetch(
+          `/api/messages/${conversationId}/key?deviceId=${encodeURIComponent(own.deviceId)}`,
+        ).catch(() => null);
         if (cancelled) return;
         if (!response?.ok) {
           setStatus("off");
           return;
         }
-        const data = (await response.json()) as { publicKeyJwk: PublicKeyJwk | null };
+        const data = (await response.json()) as {
+          peerDevices: DeviceKey[];
+          ownOtherDevices: DeviceKey[];
+        };
         if (cancelled) return;
 
-        if (!data.publicKeyJwk) {
+        if (data.peerDevices.length === 0) {
           setStatus("waiting");
           retry = window.setTimeout(() => void attempt(), KEY_RECHECK_WAITING_MS);
           return;
         }
 
-        const fingerprint = `${data.publicKeyJwk.x}.${data.publicKeyJwk.y}`;
-        if (fingerprint !== derivedFrom) {
-          try {
-            const theirs = await importPublicKey(data.publicKeyJwk);
-            const derived = await deriveConversationKey(own.pair.privateKey, theirs);
-            if (cancelled) return;
-            setKey(derived);
-            derivedFrom = fingerprint;
-            setStatus("ready");
-          } catch {
-            if (!cancelled) setStatus("off");
-            return;
-          }
+        // This device is in its own target list. It costs one extra envelope
+        // per message and buys a read path with no special case: EVERY reader,
+        // the sender included, opens the envelope addressed to itself by
+        // deriving against the sending device. Without it, a sender could not
+        // read its own messages back after a reload — the server only returns
+        // the envelope for the device that asked.
+        const self: DeviceKey = { deviceId: own.deviceId, publicKeyJwk: ownJwk };
+        const targets = [...data.peerDevices, ...data.ownOtherDevices, self];
+
+        const fingerprint = targets
+          .map((d) => `${d.deviceId}:${d.publicKeyJwk.x}.${d.publicKeyJwk.y}`)
+          .sort()
+          .join("|");
+        if (fingerprint !== builtFrom) {
+          setDevices({
+            targets,
+            own: { pair: own.pair, deviceId: own.deviceId },
+            byId: new Map(targets.map((d) => [d.deviceId, d])),
+          });
+          builtFrom = fingerprint;
+          setStatus("ready");
         }
         retry = window.setTimeout(() => void attempt(), KEY_RECHECK_READY_MS);
       };
@@ -133,27 +154,78 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
     };
   }, [userId, conversationId]);
 
-  const encrypt = useCallback(
-    async (text: string): Promise<string | null> => {
-      if (!key) return null;
+  /**
+   * Encrypt one message for every device that may read it.
+   *
+   * Null means "could not", and the caller must treat that as a reason not to
+   * send rather than a reason to send in the clear: a message the sender
+   * believes is protected must never go out unprotected.
+   */
+  const seal = useCallback(
+    async (text: string): Promise<SealedMessage | null> => {
+      if (!devices) return null;
       try {
-        return await encryptMessage(key, text);
+        return await sealMessage(devices.own.pair.privateKey, devices.targets, text);
       } catch {
-        // Better to send nothing than to send in the clear a message the
-        // sender believes is encrypted.
         return null;
       }
     },
-    [key],
+    [devices],
   );
 
-  const decrypt = useCallback(
-    async (packed: string): Promise<string | null> => {
-      if (!key) return null;
-      return decryptMessage(key, packed);
+  /**
+   * Open one message on this device.
+   *
+   * Three shapes arrive here and each has to be handled, because all three
+   * really exist in the table:
+   *
+   *   - A message with no senderDeviceId: written before per-device keys.
+   *     It decrypts through the old user-level pair, which is now the peer's
+   *     "legacy" device row — and this browser's own key, if it published one
+   *     back then, adopted the same id.
+   *   - A message with an envelope for this device: the ordinary case.
+   *   - A message with no envelope for this device: it was sent before this
+   *     device existed, or after it was revoked. Null, and the thread says so.
+   */
+  const open = useCallback(
+    async (message: {
+      text: string;
+      senderDeviceId?: string | null;
+      wrappedKey?: string | null;
+    }): Promise<string | null> => {
+      if (!devices) return null;
+
+      if (!message.senderDeviceId) {
+        const legacy = devices.byId.get(LEGACY_DEVICE_ID);
+        if (!legacy) return null;
+        try {
+          const theirs = await importPublicKey(legacy.publicKeyJwk);
+          const pairKey = await deriveConversationKey(devices.own.pair.privateKey, theirs);
+          return await decryptMessage(pairKey, message.text);
+        } catch {
+          return null;
+        }
+      }
+
+      if (!message.wrappedKey) return null;
+      const sender = devices.byId.get(message.senderDeviceId);
+      if (!sender) return null;
+
+      return openMessage(
+        devices.own.pair.privateKey,
+        sender.publicKeyJwk,
+        message.wrappedKey,
+        message.text,
+      );
     },
-    [key],
+    [devices],
   );
 
-  return { status, encrypt, decrypt, canEncrypt: status === "ready" };
+  return {
+    status,
+    seal,
+    open,
+    deviceId: devices?.own.deviceId ?? null,
+    canEncrypt: status === "ready",
+  };
 }

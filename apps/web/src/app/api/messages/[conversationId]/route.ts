@@ -22,14 +22,57 @@ export async function GET(
   const url = new URL(request.url);
   const after = url.searchParams.get("after") ?? undefined;
   const before = url.searchParams.get("before") ?? undefined;
-  const page = await getMessagesForConversation(conversationId, session.user.id, {
-    after,
-    before: after ? undefined : before,
-  });
+  // ?deviceId: which device is asking (0075). Its own envelope is joined in, so
+  // a thread arrives ready to open rather than needing a request per message.
+  const deviceId = url.searchParams.get("deviceId");
+  const page = await getMessagesForConversation(
+    conversationId,
+    session.user.id,
+    { after, before: after ? undefined : before },
+    deviceId,
+  );
   if (page === null) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
   }
   return NextResponse.json(page);
+}
+
+// A device id is minted by the device and never by us, so it is bounded rather
+// than parsed. The same rule as /api/messages/keys, and "legacy" passes on
+// purpose: it is the id 0075 backfilled onto the rows that already existed.
+function isDeviceId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(value);
+}
+
+/**
+ * The wrapped content keys the sender's browser produced.
+ *
+ * Bounded on both counts. A device list is small — both participants together
+ * — so a body claiming hundreds of envelopes is not a real send, and a wrapped
+ * key is a fixed-size AES key packed with its IV, so a megabyte of base64 is
+ * not one either. Malformed entries are dropped rather than rejecting the whole
+ * message: a device that cannot be wrapped for simply does not receive it,
+ * which is the same state as a device that joined later.
+ */
+const MAX_ENVELOPES = 64;
+const MAX_WRAPPED_KEY_LENGTH = 512;
+
+function readEnvelopes(value: unknown): Array<{ deviceId: string; wrappedKey: string }> {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const envelopes: Array<{ deviceId: string; wrappedKey: string }> = [];
+  for (const entry of value.slice(0, MAX_ENVELOPES)) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { deviceId, wrappedKey } = entry as { deviceId?: unknown; wrappedKey?: unknown };
+    if (!isDeviceId(deviceId)) continue;
+    if (typeof wrappedKey !== "string" || !wrappedKey || wrappedKey.length > MAX_WRAPPED_KEY_LENGTH) continue;
+    // The envelope table is keyed by (messageId, deviceId), so a duplicate in
+    // the body would fail the insert and lose the whole message.
+    if (seen.has(deviceId)) continue;
+    seen.add(deviceId);
+    envelopes.push({ deviceId, wrappedKey });
+  }
+  return envelopes;
 }
 
 export async function POST(
@@ -47,6 +90,8 @@ export async function POST(
   const body = (await request.json().catch(() => ({}))) as {
     text?: unknown;
     encrypted?: unknown;
+    senderDeviceId?: unknown;
+    envelopes?: unknown;
   };
   // Ciphertext is base64 and must not be trimmed into a different value;
   // plain text is trimmed as before. Both are rejected when empty.
@@ -61,6 +106,10 @@ export async function POST(
     session.user.id,
     text,
     encrypted,
+    {
+      senderDeviceId: isDeviceId(body.senderDeviceId) ? body.senderDeviceId : null,
+      envelopes: readEnvelopes(body.envelopes),
+    },
   );
   if (message === null) {
     return NextResponse.json({ error: "Couldn't send message" }, { status: 400 });

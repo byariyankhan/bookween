@@ -4,8 +4,12 @@ import { hasMessageKey, publishMessageKey } from "@/server/message-keys";
 import { enforceRateLimit, RATE_LIMITS } from "@/server/rate-limit";
 import type { PublicKeyJwk } from "@/lib/message-crypto";
 
-// This browser announcing the public half of its message key, and asking
-// whether it has ever announced one.
+// This DEVICE announcing the public half of its message key, and asking
+// whether it has announced one.
+//
+// Per device since 0075. Before that a browser replaced the user's single row,
+// so a reader with a phone and a laptop silently lost the ability to read on
+// whichever they had used less recently.
 //
 // A user can only ever write their OWN key: the row is keyed by the session's
 // user id and the body is not consulted for identity. Publishing someone
@@ -30,10 +34,25 @@ function isPublicKeyJwk(value: unknown): value is PublicKeyJwk {
   );
 }
 
+// A device id is minted by the device and never by us, so it is bounded rather
+// than parsed: long enough for a uuid, short enough that it cannot be used as
+// storage, and restricted to characters that cannot confuse a URL or a log
+// line. "legacy" passes, which is deliberate — it is the id 0075 backfilled.
+function isDeviceId(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(value);
+}
+
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-  return NextResponse.json({ published: await hasMessageKey(session.user.id) });
+
+  // The question is "has THIS device published", so the device has to say who
+  // it is. Without one the honest answer is no: a caller that has not minted a
+  // device id has certainly not published a key for it.
+  const deviceId = new URL(request.url).searchParams.get("deviceId");
+  if (!deviceId) return NextResponse.json({ published: false });
+
+  return NextResponse.json({ published: await hasMessageKey(session.user.id, deviceId) });
 }
 
 export async function POST(request: Request) {
@@ -42,11 +61,23 @@ export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, RATE_LIMITS.profileUpdate, session.user.id);
   if (limited) return limited;
 
-  const body = (await request.json().catch(() => ({}))) as { publicKeyJwk?: unknown };
+  const body = (await request.json().catch(() => ({}))) as {
+    publicKeyJwk?: unknown;
+    deviceId?: unknown;
+    label?: unknown;
+  };
   if (!isPublicKeyJwk(body.publicKeyJwk)) {
-    return NextResponse.json({ error: "Invalid public key" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid public key", code: "INVALID_PUBLIC_KEY" }, { status: 400 });
+  }
+  if (!isDeviceId(body.deviceId)) {
+    return NextResponse.json({ error: "Invalid device id", code: "INVALID_DEVICE_ID" }, { status: 400 });
   }
 
-  await publishMessageKey(session.user.id, body.publicKeyJwk);
+  await publishMessageKey(
+    session.user.id,
+    body.deviceId,
+    body.publicKeyJwk,
+    typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, 60) : null,
+  );
   return NextResponse.json({ published: true });
 }

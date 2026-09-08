@@ -1,13 +1,20 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/server/auth";
-import { getConversationKey } from "@/server/message-keys";
+import { getConversationDeviceKeys } from "@/server/message-keys";
 
-// The other participant's public key, so this browser can derive the shared
-// key for the conversation and encrypt to them.
+// Every device that may read the next message in this conversation.
 //
-// Not a directory lookup: the answer is scoped to a conversation the caller
-// is already in, so it cannot be used to enumerate who holds a key or to
-// harvest points for people the caller has never spoken to.
+// Two sets, and the second is easy to forget: the other participant's devices,
+// AND this reader's own other devices. Without the second, a message written on
+// a laptop is unreadable on the same person's phone — which is the failure
+// per-device keys exist to remove, reappearing one layer up.
+//
+// The asking device is excluded from its own set. It needs no envelope: ECDH is
+// symmetric, so it can open any envelope it wrapped.
+//
+// Not a directory lookup. The answer is scoped to a conversation the caller is
+// already in, so it cannot enumerate who holds a key or harvest points for
+// people the caller has never spoken to.
 export async function GET(
   request: Request,
   { params }: RouteContext<"/api/messages/[conversationId]/key">,
@@ -16,11 +23,19 @@ export async function GET(
   if (!session) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
 
   const { conversationId } = await params;
-  const other = await getConversationKey(conversationId, session.user.id);
-  if (!other) return NextResponse.json({ error: "Conversation not found" }, { status: 404 });
+  const deviceId = new URL(request.url).searchParams.get("deviceId");
 
-  // publicKeyJwk null is a real answer, not a miss: they are in the
-  // conversation but have not opened Bookween since encryption existed, so
-  // there is nothing to encrypt to yet.
-  return NextResponse.json({ userId: other.userId, publicKeyJwk: other.publicKeyJwk });
+  const keys = await getConversationDeviceKeys(conversationId, session.user.id, deviceId);
+  if (!keys) {
+    return NextResponse.json({ error: "Conversation not found", code: "CONVERSATION_NOT_FOUND" }, { status: 404 });
+  }
+
+  // An empty `peer.devices` is a real answer, not a miss: they are in the
+  // conversation but have not opened Bookween on any device since encryption
+  // existed, so there is nothing to encrypt to yet. The client keeps asking.
+  return NextResponse.json({
+    userId: keys.peer.userId,
+    peerDevices: keys.peer.devices,
+    ownOtherDevices: keys.ownOtherDevices,
+  });
 }
