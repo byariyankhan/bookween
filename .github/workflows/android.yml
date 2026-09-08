@@ -1,0 +1,93 @@
+name: Android
+
+# The Android app's own gate, separate from deploy.yml on purpose.
+#
+# deploy.yml ignores apps/android and apps/ios, because nothing under them
+# reaches the web image and a Kotlin change has no business taking a database
+# dump and recreating the production container. The other half of that bargain
+# is this file: if the deploy pipeline is not going to look at Kotlin, something
+# has to.
+#
+# It builds and tests, and it does not sign or publish. A release goes through
+# Play App Signing with keys that are not in this repository and are not in
+# these logs.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/android/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "apps/android/**"
+      - ".github/workflows/android.yml"
+  # Buildable on demand, because "does it still build?" is a question worth
+  # being able to ask without pushing anything.
+  workflow_dispatch:
+
+# A second push supersedes the first. Nothing here deploys, so cancelling an
+# in-flight run costs nothing and saves a queue.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/android
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Java 21, matching apps/android/gradle.properties, app/build.gradle.kts
+      # and core/model/build.gradle.kts. This is not a free choice: Gradle
+      # resolves a toolchain by exact language version, and a mismatch is not a
+      # warning but "Cannot find a Java installation on your machine matching
+      # languageVersion=NN" and a failed build. Changing one changes all four.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # Sets up the Android SDK and puts ANDROID_HOME in the environment, so no
+      # local.properties is needed — and none is committed, since an sdk.dir is
+      # true for exactly one machine.
+      - uses: android-actions/setup-android@v3
+
+      # Caches ~/.gradle and configures the wrapper. Doing this rather than a
+      # hand-rolled actions/cache keeps the cache key on Gradle's own inputs.
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The wrapper is committed, so it must be the wrapper Gradle publishes and
+      # not one someone dropped in. This action checks gradle-wrapper.jar
+      # against the checksums Gradle publishes for every release; without it a
+      # committed JAR is arbitrary code that every build on every machine runs.
+      - uses: gradle/actions/wrapper-validation@v4
+
+      # The pure-JVM tests first, and on their own, because they are the ones
+      # that fail for a real reason. :core:model is plain Kotlin over JSON with
+      # no Android in it, so a failure here is the parser being wrong rather
+      # than a toolchain being unhappy.
+      - name: Test the shared model
+        run: ./gradlew :core:model:test
+
+      # Then the Android half, which proves the app module compiles against that
+      # model and that Compose is wired up. No emulator: an instrumented test
+      # needs a device, takes minutes to boot one, and there is nothing yet that
+      # only a device can answer.
+      - name: Build the app
+        run: ./gradlew :app:assembleDebug
+
+      # Uploaded so a failure can be read without re-running the job, and only
+      # on failure so a green run leaves nothing behind.
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-test-reports
+          path: |
+            apps/android/**/build/reports/tests/
+            apps/android/**/build/test-results/
+          retention-days: 7
