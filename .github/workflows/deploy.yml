@@ -104,6 +104,15 @@ jobs:
       - name: Check design tokens are in sync
         run: node packages/design-tokens/bin/generate.mjs --check
 
+      # Every operation two shipped apps will be built against has to be
+      # described somewhere a person reads, and the description has to be
+      # unable to fall behind the routes. This fails when a served operation
+      # has no contract entry, when an entry describes a route that is gone,
+      # or when the live channel gains an event frame nobody wrote down —
+      # a frame a shipped app has no way to ask about.
+      - name: Check the API contract covers the API
+        run: node packages/api-contract/bin/inventory.mjs --check
+
       - name: Generate route types
         run: pnpm --filter web exec next typegen
 

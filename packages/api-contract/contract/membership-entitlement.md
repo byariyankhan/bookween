@@ -41,6 +41,29 @@ Two constraints already in place:
   `apps/web/src/lib/currency.ts` — a writer may charge anywhere from **$1.00**
   to $1,000 per month.
 
+## What already exists on the code side, too
+
+`apps/web/src/server/payments/provider.ts` defines a `PaymentProvider`
+interface that was written for exactly this: "the day a Bangladeshi rail joins
+Paddle, it implements this and a router picks per reader; nothing above this
+file changes." `createPaymentMethodUpdate` is already optional, for a rail with
+no such concept. Three rails do not need a new abstraction — they need the
+existing one instantiated more than once, behind a registry keyed by the
+membership's source rather than a single cached provider.
+
+Access is decided in one place, `apps/web/src/server/membership-access.ts`:
+
+    "membership"."status" = 'active'
+    or ("membership"."status" = 'canceled' and "membership"."currentPeriodEnd" > now())
+
+Note what that says: an **active** row grants access with **no date check at
+all**. On Paddle that is safe, because a lapse arrives as a webhook that moves
+the status. On a store rail it is not: if a notification is missed, an `active`
+row whose period ended months ago keeps granting access indefinitely. Adding a
+date check to the active branch would change behaviour for every existing
+member, so it is Phase 1 with the founder's word — but it is the first thing a
+store rail makes unsafe.
+
 ## What is missing
 
 1. **`membership` records no source.** Nothing says whether a membership was
@@ -48,18 +71,63 @@ Two constraints already in place:
    subscription identifier. Without both, a cancellation cannot be routed to the
    rail that owns it and a nightly reconciliation has nothing to reconcile
    against. This is the one schema change the decision actually forces.
-2. **No account link at purchase time.** Google and Apple identify a purchase by
-   a token the *app* supplies when the purchase begins
-   (`obfuscatedAccountId` / `appAccountToken`). If it is not sent, a purchase
-   arrives with no way to say whose it is, and the only recovery is asking the
-   reader to prove it by hand. It cannot be added retroactively to a purchase
-   already made.
-3. **No inbound endpoint for either store.** Google sends Real-time Developer
+2. **No account link at purchase time, and the slot is smaller than the data.**
+   Paddle carries `{readerId, writerId, priceUsdCents}` in `custom_data` — a
+   whole object. Google offers two opaque strings of at most 64 characters;
+   **Apple offers exactly one UUID** (`appAccountToken`). A membership is
+   identified by a *pair* — which reader, which writer — and a pair does not fit
+   in a UUID.
+
+   So the tuple cannot travel with the purchase. It has to live here, and the
+   token has to be a key to it: our server writes a **purchase-intent row**
+   before the store checkout opens, and that row's id *is* the UUID handed to
+   the store. Apple's single slot is the binding constraint on the whole
+   design — whatever is built must work with one UUID and nothing else.
+
+   If the token is not sent, a purchase arrives with no way to say whose it is,
+   and the only recovery is asking the reader to prove it by hand. It cannot be
+   added to a purchase already made.
+
+3. **`status` has two values and the stores have five.** A store subscription
+   can be in **grace** (payment failed, the store is still retrying, access
+   should continue) or **on hold / paused** (access suspended, but the
+   subscription is not dead). Neither fits the existing union:
+
+   - Calling grace `active` gives away free reading for the length of the
+     retry window.
+   - Calling grace `canceled` tells the reader they cancelled, which they did
+     not, and shows them the wrong screen.
+
+   This is the one place the entitlement record genuinely has to grow.
+
+4. **The store's own identifier is not equally stable across rails.** Apple's
+   `originalTransactionId` is stable for the life of a subscription. Paddle's
+   subscription id is stable. **Google's `purchaseToken` is not** — it changes on
+   upgrade, downgrade and resubscribe, and the old token is reported in
+   `linkedPurchaseToken`. A design that treats the stored reference as immutable
+   works on two rails and silently forks memberships on the third.
+5. **No inbound endpoint for either store.** Google sends Real-time Developer
    Notifications through Cloud Pub/Sub; Apple sends App Store Server
    Notifications V2 as signed JWS. Neither resembles Paddle's HMAC-over-raw-body,
    so `verifyPaddleSignature` covers none of it — but `paymentEvent` will hold
    both without a schema change.
-4. **Price parity has no answer yet.** See below; it is the hard part.
+6. **Price parity has no answer yet.** See below; it is the hard part.
+
+7. **The ledger's replay guard is a `LIKE` over free text.**
+   `apps/web/src/server/payments/membership-webhook.ts` checks for a duplicate
+   with `.where("description", "like", "%[" + transactionId + "]%")`, in five
+   places. Two problems, in order of how much they matter:
+
+   - It cannot use an index. Every webhook scans the ledger's text column, and
+     three rails make that three times as often.
+   - `_` is a single-character wildcard in SQL `LIKE`, and Paddle's own ids are
+     shaped `txn_...`. A collision needs two ids differing only where the
+     underscores sit, which is vanishingly unlikely — but a uniqueness guarantee
+     that rests on "unlikely" is not one.
+
+   `membershipPayment` already shows the right shape: a real column with a
+   unique index. `earningsEntry` should get the same. Phase 1 — it is a
+   migration and a change to live webhook code.
 
 ## The arithmetic, and why it decides the price floor
 
@@ -117,11 +185,16 @@ their own price tiers, in the currencies they support.
 
 There is no clean solution, only trade-offs:
 
-- **A tier ladder.** Register a fixed set of store products ($1, $2, $3, $5,
-  $8, …) and round each writer's price to the nearest rung *for store purchases
-  only*. The reader pays the rung; the ledger records the rung. Cheap to build,
-  and it means the same writer costs a different amount depending on the phone
-  in the reader's hand.
+- **A fixed price ladder, used everywhere — the recommendation.** Bookween
+  defines a set of tiers ($1, $2, $3, $5, $8, …), registers them once as
+  products in both stores, and uses the same rungs on the web. Writers choose a
+  rung rather than a number.
+
+  Rounding *only for store purchases* is the tempting half-measure and it is
+  worse: the same writer then costs a different amount depending on the phone in
+  the reader's hand, and the ledger has to record which. Arbitrary prices and
+  store-registered products are mutually exclusive, and no amount of engineering
+  reconciles them — so the choice is which side gives way, once, for everyone.
 - **Register a product per writer.** Exact prices, and an operational cost that
   grows with every writer who joins or changes their price — plus store review
   on each. Realistic at fifty writers, not at five thousand.
@@ -141,13 +214,31 @@ One entitlement, whoever sold it:
 
     Membership {
       id, readerId, writerId,
-      priceUsdCents,                 // captured at purchase, never re-read from the writer's current price
-      status: "active" | "canceled",
+      priceUsdCents,          // captured at purchase, never re-read from the writer's current price
       startedAt, currentPeriodEnd, canceledAt,
 
+      status: "active"        // paid and running
+            | "grace"         // NEW — payment failed, the store is retrying, access CONTINUES
+            | "on_hold"       // NEW — access SUSPENDED, the subscription is not dead
+            | "paused"        // NEW — the reader paused it (Google only), access suspended
+            | "canceled",     // will not renew; access runs to currentPeriodEnd
+
       source: "paddle" | "google_play" | "app_store" | "bkash",   // NEW
-      externalSubscriptionId,                                     // NEW, nullable for rails that have none
+      externalRef,            // NEW — Paddle subscription id / Apple originalTransactionId /
+                              //       Google purchaseToken (NOT stable — see linkedPurchaseToken)
     }
+
+    PurchaseIntent {           // NEW — written before a store checkout opens
+      id,                      // a UUID. THIS is what goes in Apple's appAccountToken
+                               // and Google's obfuscatedAccountId
+      readerId, writerId, priceUsdCents, source,
+      createdAt, consumedAt,
+    }
+
+The access predicate then reads: `status in ('active','grace')`, or
+`status in ('canceled','on_hold','paused') and currentPeriodEnd > now()` — and
+the `active` branch gains the date check it does not have today, which is the
+change that makes a missed store notification stop granting free access forever.
 
 Rules every rail must honour, so that "who sold it" never leaks into the rest of
 the product:
