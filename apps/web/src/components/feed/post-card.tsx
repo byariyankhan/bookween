@@ -342,7 +342,7 @@ export function ArticleCard({
             <Stat icon={<LikeIcon />} value={formatCount(post.stats.likes)} />
             <Stat icon={<CommentIcon />} value={formatCount(post.stats.comments)} />
             <span className="text-[11px] leading-4 text-text-muted">&middot;</span>
-            <Stat icon={<CalendarIcon />} value={post.publishedAt} />
+            <Stat icon={<CalendarIcon />} value={post.publishedShort} />
           </div>
         </div>
       </div>

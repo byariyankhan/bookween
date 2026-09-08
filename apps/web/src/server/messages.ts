@@ -143,6 +143,7 @@ export async function getConversationsForUser(
         otherUserId: row.otherUserId,
         online: isOnline(row.otherLastSeenAt),
         lastSeenAt: row.otherLastSeenAt ? new Date(row.otherLastSeenAt).toISOString() : null,
+        lastMessageAt: lastMessageAt ? lastMessageAt.toISOString() : null,
         time: lastMessageAt ? formatShortRelativeTime(lastMessageAt) : "",
         // An encrypted last message has no preview the SERVER can write —
         // that is the whole point. The list decrypts it in the browser and

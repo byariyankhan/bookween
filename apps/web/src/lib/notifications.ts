@@ -34,6 +34,15 @@ export type NotificationItem = {
     title: string;
   } | null;
   commentPreview: string | null;
+  /**
+   * ISO 8601 instant the notification was written.
+   *
+   * `time` and `section` are the web's own English rendering of this, computed
+   * when the response is built — so a cached list re-opened the next morning
+   * still says "2d" and still files the row under "this-week". Format from
+   * this field, and sort and expire a cache by it.
+   */
+  createdAt: string;
   time: string;
   isRead: boolean;
   section: NotificationSection;

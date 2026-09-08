@@ -272,5 +272,14 @@ export const config = {
   // in this negative lookahead is a static asset or a crawler file with no
   // session to check, and stays excluded so the middleware never runs for
   // them.
-  matcher: ["/((?!og/|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|feed.xml).*)"],
+  //
+  // `.well-known` is here because Android and Apple fetch those files with no
+  // session and refuse a redirect — and on the dashboard host this middleware
+  // 307s every path it sees. Excluded, each handler owns its own refusal of
+  // that host, exactly as robots.txt, sitemap.xml, llms.txt and feed.xml
+  // already do. `(/|$)` and not `/`: bare `/.well-known` would otherwise still
+  // go through and still redirect.
+  matcher: [
+    "/((?!og/|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|llms.txt|feed.xml|\\.well-known(?:/|$)).*)",
+  ],
 };
