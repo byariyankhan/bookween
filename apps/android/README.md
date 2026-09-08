@@ -39,6 +39,35 @@ Android follows Material 3 / Compose conventions; iOS follows Apple's HIG.
 - https://developer.apple.com/design/human-interface-guidelines/accessibility
 - https://developer.apple.com/design/human-interface-guidelines/toolbars
 
+### Where the line falls (founder-approved, 2026-09-09)
+
+The rule as stated leaves three things open, and guessing differently each time
+is how one product becomes three. These are settled:
+
+| Question | Decision |
+| --- | --- |
+| Prose spacing — the 26px paragraph gap, the 44/40/32 heading margins | **Identity. Unchanged.** It is the reading rhythm, and an article that reads differently on Android is a different article. |
+| Chrome spacing — nav, sheets, dialogs, lists | **Platform.** Material 3. |
+| Typography | **The VALUES are identity, not only the roles.** 18sp body at 31.5 line height stays. "Serif for reading, sans for interface" is the role; keeping only the role and re-picking the sizes would change the product for a reading app. |
+| A card's LOOK — colour, radius, flatness | **Bookween wins.** |
+| A card's BEHAVIOUR — ripple, press state, touch target | **Material wins.** |
+
+The cost this creates, stated so it is not discovered later:
+`packages/design-tokens` can no longer be the single source of truth for
+LAYOUT — only for colour and type. Every place Android deliberately departs
+from the web belongs in the table below, or the divergence stops being a
+decision and becomes drift.
+
+### The divergence list
+
+Every deliberate difference from the web, and why.
+
+| Where | Web | Android | Why |
+| --- | --- | --- | --- |
+| Touch targets | 32px drawn, grown to a 44x44 hit area on phones by `globals.css` | 48dp minimum | Android's platform minimum. The web already concedes the principle; the app uses Android's number. |
+| Article scrolling | the page scrolls | `verticalScroll` with the system bars as content padding | Edge-to-edge is the Android convention: an article passes under the status bar rather than stopping short of it. |
+| Window insets | n/a | `Scaffold` provides them; components take `PaddingValues` | There is no web equivalent. A component that decides its own insets cannot sit inside a Scaffold that already accounted for them. |
+
 What this means in practice, and where the line falls: `BookweenProse` and
 `BookweenPalette` — generated from the web's own compiled CSS — stay
 authoritative for type and colour, because those ARE the identity. A 26px gap
@@ -69,6 +98,29 @@ Its tests run on any JDK in seconds with no SDK, no emulator and no device,
 which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
+
+## Testing without a device
+
+Three layers, cheapest first — and each is mutation-tested, meaning the code it
+guards was deliberately broken and the test was watched to fail.
+
+| Layer | Where | Cost |
+| --- | --- | --- |
+| Plain JVM | `:core:model` — the Tiptap parser, the script split | milliseconds |
+| Android unit | `:feature:reader` — what `ArticleText` builds | ~0.1s |
+| **Real composition** | `:feature:reader` — Robolectric, no emulator | ~20s |
+
+The third layer is the one worth knowing about: `ArticleReaderRenderTest` runs a
+genuine Compose composition on the JVM through Robolectric and asserts what
+reached the screen, not what the code assembled. Verified working on this exact
+toolchain — Robolectric 4.16.1, Compose BOM 2024.10.01, AGP 8.13.0, JDK 21 —
+rather than taken from a compatibility table, and mutation-tested by making
+headings render nothing and watching it fail.
+
+`robolectric.properties` pins `sdk=35` rather than following `compileSdk`.
+Robolectric ships one android-all jar per API level and the newest it has is
+what a test can run on; pinning means a Robolectric upgrade cannot silently
+move which Android this is tested against.
 
 ## Building
 

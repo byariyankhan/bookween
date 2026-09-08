@@ -13,6 +13,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     buildFeatures { compose = true }
+
+    testOptions {
+        unitTests {
+            // Robolectric needs the module's resources — the fonts among
+            // them — on the unit-test classpath.
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 kotlin { jvmToolchain(21) }
@@ -24,4 +32,9 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
