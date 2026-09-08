@@ -132,7 +132,8 @@ export function toPostPreview(
     // publishedAt is always set for anything this module queries (every
     // caller filters on `publishedAt is not null`) — the `!` just reflects
     // that where clause, not an assumption made here.
-    publishedAt: formatShortDate(row.publishedAt!),
+    publishedAt: new Date(row.publishedAt!).toISOString(),
+    publishedShort: formatShortDate(row.publishedAt!),
     stats: { views: row.viewCount, likes: row.likeCount, comments: Number(row.commentCount ?? 0) },
   };
 }

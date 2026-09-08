@@ -75,6 +75,21 @@ services:
       PADDLE_API_KEY: ${PADDLE_API_KEY}
       PADDLE_CLIENT_TOKEN: ${PADDLE_CLIENT_TOKEN}
       PADDLE_WEBHOOK_SECRET: ${PADDLE_WEBHOOK_SECRET}
+      # Deep links. Not secrets — assetlinks.json publishes the package name
+      # and the signing fingerprints to the whole internet by design; that is
+      # what they are for. They live here rather than in the image because
+      # they are not known until the app is signed, and Play App Signing means
+      # the store holds a certificate we do not.
+      #
+      # Empty = the app has not been claimed, and /.well-known/assetlinks.json
+      # 404s rather than serving an invented fingerprint that would verify
+      # nothing while looking configured. Same for the iOS file.
+      ANDROID_PACKAGE_NAME: ${ANDROID_PACKAGE_NAME}
+      # Comma-separated: a release key, an upload key and Play's own are three
+      # different certificates and all of them have to verify.
+      ANDROID_SHA256_FINGERPRINTS: ${ANDROID_SHA256_FINGERPRINTS}
+      # "<10-char team id>.<bundle id>", e.g. ABCDE12345.com.bookween.app
+      IOS_APP_ID: ${IOS_APP_ID}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

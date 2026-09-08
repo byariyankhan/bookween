@@ -21,10 +21,18 @@ on:
     #
     # GitHub skips the run only when EVERY changed file matches, so a
     # commit touching a doc and a component still deploys.
+    #
+    # The app directories are here from their first commit, deliberately.
+    # Nothing under apps/android or apps/ios is in the web image, so a
+    # Kotlin or Swift change reaching this workflow would take a database
+    # dump and recreate the production container to prove it compiled
+    # something production never runs. Their own workflows build them.
     paths-ignore:
       - "**/*.md"
       - "docs/**"
       - ".github/workflows/vps-ops.yml"
+      - "apps/android/**"
+      - "apps/ios/**"
 
 jobs:
   # Nothing stood between a push and production before this. A typo that

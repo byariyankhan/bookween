@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Compose draws everything; this exists only so the activity has a theme
+         to start under. The real colours come from the generated design tokens
+         (packages/design-tokens), which are the web's own values. -->
+    <style name="Theme.Bookween" parent="android:Theme.Material.NoActionBar" />
+</resources>

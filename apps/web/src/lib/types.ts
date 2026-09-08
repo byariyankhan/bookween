@@ -42,7 +42,18 @@ export type PostPreview = {
   excerpt: string;
   author: WriterPreview;
   readMinutes: number;
+  /**
+   * ISO 8601 instant the article was published.
+   *
+   * This field used to hold the en-GB short string ("8 Sep 2026"), which made
+   * `publishedAt` mean one thing on a card and another on
+   * `GET /api/v1/articles/[slugOrId]`, where it has always been the ISO
+   * instant. One name, two formats, and a native client cannot tell which it
+   * has. The formatted string moved to `publishedShort`.
+   */
   publishedAt: string;
+  /** The en-GB short label the card shows ("8 Sep 2026"). Derived from `publishedAt`. */
+  publishedShort: string;
   stats: {
     views: number;
     likes: number;

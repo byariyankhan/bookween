@@ -183,6 +183,7 @@ export async function getNotificationsForUser(
       targetArticle:
         row.postSlug && row.postTitle ? { id: row.postSlug, title: row.postTitle } : null,
       commentPreview: row.commentBody,
+      createdAt: createdAt.toISOString(),
       time: formatShortRelativeTime(createdAt),
       isRead: row.isRead,
       section: sectionFor(createdAt),

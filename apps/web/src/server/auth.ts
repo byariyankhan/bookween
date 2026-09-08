@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { emailOTP } from "better-auth/plugins";
+import { bearer, emailOTP } from "better-auth/plugins";
 import { uuidv7 } from "uuidv7";
 import { db } from "./db/client";
 import { findCanonicalEmailCollision, wouldShareAnInbox } from "./email-identity";
@@ -185,6 +185,30 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    // The whole of native authentication.
+    //
+    // A phone cannot keep a session cookie in the Android Keystore or the iOS
+    // Keychain, which is where a credential on a device belongs. This plugin's
+    // `before` hook fires only when an `authorization` header is present, and
+    // it writes the token into Better-Auth's OWN request context as the session
+    // cookie. `dist/api/dispatch.mjs` runs plugin hooks for `auth.api.*` calls
+    // as well as for the HTTP router, so every one of this codebase's
+    // `auth.api.getSession({ headers })` call sites — including all three in
+    // proxy.ts, and the SSE route — resolves a bearer session with no change to
+    // any route file. That property is why this is one line and not a parallel
+    // auth path; see packages/api-contract/contract/authentication.md for what
+    // was rejected and why.
+    //
+    // No `requireSignature`. Sign-in returns the RAW session token in its body,
+    // which is what an app can practically store; the plugin signs an unsigned
+    // token with the server secret before verifying it. Requiring a signature
+    // would mean the app had to carry the signed cookie value instead, for no
+    // gain — the secret does the same work either way.
+    //
+    // The session row is the same row the web uses. Suspension still deletes
+    // every session in the transaction that sets user.status, so a suspended
+    // reader's app stops working at the same instant their browser does.
+    bearer(),
     emailOTP({
       // NOT overrideDefaultEmailVerification — that hooks the OTP plugin into
       // Better-Auth's core link-based verification trigger instead, and is

@@ -1,0 +1,8 @@
+# The SDK location is per-machine — a committed one breaks every other machine.
+# CI sets ANDROID_HOME instead; see .github/workflows/android.yml.
+local.properties
+
+.gradle/
+build/
+*.iml
+.idea/
