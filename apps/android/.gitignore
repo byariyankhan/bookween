@@ -4,5 +4,8 @@ local.properties
 
 .gradle/
 build/
+# Kotlin's own scratch area: compiler error dumps and daemon state, written
+# during a build and meaningless anywhere else.
+.kotlin/
 *.iml
 .idea/
