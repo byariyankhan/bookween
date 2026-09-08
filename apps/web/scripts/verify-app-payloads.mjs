@@ -95,6 +95,49 @@ async function main() {
     check("a published article exists to cross-check", false, "no slug in the feed — seed one");
   }
 
+  console.log("\n1b. paging the feed terminates — the loop an app actually writes\n");
+  // A native client pages until `hasMore` is false. That is only safe if
+  // `hasMore` eventually IS false, and the guest branch pages by offset against
+  // a clamp: ask past HOME_FEED_MAX_EXCLUDE and the offset stops advancing
+  // while the same page comes back. The web never reached it — Bookween does
+  // not have 480 published articles — so this seeds a catalogue that does.
+  const author = sql(`select "authorId" from post where "publishedAt" is not null limit 1`);
+  const seeded = Number(sql(`select count(*) from post where slug like 'paging-probe-%'`));
+  if (author && seeded < 505) {
+    sql(`insert into post (id, "authorId", slug, title, content, excerpt, "publishedAt", language, visibility)
+         select gen_random_uuid(), '${author}', 'paging-probe-' || g, 'Paging probe ' || g,
+                '{"type":"doc","content":[]}'::jsonb, 'probe', now() - (g || ' minutes')::interval, 'english', 'public'
+         from generate_series(1, 505) g
+         on conflict (slug) do nothing`);
+  }
+  const total = Number(sql(`select count(*) from post where "publishedAt" is not null`));
+  check("a catalogue big enough to reach the wall exists", total > 480, `${total} published`);
+
+  const seen = new Set();
+  let offset = 0;
+  let pages = 0;
+  let hasMore = true;
+  let repeated = 0;
+  // 40 pages of 24 is 960 — comfortably past the 480 wall. If the loop is
+  // still going at that point, `hasMore` never went false and an app would
+  // still be paging.
+  while (hasMore && pages < 40) {
+    const res = await fetch(`${BASE}/api/feed/page`, {
+      method: "POST", headers: { "Content-Type": "application/json", Origin: BASE },
+      body: JSON.stringify({ offset }),
+    });
+    const page = await json(res);
+    if (!page?.posts) break;
+    for (const p of page.posts) { if (seen.has(p.id)) repeated += 1; seen.add(p.id); }
+    offset += page.posts.length;
+    hasMore = page.hasMore;
+    pages += 1;
+  }
+  check("the guest feed says it is finished rather than paging forever",
+    !hasMore, `stopped after ${pages} pages, ${seen.size} distinct posts`);
+  check("and never served the same article twice on the way",
+    repeated === 0, `${repeated} repeats`);
+
   console.log("\n2. notifications — a list that ages while the app is closed\n");
   const reader = await account("reader@payloads.test", "Reader");
   const writer = await account("writer@payloads.test", "Writer");

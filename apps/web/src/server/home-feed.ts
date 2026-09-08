@@ -359,7 +359,15 @@ export async function getHomeFeedPage({
     ]);
     return {
       posts,
-      hasMore: posts.length === limit,
+      // The same wall the signed-in branch reports, and for the same reason.
+      // `offset` arrives already clamped to HOME_FEED_MAX_EXCLUDE (see the
+      // route), so without the second condition a client that keeps asking is
+      // told `hasMore: true` forever while being served the same page — the
+      // offset cannot advance past the clamp. A browser never noticed: it
+      // takes more published articles than Bookween has to reach the wall at
+      // all. A cache-backed client that trusts `hasMore` pages until it is
+      // stopped.
+      hasMore: posts.length === limit && offset + posts.length < HOME_FEED_MAX_EXCLUDE,
       languages: undefined,
       needsLanguagePrompt: false,
       visitorLanguages,
