@@ -5,7 +5,6 @@
     "layout": "apps/web/src/app/layout.tsx",
     "tailwindVersion": "4.3.3",
     "rootFontSizePx": 16,
-    "candidatesScanned": 9558,
     "utilitiesCompiled": 1388
   },
   "utilities": [

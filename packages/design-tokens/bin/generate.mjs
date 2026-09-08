@@ -30,7 +30,12 @@ const model = await buildModel({ repoRoot });
 const kotlin = emitKotlin(model);
 const swift = emitSwift(model);
 
-const { utilities, ...tokens } = model;
+const { utilities, scanVolume, ...withCensus } = model;
+// The scan-volume counts are provenance for a human, not part of the design
+// system. Keeping them in the artefact made an unrelated new file fail the
+// drift check.
+const { filesScanned, ...census } = withCensus.census;
+const tokens = { ...withCensus, census };
 
 const files = new Map([
   ["tokens.json", `${JSON.stringify(tokens, null, 2)}\n`],
@@ -93,7 +98,8 @@ if (check) {
   console.log("design tokens are in sync with the web app");
 } else {
   console.log(
-    `\n${lint.kotlinDeclarations} Kotlin and ${lint.swiftDeclarations} Swift declarations, structurally sound.\n` +
+    `\nscanned ${filesScanned} source files and ${scanVolume.candidatesScanned} class candidates.\n` +
+    `${lint.kotlinDeclarations} Kotlin and ${lint.swiftDeclarations} Swift declarations, structurally sound.\n` +
     `${model.customProperties.length} custom properties, ` +
     `${Object.values(model.usedScales).reduce((n, v) => n + v.length, 0)} distinct values across ${Object.keys(model.usedScales).length} axes, ` +
     `${model.generatedFrom.utilitiesCompiled} utilities.`,

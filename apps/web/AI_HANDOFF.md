@@ -17,11 +17,25 @@ do not append a dated entry underneath it.
 ## The stack, as actually installed
 
 Next.js 16.3.1 (App Router, React 19), TypeScript, Tailwind v4. PostgreSQL
-via Kysely (74 migrations, `src/server/db/migrations/`). Redis via ioredis,
+via Kysely (75 migrations, 0000-0074, `src/server/db/migrations/`). Redis via ioredis,
 used only for rate-limit counters. Better-Auth 1.7.1 for sessions.
 
-88 API route handlers, 87 pages, 48 server modules, 35 test files
-(vitest, unit-only — no database, no network).
+96 API route files carrying 114 operations, 87 pages, 58 server modules, 38
+test files (vitest, unit-only — no database, no network). Of the 87 pages, 70
+are the site and 17 the dashboard; 48 of the site's 70 read the database
+directly through a server component, which is why most screens have no JSON a
+phone could parse. Those counts are not maintained by hand — run
+`node packages/api-contract/bin/inventory.mjs` and they are regenerated.
+
+**Two workspace packages sit beside the app** (`packages/`), and nothing in
+`apps/web` imports either. `design-tokens` compiles this app's own stylesheet
+with this app's own Tailwind and emits the same values as Kotlin and Swift, so
+the native apps cannot drift from the web. `api-contract` describes every
+operation, the live channel, push, entitlement, versioning and native auth.
+Both run in the deploy pipeline: a design value that moves without being
+carried across fails the build, and so does an operation served without a
+contract entry, or a contract entry naming a field that exists nowhere the
+handler can reach.
 
 External services: **Cloudflare R2** (three buckets — public media, private
 verification documents, private database backups), **Resend** (transactional
@@ -183,7 +197,19 @@ it is a product call, not a code cleanup — deliberately left alone.
 
 Articles are **Tiptap JSON** in `post.content`, rendered server-side through
 `generateHTML` with a shared extension list (`src/lib/tiptap-content.ts`) so
-the editor and the renderer cannot drift. Raw HTML is never stored or
+the editor and the renderer cannot drift.
+
+**The reading screen is assembled in one place**, `src/server/article-view.ts`,
+and both `/article/[slug]` and `GET /api/v1/articles/[slugOrId]` call it. That
+extraction is what lets a native app read an article at all: a server component
+emits HTML and nothing a phone can parse, so until it existed the most
+important screen in the product had no API. Do not copy the assembly into a
+second caller — two readers of the same article that drift is exactly what this
+shape prevents, and the member-only truncation is one of the things they would
+drift on. The API returns the Tiptap document rather than HTML by default
+(`?include=html` for the markup) so the app renders natively, and carries
+`publishedAt` as ISO beside the web's pre-formatted `publishedDate`, because a
+Bengali UI cannot show "September 1, 2026". Raw HTML is never stored or
 rendered, which is what keeps stored XSS off the table structurally.
 
 Publishing requires a title of 50–100 characters, a category, a language, at

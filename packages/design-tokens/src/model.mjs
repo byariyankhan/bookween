@@ -330,14 +330,23 @@ export async function buildModel({ repoRoot }) {
   const census = runCensus([join(webRoot, "src")], repoRoot);
 
   return {
+    // Provenance, deliberately without the two scan-volume counts.
+    //
+    // `candidatesScanned` and `filesScanned` move whenever ANY source file is
+    // added, including one with no styling in it at all — so they made the
+    // drift check fail on changes that moved no design value, and a check that
+    // cries wolf is one people learn to run past. They are printed instead.
+    //
+    // `utilitiesCompiled` stays: it moves only when a class is added or
+    // removed, which IS a design change and is exactly what this should catch.
     generatedFrom: {
       stylesheet: relative(repoRoot, stylesheetPath),
       layout: relative(repoRoot, layoutPath),
       tailwindVersion: toolchain.version,
       rootFontSizePx: ROOT_FONT_SIZE_PX,
-      candidatesScanned: candidates.length,
       utilitiesCompiled: utilities.length,
     },
+    scanVolume: { candidatesScanned: candidates.length },
     customProperties,
     themeBlock,
     themeOverrides: collectThemeOverrides(table, tailwindDefaults),

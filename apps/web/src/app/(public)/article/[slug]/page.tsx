@@ -1,74 +1,30 @@
-import { generateHTML } from "@tiptap/html";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { MobileArticleSkeleton } from "@/components/ui/mobile-page-skeleton";
-import { languageTagFor, textDirectionFor } from "@/lib/languages";
+import { languageTagFor } from "@/lib/languages";
 import { isRenderableInOgCard } from "@/server/og-fonts";
 import { jsonLdScript } from "@/lib/site-identity";
 import { PUBLIC_SITE_URL } from "@/lib/public-site";
 import { EngagementBar } from "@/components/article/engagement-bar";
 import { MembershipPaywall } from "@/components/article/membership-paywall";
-import { isMemberOfWriter } from "@/server/membership-access";
-import { isCheckoutConfigured } from "@/server/payments";
 import { ArticleOwnerMenu } from "@/components/article/article-owner-menu";
 import { ArticleReading } from "@/components/article/article-reading";
 import { ReadProgressTracker } from "@/components/article/read-progress-tracker";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { CommentSection } from "@/components/comments/comment-section";
 import { Navbar } from "@/components/navigation/navbar";
-import { colorForId, estimateReadMinutes } from "@/lib/feed-format";
-import { isOnline } from "@/lib/presence";
 import { metaDescriptionFrom } from "@/lib/seo";
-import { slugLookupCandidates } from "@/lib/slugify";
-import { getInitials } from "@/lib/user-display";
-import { teaserFromContent, tiptapExtensions } from "@/lib/tiptap-content";
 import { auth } from "@/server/auth";
-import { isVerifiedContentCrawler } from "@/server/crawler-verify";
-import { getCommentsForPost } from "@/server/comments";
-import { db } from "@/server/db/client";
-import { getSuggestedPosts } from "@/server/post-preview";
+import {
+  articleAuthor,
+  findPublishedPostBySlug,
+  loadArticleView,
+  renderArticleHtml,
+  type PublishedPost,
+} from "@/server/article-view";
 import { activeCategoryLabel } from "@/server/taxonomy-pages";
-
-async function getPublishedPost(rawSlug: string) {
-  const post = await db
-    .selectFrom("post")
-    .innerJoin("user", "user.id", "post.authorId")
-    .leftJoin("profile", "profile.userId", "user.id")
-    .select([
-      "post.id",
-      "post.slug",
-      "post.title",
-      "post.subtitle",
-      "post.excerpt",
-      "post.content",
-      "post.categoryTags",
-      "post.keywords",
-      "post.coverImageUrl",
-      "post.coverImageCredit",
-      "post.coverImageAlt",
-      "post.likeCount",
-      "post.viewCount",
-      "post.publishedAt",
-      "post.updatedAt",
-      "post.language",
-      "post.primaryCategory",
-      "post.visibility",
-      "user.id as authorId",
-      "user.name as authorName",
-      "user.image as authorImage",
-      "user.lastSeenAt as authorLastSeenAt",
-      "profile.code as authorCode",
-      "profile.membershipPriceUsdCents as authorMembershipPriceUsdCents",
-      "profile.verifiedCategory as authorBadgeSlug",
-    ])
-    .where("post.slug", "in", slugLookupCandidates(rawSlug))
-    .where("post.publishedAt", "is not", null)
-    .executeTakeFirst();
-
-  return post ?? null;
-}
 
 const OG_TITLE_MAX_LENGTH = 100;
 
@@ -88,7 +44,7 @@ export async function generateMetadata({
   params,
 }: PageProps<"/article/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getPublishedPost(slug);
+  const post = await findPublishedPostBySlug(slug);
 
   if (!post) {
     // The status is a real 404 now (see the route below) — notFound() in
@@ -245,7 +201,7 @@ function articleJsonLd(post: {
 // indexed lookup by slug.
 export default async function ArticleRoute({ params }: PageProps<"/article/[slug]">) {
   const { slug } = await params;
-  const post = await getPublishedPost(slug);
+  const post = await findPublishedPostBySlug(slug);
 
   if (!post) {
     notFound();
@@ -258,17 +214,14 @@ export default async function ArticleRoute({ params }: PageProps<"/article/[slug
   );
 }
 
-async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<typeof getPublishedPost>>> }) {
+async function ArticleView({ post }: { post: PublishedPost }) {
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
 
-  const publishedDate = post.publishedAt
-    ? new Date(post.publishedAt).toLocaleDateString("en-US", {
-        month: "long",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
+  // Everything a reader sees is assembled in one place, shared with
+  // GET /api/v1/articles/[slugOrId]. Two readers of the same article would
+  // otherwise drift, with the web right and the app subtly wrong.
+  const view = await loadArticleView({ post, session, requestHeaders });
 
   // The trail Google draws under a result instead of the raw URL. The
   // middle rung is the article's category hub, which now exists as a real
@@ -310,135 +263,13 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
     </>
   );
 
-  // The writer already told us the language when they published; the page
-  // was still declaring the site default. Marking the article subtree
-  // rather than <html> is deliberate and more truthful: the navbar and
-  // buttons around it really are English, only the article is not.
-  //
-  // This is mostly not an SEO lever — Google works out language from the
-  // text itself. It matters because a screen reader currently pronounces
-  // Bengali with English phonetics, because browsers pick fonts and line
-  // breaking from it, and because an Arabic article without dir="rtl"
-  // renders with its punctuation on the wrong side.
-  const langTag = languageTagFor(post.language);
-  const langDir = textDirectionFor(post.language);
-
-  // Member-only enforcement, server-side: a locked viewer only ever
-  // receives the teaser blocks of the document (teaserFromContent) — the
-  // rest is never generateHTML'd or serialized, so there is nothing to
-  // "unhide" with dev tools.
-  //
-  // ONE locked presentation, deliberately. This used to branch on a
-  // ?src=profile query parameter: arriving from the writer's profile gave
-  // the designed locked page, and arriving from anywhere else gave the
-  // reading page with a popup five seconds in. Whether a reader met the
-  // wall, and when, depended on which link they had followed — and one
-  // path handed over five seconds of the article first. The lock now looks
-  // the same however the page was reached.
-  //
-  // Who reads it: the author, and anyone with an active membership to the
-  // author. Nobody can buy one yet, so today that set is the author alone —
-  // but the check is the real one, not a stand-in, and the day payments
-  // exist it needs no change.
-  //
-  // Verified search/answer crawlers (IP-verified, never UA-alone — see
-  // crawler-verify.ts) read the full text so member-only posts rank and
-  // get cited on their whole content; the JSON-LD above declares the
-  // paywall, which is what makes that sanctioned rather than cloaking.
-  // Only checked when it would matter, so ordinary readers never pay the
-  // verification round trip.
-  // Kept separate from the read check on purpose: this one answers "is this
-  // mine" (it gates the owner menu), and membership answers "may I read it".
-  // They coincide today only because nobody else can be a member yet.
-  const isAuthor = session?.user.id === post.authorId;
-  const isMember = await isMemberOfWriter(session?.user.id ?? null, post.authorId);
-  const crawlerUnlocked =
-    post.visibility === "members" && !isMember && (await isVerifiedContentCrawler(requestHeaders));
-  const isLockedViewer = post.visibility === "members" && !isMember && !crawlerUnlocked;
-  // The badge tells the reader which side of that line they are on. It only
-  // appears on a member-only post, so an ordinary article carries nothing.
-  const membersBadgeVariant =
-    post.visibility === "members" ? (isLockedViewer ? "locked" : "member") : null;
-  const isBookmarked = session
-    ? Boolean(
-        await db
-          .selectFrom("bookmark")
-          .select("postId")
-          .where("userId", "=", session.user.id)
-          .where("postId", "=", post.id)
-          .executeTakeFirst(),
-      )
-    : false;
-
-  const reaction = session
-    ? ((
-        await db
-          .selectFrom("postReaction")
-          .select("value")
-          .where("userId", "=", session.user.id)
-          .where("postId", "=", post.id)
-          .executeTakeFirst()
-      )?.value ?? null)
-    : null;
-
-  const isFollowing = session
-    ? Boolean(
-        await db
-          .selectFrom("follow")
-          .select("followerId")
-          .where("followerId", "=", session.user.id)
-          .where("followingId", "=", post.authorId)
-          .executeTakeFirst(),
-      )
-    : false;
-
-  const {
-    comments,
-    totalCount: commentCount,
-    threadCount,
-  } = await getCommentsForPost(post.id, session?.user.id ?? null);
-  // Related-articles rail obeys the reader's hard language filter, same
-  // as the home feed (it's a suggestion surface).
-  const viewerLanguages = session
-    ? (
-        await db
-          .selectFrom("profile")
-          .select("languages")
-          .where("userId", "=", session.user.id)
-          .executeTakeFirst()
-      )?.languages
-    : undefined;
-  // 7 fetched: below 1180px the See-more list expands 3 → 7; the sticky
-  // rail above that keeps showing its usual first 4.
-  const suggestedPosts = await getSuggestedPosts(
-    post.id,
-    7,
-    viewerLanguages && viewerLanguages.length > 0 ? viewerLanguages : undefined,
-  );
-  // `||`, not `??` — see the matching note in layout.tsx.
-  const shareUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"}/article/${post.slug}`;
-
-  // Locked (feed-path) viewers get only the teaser blocks rendered — the
-  // full document never reaches this render for them.
-  const html = generateHTML(
-    isLockedViewer ? teaserFromContent(post.content) : (post.content as object),
-    tiptapExtensions,
-  );
-  const readMinutes = estimateReadMinutes(post.content);
-  const currentUser = session
-    ? {
-        id: session.user.id,
-        name: session.user.name,
-        initials: getInitials(session.user.name),
-        color: colorForId(session.user.id),
-        image: session.user.image,
-      }
-    : null;
+  const html = renderArticleHtml(view.content);
 
   // Only the declared fields — the raw `post` row also carries `content`,
   // and anything that reaches a client component is serialized wholesale
   // into the page payload, which for a locked viewer would hand over the
   // very document the teaser is protecting.
+  const author = articleAuthor(post);
   const clientPost = {
     id: post.id,
     title: post.title,
@@ -446,30 +277,30 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
     coverImageUrl: post.coverImageUrl,
     coverImageCredit: post.coverImageCredit,
     coverImageAlt: post.coverImageAlt,
-    authorId: post.authorId,
-    authorName: post.authorName,
-    authorImage: post.authorImage,
+    authorId: author.id,
+    authorName: author.name,
+    authorImage: author.image,
     // 05.01 (235:12) draws the presence dot on the byline avatar:
     // whether the writer is around right now is part of deciding
     // whether to follow or message them from the article.
-    authorIsOnline: isOnline(post.authorLastSeenAt),
-    authorCode: post.authorCode,
-    authorBadgeSlug: post.authorBadgeSlug,
+    authorIsOnline: author.isOnline,
+    authorCode: author.code,
+    authorBadgeSlug: author.badgeSlug,
     viewCount: post.viewCount,
   };
 
   return (
     <div
       className="mobile-page-no-nav-offset min-h-screen bg-canvas"
-      lang={langTag}
-      dir={langDir}
+      lang={view.langTag}
+      dir={view.langDir}
     >
       {jsonLd}
       {/* A teaser view isn't a read — no view ping, so a paywalled glance
           never counts toward the author's qualified views/earnings (and a
           crawler's unlocked fetch isn't a read either). */}
-      {!isLockedViewer && !crawlerUnlocked && <ViewTracker postId={post.id} />}
-      {!isLockedViewer && !crawlerUnlocked && <ReadProgressTracker postId={post.id} />}
+      {view.viewer.shouldTrackView && <ViewTracker postId={post.id} />}
+      {view.viewer.shouldTrackReadProgress && <ReadProgressTracker postId={post.id} />}
       <div className="hidden md:block">
         <Navbar />
       </div>
@@ -477,46 +308,46 @@ async function ArticleView({ post }: { post: NonNullable<Awaited<ReturnType<type
         post={clientPost}
         html={html}
         isMembersOnly={post.visibility === "members"}
-        membersBadge={membersBadgeVariant}
+        membersBadge={view.membersBadge}
         paywall={
-          isLockedViewer ? (
+          view.paywall ? (
             <MembershipPaywall
-              writerName={post.authorName}
-              writerHref={post.authorCode ? `/id/${post.authorCode}` : null}
-              writerCode={post.authorCode}
-              priceUsdCents={post.authorMembershipPriceUsdCents}
-              checkoutAvailable={isCheckoutConfigured()}
-              returnPath={`/article/${encodeURIComponent(post.slug)}`}
+              writerName={view.paywall.writerName}
+              writerHref={view.paywall.writerHref}
+              writerCode={view.paywall.writerCode}
+              priceUsdCents={view.paywall.priceUsdCents}
+              checkoutAvailable={view.paywall.checkoutAvailable}
+              returnPath={view.paywall.returnPath}
             />
           ) : null
         }
-        publishedDate={publishedDate}
-        readMinutes={readMinutes}
-        initiallyFollowing={isFollowing}
-        initiallyBookmarked={isBookmarked}
-        shareUrl={shareUrl}
-        ownerMenu={isAuthor ? <ArticleOwnerMenu postId={post.id} articleTitle={post.title} /> : null}
+        publishedDate={view.publishedDate}
+        readMinutes={view.readMinutes}
+        initiallyFollowing={view.viewer.isFollowingAuthor}
+        initiallyBookmarked={view.viewer.isBookmarked}
+        shareUrl={view.shareUrl}
+        ownerMenu={view.viewer.isAuthor ? <ArticleOwnerMenu postId={post.id} articleTitle={post.title} /> : null}
         engagement={
           <EngagementBar
             postId={post.id}
             initialLikeCount={post.likeCount}
-            initialReaction={reaction}
-            initiallyBookmarked={isBookmarked}
-            commentCount={commentCount}
-            shareUrl={shareUrl}
+            initialReaction={view.viewer.reaction}
+            initiallyBookmarked={view.viewer.isBookmarked}
+            commentCount={view.comments.totalCount}
+            shareUrl={view.shareUrl}
             shareTitle={post.title}
           />
         }
         comments={
           <CommentSection
             articleId={post.id}
-            initialComments={comments}
-            initialTotalCount={commentCount}
-            initialThreadCount={threadCount}
-            currentUser={currentUser}
+            initialComments={view.comments.comments}
+            initialTotalCount={view.comments.totalCount}
+            initialThreadCount={view.comments.threadCount}
+            currentUser={view.currentUser}
           />
         }
-        suggestedPosts={suggestedPosts}
+        suggestedPosts={view.suggestedPosts}
       />
     </div>
   );

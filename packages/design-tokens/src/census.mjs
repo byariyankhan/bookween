@@ -186,6 +186,8 @@ export function runCensus(roots, repoRoot) {
   const sortByCount = (a, b) => b.count - a.count;
 
   return {
+    // Reported by the CLI, not written into the artefact: it moves whenever any
+    // source file is added, including one that contains no styling at all.
     filesScanned,
     totals: {
       distinctArbitraryValues: values.size,

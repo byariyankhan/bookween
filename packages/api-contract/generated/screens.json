@@ -420,6 +420,7 @@
       "isDynamic": false,
       "dataSource": "mixed",
       "serverModules": [
+        "@/server/article-view",
         "@/server/auth",
         "@/server/blocks",
         "@/server/comments",
@@ -475,7 +476,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 35,
-      "modulesRead": 97
+      "modulesRead": 98
     },
     {
       "route": "/bookmarks",

@@ -2,13 +2,13 @@
   "note": "Generated from the route files. Facts only — paths, methods, auth gates, status codes. Shapes live in contract/operations.json, which a person writes after reading the handler.",
   "generatedFrom": {
     "app": "apps/web/src/app/api",
-    "routeFiles": 95
+    "routeFiles": 96
   },
   "totals": {
-    "files": 95,
-    "operations": 113,
+    "files": 96,
+    "operations": 114,
     "byMethod": {
-      "GET": 28,
+      "GET": 29,
       "POST": 59,
       "PUT": 5,
       "PATCH": 7,
@@ -17,7 +17,7 @@
     "byAuth": {
       "admin": 22,
       "public": 9,
-      "session": 59,
+      "session": 60,
       "writer-gate": 4,
       "webhook-hmac": 1
     }
@@ -3389,6 +3389,41 @@
       "statusCodes": [
         400,
         401,
+        404
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/v1/articles/[slugOrId]",
+      "file": "apps/web/src/app/api/v1/articles/[slugOrId]/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "perMethod": {
+        "GET": {
+          "session": "optional",
+          "reachableSignedOut": true,
+          "statusCodes": [
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
+      "pathParams": [
+        "slugOrId"
+      ],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": true,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
         404
       ],
       "exportedRuntime": null,

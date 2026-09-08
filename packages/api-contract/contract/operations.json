@@ -3359,6 +3359,36 @@
         "reuse": "needs-change",
         "reason": "The verb itself is native-friendly (one JSON array, one atomic write, drafts allowed alongside published posts), but it is DESTRUCTIVE-BY-OMISSION and there is no read endpoint to build the payload from: anything not in the array leaves the series. On web that is safe because /series/[id]/manage is server-rendered with the current ordered list already in hand; a native client has no GET for a series' articles (server/series.ts getSeriesArticles) or for the addable-article picker (getAddableArticles), so it cannot construct a correct postIds array without first shipping a read endpoint. Until that exists, a native Manage-Series screen calling this risks silently emptying a series."
       }
+    },
+    "GET /api/v1/articles/[slugOrId]": {
+      "file": "apps/web/src/app/api/v1/articles/[slugOrId]/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "optional",
+        "reachableSignedOut": true,
+        "emailVerificationGate": true,
+        "readerClassified": "public"
+      },
+      "rateLimited": true,
+      "pathParams": [
+        "slugOrId"
+      ],
+      "query": [
+        "include:\"html\":optional (adds the server-rendered HTML; omitted by default because it roughly doubles the largest response in the product)"
+      ],
+      "request": [],
+      "response": "{ id: string; slug: string; title: string; subtitle: string | null; content: TiptapDoc /* already only the teaser blocks for a locked reader */; html?: string /* only with ?include=html */; langTag: string | null; langDir: \"ltr\" | \"rtl\"; coverImageUrl: string | null; coverImageAlt: string | null; coverImageCredit: string | null; publishedAt: string | null /* ISO — format this, not publishedDate */; publishedDate: string | null /* en-US long form, for parity with the web */; readMinutes: number; viewCount: number; likeCount: number; shareUrl: string; author: { id: string; name: string; image: string | null; isOnline: boolean; code: string | null; badgeSlug: string | null }; isMembersOnly: boolean; membersBadge: \"locked\" | \"member\" | null; paywall: null | { writerName: string; writerHref: string | null; writerCode: string | null; priceUsdCents: number | null; checkoutAvailable: boolean; returnPath: string }; viewer: { isAuthor: boolean; isMember: boolean; crawlerUnlocked: boolean; isLocked: boolean; isFollowingAuthor: boolean; isBookmarked: boolean; reaction: \"like\" | \"dislike\" | null; shouldTrackView: boolean; shouldTrackReadProgress: boolean }; comments: { items: CommentItem[]; totalCount: number; threadCount: number }; currentUser: { id: string; name: string; initials: string; color: 1|2|3|4|5|6|7|8|9|10|11|12; image: string | null } | null; suggested: PostPreview[] /* 7 */ }",
+      "statusCodes": [
+        "200:the article, with the member-only body already truncated to the teaser for a locked reader",
+        "404:no published post with that slug or id",
+        "429:browse limit (300 / 60s, per user id when signed in, else per IP)",
+        "403:proxy.ts — a session present but emailVerified false"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Written for a native client. Accepts a slug or a uuid, so a deep link or a push notification can carry either. Returns the Tiptap document rather than HTML so the app renders it natively with the article styles the design-token package generates; ?include=html is there for a caller that wants the web's exact markup. Carries publishedAt as an ISO string beside the web's pre-formatted publishedDate, so a Bengali UI formats the date itself. The member-only body is truncated server-side by the same teaserFromContent the page uses — verified against a throwaway database: of a ten-paragraph locked article, an anonymous caller receives three paragraphs and 487 characters, and the remaining seven never serialise, in the JSON and in ?include=html alike."
+      }
     }
   }
 }
