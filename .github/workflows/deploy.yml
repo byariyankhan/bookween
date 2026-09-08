@@ -90,6 +90,29 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # The native apps read their colours, sizes and type from generated Kotlin
+      # and Swift, produced by compiling this app's own stylesheet with this
+      # app's own Tailwind. Regenerating and comparing is what stops the two
+      # platforms drifting away from the web the way
+      # apps/web/src/app/og/article/[slug]/route.tsx already has — it carries a
+      # hex commented `--color-canvas` that stopped matching globals.css when
+      # the palette was re-based on black, and nothing noticed.
+      #
+      # It runs after Install because it drives Tailwind's real compiler and
+      # scanner, resolved out of apps/web's dependency tree. It adds no
+      # dependency of its own and does not touch apps/web.
+      - name: Check design tokens are in sync
+        run: node packages/design-tokens/bin/generate.mjs --check
+
+      # Every operation two shipped apps will be built against has to be
+      # described somewhere a person reads, and the description has to be
+      # unable to fall behind the routes. This fails when a served operation
+      # has no contract entry, when an entry describes a route that is gone,
+      # or when the live channel gains an event frame nobody wrote down —
+      # a frame a shipped app has no way to ask about.
+      - name: Check the API contract covers the API
+        run: node packages/api-contract/bin/inventory.mjs --check
+
       - name: Generate route types
         run: pnpm --filter web exec next typegen
 

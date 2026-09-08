@@ -5,6 +5,7 @@ import {
   formatMessageDay,
   formatMessageTime,
   lastSeenMessageId,
+  sentBeforeThisDeviceWasAuthorized,
   type ChatMessage,
 } from "@/lib/messages";
 
@@ -50,6 +51,11 @@ export function MessageThread({
   otherLastReadAt?: string | null;
   encryptionStatus?: "loading" | "ready" | "waiting" | "off";
 }) {
+  // A message this device was never given an envelope for: it was sealed before
+  // this device was authorized. Distinct from one that failed to decrypt — that
+  // is a device that lost its own key, and it deserves different words.
+  const hasPreAuthorizationMessages = messages.some(sentBeforeThisDeviceWasAuthorized);
+
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // Set when "Load earlier" is clicked: the scroll height before the older
@@ -104,6 +110,27 @@ export function MessageThread({
             </button>
           </div>
         )}
+        {/* Bookween's forward-only device rule, stated where the reader meets
+            it. Shown when this conversation holds messages sealed before this
+            device was authorized — which is known from the rows themselves
+            (an envelope this device was never given), not from a decryption
+            that failed, so it never appears for a browser that merely cleared
+            its site data.
+
+            Deliberately NOT styled as an error: no red, no warning glyph, no
+            retry. It is a description of a protection the reader has, and the
+            founder's words are used verbatim. */}
+        {hasPreAuthorizationMessages && (
+          <div className="mx-auto my-3 max-w-[85%] rounded-card border border-border bg-surface px-4 py-3">
+            <p className="text-[13px] font-medium text-text">
+              Bookween is built to protect your privacy.
+            </p>
+            <p className="mt-1.5 text-[12px] leading-[1.5] text-text-secondary">
+              For security, this device can only access messages sent after it was authorized.
+              Earlier messages remain unavailable on this device.
+            </p>
+          </div>
+        )}
         {messages.length === 0 && (
           <p className="py-8 text-center text-[13px] text-text-muted">{emptyMessage}</p>
         )}
@@ -134,12 +161,20 @@ export function MessageThread({
                   }`}
                 >
                   {message.encrypted ? (
-                    // Ciphertext this browser could not open: encrypted to
-                    // a key it no longer has, which is what changing device
-                    // or clearing site data does. Say that plainly instead
-                    // of printing base64 at the reader.
+                    // Two different things, and they deserve different words.
+                    //
+                    // No envelope for this device means the message was sealed
+                    // before this device was authorized — Bookween's forward-only
+                    // rule doing its job, explained in the notice above.
+                    //
+                    // An envelope that would not open means this browser no
+                    // longer holds the key it was sealed to, which is what
+                    // clearing site data does. Say that plainly rather than
+                    // printing base64 at the reader.
                     <span className="italic text-text-muted">
-                      This message can&rsquo;t be opened on this device
+                      {sentBeforeThisDeviceWasAuthorized(message)
+                        ? "Sent before this device was authorized"
+                        : "This message can\u2019t be opened on this device"}
                     </span>
                   ) : (
                     message.text

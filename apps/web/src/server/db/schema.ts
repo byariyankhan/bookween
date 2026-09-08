@@ -611,6 +611,28 @@ export interface MessageTable {
   // existed: those rows cannot be converted, because nobody had a key when
   // they were written.
   encrypted: Generated<boolean>;
+  // 0075 — which DEVICE sealed this message. Null means "before per-device
+  // keys", and those rows decrypt through the old user-level pair instead of
+  // an envelope. A reader uses it to decide which public key to derive
+  // against: the sender's device when reading someone else's message, and the
+  // device an envelope was addressed to when re-reading its own.
+  senderDeviceId: string | null;
+}
+
+// 0075 — the per-message content key, wrapped once for each device that may
+// read the message.
+//
+// The body itself is encrypted once and lives in message.body. Only this
+// 32-byte key is repeated per device, so a long message shared with four
+// devices is stored once and not four times.
+export interface MessageEnvelopeTable {
+  messageId: string;
+  // Deliberately not a foreign key to userMessageKey: revoking a device must
+  // not delete envelopes already addressed to it, or removing a device would
+  // rewrite what the other participant sees in a thread.
+  deviceId: string;
+  wrappedKey: string;
+  createdAt: GeneratedTimestamp;
 }
 
 // 0074 — the PUBLIC half of each person's message key. The private half is
@@ -618,9 +640,17 @@ export interface MessageTable {
 // it, so there is no column for it and there must never be one.
 export interface UserMessageKeyTable {
   userId: string;
+  // 0075 — one row per DEVICE, not per person. Rows that existed before were
+  // backfilled as "legacy", which the browser holding the matching private key
+  // adopts so its messages stay readable.
+  deviceId: Generated<string>;
   publicKeyJwk: { kty: string; crv: string; x: string; y: string };
+  // A name the reader recognises on the device screen. Never invented: a
+  // device that has not told us gets no name rather than a made-up one.
+  label: string | null;
   createdAt: GeneratedTimestamp;
   updatedAt: GeneratedTimestamp;
+  lastSeenAt: GeneratedTimestamp;
 }
 
 // Dashboard-only credential store (0052_admin_auth.ts) — deliberately NOT
@@ -757,5 +787,6 @@ export interface Database {
   conversation: ConversationTable;
   conversationParticipant: ConversationParticipantTable;
   message: MessageTable;
+  messageEnvelope: MessageEnvelopeTable;
   userMessageKey: UserMessageKeyTable;
 }

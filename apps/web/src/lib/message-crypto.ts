@@ -102,32 +102,21 @@ export async function deriveConversationKey(
 }
 
 /**
- * Encrypt one message. The IV is random per message and travels with the
- * ciphertext — reusing an IV under AES-GCM is the one mistake that breaks
- * the whole scheme, so it is generated here and never passed in.
+ * Encrypt some bytes. The IV is random per call and travels with the
+ * ciphertext — reusing an IV under AES-GCM is the one mistake that breaks the
+ * whole scheme, so it is generated here and never passed in.
  */
-export async function encryptMessage(key: CryptoKey, text: string): Promise<string> {
+export async function encryptBytes(key: CryptoKey, plain: Uint8Array<ArrayBuffer>): Promise<string> {
   const iv = crypto.getRandomValues(new Uint8Array(IV_BYTES));
-  const ciphertext = await crypto.subtle.encrypt(
-    { name: CIPHER, iv },
-    key,
-    new TextEncoder().encode(text),
-  );
+  const ciphertext = await crypto.subtle.encrypt({ name: CIPHER, iv }, key, plain);
   const packed = new Uint8Array(IV_BYTES + ciphertext.byteLength);
   packed.set(iv, 0);
   packed.set(new Uint8Array(ciphertext), IV_BYTES);
   return toBase64(packed);
 }
 
-/**
- * Decrypt one message, or return null.
- *
- * Null rather than throwing, because every reason this fails is a normal
- * state the UI has to draw: a message from before encryption existed, one
- * encrypted to a key this browser no longer has, or a corrupted row. None
- * of them should take the thread down.
- */
-export async function decryptMessage(key: CryptoKey, packed: string): Promise<string | null> {
+/** The inverse of encryptBytes. Null on any failure, for the reasons decryptMessage gives. */
+export async function decryptBytes(key: CryptoKey, packed: string): Promise<Uint8Array<ArrayBuffer> | null> {
   let bytes: Uint8Array;
   try {
     bytes = fromBase64(packed);
@@ -141,13 +130,31 @@ export async function decryptMessage(key: CryptoKey, packed: string): Promise<st
       key,
       bytes.slice(IV_BYTES),
     );
-    return new TextDecoder().decode(plain);
+    return new Uint8Array(plain);
   } catch {
-    // AES-GCM authenticates: a wrong key or a tampered byte throws here
-    // rather than returning wrong plaintext. That is the property worth
-    // having, so the failure is expected and not logged as an error.
     return null;
   }
+}
+
+/** Encrypt one message. Unchanged in behaviour; the packing now lives in encryptBytes. */
+export async function encryptMessage(key: CryptoKey, text: string): Promise<string> {
+  return encryptBytes(key, new TextEncoder().encode(text));
+}
+
+/**
+ * Decrypt one message, or return null.
+ *
+ * Null rather than throwing, because every reason this fails is a normal
+ * state the UI has to draw: a message from before encryption existed, one
+ * encrypted to a key this browser no longer has, or a corrupted row. None
+ * of them should take the thread down.
+ */
+export async function decryptMessage(key: CryptoKey, packed: string): Promise<string | null> {
+  // AES-GCM authenticates: a wrong key or a tampered byte fails inside
+  // decryptBytes rather than returning wrong plaintext. That is the property
+  // worth having, so the failure is expected and not logged as an error.
+  const plain = await decryptBytes(key, packed);
+  return plain === null ? null : new TextDecoder().decode(plain);
 }
 
 function toBase64(bytes: Uint8Array): string {
@@ -156,9 +163,132 @@ function toBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-function fromBase64(value: string): Uint8Array {
+function fromBase64(value: string): Uint8Array<ArrayBuffer> {
   const binary = atob(value);
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes;
+}
+
+// ── One person, several devices ────────────────────────────────────────────
+//
+// The scheme above derives one key from two identities, and that is what makes
+// it small: both sides compute the same key and there is nothing to exchange.
+// It is also what makes it single-device. ECDH(A, B) is a key only A and B can
+// compute — A's other phone cannot, so a message A sends from a laptop is
+// unreadable on A's own phone, and a message sent to A reaches whichever device
+// last published a key and no other.
+//
+// The fix is not to encrypt the message once per device. A long article shared
+// into a chat would then be stored three or four times over, and the store grows
+// with the number of devices rather than the number of messages. Instead:
+//
+//   1. A random CONTENT KEY is made for each message and encrypts the body once.
+//   2. That content key — 32 bytes, whatever the message length — is wrapped
+//      separately for every device that may read it, using the pair key the
+//      scheme above already derives.
+//
+// So the body is stored once and each extra device costs one small envelope.
+// This is the standard shape; it is what lets a group of devices share one
+// ciphertext without any of them sharing a private key.
+//
+// Who gets an envelope: every device of the recipient, AND every OTHER device
+// of the sender. The sending device needs none of its own — it can open any
+// envelope it made, because ECDH is symmetric and it holds one half of every
+// pair it wrapped for.
+
+/** 32 bytes of AES-GCM key material for one message. */
+const CONTENT_KEY_BITS = 256;
+
+export type DeviceKey = { deviceId: string; publicKeyJwk: PublicKeyJwk };
+
+export type SealedMessage = {
+  /** The body, encrypted once under the content key. */
+  ciphertext: string;
+  /** The content key, wrapped once per device that may read it. */
+  envelopes: Array<{ deviceId: string; wrappedKey: string }>;
+};
+
+/**
+ * A fresh content key.
+ *
+ * Extractable on purpose, unlike every other key here: its raw bytes have to be
+ * exported so they can be wrapped for each device. It exists only in memory for
+ * the length of one send, and it never leaves this process unwrapped.
+ */
+async function generateContentKey(): Promise<CryptoKey> {
+  return crypto.subtle.generateKey({ name: CIPHER, length: CONTENT_KEY_BITS }, true, [
+    "encrypt",
+    "decrypt",
+  ]);
+}
+
+/**
+ * Encrypt one message for a set of devices.
+ *
+ * Returns null when there is nobody to encrypt to — no devices means no reader,
+ * and a caller must treat that as "cannot send encrypted" rather than sending
+ * an unreadable row. Callers already refuse to fall back to plaintext when
+ * encryption was expected; this keeps that decision theirs.
+ */
+export async function sealMessage(
+  myPrivateKey: CryptoKey,
+  targets: DeviceKey[],
+  text: string,
+): Promise<SealedMessage | null> {
+  if (targets.length === 0) return null;
+
+  const contentKey = await generateContentKey();
+  const ciphertext = await encryptMessage(contentKey, text);
+  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", contentKey));
+
+  const envelopes: Array<{ deviceId: string; wrappedKey: string }> = [];
+  for (const target of targets) {
+    const pairKey = await deriveConversationKey(myPrivateKey, await importPublicKey(target.publicKeyJwk));
+    envelopes.push({ deviceId: target.deviceId, wrappedKey: await encryptBytes(pairKey, raw) });
+  }
+
+  return { ciphertext, envelopes };
+}
+
+/**
+ * Open one message on this device.
+ *
+ * `peerPublicKeyJwk` is the other end of the pair that wrapped this envelope:
+ * the SENDER's device key when reading someone else's message, and the device
+ * the envelope was addressed to when a sender re-reads its own. The caller
+ * knows which, because it knows whether it sent the message.
+ *
+ * Null for every ordinary failure — an envelope wrapped for a device this
+ * browser no longer is, a message from before this scheme, a corrupted row —
+ * because each of those is a state the thread has to draw rather than an error.
+ */
+export async function openMessage(
+  myPrivateKey: CryptoKey,
+  peerPublicKeyJwk: PublicKeyJwk,
+  wrappedKey: string,
+  ciphertext: string,
+): Promise<string | null> {
+  let pairKey: CryptoKey;
+  try {
+    pairKey = await deriveConversationKey(myPrivateKey, await importPublicKey(peerPublicKeyJwk));
+  } catch {
+    // A malformed public key from the server should not take the thread down.
+    return null;
+  }
+  const raw = await decryptBytes(pairKey, wrappedKey);
+  // The length check states what we accept rather than changing what happens:
+  // sixteen bytes would import cleanly as AES-128 and then fail to decrypt one
+  // step later, so the outcome is null either way. It is here so the intent is
+  // written down, and it is not mutation-tested because there is nothing
+  // observable to catch.
+  if (raw === null || raw.length !== CONTENT_KEY_BITS / 8) return null;
+
+  let contentKey: CryptoKey;
+  try {
+    contentKey = await crypto.subtle.importKey("raw", raw, { name: CIPHER }, false, ["decrypt"]);
+  } catch {
+    return null;
+  }
+  return decryptMessage(contentKey, ciphertext);
 }

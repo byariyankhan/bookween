@@ -5,11 +5,21 @@ import {
   decryptMessage,
   deriveConversationKey,
   importPublicKey,
-  type PublicKeyJwk,
+  openMessage,
+  type DeviceKey,
 } from "@/lib/message-crypto";
+import { LEGACY_DEVICE_ID } from "@/lib/message-devices";
 import { loadOrCreateKeyPair } from "@/lib/message-key-store";
 
-type Peer = { conversationId: string; publicKeyJwk: PublicKeyJwk };
+type ConversationDevices = { conversationId: string; devices: DeviceKey[] };
+
+/** What the list needs about one row's last message to open it. */
+type PreviewRow = {
+  id: string;
+  previewCiphertext: string | null;
+  previewSenderDeviceId: string | null;
+  previewWrappedKey: string | null;
+};
 
 /**
  * The last message of each conversation, decrypted for the list.
@@ -26,17 +36,28 @@ type Peer = { conversationId: string; publicKeyJwk: PublicKeyJwk };
  */
 export function usePreviewDecryption(
   userId: string | null,
-  conversations: ReadonlyArray<{ id: string; previewCiphertext: string | null }>,
+  conversations: ReadonlyArray<PreviewRow>,
 ): Record<string, string> {
   const [previews, setPreviews] = useState<Record<string, string>>({});
 
   // Only the encrypted ones, as a stable string so this effect runs when
   // the actual ciphertexts change and not on every re-render of the list.
+  // Only the encrypted ones, as a stable string so this effect runs when the
+  // actual ciphertexts change and not on every re-render of the list. Since
+  // 0075 the envelope belongs in the key too: a row whose wrapped key arrives
+  // late must re-run, not sit blank.
   const pending = useMemo(
     () =>
       conversations
         .filter((conversation) => conversation.previewCiphertext)
-        .map((conversation) => `${conversation.id}:${conversation.previewCiphertext}`)
+        .map((conversation) =>
+          JSON.stringify([
+            conversation.id,
+            conversation.previewCiphertext,
+            conversation.previewSenderDeviceId,
+            conversation.previewWrappedKey,
+          ]),
+        )
         .join("|"),
     [conversations],
   );
@@ -50,20 +71,44 @@ export function usePreviewDecryption(
       if (cancelled || !own) return;
       const response = await fetch("/api/messages/keys/peers").catch(() => null);
       if (cancelled || !response?.ok) return;
-      const { peers } = (await response.json()) as { peers: Peer[] };
+      const { conversations: keyed } = (await response.json()) as {
+        conversations: ConversationDevices[];
+      };
       if (cancelled) return;
 
       const next: Record<string, string> = {};
       for (const entry of pending.split("|")) {
-        const separator = entry.indexOf(":");
-        const conversationId = entry.slice(0, separator);
-        const ciphertext = entry.slice(separator + 1);
-        const peer = peers.find((candidate) => candidate.conversationId === conversationId);
-        if (!peer) continue;
+        const [conversationId, ciphertext, senderDeviceId, wrappedKey] = JSON.parse(entry) as [
+          string,
+          string,
+          string | null,
+          string | null,
+        ];
+        const devices = keyed.find((candidate) => candidate.conversationId === conversationId);
+        if (!devices) continue;
+
         try {
-          const theirs = await importPublicKey(peer.publicKeyJwk);
-          const key = await deriveConversationKey(own.pair.privateKey, theirs);
-          const text = await decryptMessage(key, ciphertext);
+          if (!senderDeviceId) {
+            // Written before per-device keys: the old user-level pair, which is
+            // now the peer's "legacy" device row.
+            const legacy = devices.devices.find((device) => device.deviceId === LEGACY_DEVICE_ID);
+            if (!legacy) continue;
+            const theirs = await importPublicKey(legacy.publicKeyJwk);
+            const key = await deriveConversationKey(own.pair.privateKey, theirs);
+            const text = await decryptMessage(key, ciphertext);
+            if (text !== null) next[conversationId] = text;
+            continue;
+          }
+
+          if (!wrappedKey) continue; // not addressed to this device
+          const sender = devices.devices.find((device) => device.deviceId === senderDeviceId);
+          if (!sender) continue;
+          const text = await openMessage(
+            own.pair.privateKey,
+            sender.publicKeyJwk,
+            wrappedKey,
+            ciphertext,
+          );
           if (text !== null) next[conversationId] = text;
         } catch {
           // One unreadable row must not cost the rest of the list.

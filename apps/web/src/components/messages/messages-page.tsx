@@ -7,6 +7,7 @@ import { Navbar } from "@/components/navigation/navbar";
 import { MobileBottomNav } from "@/components/navigation/mobile-bottom-nav";
 import { ConversationActionsSheet } from "@/components/messages/conversation-actions-sheet";
 import { ConversationAvatar, ConversationRow } from "@/components/messages/conversation-row";
+import { useDeviceId } from "@/lib/message-key-store";
 import { usePreviewDecryption } from "@/lib/use-preview-decryption";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
@@ -63,19 +64,27 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
   const thread = useConversationThread(
     conversationId ?? null,
     Boolean(session && conversationId),
-    encryption.decrypt,
+    encryption.open,
+    encryption.deviceId,
   );
   const [actionsOpen, setActionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const deviceId = useDeviceId(session?.user.id ?? null);
 
   useEffect(() => {
     if (!session) return;
-    fetch("/api/messages")
+    // ?deviceId so each preview arrives with the envelope addressed to this
+    // device. Without it the list is a column of blanks on every device but
+    // the one that happened to send the last message.
+    fetch(`/api/messages${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { conversations: ConversationSummary[] } | null) => {
         if (data) setConversations(data.conversations);
       });
-  }, [session]);
+    // deviceId is a dependency on purpose: it resolves a moment after the
+    // session does, and the first fetch without it returns previews this
+    // device cannot open.
+  }, [session, deviceId]);
 
   useEffect(() => {
     if (!session || !conversationId) return;
@@ -118,8 +127,21 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
     // encryption fails, the send is abandoned rather than falling back to
     // plain text — a message the sender believes is protected must never
     // go out in the clear.
+    // Sealed for every device that may read it — the other person's, this
+    // reader's others, and this one. Since 0075 that is a set, not a single
+    // key: a message sealed only for the peer's newest phone is unreadable on
+    // their laptop and on the sender's own other device.
     const body = encryption.canEncrypt
-      ? await encryption.encrypt(text).then((packed) => (packed ? { text: packed, encrypted: true } : null))
+      ? await encryption.seal(text).then((sealed) =>
+          sealed
+            ? {
+                text: sealed.ciphertext,
+                encrypted: true,
+                senderDeviceId: encryption.deviceId,
+                envelopes: sealed.envelopes,
+              }
+            : null,
+        )
       : { text, encrypted: false };
     if (!body) return;
 

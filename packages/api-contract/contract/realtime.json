@@ -1,0 +1,52 @@
+{
+  "note": "The live channel, exactly as it is served today. Written by hand from apps/web/src/server/message-events.ts and apps/web/src/app/api/messages/[conversationId]/stream/route.ts, and held to those files by bin/inventory.mjs --check: an event type added on the server without being added here fails the build, because a shipped app that meets an unknown frame has no way to ask what it means.",
+  "transport": {
+    "protocol": "Server-Sent Events over plain HTTP",
+    "endpoint": "GET /api/messages/[conversationId]/stream",
+    "scope": "one conversation per connection",
+    "whySse": "One-directional — sending already has ordinary POST routes — and SSE is plain HTTP, so it carries the session cookie, passes nginx and Cloudflare unchanged, and reconnects on its own.",
+    "headers": {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store, no-transform",
+      "X-Accel-Buffering": "no"
+    },
+    "headerReasons": {
+      "X-Accel-Buffering": "nginx buffers proxied responses by default and would hold events until the buffer filled",
+      "no-transform": "Cloudflare must not touch the body"
+    },
+    "heartbeatMs": 25000,
+    "heartbeatReason": "nginx closes an idle upstream read at 60s and Cloudflare at 100s. A comment line every 25s keeps both alive and doubles as the client's proof the connection is still real.",
+    "retryHintMs": 3000,
+    "ownEventsFiltered": true,
+    "ownEventsFilteredReason": "A listener never hears its own events. The sender already has its message, its read mark and its typing state; echoing them back would duplicate bubbles and light up Seen for someone reading their own thread.",
+    "authorisation": "conversationParticipant is checked before anything is subscribed, so a non-participant never reaches the channel. A non-participant gets 404, not 403 — the same answer the thread and the typing ping give."
+  },
+  "events": {
+    "message": {
+      "shape": "{ type: \"message\"; id: string; senderId: string; text: string; encrypted: boolean; senderDeviceId?: string | null; envelopes?: { deviceId: string; wrappedKey: string }[]; createdAt: string }",
+      "note": "text is CIPHERTEXT when encrypted is true. This channel never sees plain text either. Since 0075 it also carries which device sealed the message and the content key wrapped for EVERY device that may read it — all of them, because the channel is shared by both participants and does not know which device is listening. A device cannot open an envelope addressed to another; that is the property the scheme rests on, so carrying them all costs a few hundred bytes and saves a round trip on the hottest path in the product. A listening client picks its own by deviceId and treats an absent one as \"not addressed to me\" — which is what a device authorized after the message was sent sees, by design: a device reads forward from its authorization and never backward.",
+      "durability": "not durable. The row and its envelopes are written to Postgres in one transaction first and published second; a subscriber that missed an event catches up on its next fetch."
+    },
+    "typing": {
+      "shape": "{ type: \"typing\"; userId: string }",
+      "note": "Ephemeral and stored nowhere. There is no column for it and there should not be."
+    },
+    "read": {
+      "shape": "{ type: \"read\"; userId: string; at: string }",
+      "note": "Reuses conversationParticipant.lastReadAt. Marked on open AND when a message arrives into an open thread, but only when document.visibilityState is visible — a Seen that lights up while the tab sits in the background is a false statement to the sender. A native client must honour the same rule against its own foreground state."
+    },
+    "ready": {
+      "shape": "{ type: \"ready\" }",
+      "note": "Stream-level, not a conversation event. Tells the client the channel is live so it can stop polling."
+    },
+    "unavailable": {
+      "shape": "{ type: \"unavailable\" }",
+      "note": "Stream-level. There is no Redis, so there is no live channel. The client must go back to polling — this is a slower feed, not a broken one."
+    }
+  },
+  "knownLimitsForNativeClients": [
+    "One connection per conversation. A reader with five threads open would hold five connections; a reader with none holds nothing, and so hears nothing about a new conversation starting.",
+    "Nothing arrives while the app is backgrounded. Both Android and iOS suspend network connections for a backgrounded process, so a message that arrives then is learned about on the next foreground fetch — which is what push notifications exist to cover.",
+    "EventSource in a browser cannot set headers, so the web relies on the session cookie. A native HTTP client has no such limit and can send a bearer token, which is what makes a token-based transport possible without changing the web."
+  ]
+}

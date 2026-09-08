@@ -1,0 +1,20 @@
+{
+  "name": "@bookween/api-contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The one description of Bookween's HTTP API that the web, Android and iOS are all built against. Zero dependencies.",
+  "bin": {
+    "bookween-api-contract": "./bin/inventory.mjs"
+  },
+  "scripts": {
+    "generate": "node bin/inventory.mjs",
+    "check": "node bin/inventory.mjs --check"
+  },
+  "files": [
+    "bin",
+    "src",
+    "contract",
+    "generated"
+  ]
+}

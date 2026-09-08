@@ -1,0 +1,19 @@
+{
+  "name": "@bookween/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reads the web app's own stylesheet and source, and emits the same values for Kotlin and Swift. Zero dependencies on purpose — CI runs it before pnpm install.",
+  "bin": {
+    "bookween-tokens": "./bin/generate.mjs"
+  },
+  "scripts": {
+    "generate": "node bin/generate.mjs",
+    "check": "node bin/generate.mjs --check"
+  },
+  "files": [
+    "bin",
+    "src",
+    "generated"
+  ]
+}
