@@ -10,6 +10,7 @@ the code by `bin/inventory.mjs --check` wherever a machine can check it.
 | `authentication.md` | How a native app signs in: bearer over the existing session row, and the two Better-Auth endpoints that look right and are not. | No |
 | `versioning.md` | `/api/v1` as an alias, additive-only, and the update floor that has to ship unused in v1.0.0. | No |
 | `membership-entitlement.md` | One entitlement, four rails, and the arithmetic that decides whether each rail can pay for itself. | No |
+| `multi-device-encryption.md` | Why a reader with a phone and a laptop cannot read messages on both, and the three ways out. | No |
 | `push-notifications.md` | What a push may say, and why it can only ever say so little. | No |
 | `typography-and-fonts.md` | The four faces, and what will not match on a phone however carefully it is built. | No |
 
@@ -25,10 +26,11 @@ never (they belong to the dashboard or to Paddle).
 against until its owner updates, and some never will.
 
 **What can the server actually promise?** The parts that say *no*. A push cannot
-carry a message body, because the server has no key. Bengali text will not match
-the web pixel for pixel, because Chrome, Android and iOS use three different
-shapers. `bearer()` cannot be added in Phase 0, because it changes a header on
-the web's own responses.
+carry a message body, because the server has no key. A reader cannot read their
+messages on two devices, because `userMessageKey` is keyed by user with no
+device dimension. Bengali text will not match the web pixel for pixel, because
+Chrome, Android and iOS use three different shapers. `bearer()` cannot be added
+in Phase 0, because it changes a header on the web's own responses.
 
 Those refusals are the most useful thing in this folder. A contract that only
 lists what is possible gets read once; one that says what is impossible gets
