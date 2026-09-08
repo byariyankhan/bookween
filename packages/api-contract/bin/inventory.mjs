@@ -24,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { extractRoutes, listOperations } from "../src/extract.mjs";
+import { extractScreens } from "../src/screens.mjs";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(packageRoot, "..", "..");
@@ -58,6 +59,31 @@ if (currentRoutes !== routesJson) {
   }
 }
 
+// The screens report is the evidence behind "most screens have no JSON
+// endpoint". A server component that reads Postgres directly produces HTML and
+// nothing a phone can parse, however complete the route listing looks.
+const screensExtracted = extractScreens(webRoot);
+const screensJson = `${JSON.stringify(
+  {
+    note: "Generated. How each page gets its data, by following its imports. Facts only — whether a screen belongs in v1 is a product judgement and is not recorded here.",
+    totals: screensExtracted.totals,
+    screens: screensExtracted.screens,
+  },
+  null,
+  2,
+)}\n`;
+
+const screensPath = join(packageRoot, "generated", "screens.json");
+const currentScreens = existsSync(screensPath) ? readFileSync(screensPath, "utf8") : null;
+if (currentScreens !== screensJson) {
+  if (check) {
+    problems.push("packages/api-contract/generated/screens.json is stale — a page changed how it reads its data.");
+  } else {
+    writeFileSync(screensPath, screensJson);
+    console.log(`${currentScreens === null ? "created" : "updated"}: packages/api-contract/generated/screens.json`);
+  }
+}
+
 const operationsPath = join(packageRoot, "contract", "operations.json");
 const served = new Set(listOperations(extracted.routes));
 
@@ -88,6 +114,38 @@ if (existsSync(operationsPath)) {
   problems.push("packages/api-contract/contract/operations.json is missing.");
 }
 
+// The live channel is a contract too, and a looser one: a shipped app that meets
+// an event type it has never heard of has no way to ask what it means. So the
+// event names in the server module and in the SSE route must all be written
+// down here, and nothing may be written down that the server cannot send.
+const realtimePath = join(packageRoot, "contract", "realtime.json");
+if (existsSync(realtimePath)) {
+  const realtime = JSON.parse(readFileSync(realtimePath, "utf8"));
+  const documented = new Set(Object.keys(realtime.events ?? {}));
+
+  const sources = [
+    join(webRoot, "src", "server", "message-events.ts"),
+    join(webRoot, "src", "app", "api", "messages", "[conversationId]", "stream", "route.ts"),
+  ];
+  const emitted = new Set();
+  for (const source of sources) {
+    if (!existsSync(source)) {
+      problems.push(`${source} no longer exists — the realtime contract points at a file that is gone.`);
+      continue;
+    }
+    for (const match of readFileSync(source, "utf8").matchAll(/type:\s*"([a-z-]+)"/g)) emitted.add(match[1]);
+  }
+
+  for (const name of [...emitted].filter((n) => !documented.has(n)).sort()) {
+    problems.push(`the stream can send a "${name}" event, but contract/realtime.json does not describe it.`);
+  }
+  for (const name of [...documented].filter((n) => !emitted.has(n)).sort()) {
+    problems.push(`contract/realtime.json describes a "${name}" event that the server no longer sends.`);
+  }
+} else if (check) {
+  problems.push("packages/api-contract/contract/realtime.json is missing.");
+}
+
 if (check) {
   if (problems.length) {
     console.error(`\nAPI contract is out of step with the API:\n`);
@@ -100,5 +158,9 @@ if (check) {
   console.log(
     `${extracted.totals.files} route files, ${extracted.totals.operations} operations ` +
     `(${Object.entries(extracted.totals.byAuth).map(([k, v]) => `${v} ${k}`).join(", ")})`,
+  );
+  console.log(
+    `${screensExtracted.totals.site} site pages, ${screensExtracted.totals.dashboard} dashboard pages; ` +
+    `${screensExtracted.totals.siteReachingTheDatabaseDirectly} site pages read the database directly rather than through JSON`,
   );
 }
