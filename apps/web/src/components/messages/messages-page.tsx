@@ -10,7 +10,7 @@ import { ConversationAvatar, ConversationRow } from "@/components/messages/conve
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
 import { MessageThread } from "@/components/messages/message-thread";
-import { useConversationThread } from "@/lib/use-conversation-thread";
+import { pingTyping, useConversationThread } from "@/lib/use-conversation-thread";
 import { NewChatPicker } from "@/components/messages/new-chat-picker";
 import { DotsIcon, PencilIcon, SearchIcon } from "@/components/ui/icons";
 import { WriterBadge } from "@/components/verification/writer-badge";
@@ -336,9 +336,12 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
                     hasEarlier={thread.hasEarlier}
                     loadingEarlier={thread.loadingEarlier}
                     onLoadEarlier={() => void thread.loadEarlier()}
+                    otherTyping={thread.otherTyping}
+                    otherLastReadAt={thread.otherLastReadAt}
                   />
                   <MessageComposer
                     onSend={send}
+                    onTyping={conversationId ? () => pingTyping(conversationId) : undefined}
                     className="bg-chrome px-3 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 shadow-[0_-1px_4px_rgb(0_0_0/0.2)] md:gap-4 md:border-t md:border-border md:bg-transparent md:px-6 md:py-4 md:shadow-none"
                     fieldClassName="md:h-[46px] md:rounded-control md:text-[15px]"
                     sendClassName="md:size-[46px] md:[&>svg]:size-[18px]"

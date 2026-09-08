@@ -235,6 +235,43 @@ full text with `isAccessibleForFree: false` declared in the page's JSON-LD;
 they are identified by reverse-DNS or published IP list, **never by
 user-agent alone**.
 
+### Messaging
+
+1:1 only (`conversation` / `conversationParticipant` / `message`). A
+stranger's first message is a **request** until answered; replying accepts
+it. A block severs messaging both ways. Deleting a conversation deletes it,
+and every message in it, for **both** people.
+
+Every read and write checks `conversationParticipant` first — a
+non-participant gets a 404 from the thread, the stream and the typing ping
+alike. **The admin dashboard never queries the message table**, and messages
+are not reportable (only articles and comments are), so no staff path reads
+them either.
+
+**Live, not polled.** `GET /api/messages/{id}/stream` is Server-Sent Events
+over Redis pub/sub (`server/message-events.ts`): a message, a typing signal
+or a read mark arrives in tens of milliseconds instead of on the next
+four-second tick. The poll is still there and still correct — it runs only
+while the stream is not connected, so a dead Redis or a proxy that eats the
+stream costs latency, never delivery. The route sends `X-Accel-Buffering:
+no` (nginx buffers proxied responses by default) and a 25s heartbeat
+(nginx closes an idle upstream at 60s, Cloudflare at 100s); both are what
+let this ship without an nginx change.
+
+A listener never receives its own events — the stream filters by the
+subscriber's user id, so a sender does not get its own message echoed back
+as a duplicate bubble or light up "Seen" for reading its own thread.
+
+Typing is published and **stored nowhere**: there is no column for it and
+should not be. Read receipts reuse `conversationParticipant.lastReadAt`,
+marked on open AND when a message arrives into an open thread — but only
+when `document.visibilityState` is `visible`, because a "Seen" that lights
+up while the tab sits in the background is a false statement to the sender.
+
+**Message bodies are stored in plaintext.** Anyone with database access, or
+with the R2 backup credentials, can read every private message. This is the
+known gap below, not a decision anyone made on purpose.
+
 **Moderation is a real action.** Resolving a report either removes the
 content — through `src/server/content-removal.ts`, the one shared definition
 of "this content is gone", also used by the author's own delete — or dismisses
@@ -407,6 +444,15 @@ cost it once.
   each night and succeeds on the second. Left alone deliberately: the retry
   is doing its job, the cause cannot be reproduced without touching the one
   system that protects the data, and quieter logs are not worth that risk.
+- **Direct messages are not end-to-end encrypted.** Bodies sit in plaintext
+  in Postgres and in the nightly R2 backup, so database access or the backup
+  credentials are enough to read them. The founder has asked for real E2E
+  (2026-09-08) and it is the next piece of messaging work. Two things make
+  it unusually tractable here: nothing on staff side reads messages, and
+  they are not reportable — so unlike most platforms there is no moderation
+  path to break. The honest limit to state when it ships: a web app serves
+  its own JavaScript, so E2E protects against a stolen database or backup,
+  not against a compromised server choosing to serve key-stealing code.
 - Search is `ILIKE` over Postgres. Fine at this volume, not at ten times it.
 - Tags have no identity of their own — a tag is a string that appears in some
   post's arrays, so tag "follower" counts are honestly zero.

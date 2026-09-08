@@ -5,18 +5,49 @@ import type { ChatMessage } from "@/lib/messages";
 
 // One thread, as the popup window and the full page both read it:
 //   open   → the newest page (GET /api/messages/{id});
-//   poll   → only what arrived since the last real message
-//            (?after={id}, every POLL_INTERVAL_MS while `live`);
+//   live   → an SSE stream (…/stream): messages, typing and read marks
+//            arrive as they happen;
+//   poll   → the FALLBACK, only while the stream is not connected
+//            (?after={id}, every POLL_INTERVAL_MS);
 //   earlier→ the page before the oldest loaded one (?before={id}).
+//
 // Before this hook each surface fetched the WHOLE thread on open and the
 // popup refetched the whole thread every four seconds — a long conversation
 // left open paid for all of its history on every tick.
+//
+// The poll did not go away when the stream arrived, and should not: Redis
+// can be down, a proxy can eat the stream, a phone can sleep. The rule is
+// exactly one of the two is running at a time, decided by whether the
+// stream has said it is ready.
 export const THREAD_POLL_INTERVAL_MS = 4000;
 
-type ThreadState = { items: ChatMessage[]; hasEarlier: boolean; loaded: boolean };
-const EMPTY: ThreadState = { items: [], hasEarlier: false, loaded: false };
+// How long a "typing" signal stays true with nothing further heard. The
+// sender re-sends every few seconds while composing, so this only needs to
+// outlast one gap and then clear itself.
+const TYPING_TIMEOUT_MS = 6000;
 
-type Page = { messages: ChatMessage[]; hasEarlier: boolean };
+type ThreadState = {
+  items: ChatMessage[];
+  hasEarlier: boolean;
+  loaded: boolean;
+  /** ISO time the other person last read this thread; drives "Seen". */
+  otherLastReadAt: string | null;
+};
+const EMPTY: ThreadState = {
+  items: [],
+  hasEarlier: false,
+  loaded: false,
+  otherLastReadAt: null,
+};
+
+type Page = { messages: ChatMessage[]; hasEarlier: boolean; otherLastReadAt: string | null };
+
+type StreamEvent =
+  | { type: "ready" }
+  | { type: "unavailable" }
+  | { type: "message"; id: string; senderId: string; text: string; createdAt: string }
+  | { type: "typing"; userId: string }
+  | { type: "read"; userId: string; at: string };
 
 function isRealId(id: string): boolean {
   return !id.startsWith("pending-");
@@ -29,12 +60,41 @@ function mergeAppend(current: ChatMessage[], incoming: ChatMessage[]): ChatMessa
   return fresh.length === 0 ? current : [...current, ...fresh];
 }
 
+/**
+ * Tell the other participant this person is composing.
+ *
+ * Fire-and-forget on purpose: a typing signal that arrives late is worse
+ * than useless, and one that fails is not worth a word to the person
+ * typing. Throttling is the composer's job (MessageComposer).
+ */
+/**
+ * Mark this thread read, but only if the person could actually have read
+ * it — a "Seen" that lights up while the tab sits behind three others is a
+ * false statement to the sender, and the whole point of a receipt is that
+ * it is true.
+ *
+ * The thread is also marked read on open by each surface; this covers the
+ * other half, a message that ARRIVES while the thread is already open.
+ */
+function markReadIfVisible(conversationId: string) {
+  if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+  void fetch(`/api/messages/${conversationId}/read`, { method: "POST" }).catch(() => {});
+}
+
+export function pingTyping(conversationId: string) {
+  void fetch(`/api/messages/${conversationId}/typing`, { method: "POST" }).catch(() => {});
+}
+
 export function useConversationThread(conversationId: string | null, live: boolean) {
   // Keyed by conversation so switching threads shows an empty thread by
   // DERIVING it, never by clearing state in an effect (the flash of the
   // previous person's messages that keying fixed once already).
   const [threads, setThreads] = useState<Record<string, ThreadState>>({});
   const [loadingEarlier, setLoadingEarlier] = useState(false);
+  // The other person is composing. Carries its conversation so switching
+  // threads does not inherit the previous one's indicator — derived, never
+  // cleared in an effect.
+  const [typing, setTyping] = useState<{ conversationId: string; at: number } | null>(null);
   const thread = conversationId ? (threads[conversationId] ?? EMPTY) : EMPTY;
 
   const update = useCallback(
@@ -57,6 +117,10 @@ export function useConversationThread(conversationId: string | null, live: boole
     if (!conversationId || !live) return;
     const id = conversationId;
     let cancelled = false;
+    // Flipped by the stream itself. While true the poll below does nothing;
+    // the moment the stream drops it goes false and polling resumes, so
+    // there is never a window with neither running.
+    let streamReady = false;
 
     function fetchPage(query: string) {
       return fetch(`/api/messages/${id}${query}`)
@@ -74,31 +138,102 @@ export function useConversationThread(conversationId: string | null, live: boole
           items: mergeAppend(data.messages, current.items.filter((m) => !isRealId(m.id))),
           hasEarlier: data.hasEarlier,
           loaded: true,
+          otherLastReadAt: data.otherLastReadAt,
         }));
       });
     }
 
     function poll() {
+      if (streamReady) return;
       const after = lastRealIdRef.current;
       void fetchPage(after ? `?after=${encodeURIComponent(after)}` : "").then((data) => {
-        if (!data || data.messages.length === 0) return;
+        if (!data) return;
+        if (data.messages.some((message) => message.from === "them")) markReadIfVisible(id);
         update(id, (current) => ({
           ...current,
-          items: mergeAppend(current.items, data.messages),
+          items: data.messages.length ? mergeAppend(current.items, data.messages) : current.items,
           hasEarlier: after ? current.hasEarlier : data.hasEarlier,
           loaded: true,
+          // Even with nothing new to show, the poll still carries how far
+          // the other person has read — "Seen" must work on the fallback
+          // path too, not only when the stream happens to be up.
+          otherLastReadAt: data.otherLastReadAt ?? current.otherLastReadAt,
         }));
       });
     }
     const interval = window.setInterval(poll, THREAD_POLL_INTERVAL_MS);
+
+    // The live channel. EventSource reconnects by itself, so an outage is a
+    // gap in the stream and a return to polling, never a dead thread.
+    const source = new EventSource(`/api/messages/${id}/stream`);
+    source.onmessage = (raw) => {
+      if (cancelled) return;
+      let event: StreamEvent;
+      try {
+        event = JSON.parse(raw.data) as StreamEvent;
+      } catch {
+        return;
+      }
+      if (event.type === "ready") {
+        streamReady = true;
+        return;
+      }
+      if (event.type === "unavailable") {
+        // No Redis behind the server. Stop asking and let the poll carry it.
+        streamReady = false;
+        source.close();
+        return;
+      }
+      if (event.type === "message") {
+        // Only the other participant's events reach a listener (the route
+        // filters the subscriber's own), and every conversation here is
+        // 1:1 — so anything that arrives is from "them".
+        update(id, (current) => ({
+          ...current,
+          items: mergeAppend(current.items, [
+            { id: event.id, from: "them", text: event.text, createdAt: event.createdAt },
+          ]),
+          loaded: true,
+        }));
+        setTyping(null);
+        // It landed in a thread they already have open: that is read.
+        markReadIfVisible(id);
+        return;
+      }
+      if (event.type === "typing") {
+        setTyping({ conversationId: id, at: Date.now() });
+        return;
+      }
+      if (event.type === "read") {
+        update(id, (current) => ({ ...current, otherLastReadAt: event.at }));
+      }
+    };
+    source.onerror = () => {
+      // EventSource retries on its own; polling covers the gap meanwhile.
+      streamReady = false;
+    };
+
+    // Coming back to a tab that was in the background is the moment the
+    // messages waiting in it are actually read.
+    const onVisible = () => markReadIfVisible(id);
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
       cancelled = true;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      source.close();
     };
     // `threads` is read once at open for the already-loaded check; the
     // effect must not re-run on every message.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, live, update]);
+
+  useEffect(() => {
+    if (!typing) return;
+    const timer = window.setTimeout(() => setTyping(null), TYPING_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [typing]);
 
   const loadEarlier = useCallback(async () => {
     if (!conversationId || loadingEarlier) return;
@@ -151,5 +286,7 @@ export function useConversationThread(conversationId: string | null, live: boole
     loadEarlier,
     append,
     replace,
+    otherTyping: typing !== null && typing.conversationId === conversationId,
+    otherLastReadAt: thread.otherLastReadAt,
   };
 }

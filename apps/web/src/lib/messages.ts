@@ -15,6 +15,35 @@ export type ChatMessage = {
   createdAt: string;
 };
 
+/**
+ * Which of MY messages carries the "Seen" mark — the newest one the other
+ * person's read mark covers, and only that one. A tick under every bubble
+ * is noise; the last one says the same thing.
+ *
+ * Returns null when they have read nothing at all, or nothing of mine since
+ * they last read: no mark is the honest answer, never a guessed one.
+ *
+ * Timestamps are compared as instants, not as strings — the read mark comes
+ * from a different write than the messages and the two are not formatted
+ * alike. An unparseable mark needs no guard of its own: every comparison
+ * against NaN is false, so it falls through to null like any other time
+ * nothing was read before.
+ */
+export function lastSeenMessageId(
+  messages: readonly ChatMessage[],
+  otherLastReadAt: string | null,
+): string | null {
+  if (!otherLastReadAt) return null;
+  const readAt = new Date(otherLastReadAt).getTime();
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index];
+    if (message.from !== "me") continue;
+    if (new Date(message.createdAt).getTime() <= readAt) return message.id;
+    // Newer than the read mark: unseen. Keep looking further back.
+  }
+  return null;
+}
+
 // The bubble timestamp under each message (07.02: "10:23 AM").
 export function formatMessageTime(iso: string): string {
   return new Date(iso).toLocaleTimeString("en-US", {

@@ -1,7 +1,12 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { formatMessageDay, formatMessageTime, type ChatMessage } from "@/lib/messages";
+import {
+  formatMessageDay,
+  formatMessageTime,
+  lastSeenMessageId,
+  type ChatMessage,
+} from "@/lib/messages";
 
 // 07.02's message list: sent bubbles right, received left, a real time
 // under each one, and a day divider whenever the date changes.
@@ -22,6 +27,12 @@ export function MessageThread({
   hasEarlier = false,
   loadingEarlier = false,
   onLoadEarlier,
+  // The other person is composing right now — live only, never stored.
+  otherTyping = false,
+  // How far the other person has read. "Seen" is shown under the newest
+  // message of mine that this covers, and only that one: a tick under every
+  // bubble is noise, and the last one carries the same information.
+  otherLastReadAt = null,
 }: {
   messages: ChatMessage[];
   emptyMessage: string;
@@ -30,6 +41,8 @@ export function MessageThread({
   hasEarlier?: boolean;
   loadingEarlier?: boolean;
   onLoadEarlier?: () => void;
+  otherTyping?: boolean;
+  otherLastReadAt?: string | null;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -51,6 +64,8 @@ export function MessageThread({
     }
     lastIdRef.current = lastId;
   }, [messages]);
+
+  const lastSeenMineId = lastSeenMessageId(messages, otherLastReadAt);
 
   function handleLoadEarlier() {
     if (!onLoadEarlier || loadingEarlier) return;
@@ -106,11 +121,31 @@ export function MessageThread({
                 </p>
                 <span className="text-[10px] text-text-muted">
                   {formatMessageTime(message.createdAt)}
+                  {message.id === lastSeenMineId && " · Seen"}
                 </span>
               </div>
             </div>
           );
         })}
+        {otherTyping && (
+          <div className="flex items-start">
+            <span
+              className={`flex items-center gap-1 rounded-card rounded-bl bg-surface px-3.5 py-3 ${bubbleClassName}`}
+              // Announced once, politely: a screen reader should hear that
+              // the other person started typing, not every animation frame.
+              role="status"
+              aria-label="Typing"
+            >
+              {[0, 1, 2].map((dot) => (
+                <span
+                  key={dot}
+                  className="size-1.5 animate-pulse rounded-full bg-text-muted"
+                  style={{ animationDelay: `${dot * 150}ms` }}
+                />
+              ))}
+            </span>
+          </div>
+        )}
         <div ref={endRef} />
       </div>
     </div>

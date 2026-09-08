@@ -1,6 +1,7 @@
 import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
 import { isUuidLike } from "@/lib/uuid";
+import { publishConversationEvent } from "@/server/message-events";
 import type { ChatMessage } from "@/lib/messages";
 import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
@@ -116,6 +117,13 @@ export async function getConversationsForUser(userId: string): Promise<Conversat
   return conversations.map((row) => row.summary);
 }
 
+export async function isConversationParticipant(
+  conversationId: string,
+  userId: string,
+): Promise<boolean> {
+  return isParticipant(conversationId, userId);
+}
+
 async function isParticipant(conversationId: string, userId: string): Promise<boolean> {
   const row = await db
     .selectFrom("conversationParticipant")
@@ -136,6 +144,8 @@ export type MessagePage = {
   // True when there are messages older than the first one returned — the
   // client shows "Load earlier" off this instead of guessing from length.
   hasEarlier: boolean;
+  /** ISO time the OTHER participant last read this thread, or null. */
+  otherLastReadAt: string | null;
 };
 
 // A window of a conversation, never the whole thread:
@@ -154,6 +164,19 @@ export async function getMessagesForConversation(
   cursor: { after?: string; before?: string } = {},
 ): Promise<MessagePage | null> {
   if (!(await isParticipant(conversationId, userId))) return null;
+
+  // How far the OTHER participant has read. Returned on every page so a
+  // reopened thread shows the same read marks a live one does — a receipt
+  // that only appears while the tab happens to be open is not a receipt.
+  const otherRead = await db
+    .selectFrom("conversationParticipant")
+    .select("lastReadAt")
+    .where("conversationId", "=", conversationId)
+    .where("userId", "!=", userId)
+    .executeTakeFirst();
+  const otherLastReadAt = otherRead?.lastReadAt
+    ? new Date(otherRead.lastReadAt).toISOString()
+    : null;
 
   // A cursor that is not even uuid-shaped (ids are UUIDv7 text) is treated
   // as no cursor rather than sent into the query.
@@ -190,7 +213,7 @@ export async function getMessagesForConversation(
       .orderBy("createdAt", "asc")
       .orderBy("id", "asc")
       .execute();
-    return { messages: rows.map((row) => toChatMessage(row, userId)), hasEarlier: false };
+    return { messages: rows.map((row) => toChatMessage(row, userId)), hasEarlier: false, otherLastReadAt };
   }
 
   if (anchorExists && before) {
@@ -206,7 +229,7 @@ export async function getMessagesForConversation(
     .execute();
   const hasEarlier = rows.length > MESSAGE_PAGE_SIZE;
   const page = rows.slice(0, MESSAGE_PAGE_SIZE).reverse();
-  return { messages: page.map((row) => toChatMessage(row, userId)), hasEarlier };
+  return { messages: page.map((row) => toChatMessage(row, userId)), hasEarlier, otherLastReadAt };
 }
 
 function toChatMessage(
@@ -256,16 +279,34 @@ export async function sendMessageToConversation(
     .where("acceptedAt", "is", null)
     .execute();
 
+  // Written first, announced second — the row is the truth and the event
+  // is only a shortcut past the poll. A failed publish costs a few seconds,
+  // never a message.
+  await publishConversationEvent(conversationId, {
+    type: "message",
+    id,
+    senderId,
+    text: body,
+    createdAt: createdAt.toISOString(),
+  });
+
   return { id, from: "me", text: body, createdAt: createdAt.toISOString() };
 }
 
 export async function markConversationRead(conversationId: string, userId: string): Promise<void> {
+  const at = new Date();
   await db
     .updateTable("conversationParticipant")
-    .set({ lastReadAt: new Date() })
+    .set({ lastReadAt: at })
     .where("conversationId", "=", conversationId)
     .where("userId", "=", userId)
     .execute();
+
+  await publishConversationEvent(conversationId, {
+    type: "read",
+    userId,
+    at: at.toISOString(),
+  });
 }
 
 // No unique constraint enforces "at most one conversation per pair" — two
