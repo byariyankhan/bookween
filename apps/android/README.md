@@ -7,6 +7,48 @@ are shared. Nothing here is a pnpm workspace package; there is no
 `deploy.yml` ignores `apps/android/**` so a Kotlin commit never recreates the
 production container.
 
+## The design rule (founder, 2026-09-09)
+
+**Bookween's visual identity and the current mobile-web design are the source of
+truth — but Android and iOS are NOT to be pixel-identical to it.**
+
+Keep, because they are the product:
+
+- the colours
+- the content hierarchy
+- the typography ROLES — a serif reading face, a sans interface, the heading
+  ladder, Bengali paired with its own face on both
+- cards, and the overall visual language
+
+Adapt to the platform, because a native app that ignores its OS reads as a
+website in a shell:
+
+- sizing and spacing
+- touch targets
+- safe areas and window insets
+- navigation
+- sheets and dialogs
+- gestures
+- icon treatment
+
+Android follows Material 3 / Compose conventions; iOS follows Apple's HIG.
+
+- https://developer.android.com/develop/ui/compose/designsystems/material3
+- https://developer.android.com/develop/ui/compose/system/material-insets
+- https://developer.android.com/reference/kotlin/androidx/compose/material3/IconButton
+- https://developer.apple.com/design/human-interface-guidelines/accessibility
+- https://developer.apple.com/design/human-interface-guidelines/toolbars
+
+What this means in practice, and where the line falls: `BookweenProse` and
+`BookweenPalette` — generated from the web's own compiled CSS — stay
+authoritative for type and colour, because those ARE the identity. A 26px gap
+between paragraphs is identity too and stays. A 32px touch target is not: it is
+a web measurement that fails Android's 48dp minimum, and the app uses 48.
+
+The web's own `globals.css` already grows small controls to a 44x44 hit area on
+phones for the same reason, so this is the site's rule as well — the app just
+uses Android's number for it.
+
 ## Layout
 
 ```

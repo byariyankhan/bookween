@@ -32,4 +32,6 @@ rootProject.name = "bookween-android"
 // Modules appear here as they gain real content. An empty module is not
 // scaffolding, it is a build-time cost with nothing in it.
 include(":core:model")
+include(":core:design")
+include(":feature:reader")
 include(":app")
