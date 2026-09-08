@@ -11,6 +11,10 @@ Each file was downloaded from Google's own CDN (fonts.gstatic.com) as the
 static instance for its weight, then subset with fontTools to the same unicode
 range the website's next/font subset uses — see apps/android/README.md.
 
+This file sits beside the module rather than inside res/font/, because
+Android's resource packager accepts only .xml, .ttf, .ttc and .otf there and
+fails the build on anything else.
+
 The OFL requires that the licence travels with the fonts; the full text is at
 https://openfontlicense.org and is embedded in each file's name table
 (nameID 13/14).
