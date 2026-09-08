@@ -117,6 +117,24 @@ for (const path of walk(join(SRC, "app"))) {
   }
 }
 
+// Rule 5: navigation icons come from the shared set, never inline.
+//
+// The mobile Home tab was an inline <svg> at viewBox 0 0 19 20 sitting in a
+// row with four icons from icons.tsx. It filled its box and painted 22px
+// where its neighbours paint 15-17 — the exact fault rule 4 exists to
+// prevent, hiding one file outside rule 4's reach. Anything a person taps to
+// navigate belongs in the set, where the grid is enforced.
+for (const path of walk(join(SRC, "components/navigation"))) {
+  if (!/\.tsx$/.test(path)) continue;
+  const text = readFileSync(path, "utf8");
+  if (/<svg[\s>]/.test(text)) {
+    failures.push(
+      `${relative(SRC, path)}: defines an inline <svg>. Navigation icons must come from ` +
+        `components/ui/icons.tsx so the 24x24 grid check applies to them.`,
+    );
+  }
+}
+
 // Rule 3: runtime @/server imports inside client modules, anywhere in src.
 for (const path of walk(SRC)) {
   if (!/\.(ts|tsx)$/.test(path) || path.includes("/server/")) continue;
