@@ -89,6 +89,34 @@ for (const path of walk(join(SRC, "app"))) {
   }
 }
 
+// Rule 4: every icon shares one 24x24 grid.
+//
+// An icon drawn at its own natural size (14x14, 24x18, ...) fills whatever
+// CSS box it is given, so it renders larger and — if stroked — bolder than
+// every icon beside it, while the class name says they match. Four icons
+// were like this and it was visible in the account menu. The grid is not a
+// style preference; it is the only thing that makes `size-5` mean one size.
+{
+  const iconsFile = join(SRC, "components/ui/icons.tsx");
+  const text = readFileSync(iconsFile, "utf8");
+  // Both spellings: the JSX attribute on an icon that declares its own
+  // <svg>, and the `viewBox:` property in the shared base() defaults. The
+  // first version of this check only knew the attribute form, so a change
+  // to base() — the one that would affect EVERY icon at once — slipped
+  // straight through it.
+  const offGrid = [...text.matchAll(/viewBox(?:="|: ")([^"]*)"/g)]
+    .map((match) => match[1])
+    .filter((viewBox) => viewBox !== "0 0 24 24");
+  if (offGrid.length > 0) {
+    failures.push(
+      `src/components/ui/icons.tsx: ${offGrid.length} icon(s) not on the 24x24 grid ` +
+        `(${[...new Set(offGrid)].join(", ")}). Place the artwork with a ` +
+        `<g transform="translate(x y) scale(s)"> inside viewBox="0 0 24 24" instead of ` +
+        `changing the viewBox — see the note above EnvelopeIcon.`,
+    );
+  }
+}
+
 // Rule 3: runtime @/server imports inside client modules, anywhere in src.
 for (const path of walk(SRC)) {
   if (!/\.(ts|tsx)$/.test(path) || path.includes("/server/")) continue;

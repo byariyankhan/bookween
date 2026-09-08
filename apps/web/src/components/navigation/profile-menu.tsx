@@ -73,7 +73,11 @@ export function ProfileMenu({ mobile = false }: { mobile?: boolean }) {
   if (!session) {
     return (
       <Link href="/login" aria-label="Log in" className={avatarLinkClassName}>
-        <PersonIcon className="size-6" aria-hidden="true" />
+        {/* The same size rule as the loading branch above. It used to be a
+            flat size-6, so on mobile the avatar glyph jumped from 16px to
+            24px inside the same 32px circle the moment the session
+            resolved. */}
+        <PersonIcon className={mobile ? "size-4" : "size-6"} aria-hidden="true" />
       </Link>
     );
   }

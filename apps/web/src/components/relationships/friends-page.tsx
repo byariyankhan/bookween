@@ -125,7 +125,11 @@ export function FriendsPage({
           aria-label="Find people"
           className="tap-target flex size-8 items-center justify-center text-text focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <UserPlusIcon className="size-[22px]" aria-hidden="true" />
+          {/* size-5, matching the back arrow at the other end of this same
+              header row. The bespoke 22px made the two visibly unequal;
+              icons of the same rank share a class and let the shared 24x24
+              grid decide the rest. */}
+          <UserPlusIcon className="size-5" aria-hidden="true" />
         </Link>
       </header>
 
@@ -137,7 +141,11 @@ export function FriendsPage({
             aria-label="Find people"
             className="flex size-[42px] items-center justify-center rounded-control border border-border text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <UserPlusIcon className="size-[22px]" aria-hidden="true" />
+            {/* size-5, matching the back arrow at the other end of this same
+              header row. The bespoke 22px made the two visibly unequal;
+              icons of the same rank share a class and let the shared 24x24
+              grid decide the rest. */}
+          <UserPlusIcon className="size-5" aria-hidden="true" />
           </Link>
         </div>
 
