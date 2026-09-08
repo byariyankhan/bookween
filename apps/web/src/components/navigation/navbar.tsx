@@ -84,7 +84,7 @@ export function Navbar({
               isBookmarksActive ? "text-accent" : "text-text"
             }`}
           >
-            <BookmarkFilledIcon className="size-[17px]" aria-hidden="true" />
+            <BookmarkFilledIcon className="size-6" aria-hidden="true" />
           </Link>
 
           {/* Same gate as the mobile Write tab (useWriteGate): verified

@@ -478,7 +478,7 @@ export function NotificationsSystem() {
         className="relative inline-flex size-11 items-center justify-center rounded-control text-text transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
         onClick={toggleOpen}
       >
-        <BellIcon className="size-[18px]" aria-hidden="true" />
+        <BellIcon className="size-6" aria-hidden="true" />
         {unreadCount > 0 && (
           <span // Red is DANGER on this site, never "look at me". A red count badge is
           // the exact attention mechanic Bookween exists to be an alternative to,

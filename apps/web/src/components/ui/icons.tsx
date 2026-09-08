@@ -325,11 +325,19 @@ export function MessageCircleIcon(props: IconProps) {
   );
 }
 
+// Drawn on a 10-unit span where the set draws on ~18, so it painted 11.8
+// against a median of 18 — and it sits at the SAME size-5 as BookmarkIcon
+// (19.8) in the article's two-button action group, which made the share
+// glyph read as 40% smaller than the bookmark beside it. Placed rather than
+// redrawn, like the four above; the stroke is pre-divided by the scale so
+// it still renders at the set's 1.75.
 export function ShareIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
-      <path d="M7 17L17 7" />
-      <path d="M9 7h8v8" />
+      <g transform="translate(-7.55 -7.55) scale(1.6296)" strokeWidth={1.0739}>
+        <path d="M7 17L17 7" />
+        <path d="M9 7h8v8" />
+      </g>
     </svg>
   );
 }
