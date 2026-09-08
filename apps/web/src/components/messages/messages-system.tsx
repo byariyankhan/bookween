@@ -436,7 +436,7 @@ export function MessagesSystem() {
                       className="flex size-[30px] items-center justify-center rounded-full bg-message-input text-accent transition-colors hover:bg-surface-hover focus-visible:ring-2 focus-visible:ring-accent"
                       onClick={() => setIsComposing(true)}
                     >
-                      <PencilIcon className="size-3" aria-hidden="true" />
+                      <PencilIcon className="size-4" aria-hidden="true" />
                     </button>
                   </div>
 

@@ -66,7 +66,7 @@ async function HomeFeed() {
             href="/write"
             className="btn-primary inline-flex h-10 items-center gap-1.5 rounded-pill px-4 text-[15px] font-semibold text-accent-contrast"
           >
-            <PencilIcon className="size-3.5" aria-hidden="true" />
+            <PencilIcon className="size-[18px]" aria-hidden="true" />
             <span>Write</span>
           </Link>
         </div>
