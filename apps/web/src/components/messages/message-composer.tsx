@@ -1,11 +1,13 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 
 // 07.02's input bar. The frame draws a rounded field and a circular send
 // button — and nothing else. The old bar carried a paperclip that opened
 // nothing: there is no attachment upload for messages, so a button that
 // looks like one is a promise the app cannot keep.
+const TYPING_PING_MS = 3000;
+
 export function MessageComposer({
   onSend,
   disabled = false,
@@ -19,6 +21,9 @@ export function MessageComposer({
   // composer: the bar, the trim rule and the empty-disable are one thing.
   fieldClassName = "",
   sendClassName = "",
+  // Called at most once every TYPING_PING_MS while there is text being
+  // typed. Optional: a surface with no live channel simply omits it.
+  onTyping,
 }: {
   onSend: (text: string) => void | Promise<void>;
   disabled?: boolean;
@@ -26,14 +31,33 @@ export function MessageComposer({
   className?: string;
   fieldClassName?: string;
   sendClassName?: string;
+  onTyping?: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  // Throttled, not debounced. A ping on every keystroke would be a request
+  // per character; a debounce would only fire once the person STOPPED,
+  // which is the opposite of what "typing" means. So: tell them on the
+  // first keystroke, then at most once every few seconds while it lasts.
+  const lastPingRef = useRef(0);
+
+  function handleChange(value: string) {
+    setDraft(value);
+    if (!onTyping || disabled || value.trim() === "") return;
+    const now = Date.now();
+    if (now - lastPingRef.current < TYPING_PING_MS) return;
+    lastPingRef.current = now;
+    onTyping();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const text = draft.trim();
     if (!text || disabled) return;
     setDraft("");
+    // Sending ends the typing state on the other side anyway (the message
+    // itself clears it), so the next keystroke should ping again rather
+    // than wait out the throttle from before.
+    lastPingRef.current = 0;
     await onSend(text);
   }
 
@@ -45,7 +69,7 @@ export function MessageComposer({
       <input
         value={draft}
         disabled={disabled}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => handleChange(event.target.value)}
         placeholder={placeholder}
         aria-label="Message"
         className={`h-[37px] min-w-0 flex-1 rounded-full bg-message-input px-4 text-sm text-text outline-none placeholder:text-text-muted disabled:opacity-60 ${fieldClassName}`}

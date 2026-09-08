@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { lastSeenMessageId, type ChatMessage } from "./messages";
+
+const at = (minute: number, from: "me" | "them", id: string): ChatMessage => ({
+  id,
+  from,
+  text: id,
+  createdAt: new Date(Date.UTC(2026, 8, 8, 10, minute)).toISOString(),
+});
+
+describe("lastSeenMessageId", () => {
+  const thread = [
+    at(1, "me", "m1"),
+    at(2, "them", "t1"),
+    at(3, "me", "m2"),
+    at(4, "me", "m3"),
+  ];
+
+  it("marks the newest of my messages they have actually read", () => {
+    // Read at 10:03 — covers m1 and m2, not m3. Only m2 is marked.
+    const read = new Date(Date.UTC(2026, 8, 8, 10, 3)).toISOString();
+    expect(lastSeenMessageId(thread, read)).toBe("m2");
+  });
+
+  it("says nothing when they have never read the thread", () => {
+    // The common case for a message request nobody opened. A "Seen" here
+    // would be a plain lie to the sender.
+    expect(lastSeenMessageId(thread, null)).toBeNull();
+  });
+
+  it("says nothing when their read mark predates everything I sent", () => {
+    const read = new Date(Date.UTC(2026, 8, 8, 9, 0)).toISOString();
+    expect(lastSeenMessageId(thread, read)).toBeNull();
+  });
+
+  it("never marks the other person's own message", () => {
+    // Read at 10:02 covers t1 (theirs) and m1 (mine). The mark belongs on
+    // m1 — putting it on t1 would tell them they had seen themselves.
+    const read = new Date(Date.UTC(2026, 8, 8, 10, 2)).toISOString();
+    expect(lastSeenMessageId(thread, read)).toBe("m1");
+  });
+
+  it("marks the last message when they have read everything", () => {
+    const read = new Date(Date.UTC(2026, 8, 8, 11, 0)).toISOString();
+    expect(lastSeenMessageId(thread, read)).toBe("m3");
+  });
+
+  it("counts a message read at the very same instant as seen", () => {
+    // The read mark is written when the thread is opened, which for a
+    // message that arrives into an open thread is the same moment. An
+    // exclusive comparison would leave that one permanently unmarked.
+    expect(lastSeenMessageId([at(5, "me", "only")], at(5, "me", "x").createdAt)).toBe("only");
+  });
+
+  it("refuses a read mark that is not a real time", () => {
+    expect(lastSeenMessageId(thread, "not-a-date")).toBeNull();
+  });
+
+  it("says nothing for a thread with none of my messages in it", () => {
+    const read = new Date(Date.UTC(2026, 8, 8, 11, 0)).toISOString();
+    expect(lastSeenMessageId([at(1, "them", "t1")], read)).toBeNull();
+  });
+});

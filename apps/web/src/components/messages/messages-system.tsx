@@ -7,7 +7,7 @@ import { ConversationAvatar, ConversationRow } from "@/components/messages/conve
 import { MessageComposer } from "@/components/messages/message-composer";
 import { MessageRequestPanel } from "@/components/messages/message-request-panel";
 import { MessageThread } from "@/components/messages/message-thread";
-import { useConversationThread } from "@/lib/use-conversation-thread";
+import { pingTyping, useConversationThread } from "@/lib/use-conversation-thread";
 import { NewChatPicker, type ComposeWriter } from "@/components/messages/new-chat-picker";
 import {
   DotsIcon,
@@ -590,9 +590,14 @@ export function MessagesSystem() {
                 hasEarlier={thread.hasEarlier}
                 loadingEarlier={thread.loadingEarlier}
                 onLoadEarlier={() => void thread.loadEarlier()}
+                otherTyping={thread.otherTyping}
+                otherLastReadAt={thread.otherLastReadAt}
               />
               <MessageComposer
                 onSend={sendMessage}
+                onTyping={
+                  activeConversationId ? () => pingTyping(activeConversationId) : undefined
+                }
                 placeholder="Write a message..."
                 className="h-[52px] bg-input px-3 md:gap-3 md:px-4"
               />
