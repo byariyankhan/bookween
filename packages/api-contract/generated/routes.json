@@ -29,6 +29,16 @@
       "methods": [
         "DELETE"
       ],
+      "perMethod": {
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -54,6 +64,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -77,12 +97,23 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": [
+            403,
+            429
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": false,
       "readsBody": true,
@@ -102,12 +133,20 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": false,
       "readsBody": false,
@@ -123,6 +162,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -146,6 +195,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -169,6 +228,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            410
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -193,12 +263,25 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": [
+            400,
+            401,
+            409,
+            429
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": false,
       "readsBody": true,
@@ -219,12 +302,25 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": [
+            400,
+            401,
+            409,
+            410
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": false,
       "readsBody": true,
@@ -245,6 +341,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -268,6 +374,19 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            403,
+            404,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -296,6 +415,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -321,6 +451,24 @@
         "PATCH",
         "DELETE"
       ],
+      "perMethod": {
+        "PATCH": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "slug"
       ],
@@ -347,6 +495,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -372,6 +531,24 @@
         "PATCH",
         "DELETE"
       ],
+      "perMethod": {
+        "PATCH": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "slug"
       ],
@@ -398,6 +575,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -422,6 +610,17 @@
       "methods": [
         "DELETE"
       ],
+      "perMethod": {
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -448,6 +647,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            403,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -474,6 +684,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -500,6 +721,14 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -521,6 +750,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -546,6 +785,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -572,6 +822,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id",
         "documentId"
@@ -598,6 +858,14 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "admin",
       "authMarker": "requireAdminSession",
@@ -619,6 +887,17 @@
       "methods": [
         "PATCH"
       ],
+      "perMethod": {
+        "PATCH": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "slug"
       ],
@@ -645,6 +924,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "id"
       ],
@@ -672,6 +962,21 @@
         "PATCH",
         "DELETE"
       ],
+      "perMethod": {
+        "PATCH": {
+          "session": "required-via-helper",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400
+          ]
+        },
+        "DELETE": {
+          "session": "required-via-helper",
+          "reachableSignedOut": false,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -700,6 +1005,25 @@
         "GET",
         "POST"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "optional",
+          "reachableSignedOut": true,
+          "statusCodes": [
+            404
+          ]
+        },
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -727,6 +1051,17 @@
       "methods": [
         "PUT"
       ],
+      "perMethod": {
+        "PUT": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -753,6 +1088,19 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            403,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -781,6 +1129,18 @@
       "methods": [
         "PUT"
       ],
+      "perMethod": {
+        "PUT": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -808,6 +1168,19 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -836,6 +1209,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -862,6 +1246,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -888,6 +1282,19 @@
         "GET",
         "POST"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        },
+        "POST": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [
         "...all"
       ],
@@ -895,7 +1302,7 @@
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": true,
       "readsSearchParams": false,
       "readsBody": false,
@@ -911,6 +1318,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -936,6 +1355,16 @@
       "methods": [
         "DELETE"
       ],
+      "perMethod": {
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "postId"
       ],
@@ -961,6 +1390,18 @@
       "methods": [
         "PUT"
       ],
+      "perMethod": {
+        "PUT": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "postId"
       ],
@@ -988,6 +1429,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1012,6 +1464,21 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404,
+            409,
+            502,
+            503
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1040,6 +1507,21 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404,
+            501,
+            502,
+            503
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1069,6 +1551,26 @@
         "PUT",
         "DELETE"
       ],
+      "perMethod": {
+        "PUT": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -1097,6 +1599,24 @@
         "POST",
         "DELETE"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -1123,6 +1643,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1147,6 +1678,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1170,6 +1711,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "optional",
+          "reachableSignedOut": true,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1193,6 +1744,14 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "optional",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1215,6 +1774,25 @@
         "POST",
         "DELETE"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "userId"
       ],
@@ -1242,6 +1820,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1266,6 +1854,25 @@
         "POST",
         "DELETE"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "userId"
       ],
@@ -1293,12 +1900,22 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": true,
       "readsBody": false,
@@ -1316,12 +1933,20 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": true,
       "readsSearchParams": false,
       "readsBody": false,
@@ -1337,6 +1962,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404,
+            502
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -1364,6 +2001,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1389,6 +2036,33 @@
         "POST",
         "DELETE"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        },
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "conversationId"
       ],
@@ -1416,6 +2090,17 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "conversationId"
       ],
@@ -1442,6 +2127,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "conversationId"
       ],
@@ -1469,6 +2166,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "conversationId"
       ],
@@ -1494,6 +2201,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "conversationId"
       ],
@@ -1521,6 +2240,17 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "conversationId"
       ],
@@ -1547,6 +2277,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "conversationId"
       ],
@@ -1574,6 +2315,24 @@
         "GET",
         "POST"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        },
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1598,6 +2357,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1621,6 +2390,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            403
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1645,6 +2425,17 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            403
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1670,6 +2461,25 @@
         "GET",
         "POST"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        },
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            403
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1695,6 +2505,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1719,6 +2539,26 @@
         "GET",
         "POST"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        },
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            403,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1745,6 +2585,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1768,6 +2618,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -1793,6 +2653,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1816,6 +2686,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1839,6 +2719,20 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404,
+            409,
+            429
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1866,6 +2760,14 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "optional",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -1887,6 +2789,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "writer-gate",
       "authMarker": "requireWriterSession",
@@ -1911,6 +2823,26 @@
         "PATCH",
         "DELETE"
       ],
+      "perMethod": {
+        "PATCH": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -1938,6 +2870,19 @@
       "methods": [
         "PUT"
       ],
+      "perMethod": {
+        "PUT": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            403,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -1966,6 +2911,16 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "writer-gate",
       "authMarker": "requireWriterSession",
@@ -1989,6 +2944,17 @@
       "methods": [
         "DELETE"
       ],
+      "perMethod": {
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -2015,6 +2981,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            429
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2040,12 +3018,20 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": false,
       "readsBody": false,
@@ -2061,6 +3047,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            404,
+            503
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "writer-gate",
       "authMarker": "requireWriterSession",
@@ -2086,6 +3084,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            503
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2111,6 +3121,17 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2135,6 +3156,21 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404,
+            409,
+            410,
+            429
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2163,6 +3199,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2187,6 +3233,24 @@
         "GET",
         "PATCH"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        },
+        "PATCH": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2212,6 +3276,25 @@
         "GET",
         "PATCH"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        },
+        "PATCH": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            403
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2237,6 +3320,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2261,6 +3354,25 @@
         "POST",
         "DELETE"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            404
+          ]
+        },
+        "DELETE": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [
         "id"
       ],
@@ -2288,6 +3400,18 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            409
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2313,6 +3437,16 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2336,12 +3470,20 @@
       "methods": [
         "GET"
       ],
+      "perMethod": {
+        "GET": {
+          "session": "none",
+          "reachableSignedOut": true,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "public",
       "authMarker": null,
       "authNote": null,
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": false,
       "readsBody": false,
@@ -2357,6 +3499,19 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            400,
+            401,
+            429,
+            503
+          ]
+        }
+      },
+      "emailVerificationGate": true,
       "pathParams": [],
       "auth": "session",
       "authMarker": "auth.api.getSession",
@@ -2383,12 +3538,24 @@
       "methods": [
         "POST"
       ],
+      "perMethod": {
+        "POST": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401,
+            404,
+            500
+          ]
+        }
+      },
+      "emailVerificationGate": false,
       "pathParams": [],
       "auth": "webhook-hmac",
       "authMarker": "verifyPaddleSignature",
       "authNote": "HMAC over the raw body, verified before the payload is parsed",
       "onRuntimeAllowlist": true,
-      "onArchitectureAllowlist": false,
+      "onArchitectureAllowlist": true,
       "rateLimited": false,
       "readsSearchParams": false,
       "readsBody": true,

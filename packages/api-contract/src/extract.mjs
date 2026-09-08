@@ -67,6 +67,78 @@ function readArchitectureAllowlist(webRoot) {
   return new Set([...block[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]));
 }
 
+
+/**
+ * The body of one exported handler, found by brace matching from its
+ * signature.
+ *
+ * Per-file analysis is not good enough here, and the case that proves it is
+ * app/api/articles/[id]/comments/route.ts: its GET reads an OPTIONAL session
+ * (`session?.user.id ?? null` — comments are public, and the session only
+ * decides isLiked/isOwn) while its POST requires one. Judging the file as a
+ * whole calls both "session", and a native client is then told it must sign a
+ * reader in to show them a comment thread they can already read on the web.
+ */
+function handlerBody(source, method) {
+  const signature = new RegExp(`export\\s+(?:async\\s+)?function\\s+${method}\\b`).exec(source);
+  if (!signature) return null;
+
+  // Step over the parameter list before looking for the body. Every handler in
+  // this app destructures in its signature — `(request, { params }: RouteContext<...>)`
+  // — so the first `{` after the name is the params object, not the body.
+  // Matching from there returns ` params ` and the analysis silently reads
+  // nothing at all.
+  const parenOpen = source.indexOf("(", signature.index + signature[0].length);
+  if (parenOpen === -1) return null;
+  let parens = 0;
+  let parenClose = -1;
+  for (let i = parenOpen; i < source.length; i += 1) {
+    if (source[i] === "(") parens += 1;
+    else if (source[i] === ")") {
+      parens -= 1;
+      if (parens === 0) { parenClose = i; break; }
+    }
+  }
+  if (parenClose === -1) return null;
+
+  const open = source.indexOf("{", parenClose);
+  if (open === -1) return null;
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    const ch = source[i];
+    if (ch === "{") depth += 1;
+    else if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, i);
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether this handler REFUSES a caller with no session, or merely reads one if
+ * it happens to be there.
+ */
+function sessionRequirement(body, source) {
+  if (!body) return "unknown";
+  // The dashboard's routes authenticate through requireAdminSession, not
+  // getSession, and refuse by throwing rather than by an if. Treating them as
+  // sessionless would say the admin API is open, which it emphatically is not.
+  if (AUTH_MARKERS.some(({ marker }) => marker !== "auth.api.getSession" && body.includes(marker))) return "required";
+  if (!body.includes("getSession")) {
+    // The check may live in a helper defined at the top of the same file —
+    // app/api/articles/[id]/route.ts does exactly that, returning either
+    // { response } or { session, post }. Reporting "none" there would say the
+    // article delete endpoint is open, which would be a frightening and false
+    // line in a document three platforms are built from.
+    return AUTH_MARKERS.some(({ marker }) => source.includes(marker)) ? "required-via-helper" : "none";
+  }
+  // `if (!session) return ... 401` — the shape every route in this app uses.
+  if (/if\s*\(\s*!\s*session\s*\)/.test(body)) return "required";
+  if (/session\s*\?\s*\./.test(body) || /session\s*\?\?/.test(body)) return "optional";
+  return "required";
+}
+
 export function extractRoutes(webRoot) {
   const apiRoot = join(webRoot, "src", "app", "api");
   const runtimeAllowlist = readPublicAllowlist(webRoot);
@@ -78,7 +150,11 @@ export function extractRoutes(webRoot) {
     if (!/[/\\]route\.tsx?$/.test(file)) continue;
     const source = readFileSync(file, "utf8");
     const repoRelative = relative(join(webRoot, "..", ".."), file);
-    const webRelative = relative(webRoot, file).split(sep).join("/");
+    // check-architecture.mjs lists its allowlist relative to src/, not to the
+    // app root — "app/api/health/route.ts". Comparing the src-prefixed path
+    // against it matches nothing, silently, and every deliberately-public route
+    // looks unlisted.
+    const webRelative = relative(join(webRoot, "src"), file).split(sep).join("/");
     const path = servedPath(apiRoot, file);
 
     const methods = METHODS.filter((method) =>
@@ -93,10 +169,34 @@ export function extractRoutes(webRoot) {
 
     const statusCodes = [...new Set([...source.matchAll(/status:\s*(\d{3})/g)].map((m) => Number(m[1])))].sort();
 
+    // proxy.ts gates /api for a signed-in-but-unverified account with a JSON
+    // 403 — never a redirect, because a fetch() follows a 302 and parses the
+    // login page as JSON. It applies to everything not on the runtime
+    // allowlist, and a native client meets it exactly as a browser does.
+    const emailVerificationGate = !publicByPrefix && !runtimeAllowlist.has(path);
+
+    const perMethod = Object.fromEntries(
+      methods.map((method) => {
+        const body = handlerBody(source, method);
+        const requirement = sessionRequirement(body, source);
+        return [method, {
+          session: requirement,
+          // A handler that only reads an optional session answers a signed-out
+          // caller, whatever the file around it does.
+          reachableSignedOut: requirement === "none" || requirement === "optional",
+          statusCodes: body
+            ? [...new Set([...body.matchAll(/status:\s*(\d{3})/g)].map((m) => Number(m[1])))].sort()
+            : [],
+        }];
+      }),
+    );
+
     routes.push({
       path,
       file: repoRelative.split(sep).join("/"),
       methods,
+      perMethod,
+      emailVerificationGate,
       pathParams: [...path.matchAll(/\[(\.{3})?([^\]]+)\]/g)].map((m) => (m[1] ? `...${m[2]}` : m[2])),
       auth: authHit ? authHit.auth : publicByPrefix || architectureAllowlist.has(webRelative) ? "public" : "unknown",
       authMarker: authHit ? authHit.marker : null,
