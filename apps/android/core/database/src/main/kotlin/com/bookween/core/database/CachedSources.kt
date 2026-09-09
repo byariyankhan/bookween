@@ -142,4 +142,8 @@ internal fun CachedArticle.toDto() = ArticleDto(
     authorId = "", authorCode = null, shareUrl = null, commentCount = 0,
     isBookmarked = false, reaction = null, isFollowingAuthor = false, isAuthor = false,
     comments = null,
+    // Nothing to suggest offline. The cache holds articles a reader opened,
+    // not the server's ranking of what to read next, and inventing a "related"
+    // list out of whatever happens to be cached would be a fabrication.
+    suggested = emptyList(),
 )

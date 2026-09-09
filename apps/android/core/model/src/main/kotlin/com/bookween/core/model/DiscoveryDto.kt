@@ -20,6 +20,14 @@ data class WriterResultDto(
     val badgeSlug: String?,
     val followers: Int,
     val articles: Int,
+    /** The writer's own one-line description. The row draws it under the name. */
+    val bio: String,
+    /** Whether the CALLER follows them, so the row's button starts correct. */
+    val isFollowing: Boolean,
+    /** The server's initials, which know how to initial a Bengali name. */
+    val initials: String,
+    /** `avatar-N`, the server's own palette slot for this writer. */
+    val colour: String?,
 )
 
 /**
@@ -118,6 +126,10 @@ object DiscoveryParser {
             badgeSlug = node.string("badgeSlug"),
             followers = node.int("followers") ?: 0,
             articles = node.int("articles") ?: 0,
+            bio = node.string("bio").orEmpty(),
+            isFollowing = node.bool("isFollowing") ?: false,
+            initials = node.string("initials").orEmpty(),
+            colour = node.string("color"),
         )
     }
 
@@ -143,4 +155,7 @@ object DiscoveryParser {
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+    private fun JsonObject.bool(key: String): Boolean? =
+        (this[key] as? JsonPrimitive)?.let { if (it.isString) null else it.content.toBooleanStrictOrNull() }
 }

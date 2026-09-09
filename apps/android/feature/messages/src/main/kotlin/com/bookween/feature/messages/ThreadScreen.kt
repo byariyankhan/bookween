@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -47,6 +50,9 @@ import com.bookween.core.model.Inline
 import com.bookween.core.model.Mark
 import com.bookween.core.model.SiteTime
 import com.bookween.core.network.OpenedMessage
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.bookween.core.design.BookweenIcons
 import com.bookween.tokens.BookweenPalette
 import java.time.Instant
 
@@ -85,6 +91,22 @@ fun ThreadScreen(
         modifier = modifier
             .fillMaxSize()
             .background(BookweenPalette.canvas)
+            // The keyboard inset belongs to the WHOLE screen, once, and this
+            // is the once.
+            //
+            // It used to sit on the composer alone, which made the composer's
+            // own box a keyboard taller: its content stayed put, the message
+            // list above it shrank by that much, and the padding underneath —
+            // painted in the composer's own chrome colour — read as a huge
+            // empty panel between the field and the keyboard. Exactly what a
+            // reader saw the moment they tapped Type a message.
+            //
+            // `union`, not `imePadding().navigationBarsPadding()`: the two
+            // insets overlap, so chaining them adds the gesture bar's height
+            // again on top of a keyboard that already covers it. A union
+            // takes the larger, which is the keyboard while it is open and
+            // the gesture bar when it is not.
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .testTag(MessageTags.THREAD),
     ) {
         ThreadHeader(conversation, onBack, onActions)
@@ -407,8 +429,6 @@ private fun Composer(
                 .fillMaxWidth()
                 .background(BookweenPalette.chrome)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
-                .imePadding()
-                .navigationBarsPadding()
                 .testTag(MessageTags.COMPOSER_BLOCKED),
         ) {
             BookweenLabel(
@@ -438,8 +458,6 @@ private fun Composer(
             .fillMaxWidth()
             .background(BookweenPalette.chrome)
             .padding(horizontal = 12.dp, vertical = 8.dp)
-            .imePadding()
-            .navigationBarsPadding()
             .testTag(MessageTags.COMPOSER),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -455,14 +473,32 @@ private fun Composer(
         Box(
             modifier = Modifier
                 .padding(start = 8.dp)
+                // 44dp of TARGET around the site's own 32dp circle: the
+                // button a finger hits is Android's minimum, the button an
+                // eye sees is the web's. That is the whole of what "native
+                // mechanics" is allowed to change here.
                 .size(44.dp)
-                .clip(CircleShape)
-                .background(BookweenPalette.accent.copy(alpha = if (live) 1f else 0.4f))
                 .clickable(enabled = live, onClick = onSend)
                 .semantics { contentDescription = "Send message" }
                 .testTag(MessageTags.COMPOSER_SEND),
             contentAlignment = Alignment.Center,
-        ) { BookweenLabel("→", 18, BookweenPalette.accentContrast, FontWeight.W700) }
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    // disabled:opacity-40, the site's own disabled state.
+                    .background(BookweenPalette.accent.copy(alpha = if (live) 1f else 0.4f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(BookweenIcons.send),
+                    contentDescription = null,
+                    tint = BookweenPalette.accentContrast,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }
 

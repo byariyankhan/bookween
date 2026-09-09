@@ -14,12 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,9 +34,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.bookween.core.design.BookweenBottomSheet
 import com.bookween.core.design.BookweenLabel
+import com.bookween.core.design.WriterBadge
 import com.bookween.core.design.TapTarget
 import com.bookween.core.model.PostPreviewDto
+import com.bookween.core.network.BadgeDto
 import com.bookween.core.network.PublicProfileDto
 import com.bookween.feature.feed.FeedScreen
 import com.bookween.tokens.BookweenPalette
@@ -40,6 +49,7 @@ object ProfileTags {
     const val BACK = "profile:back"
     const val NAME = "profile:name"
     const val BADGE = "profile:badge"
+    const val BADGE_MEANING = "profile:badge-meaning"
     const val FOLLOW = "profile:follow"
     const val FOLLOWERS = "profile:followers"
     const val EMPTY = "profile:empty"
@@ -82,8 +92,11 @@ fun ProfileScreen(
     onChangeAvatar: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
 ) {
+    var explaining by remember { mutableStateOf(false) }
+
+    Box(modifier = modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .background(BookweenPalette.canvas)
             .systemBarsPadding()
@@ -119,9 +132,18 @@ fun ProfileScreen(
                     onMessage = onMessage,
                     onEdit = onEdit,
                     onChangeAvatar = onChangeAvatar,
+                    onBadge = { explaining = true },
                 )
             },
         )
+    }
+
+    // An overlay at the ROOT, not a child of the scrolling column: the sheet
+    // scrolls its own content, and a scrollable inside a scrollable is
+    // measured with an infinite height and crashes on the spot.
+    profile.badge?.takeIf { explaining }?.let { badge ->
+        BadgeExplainer(badge, onDismiss = { explaining = false })
+    }
     }
 }
 
@@ -138,6 +160,7 @@ private fun ProfileHeader(
     onMessage: () -> Unit,
     onEdit: () -> Unit,
     onChangeAvatar: () -> Unit,
+    onBadge: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -166,24 +189,34 @@ private fun ProfileHeader(
             }
         }
 
-        BookweenLabel(
-            profile.name, 22, BookweenPalette.text, FontWeight.W700,
-            modifier = Modifier.testTag(ProfileTags.NAME), lineHeight = 30,
-        )
-
-        // The badge's own words, from the category row — a reader should be
-        // able to find out what a tick MEANS, which is the whole reason this
-        // site's verification is per-category rather than one mark.
-        profile.badge?.let { badge ->
+        // Name and badge on ONE line, the badge immediately after the name.
+        //
+        // The app drew the category's LABEL as an outlined chip on its own
+        // line instead. That is not what the site does anywhere: the badge is
+        // an icon beside a name on every surface, and its words are what you
+        // get when you tap it. A chip that says "Verified Author" under a name
+        // is a second badge design, which is the exact thing the founder's
+        // one-badge rule exists to prevent.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             BookweenLabel(
-                badge.label, 13, BookweenPalette.accent, FontWeight.W600,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .border(1.dp, BookweenPalette.accent, RoundedCornerShape(percent = 50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                    .testTag(ProfileTags.BADGE),
+                profile.name, 22, BookweenPalette.text, FontWeight.W700,
+                modifier = Modifier.weight(1f, fill = false).testTag(ProfileTags.NAME), lineHeight = 30,
             )
+            profile.badge?.let { badge ->
+                WriterBadge(
+                    badge.slug,
+                    size = 18.dp,
+                    modifier = Modifier
+                        .clickable(onClick = onBadge)
+                        .testTag(ProfileTags.BADGE),
+                )
+            }
         }
+
+
 
         if (profile.bio.isNotBlank()) {
             BookweenLabel(
@@ -387,5 +420,51 @@ private fun ActionButton(
             if (filled) BookweenPalette.accentContrast else BookweenPalette.text,
             FontWeight.W600,
         )
+    }
+}
+
+
+/**
+ * What a badge means, in the category's own words.
+ *
+ * `label` and `meaning` come from the DB-managed category row, not a constant
+ * compiled into this build — an admin renaming a category renames it here on
+ * the next request, which is the reason the API sends both.
+ */
+@Composable
+private fun BadgeExplainer(badge: BadgeDto, onDismiss: () -> Unit) {
+    BookweenBottomSheet(onDismiss = onDismiss, scrimLabel = "Close") {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                WriterBadge(badge.slug, size = 36.dp)
+                Column {
+                    BookweenLabel(badge.label, 15, BookweenPalette.text, FontWeight.W700, lineHeight = 20)
+                    BookweenLabel(
+                        "BOOKWEEN VERIFICATION",
+                        11,
+                        BookweenPalette.textMuted,
+                        FontWeight.W500,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+            }
+            Spacer(
+                Modifier
+                    .padding(top = 14.dp)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(BookweenPalette.border),
+            )
+            BookweenLabel(
+                badge.meaning,
+                13,
+                BookweenPalette.textMuted,
+                lineHeight = 21,
+                modifier = Modifier.padding(top = 14.dp).testTag(ProfileTags.BADGE_MEANING),
+            )
+        }
     }
 }

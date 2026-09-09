@@ -73,6 +73,11 @@ fun ArticleRoute(
     onShare: (url: String, title: String) -> Unit = { _, _ -> },
     onProfile: (String) -> Unit = {},
     onSignIn: () -> Unit = {},
+    /**
+     * How to draw one Related Articles card. See [ArticleScreen]: the one card
+     * lives in a module that depends on this one, so it arrives as a slot.
+     */
+    relatedCard: (@Composable (com.bookween.core.model.PostPreviewDto) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     var state: ArticleUiState by remember(slugOrId) { mutableStateOf(ArticleUiState.Loading) }
@@ -104,6 +109,7 @@ fun ArticleRoute(
         is ArticleUiState.Content -> ArticleScreen(
             article = current.article,
             modifier = modifier,
+            relatedCard = relatedCard,
             comments = comments,
             signedIn = signedIn,
             busy = busy,
@@ -346,6 +352,7 @@ internal fun ArticleDto.toArticle(): Article = Article(
     authorId = authorId,
     authorCode = authorCode,
     authorImage = authorImage,
+    suggested = suggested,
     shareUrl = shareUrl,
     likeCount = likeCount ?: 0,
     commentCount = commentCount,

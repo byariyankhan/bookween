@@ -36,6 +36,7 @@ import com.bookween.core.design.BookweenForms
 import com.bookween.core.design.BookweenIcons
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.model.CommentDto
+import com.bookween.core.design.WriterBadge
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -271,16 +272,11 @@ private fun CommentRow(
                             } ?: Modifier,
                         ),
                 )
-                if (comment.user.badgeSlug != null) {
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 4.dp)
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(BookweenPalette.accent)
-                            .semantics { contentDescription = "Verified publisher" },
-                    )
-                }
+                // A green dot used to sit here — the right colour, the right
+                // size, and no icon in it, so a verified writer's badge said
+                // nothing about what they were verified as. It is the shared
+                // badge now, like every other name on the site.
+                WriterBadge(comment.user.badgeSlug, size = 12.dp, modifier = Modifier.padding(start = 4.dp))
                 BookweenLabel(
                     " · ${comment.timestamp}",
                     11,

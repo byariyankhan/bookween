@@ -39,12 +39,18 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.bookween.core.design.ArticleText
 import com.bookween.core.model.Inline
+import androidx.compose.ui.res.painterResource
+import com.bookween.core.design.BookweenIcons
+import com.bookween.core.design.WriterBadge
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -77,6 +83,15 @@ fun ArticleScreen(
     onProfile: (String) -> Unit = {},
     onSignIn: () -> Unit = {},
     comment: CommentActions = CommentActions(),
+    /**
+     * How to draw one suggested article.
+     *
+     * A slot rather than a list of cards drawn here: the ONE card lives in
+     * `:feature:feed`, which already depends on this module. Null draws no
+     * Related Articles section at all, which is what a caller with nothing to
+     * suggest — an offline read — should pass.
+     */
+    relatedCard: (@Composable (com.bookween.core.model.PostPreviewDto) -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -98,16 +113,36 @@ fun ArticleScreen(
                         modifier = Modifier.size(48.dp).testTag(ReaderTags.BACK),
                         colors = IconButtonDefaults.iconButtonColors(contentColor = BookweenPalette.text),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(BookweenIcons.arrowLeft), contentDescription = "Back")
                     }
                 },
+                // Save AND Share, in that order — `article-actions.tsx`, which
+                // the site puts in the phone's own header (frame 234:16). This
+                // bar carried Share alone, so the one place a phone reader
+                // looks for Save had no Save in it. The bookmark is filled and
+                // accent-coloured when the article is saved, which is the only
+                // thing on this bar that is ever not text-coloured.
                 actions = {
+                    IconButton(
+                        onClick = onBookmark,
+                        modifier = Modifier.size(48.dp).testTag(ReaderTags.HEADER_BOOKMARK),
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = if (article.isBookmarked) BookweenPalette.accent else BookweenPalette.text,
+                        ),
+                    ) {
+                        Icon(
+                            painterResource(
+                                if (article.isBookmarked) BookweenIcons.bookmarkFilled else BookweenIcons.bookmark,
+                            ),
+                            contentDescription = if (article.isBookmarked) "Remove bookmark" else "Save article",
+                        )
+                    }
                     IconButton(
                         onClick = onShare,
                         modifier = Modifier.size(48.dp).testTag(ReaderTags.SHARE),
                         colors = IconButtonDefaults.iconButtonColors(contentColor = BookweenPalette.text),
                     ) {
-                        Icon(Icons.Filled.Share, contentDescription = "Share")
+                        Icon(painterResource(BookweenIcons.share), contentDescription = "Share")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -165,6 +200,12 @@ fun ArticleScreen(
                     onProfile = onProfile,
                     onSignIn = onSignIn,
                 )
+            }
+
+            // Last on the page, under the comments — where the web puts it on
+            // every screen below 1180px, which is every phone.
+            if (relatedCard != null) {
+                RelatedArticles(article.suggested, card = relatedCard)
             }
         }
     }
@@ -226,50 +267,55 @@ private fun WriterRow(
                 Modifier.clickable { onProfile(code) }
             } ?: Modifier
             Box(modifier = openProfile) { Avatar(article.authorName, article.authorImage) }
-            Column(modifier = Modifier.padding(start = 12.dp).weight(1f).then(openProfile)) {
-                BasicText(
-                    text = ArticleText.build(
-                        listOf(Inline(article.authorName)),
-                        pairing = com.bookween.core.design.BookweenFonts.Interface,
-                        baseWeight = FontWeight.W600,
-                    ),
-                    // The byline is INTERFACE, not reading: text-sm font-semibold,
-                    // and therefore Inter with Noto Sans Bengali beside it.
-                    style = TextStyle(
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.W600,
-                        color = BookweenPalette.text,
-                    ),
-                )
-                val meta = listOfNotNull(
-                    article.viewCount?.let { formatCount(it) },
-                    article.publishedAt,
-                    article.readMinutes?.let { "$it min read" },
-                ).joinToString(" · ")
-                if (meta.isNotEmpty()) {
-                    BasicText(
-                        text = ArticleText.build(
-                            listOf(Inline(meta)),
-                            pairing = com.bookween.core.design.BookweenFonts.Interface,
-                        ),
-                        style = TextStyle(
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            color = BookweenPalette.textMuted,
-                        ),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
+            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                // Name, badge, Follow — one row, in that order.
+                //
+                // The app had Follow as a sibling of this whole column, which
+                // pushed it to the far right of the byline as a large filled
+                // pill. On the site it sits immediately after the name in the
+                // same flex row (`gap-2`), and the NAME is what gives way when
+                // there is not enough width (`truncate`), not the button.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f, fill = false).then(openProfile),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        BasicText(
+                            text = ArticleText.build(
+                                listOf(Inline(article.authorName)),
+                                pairing = com.bookween.core.design.BookweenFonts.Interface,
+                                baseWeight = FontWeight.W600,
+                            ),
+                            // The byline is INTERFACE, not reading: text-sm
+                            // font-semibold, and therefore Inter with Noto
+                            // Sans Bengali beside it.
+                            style = TextStyle(
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp,
+                                fontWeight = FontWeight.W600,
+                                color = BookweenPalette.text,
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        WriterBadge(article.authorBadge)
+                    }
+                    // Never on your own byline. And shown, not hidden, for a
+                    // signed-out reader — the site's own convention: they see
+                    // what the product does and are taken to sign in.
+                    if (!article.isAuthor && article.authorId.isNotEmpty()) {
+                        FollowButton(
+                            following = article.isFollowingAuthor,
+                            onClick = onFollow,
+                        )
+                    }
                 }
-            }
-            // Never on your own byline. And shown, not hidden, for a
-            // signed-out reader — the site's own convention: they see what
-            // the product does and are taken to sign in.
-            if (!article.isAuthor && article.authorId.isNotEmpty()) {
-                FollowButton(
-                    following = article.isFollowingAuthor,
-                    onClick = onFollow,
-                )
+                MetaLine(article)
             }
         }
         // border-b border-border pb-6
@@ -283,19 +329,78 @@ private fun WriterRow(
     }
 }
 
+/**
+ * View count, date, reading time — the line under the name.
+ *
+ * The eye belongs to the count and nothing else, so it is drawn beside that
+ * figure rather than in front of the whole sentence. Written as one Row of
+ * parts instead of a joined string for exactly that reason: the string version
+ * had nowhere to put an icon, which is why the app has been showing a bare
+ * "33" where the site shows an eye and 33.
+ */
+@Composable
+private fun MetaLine(article: Article) {
+    val rest = listOfNotNull(
+        article.publishedAt,
+        article.readMinutes?.let { "$it min read" },
+    ).joinToString(" · ")
+    if (article.viewCount == null && rest.isEmpty()) return
+
+    Row(
+        modifier = Modifier.padding(top = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        article.viewCount?.let { count ->
+            Icon(
+                painter = painterResource(BookweenIcons.eye),
+                contentDescription = null,
+                tint = BookweenPalette.textMuted,
+                modifier = Modifier.size(12.dp),
+            )
+            Meta(formatCount(count), start = 4.dp)
+            if (rest.isNotEmpty()) Meta("·", start = 4.dp)
+        }
+        if (rest.isNotEmpty()) Meta(rest, start = if (article.viewCount == null) 0.dp else 4.dp)
+    }
+}
+
+@Composable
+private fun Meta(text: String, start: Dp) {
+    BasicText(
+        text = ArticleText.build(
+            listOf(Inline(text)),
+            pairing = com.bookween.core.design.BookweenFonts.Interface,
+        ),
+        style = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, color = BookweenPalette.textMuted),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = start),
+    )
+}
+
+/**
+ * The byline's Follow, in the site's `compact` variant.
+ *
+ * Not the feed's: `follow-button.tsx` draws three, and this row asks for the
+ * small one — h-5, 11px, an ACCENT OUTLINE rather than an accent fill. The app
+ * shipped the default variant here, a 32dp filled pill, which is why the
+ * button was the loudest thing on the byline and the name looked like its
+ * caption.
+ */
 @Composable
 private fun FollowButton(following: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .height(32.dp)
+            .height(20.dp)
             .clip(CircleShape)
-            .background(if (following) Color.Transparent else BookweenPalette.accent)
-            .then(
-                if (following) Modifier.border(1.dp, BookweenPalette.border, CircleShape)
-                else Modifier,
+            .background(if (following) BookweenPalette.surface else Color.Transparent)
+            .border(
+                1.dp,
+                if (following) BookweenPalette.textMuted.copy(alpha = 0.3f) else BookweenPalette.accent,
+                CircleShape,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = 8.dp)
             .testTag(ReaderTags.FOLLOW),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -306,10 +411,12 @@ private fun FollowButton(following: Boolean, onClick: () -> Unit) {
                 baseWeight = FontWeight.W600,
             ),
             style = TextStyle(
-                fontSize = 13.sp,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.W600,
-                color = if (following) BookweenPalette.text else BookweenPalette.accentContrast,
+                color = if (following) BookweenPalette.text else BookweenPalette.accent,
             ),
+            maxLines = 1,
         )
     }
 }

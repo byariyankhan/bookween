@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from verification-badges.tsx by
+     apps/android/tools/generate-badge-drawables.mjs. Do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:pathData="M12 11.9992H12.01M16.0003 5.99921V3.99921C16.0003 3.46877 15.7896 2.96007 15.4145 2.58499C15.0394 2.20992 14.5306 1.99921 14.0002 1.99921H9.99984C9.46937 1.99921 8.96062 2.20992 8.58551 2.58499C8.21041 2.96007 7.99968 3.46877 7.99968 3.99921V5.99921M22.0008 12.9992C19.0334 14.9582 15.5558 16.0025 12 16.0025C8.44417 16.0025 4.96665 14.9582 1.9992 12.9992M3.99936 5.99921H20.0006C21.1053 5.99921 22.0008 6.89464 22.0008 7.99921V17.9992C22.0008 19.1038 21.1053 19.9992 20.0006 19.9992H3.99936C2.8947 19.9992 1.9992 19.1038 1.9992 17.9992V7.99921C1.9992 6.89464 2.8947 5.99921 3.99936 5.99921Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

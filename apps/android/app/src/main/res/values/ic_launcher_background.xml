@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        The brand green, `color-accent` in the design tokens, copied here as a
+        literal because an adaptive icon's background is a RESOURCE the system
+        reads outside the app process: it cannot call into Compose for
+        BookweenPalette.accent. Change the token and this line follows it.
+    -->
+    <color name="ic_launcher_background">#0F6B57</color>
+</resources>

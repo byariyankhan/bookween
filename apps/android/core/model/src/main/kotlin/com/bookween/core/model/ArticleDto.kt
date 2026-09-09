@@ -72,6 +72,16 @@ data class ArticleDto(
     val isAuthor: Boolean,
     /** The first page of the thread, sent with the article so it draws at once. */
     val comments: CommentPageDto?,
+    /**
+     * What to read next, chosen by the server.
+     *
+     * The same cards the feed draws, and the same list the web's Related
+     * Articles rail shows — `getSuggestedPosts`, filtered by the reader's own
+     * languages. It has been in this response the whole time under
+     * `suggested`; the app simply never read it, so an article ended at its
+     * last paragraph and offered a reader nowhere to go.
+     */
+    val suggested: List<PostPreviewDto>,
 )
 
 /**
@@ -123,6 +133,7 @@ object ArticleParser {
             isFollowingAuthor = viewer?.bool("isFollowingAuthor") ?: false,
             isAuthor = viewer?.bool("isAuthor") ?: false,
             comments = CommentParser.pageOf(root["comments"] as? JsonObject),
+            suggested = FeedParser.postsFrom(root["suggested"]),
         )
     }
 

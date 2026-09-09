@@ -1,5 +1,6 @@
 package com.bookween.feature.reader
 
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -85,8 +86,9 @@ class EngagementTest {
             ArticleScreen(article.copy(likeCount = 1000, viewCount = 1000), signedIn = true)
         }
         compose.onNodeWithText("1K").performScrollTo().assertIsDisplayed()
-        // The header's own count, a few hundred pixels up, unchanged.
-        compose.onNodeWithText("1.0K · 5 min read").performScrollTo().assertIsDisplayed()
+        // The header's own count, a few hundred pixels up, unchanged — its own
+        // text node since the eye icon went in beside it.
+        compose.onNodeWithText("1.0K").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -96,14 +98,19 @@ class EngagementTest {
         }
         compose.onNodeWithTag(ReaderTags.ENGAGEMENT).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("1.3K").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithContentDescription("Remove bookmark").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ReaderTags.HEADER_BOOKMARK).assertContentDescriptionEquals("Remove bookmark")
         compose.onNodeWithText("Saved").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `an untouched article offers Save rather than Saved`() {
+        // BY TAG, because there are two of them now and that is correct: the
+        // site draws Save in the phone's header AND in the engagement row, off
+        // one shared bookmark state. A test that matched the label alone was
+        // asserting on whichever happened to be first.
         compose.setContent { ArticleScreen(article, signedIn = true) }
-        compose.onNodeWithContentDescription("Save article").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ReaderTags.HEADER_BOOKMARK).assertContentDescriptionEquals("Save article")
+        compose.onNodeWithTag(ReaderTags.BOOKMARK).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Save").performScrollTo().assertIsDisplayed()
     }
 

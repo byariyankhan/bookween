@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bookween.core.design.BookweenLabel
+import com.bookween.core.design.WriterBadge
 import com.bookween.core.design.PrimaryButton
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.FollowedWriterDto
@@ -173,11 +174,19 @@ private fun WriterAvatar(writer: FollowedWriterDto, onWriter: (FollowedWriterDto
             )
         }
 
-        BookweenLabel(
-            writer.name, 12, BookweenPalette.textSecondary,
+        Row(
             modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
-            align = TextAlign.Center,
-        )
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BookweenLabel(
+                writer.name, 12, BookweenPalette.textSecondary,
+                modifier = Modifier.weight(1f, fill = false),
+                align = TextAlign.Center,
+            )
+            // Every name on the site carries it, this strip included.
+            WriterBadge(writer.badgeSlug, size = 11.dp, modifier = Modifier.padding(start = 3.dp))
+        }
     }
 }
 

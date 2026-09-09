@@ -7,37 +7,53 @@ are shared. Nothing here is a pnpm workspace package; there is no
 `deploy.yml` ignores `apps/android/**` so a Kotlin commit never recreates the
 production container.
 
-## The design rule (founder, 2026-09-09)
+## The design rule (founder, 2026-09-09, REPLACING the earlier one)
 
-**Bookween's visual identity and the current mobile-web design are the source of
-truth — but Android and iOS are NOT to be pixel-identical to it.**
+**Whatever feature, button, option or section the current mobile web version
+has, wherever it has it and however it looks — the app has exactly that.**
 
-Keep, because they are the product:
+No redesign. No reinterpretation. No Material-style replacement. Where a
+native platform genuinely requires something different, change the MECHANICS
+underneath; never the visual, the layout, or where a feature sits.
 
-- the colours
-- the content hierarchy
-- the typography ROLES — a serif reading face, a sans interface, the heading
-  ladder, Bengali paired with its own face on both
-- cards, and the overall visual language
+This replaces the rule that stood here until 2026-09-09, which said the app
+was "NOT to be pixel-identical" to mobile web and licensed adapting sizing,
+spacing, navigation and "icon treatment" to the platform. That licence is
+withdrawn. It is worth recording why, because it is what the first version of
+almost every screen got wrong: given permission to adapt, screens were built
+from the API's shape and a plausible design invented around it, instead of
+from the web component that already renders that data. What that produced,
+found by the founder on a real phone, in one sitting:
 
-Adapt to the platform, because a native app that ignores its OS reads as a
-website in a shell:
+- the article byline's Follow button as a large filled pill at the far right,
+  where the site puts a small outlined one immediately after the name
+- the verification badge drawn as a plain green dot in comments and as an
+  outlined text chip on a profile — and drawn nowhere else at all, though
+  every payload carried `badgeSlug`
+- a feed card whose stats row was three bare numbers, the site's eye, thumb,
+  speech-bubble and calendar icons simply absent
+- Save missing from the article header, which the site puts there
+- no Related Articles anywhere, though `suggested` was in the response
+- a search screen with no magnifier, no clear button, neither filter pill, a
+  one-line empty state instead of the icon-and-heading block, writer results
+  parsed and discarded, and a "Browse by category" section that exists
+  nowhere on the site
+- a send button that was the character `→`
+- no app icon at all
 
-- sizing and spacing
-- touch targets
-- safe areas and window insets
-- navigation
-- sheets and dialogs
-- gestures
-- icon treatment
+**So: read the web component before writing the screen.** `docs/design/
+SECTION_MAP.md` says which file a screen lives in. When something on a phone
+cannot work the way it does in a browser — a hover explainer, a sticky
+element, a keyboard inset — keep the content and the placement and change
+only the mechanism, and say in a comment which web file it came from and what
+had to change.
 
-Android follows Material 3 / Compose conventions; iOS follows Apple's HIG.
+Material 3 is still the toolkit, and touch targets, insets, gestures and
+ripple are still native mechanics. That is the whole of the licence: nothing
+about what a screen contains or where it sits.
 
 - https://developer.android.com/develop/ui/compose/designsystems/material3
 - https://developer.android.com/develop/ui/compose/system/material-insets
-- https://developer.android.com/reference/kotlin/androidx/compose/material3/IconButton
-- https://developer.apple.com/design/human-interface-guidelines/accessibility
-- https://developer.apple.com/design/human-interface-guidelines/toolbars
 
 ### Where the line falls (founder-approved, 2026-09-09)
 

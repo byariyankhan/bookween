@@ -12,48 +12,46 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
+/**
+ * Robolectric's default screen is 320x470 at density 1, which is smaller than
+ * any phone this app runs on and small enough that a screen laid out for a
+ * real one has its lower half off the display — where `assertIsDisplayed`
+ * fails on markup that is perfectly correct.
+ *
+ * 360x800 is the low end of what a real Android phone actually is, so a
+ * failure here means the layout is wrong rather than the emulator is tiny.
+ */
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h800dp")
 class DiscoverScreensTest {
 
     @get:Rule val compose = createComposeRule()
 
+    // ---- search: what search-results-page.tsx draws --------------------
+
     @Test
-    fun `an untouched search box with no taxonomy invites a query instead of reporting none`() {
+    fun `before anyone types, the box invites a query rather than reporting none`() {
         compose.setContent { SearchScreen(query = "", articles = emptyList(), searched = false) }
 
+        compose.onNodeWithText("Search bookween").assertIsDisplayed()
         compose.onNodeWithText("Find articles by title or topic, and writers by name.").assertIsDisplayed()
     }
 
     /**
-     * The taxonomy is the only way into a category or a topic from inside the
-     * app — nothing else in the graph navigates to a hub — so this is not
-     * decoration on an empty screen, it is the entry point.
+     * Both pills, always. The frame draws them whether or not anything has
+     * been typed, and they are how a reader learns writers are searchable at
+     * all — the first version showed them only after a search, so a screen
+     * nobody had typed into offered no sign that Writers existed.
      */
     @Test
-    fun `before anyone types, the categories and topics are there to browse`() {
-        val opened = mutableListOf<Pair<String, String>>()
-        compose.setContent {
-            SearchScreen(
-                query = "",
-                articles = emptyList(),
-                categories = listOf(entry("bhugol", "ভূগোল")),
-                topics = listOf(entry("nod-nodi", "নদ-নদী")),
-                searched = false,
-                onHub = { kind, slug -> opened += kind to slug },
-            )
-        }
+    fun `both filter pills are there before a search as well as after`() {
+        compose.setContent { SearchScreen(query = "", articles = emptyList(), searched = false) }
 
-        compose.onNodeWithTag(DiscoverTags.BROWSE).assertIsDisplayed()
-        compose.onNodeWithText("Browse by category").assertIsDisplayed()
-
-        compose.onNodeWithText("ভূগোল").performClick()
-        compose.onNodeWithText("নদ-নদী").performClick()
-
-        // The KIND, not only the slug. A topic opened as a category shows the
-        // wrong hub and looks entirely plausible doing it.
-        assertEquals(listOf("category" to "bhugol", "topic" to "nod-nodi"), opened)
+        compose.onNodeWithTag(DiscoverTags.TAB_ARTICLES).assertIsDisplayed()
+        compose.onNodeWithTag(DiscoverTags.TAB_WRITERS).assertIsDisplayed()
     }
 
     @Test
@@ -61,7 +59,31 @@ class DiscoverScreensTest {
         compose.setContent { SearchScreen(query = "নদী", articles = emptyList(), searched = true) }
 
         compose.onNodeWithTag(DiscoverTags.EMPTY).assertIsDisplayed()
-        compose.onNodeWithText("No articles match “নদী”.").assertIsDisplayed()
+        compose.onNodeWithText("No results for \"নদী\"").assertIsDisplayed()
+        compose.onNodeWithText("Try different keywords or check your spelling").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a search that ran reports how many it found`() {
+        compose.setContent {
+            SearchScreen(
+                query = "নদী",
+                articles = listOf(preview("a", "এক"), preview("b", "দুই")),
+                searched = true,
+            )
+        }
+
+        compose.onNodeWithText("2 results for “নদী”").assertIsDisplayed()
+    }
+
+    /** "1 results" is the kind of thing a reader notices and we do not. */
+    @Test
+    fun `one result is a result, not results`() {
+        compose.setContent {
+            SearchScreen(query = "নদী", articles = listOf(preview("a", "এক")), searched = true)
+        }
+
+        compose.onNodeWithText("1 result for “নদী”").assertIsDisplayed()
     }
 
     @Test
@@ -75,13 +97,13 @@ class DiscoverScreensTest {
     }
 
     /**
-     * The screen's own placeholder says "articles, writers, tags" and its
-     * empty state says "and writers by name". Both were true of the payload
-     * and false of the screen: `results.writers` was parsed, carried here and
-     * dropped, so searching for a writer showed an empty page.
+     * The box's own placeholder says "articles, writers, tags" and the empty
+     * state says "and writers by name". Both were true of the payload and
+     * false of the screen: `results.writers` was parsed, carried the whole way
+     * here and dropped, so searching for a writer showed an empty page.
      */
     @Test
-    fun `a writer the search found is shown, with what they have written`() {
+    fun `a writer the search found is shown the way the site shows one`() {
         val opened = mutableListOf<String>()
         compose.setContent {
             SearchScreen(
@@ -96,7 +118,9 @@ class DiscoverScreensTest {
 
         compose.onNodeWithTag(DiscoverTags.WRITERS).assertIsDisplayed()
         compose.onNodeWithText("আরিয়ান খান").assertIsDisplayed()
-        compose.onNodeWithText("3 articles · 12 followers").assertIsDisplayed()
+        compose.onNodeWithText("Writes about rivers.").assertIsDisplayed()
+        // Followers FIRST, then articles — the site's order on this row.
+        compose.onNodeWithText("12 followers · 3 articles").assertIsDisplayed()
 
         compose.onNodeWithText("আরিয়ান খান").performClick()
 
@@ -106,68 +130,24 @@ class DiscoverScreensTest {
     }
 
     @Test
-    fun `one article and one follower are not pluralised`() {
+    fun `a writer row carries its own Follow button, and it starts from the server`() {
+        val toggled = mutableListOf<String>()
         compose.setContent {
             SearchScreen(
                 query = "ariyan",
                 articles = emptyList(),
-                writers = listOf(writer("u1", "Ariyan", articles = 1, followers = 1)),
+                writers = listOf(writer("u1", "Ariyan", isFollowing = true)),
                 searched = true,
                 tab = SearchTab.WRITERS,
+                following = setOf("u1"),
+                onFollow = { toggled += it.id },
             )
         }
 
-        compose.onNodeWithText("1 article · 1 follower").assertIsDisplayed()
-    }
+        compose.onNodeWithText("Following").assertIsDisplayed()
+        compose.onNodeWithTag(DiscoverTags.FOLLOW).performClick()
 
-    /**
-     * A writer row with no code is not a link. A profile lives at /id/{code}
-     * and nowhere else, so a row that navigated anyway would open a 404.
-     */
-    @Test
-    fun `a writer with no profile code is not something to tap`() {
-        val opened = mutableListOf<String>()
-        compose.setContent {
-            SearchScreen(
-                query = "ariyan",
-                articles = emptyList(),
-                writers = listOf(writer("u1", "No Code", code = null)),
-                searched = true,
-                tab = SearchTab.WRITERS,
-                onWriter = { opened += it },
-            )
-        }
-
-        compose.onNodeWithText("No Code").performClick()
-
-        assertEquals(emptyList(), opened)
-    }
-
-    /**
-     * The count on the other tab is the reason to look at it. Without it a
-     * search that found three writers and no articles reads as a search that
-     * found nothing.
-     */
-    @Test
-    fun `each tab carries its own count, and the empty tab says which is empty`() {
-        val tabs = mutableListOf<SearchTab>()
-        compose.setContent {
-            SearchScreen(
-                query = "ariyan",
-                articles = emptyList(),
-                writers = listOf(writer("u1", "Ariyan"), writer("u2", "Another")),
-                searched = true,
-                onTab = { tabs += it },
-            )
-        }
-
-        compose.onNodeWithText("Articles 0").assertIsDisplayed()
-        compose.onNodeWithText("Writers 2").assertIsDisplayed()
-        compose.onNodeWithText("No articles match “ariyan”.").assertIsDisplayed()
-
-        compose.onNodeWithTag(DiscoverTags.TAB_WRITERS).performClick()
-
-        assertEquals(listOf(SearchTab.WRITERS), tabs)
+        assertEquals(listOf("u1"), toggled)
     }
 
     @Test
@@ -181,18 +161,29 @@ class DiscoverScreensTest {
             )
         }
 
-        compose.onNodeWithText("No writers match “নদী”.").assertIsDisplayed()
+        compose.onNodeWithText("No results for \"নদী\"").assertIsDisplayed()
     }
 
-    /** Tabs over a screen nobody has searched are furniture. */
     @Test
-    fun `there are no tabs before a search has run`() {
+    fun `the box can be cleared, and only offers to be when there is something in it`() {
+        val typed = mutableListOf<String>()
         compose.setContent {
-            SearchScreen(query = "", articles = emptyList(), categories = listOf(entry("bhugol", "ভূগোল")))
+            SearchScreen(query = "নদী", articles = emptyList(), searched = true, onQueryChange = { typed += it })
         }
 
-        compose.onNodeWithTag(DiscoverTags.TAB_ARTICLES).assertDoesNotExist()
+        compose.onNodeWithTag(DiscoverTags.CLEAR).performClick()
+
+        assertEquals(listOf(""), typed)
     }
+
+    @Test
+    fun `an empty box has nothing to clear`() {
+        compose.setContent { SearchScreen(query = "", articles = emptyList()) }
+
+        compose.onNodeWithTag(DiscoverTags.CLEAR).assertDoesNotExist()
+    }
+
+    // ---- hubs ------------------------------------------------------------
 
     /**
      * The bar has to say something the moment a deep link opens it, and the

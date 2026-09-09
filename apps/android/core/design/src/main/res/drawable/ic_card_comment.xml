@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The feed card's filled speech bubble (post-card.tsx CommentIcon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp" android:height="12dp"
+    android:viewportWidth="12" android:viewportHeight="12">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M 1.5 0 L 10.5 0 C 11.3 0 12 0.7 12 1.5 L 12 7 C 12 7.8 11.3 8.5 10.5 8.5 L 5 8.5 L 2 11.5 C 1.6 11.9 1 11.6 1 11 L 1 8.5 C 0.4 8.5 0 7.8 0 7 L 0 1.5 C 0 0.7 0.7 0 1.5 0 Z" />
+</vector>

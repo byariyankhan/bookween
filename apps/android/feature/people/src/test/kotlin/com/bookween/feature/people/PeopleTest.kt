@@ -1,6 +1,7 @@
 package com.bookween.feature.people
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -231,10 +232,35 @@ class PeopleTest {
         compose.waitForIdle()
 
         compose.onNodeWithText("আরিয়ান খান").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Verified Author").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Writes about rivers.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Barisal, Bangladesh").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("1 follower").performScrollTo().assertIsDisplayed()
+        // The badge is an ICON beside the name, as it is on every other
+        // surface. It used to be the category's LABEL as an outlined chip on
+        // its own line, which is a second badge design and exists nowhere on
+        // the site.
+        compose.onNodeWithTag(ProfileTags.BADGE).assertIsDisplayed()
+    }
+
+    /**
+     * The words come from the DB-managed category row, so a reader can find
+     * out what a badge MEANS — the whole reason this site's verification is
+     * per-category rather than one tick. The web anchors that card under the
+     * badge on hover and pins it on a tap; a phone only ever does the second.
+     */
+    @Test
+    fun `tapping the badge says what it means`() {
+        compose.setContent {
+            ProfileRoute("আরিয়ানখান70", Fake(profile = ProfileReadResult.Found(ariyan)))
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.BADGE).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Verified Author").assertIsDisplayed()
+        compose.onNodeWithTag(ProfileTags.BADGE_MEANING)
+            .assertTextEquals("Bookween has reviewed this publisher's background.")
     }
 
     /** "1 followers" is the kind of thing a reader notices and nobody fixes. */

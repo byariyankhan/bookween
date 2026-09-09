@@ -37,4 +37,39 @@ object BookweenIcons {
     @DrawableRes val bookmark: Int = R.drawable.ic_bookmark
     @DrawableRes val bookmarkFilled: Int = R.drawable.ic_bookmark_filled
     @DrawableRes val share: Int = R.drawable.ic_share
+
+    /**
+     * The article byline's view count. Stroked, at 24 — a different eye from
+     * the feed card's, which the site draws filled at 16x10 because a 1.75
+     * stroke vanishes at 11px. Both are here because both are on the site.
+     */
+    @DrawableRes val eye: Int = R.drawable.ic_eye
+
+    /**
+     * Back.
+     *
+     * Material's own arrow was here, and it was the wrong call: the touch
+     * target is a native mechanic and belongs to Material, but the GLYPH is
+     * visual identity and belongs to the site. This is the site's, mirrored
+     * automatically for a right-to-left layout the way Material's was.
+     */
+    @DrawableRes val arrowLeft: Int = R.drawable.ic_arrow_left
+
+    /** Clears the search box, exactly where the site draws it. */
+    @DrawableRes val close: Int = R.drawable.ic_x
+
+    /**
+     * The message composer's send button.
+     *
+     * It was the CHARACTER `→` — not an icon at all, so it took the text
+     * face, the wrong weight and the wrong optical size, and looked
+     * nothing like the paper plane the site draws.
+     */
+    @DrawableRes val send: Int = R.drawable.ic_send
+
+    /** The feed card's stats row, as `post-card.tsx` draws it. */
+    @DrawableRes val cardEye: Int = R.drawable.ic_card_eye
+    @DrawableRes val cardLike: Int = R.drawable.ic_card_like
+    @DrawableRes val cardComment: Int = R.drawable.ic_card_comment
+    @DrawableRes val cardCalendar: Int = R.drawable.ic_card_calendar
 }

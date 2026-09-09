@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from verification-badges.tsx by
+     apps/android/tools/generate-badge-drawables.mjs. Do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group
+        android:rotation="-15"
+        android:pivotX="7.22474"
+        android:pivotY="6.70711">
+        <path
+            android:pathData="M8.22474,6.70711H16.22474A1,1 0 0 1 17.22474,7.70711V15.70711A1,1 0 0 1 16.22474,16.70711H8.22474A1,1 0 0 1 7.22474,15.70711V7.70711A1,1 0 0 1 8.22474,6.70711Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <group
+        android:rotation="-15"
+        android:pivotX="9.51764"
+        android:pivotY="5.03919">
+        <path
+            android:pathData="M10.01764,5.03919H13.01765A0.5,0.5 0 0 1 13.51765,5.53919V8.5392A0.5,0.5 0 0 1 13.01765,9.0392H10.01764A0.5,0.5 0 0 1 9.51764,8.5392V5.53919A0.5,0.5 0 0 1 10.01764,5.03919Z"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <path
+        android:pathData="M0 24C6.85714 12 20.5714 0 24 0"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M17,12A3,3 0 1 0 23,12A3,3 0 1 0 17,12Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M15 9V5M19 11V15"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

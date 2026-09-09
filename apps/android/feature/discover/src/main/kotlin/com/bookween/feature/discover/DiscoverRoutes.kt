@@ -3,19 +3,21 @@ package com.bookween.feature.discover
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.bookween.core.model.PostPreviewDto
-import com.bookween.core.model.TaxonomyDto
 import com.bookween.core.model.TaxonomyHubDto
 import com.bookween.core.model.WriterResultDto
 import com.bookween.core.network.DiscoverySource
+import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.HubResult
 import com.bookween.core.network.SearchResult
-import com.bookween.core.network.TaxonomyResult
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** How long a reader stops typing before the query is sent. */
 const val SEARCH_DEBOUNCE_MILLIS: Long = 300
@@ -69,45 +71,50 @@ internal suspend fun searchAfterPause(
 fun SearchRoute(
     source: DiscoverySource,
     modifier: Modifier = Modifier,
+    /** Only for the writer rows' Follow button. Null leaves the taps inert. */
+    people: PeopleSource? = null,
     onOpen: (PostPreviewDto) -> Unit = {},
     onWriter: (String) -> Unit = {},
-    onHub: (String, String) -> Unit = { _, _ -> },
+    onBack: () -> Unit = {},
 ) {
+    val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var state by remember { mutableStateOf(SearchState()) }
     var tab by remember { mutableStateOf(SearchTab.ARTICLES) }
-    var taxonomy by remember { mutableStateOf<TaxonomyDto?>(null) }
+    // Who the reader follows, as this screen has changed it. The row's button
+    // starts from the server's `isFollowing` and this only records taps, so a
+    // fresh search's answer is never overwritten by a stale local guess.
+    val followed = remember { mutableStateMapOf<String, Boolean>() }
 
     // Keyed on the query: a new keystroke cancels the coroutine still waiting
     // out the pause for the previous one.
-    LaunchedEffect(query) {
-        state = searchAfterPause(source, query)
-        // A new query means new counts. Staying on Writers while the new
-        // search found only articles shows an empty screen for a search that
-        // worked, so the tab resets with the results it describes.
-        tab = SearchTab.ARTICLES
-    }
-
-    // Once, and not with the query: the taxonomy is the same list whatever
-    // anyone types, and it is only ever shown before they type.
-    LaunchedEffect(Unit) {
-        (source.taxonomy() as? TaxonomyResult.Found)?.let { taxonomy = it.taxonomy }
-    }
+    LaunchedEffect(query) { state = searchAfterPause(source, query) }
 
     SearchScreen(
         query = query,
         articles = state.articles,
         modifier = modifier,
         writers = state.writers,
-        categories = taxonomy?.categories.orEmpty(),
-        topics = taxonomy?.topics.orEmpty(),
         searched = state.searched,
         tab = tab,
+        following = state.writers
+            .filter { followed[it.id] ?: it.isFollowing }
+            .map { it.id }
+            .toSet(),
         onTab = { tab = it },
         onQueryChange = { query = it },
         onOpen = onOpen,
         onWriter = onWriter,
-        onHub = onHub,
+        onFollow = { writer ->
+            val next = !(followed[writer.id] ?: writer.isFollowing)
+            followed[writer.id] = next
+            scope.launch {
+                // The server decides. A refusal puts the button back rather
+                // than leaving it claiming a relationship that does not exist.
+                if (people?.setFollowing(writer.id, next) == false) followed[writer.id] = !next
+            }
+        },
+        onBack = onBack,
     )
 }
 
@@ -119,6 +126,7 @@ fun HubRoute(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
+    onTopic: (String) -> Unit = {},
 ) {
     var hub by remember(kind, slug) { mutableStateOf<TaxonomyHubDto?>(null) }
     var missing by remember(kind, slug) { mutableStateOf(false) }
@@ -139,7 +147,9 @@ fun HubRoute(
         posts = hub?.posts.orEmpty(),
         modifier = modifier,
         parentLabel = hub?.parentLabel,
+        topics = hub?.topics.orEmpty(),
         onBack = onBack,
         onOpen = onOpen,
+        onTopic = onTopic,
     )
 }

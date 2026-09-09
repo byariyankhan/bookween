@@ -47,8 +47,10 @@ class ArticleRouteTest {
         compose.setContent { ArticleRoute("slug", sourceOf(ArticleResult.Found(real))) }
         compose.onNodeWithText("মানুষের চোখ এড়ানো যায়, আল্লাহর দৃষ্টি নয়।").assertIsDisplayed()
         compose.onNodeWithText("Chowdhury Imtiaz").assertIsDisplayed()
-        // The date the SERVER formatted, not a raw ISO instant shown to a person.
-        compose.onNodeWithText("13 · August 31, 2026 · 9 min read").assertIsDisplayed()
+        // The view count is its own node with the eye beside it, and the date
+        // the SERVER formatted follows — never a raw ISO instant.
+        compose.onNodeWithText("13").assertIsDisplayed()
+        compose.onNodeWithText("August 31, 2026 · 9 min read").assertIsDisplayed()
     }
 
     @Test

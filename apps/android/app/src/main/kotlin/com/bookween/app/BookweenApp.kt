@@ -95,6 +95,7 @@ import com.bookween.feature.people.ProfileRoute
 import com.bookween.feature.discover.HubRoute
 import com.bookween.feature.discover.SearchRoute
 import com.bookween.feature.feed.FeedRoute
+import com.bookween.feature.feed.PostCard
 import com.bookween.feature.reader.ArticleRoute
 import com.bookween.core.design.ArticleText
 import com.bookween.tokens.BookweenPalette
@@ -467,9 +468,10 @@ fun BookweenApp(
             composable(Destinations.SEARCH) {
                 SearchRoute(
                     source = discovery,
+                    people = people,
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
                     onWriter = { code -> navController.navigate(Destinations.profileOf(code)) },
-                    onHub = { kind, slug -> navController.navigate(Destinations.hub(kind, slug)) },
+                    onBack = { navController.backOrHome() },
                 )
             }
 
@@ -917,6 +919,14 @@ fun BookweenApp(
                     onShare = { url, title -> share(context, url, title) },
                     onProfile = { code -> navController.navigate(Destinations.profileOf(code)) },
                     onSignIn = { navController.navigate(Destinations.LOG_IN) },
+                    // The one card, handed to the reader from here — the graph
+                    // is the one place that sees both modules, and it is also
+                    // the only place that knows where a card should navigate.
+                    relatedCard = { post ->
+                        PostCard(post) {
+                            navController.navigate(Destinations.article(post.slug ?: post.id))
+                        }
+                    },
                 )
             }
 
@@ -935,6 +945,9 @@ fun BookweenApp(
                         source = discovery,
                         onBack = { navController.backOrHome() },
                         onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
+                        // A category's topic chips, which is how the site
+                        // itself gets a reader from a category into a topic.
+                        onTopic = { topic -> navController.navigate(Destinations.hub("topic", topic)) },
                     )
                 }
             }

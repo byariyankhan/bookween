@@ -34,6 +34,13 @@ data class Article(
     /** The profile code, so the byline opens `/id/{code}` rather than nothing. */
     val authorCode: String? = null,
     val authorImage: String? = null,
+    /**
+     * What to read next, as the server ranked it.
+     *
+     * Carried on the article rather than fetched separately because the
+     * article response already contains it — one request, one screen.
+     */
+    val suggested: List<com.bookween.core.model.PostPreviewDto> = emptyList(),
     /** The canonical URL the server built. Never assembled from the slug here. */
     val shareUrl: String? = null,
     val likeCount: Int = 0,
