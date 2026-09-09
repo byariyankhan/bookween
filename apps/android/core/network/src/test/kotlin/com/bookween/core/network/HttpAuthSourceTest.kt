@@ -148,18 +148,53 @@ class HttpAuthSourceTest {
 
     /**
      * The difference the screen turns on: a wrong code is retried in place, a
-     * dead one can only be replaced. Same status code, different words.
+     * dead one can only be replaced.
+     *
+     * These are the REAL answers, copied from a run of
+     * `apps/web/scripts/verify-otp-contract.mjs` against Better-Auth — not
+     * invented shapes. The status codes differ between them and the prose does
+     * not always, which is why the machine-readable `code` is what decides.
      */
     @Test
-    fun `a wrong code and a dead one are told apart`() = runTest {
-        server.enqueue(json(400, """{"message":"Invalid OTP"}"""))
+    fun `a wrong code and a dead one are told apart by the server's own code`() = runTest {
+        server.enqueue(json(400, """{"message":"Invalid OTP","code":"INVALID_OTP"}"""))
         assertIs<OtpResult.Wrong>(auth.verifyEmail("a@b.com", "0000000"))
 
-        server.enqueue(json(400, """{"message":"OTP expired"}"""))
+        server.enqueue(json(400, """{"message":"OTP expired","code":"OTP_EXPIRED"}"""))
         assertIs<OtpResult.Dead>(auth.verifyEmail("a@b.com", "0000000"))
 
+        // The fourth wrong try, which is a 403 rather than a 400.
+        server.enqueue(json(403, """{"message":"Too many attempts","code":"TOO_MANY_ATTEMPTS"}"""))
+        assertIs<OtpResult.Dead>(auth.verifyEmail("a@b.com", "0000000"))
+    }
+
+    /** If the plugin ever stops sending `code`, the prose still decides. */
+    @Test
+    fun `the message still decides when there is no code`() = runTest {
         server.enqueue(json(400, """{"message":"Too many attempts"}"""))
         assertIs<OtpResult.Dead>(auth.verifyEmail("a@b.com", "0000000"))
+
+        server.enqueue(json(400, """{"message":"Invalid OTP"}"""))
+        assertIs<OtpResult.Wrong>(auth.verifyEmail("a@b.com", "0000000"))
+    }
+
+    /**
+     * The trap this whole distinction exists for.
+     *
+     * Once the fourth try discards the stored code, every try after it is
+     * answered `400 INVALID_OTP` again — because there is no longer a code to
+     * be wrong about. The source reports that honestly as Wrong; it is the
+     * SCREEN that must remember it already saw Dead and stop offering another
+     * try. This test pins the source's half so the screen's half cannot be
+     * blamed for it later.
+     */
+    @Test
+    fun `after the code is discarded the server goes back to saying merely invalid`() = runTest {
+        server.enqueue(json(403, """{"message":"Too many attempts","code":"TOO_MANY_ATTEMPTS"}"""))
+        assertIs<OtpResult.Dead>(auth.verifyEmail("a@b.com", "0000000"))
+
+        server.enqueue(json(400, """{"message":"Invalid OTP","code":"INVALID_OTP"}"""))
+        assertIs<OtpResult.Wrong>(auth.verifyEmail("a@b.com", "0000000"))
     }
 
     /**

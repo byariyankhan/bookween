@@ -256,8 +256,7 @@ class HttpAuthSource(
                             OtpResult.RateLimited(response.header("Retry-After")?.toIntOrNull())
                         response.code in 400..499 -> {
                             val message = message(raw) ?: "That code didn't work. Please try again."
-                            if (DEAD_CODE.containsMatchIn(message)) OtpResult.Dead(message)
-                            else OtpResult.Wrong(message)
+                            if (isDead(raw, message)) OtpResult.Dead(message) else OtpResult.Wrong(message)
                         }
                         else -> OtpResult.Failed("HTTP ${response.code}")
                     }
@@ -285,6 +284,35 @@ class HttpAuthSource(
 
     private fun message(raw: String?): String? = root(raw)?.string("message")
 
+    /**
+     * Is this code gone, or merely wrong?
+     *
+     * Better-Auth answers with a stable `code` beside the prose, and that is
+     * what is read here — measured against a real server, not assumed:
+     *
+     * | what happened          | status | code               |
+     * | ---------------------- | ------ | ------------------ |
+     * | wrong, tries left      | 400    | INVALID_OTP        |
+     * | the fourth wrong try   | 403    | TOO_MANY_ATTEMPTS  |
+     * | expired                | 400    | OTP_EXPIRED        |
+     *
+     * `allowedAttempts: 3` means three wrong tries are ALLOWED; the fourth is
+     * refused and discards the stored code. And after that the answer goes
+     * back to a plain `INVALID_OTP`, because there is no longer a code to be
+     * wrong about — which is the trap. A screen that keeps offering "try
+     * again" on an INVALID_OTP would loop a reader forever against a code the
+     * server threw away, so once this has said Dead the screen must stay
+     * there until a new code is sent.
+     *
+     * The message is still checked as a fallback: `code` is Better-Auth's, and
+     * a client that reads only it would go quiet if the plugin ever stopped
+     * sending one.
+     */
+    private fun isDead(raw: String?, message: String): Boolean {
+        val code = root(raw)?.string("code")
+        return code in DEAD_CODES || DEAD_MESSAGE.containsMatchIn(message)
+    }
+
     private fun root(raw: String?): JsonObject? {
         if (raw.isNullOrBlank()) return null
         return runCatching { json.parseToJsonElement(raw) }.getOrNull() as? JsonObject
@@ -296,15 +324,14 @@ class HttpAuthSource(
     private companion object {
         val JSON_MEDIA = "application/json".toMediaType()
 
+        /** Better-Auth's own names for a code that cannot be retyped. */
+        val DEAD_CODES = setOf("TOO_MANY_ATTEMPTS", "OTP_EXPIRED")
+
         /**
-         * A code that cannot be retyped, told apart from one that can.
-         *
-         * The same test the web makes on the same messages
-         * (`components/auth/email-otp-form.tsx`): after three wrong tries or
-         * five minutes the server discards the entry, and offering "try again"
-         * then sends the reader round a loop that can never end.
+         * The fallback, and the same test the web makes on the same messages
+         * (`components/auth/email-otp-form.tsx`).
          */
-        val DEAD_CODE = Regex("""expired|too many|attempts""", RegexOption.IGNORE_CASE)
+        val DEAD_MESSAGE = Regex("""expired|too many|attempts""", RegexOption.IGNORE_CASE)
     }
 }
 
