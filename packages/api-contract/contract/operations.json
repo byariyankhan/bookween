@@ -404,6 +404,35 @@
         "reason": "Callable unchanged. Only removes the block row — the severed follow, friendship and conversation are gone for good and the two must reconnect from scratch."
       }
     },
+    "DELETE /api/v1/me/devices/[deviceId]": {
+      "file": "apps/web/src/app/api/v1/me/devices/[deviceId]/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [
+        "deviceId"
+      ],
+      "query": [],
+      "request": [],
+      "response": "{ removed: true }",
+      "statusCodes": [
+        "200:removed",
+        "401:no session (NOT_AUTHENTICATED)",
+        "404:no such device belonging to the caller (DEVICE_NOT_FOUND) — the same answer as someone else's device, which is what stops this testing whether an id exists",
+        "429:profileUpdate limit",
+        "403:proxy.ts — email unverified"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Stops future messages reaching that device. It deliberately does NOT delete envelopes already addressed to it — they are unreadable by anyone else anyway, and removing them would rewrite what the other participant sees in a thread. It also does not end that device's session: signing a device out and taking away its ability to read are different acts, and the screen must say so rather than quietly doing one and calling it the other."
+      }
+    },
     "GET /api/admin/verification/applications": {
       "file": "apps/web/src/app/api/admin/verification/applications/route.ts",
       "auth": {
@@ -569,8 +598,8 @@
         "500:unhandled Better-Auth error"
       ],
       "mobile": {
-        "reuse": "needs-change",
-        "reason": "Same cookie-only constraint as the POST: /get-session is the app's session read and only answers to a Better-Auth session cookie, so a native client needs a persistent cookie jar rather than a token header. Note the per-IP authOther budget (120/60s) is shared by every anonymous caller behind one carrier NAT."
+        "reuse": "as-is",
+        "reason": "/get-session is the app's session read and answers a bearer token: 200 with the session and user for a live row, and 200 with a literal `null` body when there is no session — NOT a 401, which a client that treats an unparseable body as an error will get wrong and leave a dead token on the device forever. It answers 200 for a signed-in-but-UNVERIFIED account too, which is what lets an app close and reopen back onto the verification screen. A 401 here means the session row is gone: signed out elsewhere, expired, or suspended. Note the per-IP authOther budget (120/60s) is shared by every anonymous caller behind one carrier NAT, and every app launch calls this."
       }
     },
     "GET /api/following/feed": {
@@ -597,6 +626,29 @@
       "mobile": {
         "reuse": "needs-change",
         "reason": "No pagination of any kind: getFollowedWritersPosts takes a limit that this route never passes, so it is hard-coded at 30 with no offset, cursor or since parameter — a native Following screen can never load post 31. Same PostPreview shape problems as /api/feed/page (formatted-string publishedAt with no raw timestamp, author.username = user id, profileHref is a web path). One more mobile-visible gap: showMemberLabel is always false here because this call site passes no memberWriterIds to toPostPreview, so a member-only article by a writer the reader already pays shows no chip on this screen (it does on the home feed and profile). Also note this endpoint currently has NO web caller — /following is server-rendered from the same helper — so it is effectively an app-only surface and untested in production traffic. Not rate limited."
+      }
+    },
+    "GET /api/geo/countries": {
+      "file": "apps/web/src/app/api/geo/countries/route.ts",
+      "auth": {
+        "gate": "public",
+        "marker": null,
+        "sessionCheck": "none",
+        "reachableSignedOut": true,
+        "emailVerificationGate": false,
+        "readerClassified": "public"
+      },
+      "rateLimited": false,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ countries: { code: string; name: string }[] }  // ISO 3166-1 alpha-2, all 249, sorted by name",
+      "statusCodes": [
+        "200:always; Cache-Control public, max-age=86400, stale-while-revalidate=604800"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR native clients and used by nothing on the web, which imports lib/geo/countries.json straight into its bundle. Without it the onboarding location step cannot be built on a phone at all: the second dropdown has /api/geo/regions and the first had nothing. Shipping the list inside an app instead would put a copy of it on a release cycle of its own — a country renamed here would disagree with the app until someone shipped a new binary, and the server would then reject a code the app had just offered. Public for the same reason /api/geo/regions is: a published standard, the same answer for everyone, revealing nothing about a reader. Verified by apps/web/scripts/verify-onboarding-contract.mjs."
       }
     },
     "GET /api/geo/regions": {
@@ -1095,6 +1147,116 @@
       "mobile": {
         "reuse": "as-is",
         "reason": "Exists precisely because profile.code is not a Better-Auth additionalField and so is absent from the session — a native client needs it for the same reason the web ProfileMenu does (linking 'you' to your own profile). verifiedCategory rides along in the same query for the writer badge. Two plain nullable strings, nothing browser-shaped."
+      }
+    },
+    "GET /api/v1/articles/[slugOrId]": {
+      "file": "apps/web/src/app/api/v1/articles/[slugOrId]/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "optional",
+        "reachableSignedOut": true,
+        "emailVerificationGate": true,
+        "readerClassified": "public"
+      },
+      "rateLimited": true,
+      "pathParams": [
+        "slugOrId"
+      ],
+      "query": [
+        "include:\"html\":optional (adds the server-rendered HTML; omitted by default because it roughly doubles the largest response in the product)"
+      ],
+      "request": [],
+      "response": "{ id: string; slug: string; title: string; subtitle: string | null; content: TiptapDoc /* already only the teaser blocks for a locked reader */; html?: string /* only with ?include=html */; langTag: string | null; langDir: \"ltr\" | \"rtl\"; coverImageUrl: string | null; coverImageAlt: string | null; coverImageCredit: string | null; publishedAt: string | null /* ISO — format this, not publishedDate */; publishedDate: string | null /* en-US long form, for parity with the web */; readMinutes: number; viewCount: number; likeCount: number; shareUrl: string; author: { id: string; name: string; image: string | null; isOnline: boolean; code: string | null; badgeSlug: string | null }; isMembersOnly: boolean; membersBadge: \"locked\" | \"member\" | null; paywall: null | { writerName: string; writerHref: string | null; writerCode: string | null; priceUsdCents: number | null; checkoutAvailable: boolean; returnPath: string }; viewer: { isAuthor: boolean; isMember: boolean; crawlerUnlocked: boolean; isLocked: boolean; isFollowingAuthor: boolean; isBookmarked: boolean; reaction: \"like\" | \"dislike\" | null; shouldTrackView: boolean; shouldTrackReadProgress: boolean }; comments: { items: CommentItem[]; totalCount: number; threadCount: number }; currentUser: { id: string; name: string; initials: string; color: 1|2|3|4|5|6|7|8|9|10|11|12; image: string | null } | null; suggested: PostPreview[] /* 7 */ }",
+      "statusCodes": [
+        "200:the article, with the member-only body already truncated to the teaser for a locked reader",
+        "404:no published post with that slug or id",
+        "429:browse limit (300 / 60s, per user id when signed in, else per IP)",
+        "403:proxy.ts — a session present but emailVerified false"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Written for a native client. Accepts a slug or a uuid, so a deep link or a push notification can carry either. Returns the Tiptap document rather than HTML so the app renders it natively with the article styles the design-token package generates; ?include=html is there for a caller that wants the web's exact markup. Carries publishedAt as an ISO string beside the web's pre-formatted publishedDate, so a Bengali UI formats the date itself. The member-only body is truncated server-side by the same teaserFromContent the page uses — verified against a throwaway database: of a ten-paragraph locked article, an anonymous caller receives three paragraphs and 487 characters, and the remaining seven never serialise, in the JSON and in ?include=html alike."
+      }
+    },
+    "GET /api/v1/me/devices": {
+      "file": "apps/web/src/app/api/v1/me/devices/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ devices: { deviceId: string; label: string | null; addedAt: string; lastSeenAt: string }[] }",
+      "statusCodes": [
+        "200:the caller's own devices, most recently seen first",
+        "401:no session (NOT_AUTHENTICATED)",
+        "429:browse limit",
+        "403:proxy.ts — email unverified"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "The settings screen where a reader sees everywhere they can read their messages. A first-party route rather than Better-Auth's /list-sessions, which runs behind freshSessionMiddleware with a 24-hour freshAge and 403s SESSION_NOT_FRESH on every real device-list request — it works the day you build it and is broken the next morning. Returns the device id and never the public key."
+      }
+    },
+    "GET /api/v1/taxonomy/[kind]/[slug]": {
+      "file": "apps/web/src/app/api/v1/taxonomy/[kind]/[slug]/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "optional",
+        "reachableSignedOut": true,
+        "emailVerificationGate": true,
+        "readerClassified": "public"
+      },
+      "rateLimited": true,
+      "pathParams": [
+        "kind",
+        "slug"
+      ],
+      "query": [
+        "page:number:optional (1-based; anything that is not a positive integer is page 1 rather than a 404, so a stale link still lands)"
+      ],
+      "request": [],
+      "response": "{ kind: \"category\" | \"topic\"; slug: string; label: string; topics?: { slug: string; label: string }[] /* category only — the topics inside it, so a client can offer the same narrowing the web page does without a second request */; parentSlug?: string; parentLabel?: string | null /* topic only — where it sits, so a reader can go up a level */; posts: PostPreview[]; total: number; page: number; pageCount: number }",
+      "statuses": [
+        "200",
+        "404 TAXONOMY_KIND_UNKNOWN — `kind` was neither \"category\" nor \"topic\"",
+        "404 TAXONOMY_NOT_FOUND — no such category or topic, or it is not active",
+        "429 — browse rate limit"
+      ],
+      "nativeClient": "Yes. This is the endpoint a phone browses a category or topic with. Before it existed, /category/[slug] and /topic/[slug] were server components calling getCategoryPage and getPublishedPostsInCategory directly, so a hub was listable through /api/taxonomy but not openable — an app could show the categories and then had nowhere to go. It calls the same two server functions the pages do, so the app and the site cannot show different articles for the same category."
+    },
+    "GET /api/v1/users/[code]": {
+      "file": "apps/web/src/app/api/v1/users/[code]/route.ts",
+      "auth": {
+        "gate": "optional-session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "optional",
+        "reachableSignedOut": true,
+        "emailVerificationGate": true,
+        "readerClassified": "public"
+      },
+      "rateLimited": false,
+      "pathParams": [
+        "code — profile.code, the same value every profileHref carries; may be non-ASCII (a Bengali name yields a Bengali code) so it must be percent-encoded"
+      ],
+      "query": [],
+      "request": [],
+      "response": "{ id, code, name, image, bio, about, location: string|null, joinedAt: ISO, lastSeenAt: ISO|null, isWriter: boolean, badge: { slug, label, meaning }|null, followers: number, isFollowing: boolean, membershipPriceUsdCents: number|null, posts: PostPreview[] }",
+      "statusCodes": [
+        "200:the profile /id/[code] renders. isFollowing is about the CALLER and is false with no session",
+        "404:no profile with that code — { error: \"Profile not found\" }"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR native clients. /id/[code] is a server component that queries Postgres directly, so until this route existed every author name on a card, every writer in the followed-writers strip and every article byline carried a tap target — profileHref \"/id/{code}\" — leading to a screen an app could not build. The shape is what that page RENDERS rather than what the profile table holds: the resolved location label instead of the two codes, the badge's public label and meaning from the DB-managed category row instead of a bare slug, and isFollowing, which is the one field that makes a Follow button possible. Deliberately absent, matching the page: the following count (how many people a writer follows is private on this site and the page has no query for it), the reading statistics (rendered only on your own profile), and the email address. lastSeenAt is the instant, never a formatted string — whether someone counts as Online is a rule the client applies to a timestamp, and one baked server-side could not be re-evaluated as the seconds passed. Verified by apps/web/scripts/verify-profile-contract.mjs."
       }
     },
     "GET /api/verification/applications/me": {
@@ -1916,7 +2078,7 @@
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "Plain JSON in, plain JSON out; a native client posts {body} or {body,parentId} and gets back exactly the row to render. Auth is Better-Auth session-cookie only — server/auth.ts configures just the emailOTP plugin, there is no bearer plugin — so the app must run a persistent cookie jar (OkHttp CookieJar / URLSession HTTPCookieStorage); nothing about the request or response shape needs to change. A side effect the app should expect: posting creates an in-app notification for the post author (or the parent comment's author on a reply)."
+        "reason": "Plain JSON in, plain JSON out; a native client posts {body} or {body,parentId} and gets back exactly the row to render. Auth is the same bearer token as everywhere else — bearer() is registered in server/auth.ts, so no cookie jar is needed. A side effect the app should expect: posting creates an in-app notification for the post author (or the parent comment's author on a reply)."
       }
     },
     "POST /api/articles/[id]/publish": {
@@ -1940,7 +2102,7 @@
       "response": "{ slug: string }",
       "statusCodes": [
         "200:published — slug is the final URL segment (/article/{slug}); on a re-publish the existing slug and original publishedAt are kept, and IndexNow submission is fired after the response via `after`",
-        "400:visibility present but not \"public\"|\"members\" (\"Invalid visibility.\"); or visibility=\"members\" while profile.membershipPriceUsdCents is null; or validation failed — body is { error: string; issues: { step: \"editor\"|\"visibility\"|\"category\"|\"topics\"|\"language\"|\"cover\"; title: string; detail: string }[] } covering title length 50-100, missing/deactivated category, zero topics, missing or non-canonical language id, and cover-without-alt-text, ALL failures returned at once",
+        "400:visibility present but not \"public\"|\"members\" (\"Invalid visibility.\"); or visibility=\"members\" while profile.membershipPriceUsdCents is null; or validation failed — body is { error: string; issues: { step: \"editor\"|\"visibility\"|\"category\"|\"topics\"|\"language\"|\"cover\"; title: string; detail: string }[] } covering title length 40-100, missing/deactivated category, zero topics, missing or non-canonical language id, and cover-without-alt-text, ALL failures returned at once",
         "401:no session",
         "403:first publish while profile.verifiedCategory is null (\"Only verified writers can publish. Apply for verification from your profile.\") — an already-published post may be re-published regardless; or proxy.ts unverified-email 403",
         "404:no post with that id, or it is not the caller's (\"Draft not found\")",
@@ -1949,7 +2111,7 @@
       ],
       "mobile": {
         "reuse": "as-is",
-        "reason": "Callable unchanged with an empty body or {\"visibility\":\"members\"}. The 400 `issues` array IS the mobile publish-checklist contract — render it verbatim, since `step` maps each failure to the settings row that fixes it and the server refuses exactly what the list names. Note the endpoint publishes what is ALREADY on the row: a native client must PUT the draft first, then POST publish (this is what the web publish flow does). Cookie-only session auth, as everywhere else in this slice."
+        "reason": "Callable unchanged with an empty body or {\"visibility\":\"members\"}. The 400 `issues` array IS the mobile publish-checklist contract — render it verbatim, since `step` maps each failure to the settings row that fixes it and the server refuses exactly what the list names. Note the endpoint publishes what is ALREADY on the row: a native client must PUT the draft first, then POST publish (this is what the web publish flow does). Bearer session auth, as everywhere else in this slice."
       }
     },
     "POST /api/articles/[id]/read-progress": {
@@ -2083,8 +2245,8 @@
         "500:unhandled Better-Auth error"
       ],
       "mobile": {
-        "reuse": "needs-change",
-        "reason": "Cookie-only session. server/auth.ts's plugins array contains ONLY emailOTP — the Better-Auth `bearer` plugin is not installed, so `Authorization: Bearer <token>` is never honoured anywhere in the app; every other route authenticates with auth.api.getSession({ headers }), which reads the session cookie. /sign-in/email does return `token` in the body, but a native client must replay it as a Cookie header, not a bearer token. Second blocker: better-auth's validateOrigin (api/middlewares/origin-check.mjs) runs on any request that carries a `cookie` header and then demands an Origin/Referer matching trustedOrigins (defaults to BETTER_AUTH_URL, confirmed set in the container by .github/workflows/vps-ops.yml:279) — so the native client must send a synthetic Origin header on every authenticated /api/auth POST. Third: rate limits here are per-IP, so an entire carrier NAT shares the signUp/signIn budget."
+        "reuse": "as-is",
+        "reason": "Bearer, not a cookie jar. server/auth.ts registers bearer() alongside emailOTP, so `Authorization: Bearer <token>` is honoured on every route: the plugin injects the token as the session cookie into Better-Auth's own request context, which is what makes all 110 auth.api.getSession({ headers }) call sites and proxy.ts's gates resolve it with no route file changed. /sign-in/email returns the RAW session-row token in the body's `token` and the signed cookie value in the `set-auth-token` header; either works as a bearer credential, and the raw one is what to keep because it is session.token, so a support question about a device can be answered by looking the row up. Origin: no synthetic header is needed as long as the client sends no `cookie` header — validateOrigin only runs on requests that carry one. Sign-out needs Content-Type: application/json and a literal {} body; a bodyless POST is 415 and an empty JSON body is 400, and neither error mentions authentication. Rate limits here are per IP, never per session, so an entire carrier NAT shares the signUp/signIn budget — the sharpest operational risk in this contract for a Bangladeshi audience. Verified end to end against a running server with no cookie at all by apps/web/scripts/verify-bearer-auth.mjs, and the OTP, onboarding and suspension flows by their own harnesses beside it."
       }
     },
     "POST /api/bookmarks": {
@@ -2356,7 +2518,7 @@
       ],
       "mobile": {
         "reuse": "needs-change",
-        "reason": "Three concrete blockers, none of them the paging model (POST-with-excludeIds for signed-in and offset for signed-out both work natively). (1) The signed-out branch derives its language mix from request context a native client does not naturally supply: the `bw_lang` and `bw_seen` httpOnly cookies plus the Accept-Language and CF-IPCountry headers, read through next/headers — with no cookie jar a guest gets an unnarrowed feed and the language bar cannot state the truth. (2) PostPreview.publishedAt is a pre-formatted en-GB string built by formatShortDate (\"14 Feb 2026\") and there is no raw timestamp anywhere in the payload, so a native card cannot render a localised or relative date without a new field. (3) author.username is set to the author's USER ID, not the profile code, and the only usable identifier for routing is profileHref (\"/id/{code}\"), a web path the app must string-parse. Also absent for a native reader: no per-post isLiked/isBookmarked flag on the card, and thumbnailTone is never populated by toPostPreview even though the type allows it."
+        "reason": "Two concrete blockers, neither of them the paging model (POST-with-excludeIds for signed-in and offset for signed-out both work natively). (1) The signed-out branch derives its language mix from request context a native client does not naturally supply: the `bw_lang` and `bw_seen` httpOnly cookies plus the Accept-Language and CF-IPCountry headers, read through next/headers — with no cookie jar a guest gets an unnarrowed feed and the language bar cannot state the truth. (2) author.username is set to the author's USER ID, not the profile code, and the only usable identifier for routing is profileHref (\"/id/{code}\"), a web path the app must string-parse. FIXED SINCE THIS NOTE WAS WRITTEN: PostPreview.publishedAt is now the ISO instant and the en-GB label lives beside it in publishedShort (server/post-preview.ts), so a native card can render a localised or relative date. Still absent for a native reader: no per-post isLiked/isBookmarked flag on the card, and thumbnailTone is never populated by toPostPreview even though the type allows it."
       }
     },
     "POST /api/follow/[userId]": {
@@ -3370,119 +3532,6 @@
         "reuse": "needs-change",
         "reason": "The verb itself is native-friendly (one JSON array, one atomic write, drafts allowed alongside published posts), but it is DESTRUCTIVE-BY-OMISSION and there is no read endpoint to build the payload from: anything not in the array leaves the series. On web that is safe because /series/[id]/manage is server-rendered with the current ordered list already in hand; a native client has no GET for a series' articles (server/series.ts getSeriesArticles) or for the addable-article picker (getAddableArticles), so it cannot construct a correct postIds array without first shipping a read endpoint. Until that exists, a native Manage-Series screen calling this risks silently emptying a series."
       }
-    },
-    "GET /api/v1/articles/[slugOrId]": {
-      "file": "apps/web/src/app/api/v1/articles/[slugOrId]/route.ts",
-      "auth": {
-        "gate": "session",
-        "marker": "auth.api.getSession",
-        "sessionCheck": "optional",
-        "reachableSignedOut": true,
-        "emailVerificationGate": true,
-        "readerClassified": "public"
-      },
-      "rateLimited": true,
-      "pathParams": [
-        "slugOrId"
-      ],
-      "query": [
-        "include:\"html\":optional (adds the server-rendered HTML; omitted by default because it roughly doubles the largest response in the product)"
-      ],
-      "request": [],
-      "response": "{ id: string; slug: string; title: string; subtitle: string | null; content: TiptapDoc /* already only the teaser blocks for a locked reader */; html?: string /* only with ?include=html */; langTag: string | null; langDir: \"ltr\" | \"rtl\"; coverImageUrl: string | null; coverImageAlt: string | null; coverImageCredit: string | null; publishedAt: string | null /* ISO — format this, not publishedDate */; publishedDate: string | null /* en-US long form, for parity with the web */; readMinutes: number; viewCount: number; likeCount: number; shareUrl: string; author: { id: string; name: string; image: string | null; isOnline: boolean; code: string | null; badgeSlug: string | null }; isMembersOnly: boolean; membersBadge: \"locked\" | \"member\" | null; paywall: null | { writerName: string; writerHref: string | null; writerCode: string | null; priceUsdCents: number | null; checkoutAvailable: boolean; returnPath: string }; viewer: { isAuthor: boolean; isMember: boolean; crawlerUnlocked: boolean; isLocked: boolean; isFollowingAuthor: boolean; isBookmarked: boolean; reaction: \"like\" | \"dislike\" | null; shouldTrackView: boolean; shouldTrackReadProgress: boolean }; comments: { items: CommentItem[]; totalCount: number; threadCount: number }; currentUser: { id: string; name: string; initials: string; color: 1|2|3|4|5|6|7|8|9|10|11|12; image: string | null } | null; suggested: PostPreview[] /* 7 */ }",
-      "statusCodes": [
-        "200:the article, with the member-only body already truncated to the teaser for a locked reader",
-        "404:no published post with that slug or id",
-        "429:browse limit (300 / 60s, per user id when signed in, else per IP)",
-        "403:proxy.ts — a session present but emailVerified false"
-      ],
-      "mobile": {
-        "reuse": "as-is",
-        "reason": "Written for a native client. Accepts a slug or a uuid, so a deep link or a push notification can carry either. Returns the Tiptap document rather than HTML so the app renders it natively with the article styles the design-token package generates; ?include=html is there for a caller that wants the web's exact markup. Carries publishedAt as an ISO string beside the web's pre-formatted publishedDate, so a Bengali UI formats the date itself. The member-only body is truncated server-side by the same teaserFromContent the page uses — verified against a throwaway database: of a ten-paragraph locked article, an anonymous caller receives three paragraphs and 487 characters, and the remaining seven never serialise, in the JSON and in ?include=html alike."
-      }
-    },
-    "GET /api/v1/me/devices": {
-      "file": "apps/web/src/app/api/v1/me/devices/route.ts",
-      "auth": {
-        "gate": "session",
-        "marker": "auth.api.getSession",
-        "sessionCheck": "required",
-        "reachableSignedOut": false,
-        "emailVerificationGate": true,
-        "readerClassified": "session+verified"
-      },
-      "rateLimited": true,
-      "pathParams": [],
-      "query": [],
-      "request": [],
-      "response": "{ devices: { deviceId: string; label: string | null; addedAt: string; lastSeenAt: string }[] }",
-      "statusCodes": [
-        "200:the caller's own devices, most recently seen first",
-        "401:no session (NOT_AUTHENTICATED)",
-        "429:browse limit",
-        "403:proxy.ts — email unverified"
-      ],
-      "mobile": {
-        "reuse": "as-is",
-        "reason": "The settings screen where a reader sees everywhere they can read their messages. A first-party route rather than Better-Auth's /list-sessions, which runs behind freshSessionMiddleware with a 24-hour freshAge and 403s SESSION_NOT_FRESH on every real device-list request — it works the day you build it and is broken the next morning. Returns the device id and never the public key."
-      }
-    },
-    "DELETE /api/v1/me/devices/[deviceId]": {
-      "file": "apps/web/src/app/api/v1/me/devices/[deviceId]/route.ts",
-      "auth": {
-        "gate": "session",
-        "marker": "auth.api.getSession",
-        "sessionCheck": "required",
-        "reachableSignedOut": false,
-        "emailVerificationGate": true,
-        "readerClassified": "session+verified"
-      },
-      "rateLimited": true,
-      "pathParams": [
-        "deviceId"
-      ],
-      "query": [],
-      "request": [],
-      "response": "{ removed: true }",
-      "statusCodes": [
-        "200:removed",
-        "401:no session (NOT_AUTHENTICATED)",
-        "404:no such device belonging to the caller (DEVICE_NOT_FOUND) — the same answer as someone else's device, which is what stops this testing whether an id exists",
-        "429:profileUpdate limit",
-        "403:proxy.ts — email unverified"
-      ],
-      "mobile": {
-        "reuse": "as-is",
-        "reason": "Stops future messages reaching that device. It deliberately does NOT delete envelopes already addressed to it — they are unreadable by anyone else anyway, and removing them would rewrite what the other participant sees in a thread. It also does not end that device's session: signing a device out and taking away its ability to read are different acts, and the screen must say so rather than quietly doing one and calling it the other."
-      }
-    },
-    "GET /api/v1/taxonomy/[kind]/[slug]": {
-      "file": "apps/web/src/app/api/v1/taxonomy/[kind]/[slug]/route.ts",
-      "auth": {
-        "gate": "session",
-        "marker": "auth.api.getSession",
-        "sessionCheck": "optional",
-        "reachableSignedOut": true,
-        "emailVerificationGate": true,
-        "readerClassified": "public"
-      },
-      "rateLimited": true,
-      "pathParams": [
-        "kind",
-        "slug"
-      ],
-      "query": [
-        "page:number:optional (1-based; anything that is not a positive integer is page 1 rather than a 404, so a stale link still lands)"
-      ],
-      "request": [],
-      "response": "{ kind: \"category\" | \"topic\"; slug: string; label: string; topics?: { slug: string; label: string }[] /* category only — the topics inside it, so a client can offer the same narrowing the web page does without a second request */; parentSlug?: string; parentLabel?: string | null /* topic only — where it sits, so a reader can go up a level */; posts: PostPreview[]; total: number; page: number; pageCount: number }",
-      "statuses": [
-        "200",
-        "404 TAXONOMY_KIND_UNKNOWN — `kind` was neither \"category\" nor \"topic\"",
-        "404 TAXONOMY_NOT_FOUND — no such category or topic, or it is not active",
-        "429 — browse rate limit"
-      ],
-      "nativeClient": "Yes. This is the endpoint a phone browses a category or topic with. Before it existed, /category/[slug] and /topic/[slug] were server components calling getCategoryPage and getPublishedPostsInCategory directly, so a hub was listable through /api/taxonomy but not openable — an app could show the categories and then had nowhere to go. It calls the same two server functions the pages do, so the app and the site cannot show different articles for the same category."
     }
   }
 }
