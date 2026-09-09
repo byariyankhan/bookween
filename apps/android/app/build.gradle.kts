@@ -70,6 +70,7 @@ dependencies {
     implementation(project(":core:session"))
     implementation(project(":feature:auth"))
     implementation(project(":feature:onboarding"))
+    implementation(project(":feature:people"))
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.navigation.compose)
     implementation(libs.androidx.core.ktx)

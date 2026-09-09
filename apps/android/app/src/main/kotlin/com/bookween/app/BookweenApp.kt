@@ -39,6 +39,7 @@ import kotlinx.coroutines.launch
 import com.bookween.core.network.ArticleSource
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.FeedSource
+import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.ProfileSource
 import com.bookween.core.model.OnboardingStep
 import com.bookween.core.session.BookweenSession
@@ -52,6 +53,8 @@ import com.bookween.feature.auth.VerifyOrigin
 import com.bookween.feature.onboarding.InterestsRoute
 import com.bookween.feature.onboarding.LanguageRoute
 import com.bookween.feature.onboarding.LocationRoute
+import com.bookween.feature.people.FollowingRoute
+import com.bookween.feature.people.ProfileRoute
 import com.bookween.feature.discover.HubRoute
 import com.bookween.feature.discover.SearchRoute
 import com.bookween.feature.feed.FeedRoute
@@ -105,6 +108,11 @@ object Destinations {
     const val ONBOARDING_LANGUAGE = "onboarding/language"
     const val ONBOARDING_LOCATION = "onboarding/location"
 
+    /** One writer or reader, by the code every profileHref carries. */
+    const val PROFILE_OF = "id/{code}"
+
+    fun profileOf(code: String): String = "id/" + java.net.URLEncoder.encode(code, "UTF-8")
+
     fun onboarding(step: OnboardingStep): String = when (step) {
         OnboardingStep.INTERESTS -> ONBOARDING_INTERESTS
         OnboardingStep.LANGUAGE -> ONBOARDING_LANGUAGE
@@ -137,6 +145,7 @@ fun BookweenApp(
     feed: FeedSource,
     articles: ArticleSource,
     discovery: DiscoverySource,
+    people: PeopleSource,
     session: BookweenSession,
     profiles: ProfileSource,
     navController: NavHostController = rememberNavController(),
@@ -175,6 +184,19 @@ fun BookweenApp(
         }
         val profile = (profiles.profile() as? ProfileResult.Found)?.profile
         OnboardingGate.firstMissingStep(profile)?.let { launchTarget = Destinations.onboarding(it) }
+    }
+
+    // The only writer of user.lastSeenAt. Foreground-only and signed-in-only:
+    // it stops when this composition leaves, so a backgrounded app does not
+    // keep claiming its reader is online. Without it every Android reader is
+    // permanently offline in every other reader's strip — a wrong answer
+    // nobody would think to look for.
+    LaunchedEffect(signedIn != null) {
+        if (signedIn == null) return@LaunchedEffect
+        while (true) {
+            people.heartbeat()
+            kotlinx.coroutines.delay(PRESENCE_INTERVAL_MILLIS)
+        }
     }
 
     LaunchedEffect(launchTarget, route != null) {
@@ -330,10 +352,44 @@ fun BookweenApp(
             // need an account on the site, and a signed-out reader following
             // one is sent to log in. That much is real here. What is behind
             // them is not built yet, and says so rather than pretending.
+            composable(Destinations.FOLLOWING) {
+                if (signedIn == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Destinations.LOG_IN) {
+                            popUpTo(Destinations.FOLLOWING) { inclusive = true }
+                        }
+                    }
+                } else {
+                    FollowingRoute(
+                        source = people,
+                        onWriter = { code -> navController.navigate(Destinations.profileOf(code)) },
+                        onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
+                        onFindWriters = { navController.switchTo(Tab.SEARCH) },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.PROFILE_OF,
+                arguments = listOf(navArgument("code") { type = NavType.StringType }),
+                // The site's own profile path, so a shared link opens here.
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/id/{code}" }),
+            ) { entry ->
+                ProfileRoute(
+                    code = entry.arguments?.getString("code").orEmpty(),
+                    source = people,
+                    onBack = { navController.backOrHome() },
+                    onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
+                )
+            }
+
             for ((route, title) in listOf(
                 Destinations.WRITE to "Write",
                 Destinations.MESSAGES to "Messages",
-                Destinations.FOLLOWING to "Following",
                 Destinations.NOTIFICATIONS to "Notifications",
                 Destinations.PROFILE to "Your profile",
             )) {
@@ -484,3 +540,7 @@ private fun NavHostController.toSignIn(session: BookweenSession) {
     session.signOutLocally()
     navigate(Destinations.LOG_IN) { popUpTo(0) }
 }
+
+
+/** The site pings every 45 seconds while its tab is visible; so does this. */
+private const val PRESENCE_INTERVAL_MILLIS = 45_000L

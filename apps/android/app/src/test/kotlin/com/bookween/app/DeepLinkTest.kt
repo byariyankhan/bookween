@@ -67,6 +67,7 @@ class DeepLinkTest {
     private val asked = Asked()
     private val session = signedOutSession()
     private val profiles = FakeProfiles()
+    private val people = FakePeople()
     private lateinit var nav: TestNavHostController
 
     /** Composes the real graph. */
@@ -76,7 +77,7 @@ class DeepLinkTest {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             BookweenApp(
-                feed = asked, articles = asked, discovery = asked,
+                feed = asked, articles = asked, discovery = asked, people = people,
                 session = session, profiles = profiles, navController = nav,
             )
         }

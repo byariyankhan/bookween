@@ -7,7 +7,11 @@ import com.bookween.core.network.AuthSource
 import com.bookween.core.network.OptionsResult
 import com.bookween.core.network.OtpResult
 import com.bookween.core.network.ProfileResult
+import com.bookween.core.network.FollowingResult
+import com.bookween.core.network.PeopleSource
+import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.ProfileSource
+import com.bookween.core.network.WritersResult
 import com.bookween.core.network.SaveResult
 import com.bookween.core.network.SessionDto
 import com.bookween.core.network.SessionResult
@@ -68,4 +72,13 @@ fun signedInSession(
         email = email, emailVerified = emailVerified, image = null,
     )
     return BookweenSession(MemoryStore(user), FakeAuth(SessionResult.Active(user)))
+}
+
+/** A people source that answers empty, so a navigation test reaches its screens. */
+open class FakePeople : PeopleSource {
+    override suspend fun followingFeed() = FollowingResult.Found(emptyList())
+    override suspend fun followedWriters() = WritersResult.Found(emptyList())
+    override suspend fun profile(code: String) = ProfileReadResult.NotFound
+    override suspend fun setFollowing(userId: String, following: Boolean) = true
+    override suspend fun heartbeat() = true
 }

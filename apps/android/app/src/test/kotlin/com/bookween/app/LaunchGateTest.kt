@@ -60,7 +60,7 @@ class LaunchGateTest {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             BookweenApp(
-                feed = sources, articles = sources, discovery = sources,
+                feed = sources, articles = sources, discovery = sources, people = FakePeople(),
                 session = session, profiles = profiles, navController = nav,
             )
         }

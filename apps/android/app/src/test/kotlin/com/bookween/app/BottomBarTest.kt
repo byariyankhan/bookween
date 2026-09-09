@@ -56,6 +56,7 @@ class BottomBarTest {
 
     private var session = signedOutSession()
     private val profiles = FakeProfiles()
+    private val people = FakePeople()
     private lateinit var nav: TestNavHostController
 
     private fun launch() {
@@ -65,7 +66,7 @@ class BottomBarTest {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
             BookweenApp(
-                feed = stub, articles = stub, discovery = stub,
+                feed = stub, articles = stub, discovery = stub, people = people,
                 session = session, profiles = profiles, navController = nav,
             )
         }

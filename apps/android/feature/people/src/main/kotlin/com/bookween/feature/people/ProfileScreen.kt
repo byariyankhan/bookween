@@ -1,0 +1,258 @@
+package com.bookween.feature.people
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.bookween.core.design.BookweenLabel
+import com.bookween.core.design.TapTarget
+import com.bookween.core.model.PostPreviewDto
+import com.bookween.core.network.PublicProfileDto
+import com.bookween.feature.feed.FeedScreen
+import com.bookween.tokens.BookweenPalette
+
+object ProfileTags {
+    const val SCREEN = "profile:screen"
+    const val BACK = "profile:back"
+    const val NAME = "profile:name"
+    const val BADGE = "profile:badge"
+    const val FOLLOW = "profile:follow"
+    const val FOLLOWERS = "profile:followers"
+    const val EMPTY = "profile:empty"
+    const val MISSING = "profile:missing"
+}
+
+/**
+ * One writer or reader.
+ *
+ * What `/id/{code}` shows, in the order it shows it — the photo, the name and
+ * badge, the bio, where they are, the follower count, and their articles.
+ *
+ * Two things the page has and this does not, because the page does not have
+ * them either: how many people they FOLLOW (private here, and there is no
+ * query for it anywhere) and the reading statistics, which appear only on
+ * your own profile.
+ */
+@Composable
+fun ProfileScreen(
+    profile: PublicProfileDto,
+    modifier: Modifier = Modifier,
+    following: Boolean = profile.isFollowing,
+    followBusy: Boolean = false,
+    onBack: () -> Unit = {},
+    onFollow: () -> Unit = {},
+    onOpen: (PostPreviewDto) -> Unit = {},
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BookweenPalette.canvas)
+            .systemBarsPadding()
+            .testTag(ProfileTags.SCREEN),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TapTarget(onBack, tag = ProfileTags.BACK) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = BookweenPalette.text,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+
+        // The header scrolls WITH the articles, the way the page does. Pinned
+        // above them, a long bio on a small screen pushes the feed off the
+        // display and there is no way to reach it.
+        FeedScreen(
+            posts = profile.posts,
+            onOpen = onOpen,
+            header = { ProfileHeader(profile, following, followBusy, onFollow) },
+        )
+    }
+}
+
+@Composable
+private fun ProfileHeader(
+    profile: PublicProfileDto,
+    following: Boolean,
+    followBusy: Boolean,
+    onFollow: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Box(
+            modifier = Modifier.size(88.dp).clip(CircleShape).background(BookweenPalette.surface),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (profile.image != null) {
+                AsyncImage(
+                    model = profile.image,
+                    contentDescription = profile.name,
+                    modifier = Modifier.size(88.dp).clip(CircleShape),
+                )
+            } else {
+                BookweenLabel(initialsOf(profile.name), 28, BookweenPalette.textMuted, FontWeight.W600)
+            }
+        }
+
+        BookweenLabel(
+            profile.name, 22, BookweenPalette.text, FontWeight.W700,
+            modifier = Modifier.testTag(ProfileTags.NAME), lineHeight = 30,
+        )
+
+        // The badge's own words, from the category row — a reader should be
+        // able to find out what a tick MEANS, which is the whole reason this
+        // site's verification is per-category rather than one mark.
+        profile.badge?.let { badge ->
+            BookweenLabel(
+                badge.label, 13, BookweenPalette.accent, FontWeight.W600,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .border(1.dp, BookweenPalette.accent, RoundedCornerShape(percent = 50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                    .testTag(ProfileTags.BADGE),
+            )
+        }
+
+        if (profile.bio.isNotBlank()) {
+            BookweenLabel(
+                profile.bio, 14, BookweenPalette.textSecondary, lineHeight = 22,
+                modifier = Modifier.fillMaxWidth(), align = TextAlign.Center,
+            )
+        }
+
+        profile.location?.takeIf { it.isNotBlank() }?.let {
+            BookweenLabel(it, 13, BookweenPalette.textMuted)
+        }
+
+        BookweenLabel(
+            // Singular and plural, because "1 followers" is the kind of thing
+            // a reader notices and nobody fixes.
+            if (profile.followers == 1) "1 follower" else "${profile.followers} followers",
+            13, BookweenPalette.textMuted,
+            modifier = Modifier.testTag(ProfileTags.FOLLOWERS),
+        )
+
+        // Only a writer can be followed — the server refuses a reader with
+        // "Only writers can be followed", so offering the button to everyone
+        // would be offering a refusal.
+        if (profile.isWriter) {
+            FollowButton(following, followBusy, onFollow)
+        }
+
+        HorizontalDivider(
+            thickness = 1.dp,
+            color = BookweenPalette.border,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+
+        if (profile.posts.isEmpty()) {
+            BookweenLabel(
+                if (profile.isWriter) "Nothing published yet." else "Readers don't publish articles.",
+                14, BookweenPalette.textMuted, align = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 32.dp)
+                    .testTag(ProfileTags.EMPTY),
+            )
+        }
+    }
+}
+
+/**
+ * Follow, or stop.
+ *
+ * Pessimistic, like the site: the label changes on a 2xx and not before.
+ * Optimism here would show "Following" for a call the server refused, and the
+ * refusals are real — you cannot follow yourself, and a reader cannot be
+ * followed at all.
+ */
+@Composable
+private fun FollowButton(following: Boolean, busy: Boolean, onFollow: () -> Unit) {
+    val fill = if (following) BookweenPalette.input else BookweenPalette.accent
+    val edge = if (following) BookweenPalette.border else BookweenPalette.accent
+    val ink = if (following) BookweenPalette.text else BookweenPalette.accentContrast
+    Box(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(fill)
+            .border(1.dp, edge, RoundedCornerShape(percent = 50))
+            .clickable(enabled = !busy, onClick = onFollow)
+            .padding(horizontal = 24.dp)
+            .testTag(ProfileTags.FOLLOW),
+        contentAlignment = Alignment.Center,
+    ) {
+        BookweenLabel(
+            if (following) "Following" else "Follow",
+            14, ink.copy(alpha = if (busy) 0.5f else 1f), FontWeight.W600,
+        )
+    }
+}
+
+/** A profile code nobody holds. */
+@Composable
+fun ProfileMissingScreen(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BookweenPalette.canvas)
+            .systemBarsPadding()
+            .padding(32.dp)
+            .testTag(ProfileTags.MISSING),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        BookweenLabel("Profile not found", 18, BookweenPalette.text, FontWeight.W600)
+        BookweenLabel(
+            "This profile may have been removed.", 14, BookweenPalette.textMuted,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Box(modifier = Modifier.padding(top = 16.dp)) {
+            TapTarget(onBack, tag = ProfileTags.BACK) {
+                BookweenLabel("Go back", 14, BookweenPalette.accent, FontWeight.W600)
+            }
+        }
+    }
+}
+
+/**
+ * The first letter of each of the first two words.
+ *
+ * Only used when the server has not supplied initials of its own — the strip
+ * gets them from the server precisely so every surface initials a Bengali name
+ * the same way.
+ */
+internal fun initialsOf(name: String): String =
+    name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
+        .joinToString("") { it.take(1) }
+        .ifEmpty { "?" }

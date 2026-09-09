@@ -67,6 +67,15 @@ fun FeedScreen(
     loadingMore: Boolean = false,
     onOpen: (PostPreviewDto) -> Unit = {},
     onReachEnd: () -> Unit = {},
+    /**
+     * Anything that scrolls WITH the cards rather than above them.
+     *
+     * A profile's header and a Following strip both belong to the same scroll
+     * as the list under them — the site scrolls them away together. Stacking
+     * them in a Column outside instead pins them, and on a small screen a long
+     * bio then pushes the whole feed off the display with no way to reach it.
+     */
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier
@@ -75,6 +84,7 @@ fun FeedScreen(
             .testTag(FeedTags.LIST),
         contentPadding = contentPadding,
     ) {
+        header?.let { item(key = "header") { it() } }
         items(posts, key = { it.id }) { post ->
             PostCard(post, onOpen = { onOpen(post) })
         }
