@@ -147,6 +147,34 @@ navigation stops being cheaper.
 Routes mirror the site's own paths, so a deep link is the same string with a
 host in front of it — one shape to keep right instead of two that must agree.
 
+**The tabs.** The site's bottom bar
+(`components/navigation/mobile-bottom-nav.tsx`) is Home, Search, Write,
+Messages and Following. Three of those lead somewhere Android does not have
+yet, and a tab that opens nothing is worse than an absent one, so the bar
+carries Home, Search and Browse; the rest join it in the site's order as their
+features land.
+
+Browse is the one addition, and it is a platform difference rather than a
+design change: the web has an address bar, so a reader reaches
+`/category/bhugol` by following a link or typing it. A phone has neither, so
+without a way in, the category and topic screens could only ever be opened by a
+deep link from OUTSIDE the app.
+
+The bar is hidden on an article and on a hub. Those are what a tab leads to,
+and Material gives a detail screen the whole display; the site does the same
+thing by a different mechanism — its bar slides away as you scroll into a
+piece. Material's selected-tab pill has no counterpart on the site, which marks
+the active tab with weight and colour alone, but the pill is how Android says
+"selected"; it is filled with an existing token rather than a new value.
+
+The tab switch is `popUpTo(start) { saveState = true }` with `restoreState`.
+`popUpTo` is the part carrying weight: without it every tab visited stays on
+the stack and back walks a reader through their whole tour instead of leaving
+the app. `launchSingleTop`, the flag usually credited with stopping a tab from
+stacking a second copy of itself, was **measured to change nothing here** — the
+back stack is identical with and without it. It stays as the documented shape
+of the pattern, and no comment claims more than that.
+
 **A category and a topic are separate destinations, and that is forced rather
 than chosen.** The obvious graph is one `hub/{kind}/{slug}` route carrying deep
 links for `/category/{slug}` and `/topic/{slug}`. It cannot work: neither URL
@@ -209,6 +237,7 @@ The audience reads on Bangladeshi mobile data, so the APK is watched.
 | the network layer (OkHttp, coroutines) | 10.6 MB |
 | the feed, and navigation to an article | 10.6 MB |
 | Room, and offline reading | 10.8 MB |
+| Navigation Compose, search, the taxonomy, deep links | 11.6 MB |
 
 One trap already caught: pulling `material-icons-extended` in for TWO icons
 took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that
