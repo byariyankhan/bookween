@@ -6,10 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -30,17 +33,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bookween.core.design.BookweenBottomSheet
+import com.bookween.core.design.BookweenIcons
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.WriterBadge
 import com.bookween.core.design.TapTarget
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.BadgeDto
 import com.bookween.core.network.PublicProfileDto
+import com.bookween.core.network.ReadingStatsDto
 import com.bookween.feature.feed.FeedScreen
 import com.bookween.tokens.BookweenPalette
 
@@ -50,6 +56,8 @@ object ProfileTags {
     const val NAME = "profile:name"
     const val BADGE = "profile:badge"
     const val BADGE_MEANING = "profile:badge-meaning"
+    const val READER_SECTIONS = "profile:reader-sections"
+    const val READING_DAYS = "profile:reading-days"
     const val FOLLOW = "profile:follow"
     const val FOLLOWERS = "profile:followers"
     const val EMPTY = "profile:empty"
@@ -285,6 +293,13 @@ private fun ProfileHeader(
             )
         }
 
+        // A reader's profile IS these two sections; a writer's page does not
+        // draw them, and neither does this.
+        if (!profile.isWriter) {
+            Spacer(Modifier.height(24.dp))
+            ReaderSections(profile, isSelf)
+        }
+
         HorizontalDivider(
             thickness = 1.dp,
             color = BookweenPalette.border,
@@ -467,4 +482,161 @@ private fun BadgeExplainer(badge: BadgeDto, onDismiss: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * Interests, and Reading Activity — the two sections a READER's profile is.
+ *
+ * Both were missing. A reader's profile ended at "Readers don't publish
+ * articles", which is the one line on it that is not their profile; the page
+ * draws these to every visitor, because reading activity is deliberately
+ * public (the founder's call — the point is letting friends see and compare).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ReaderSections(profile: PublicProfileDto, isSelf: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .testTag(ProfileTags.READER_SECTIONS),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Column {
+            SectionHeading("Interests")
+            if (profile.interests.isEmpty()) {
+                BookweenLabel(
+                    // The site says a different sentence to the owner, because
+                    // only the owner can do anything about it.
+                    if (isSelf) "No interests added yet — add some in Settings."
+                    else "No interests added yet.",
+                    13, BookweenPalette.textMuted,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            } else {
+                FlowRow(
+                    modifier = Modifier.padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    for (interest in profile.interests) {
+                        BookweenLabel(
+                            interest.label, 12, BookweenPalette.text, FontWeight.W500,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(BookweenPalette.card)
+                                .border(1.dp, BookweenPalette.border, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        profile.readingStats?.let { stats -> ReadingActivity(stats) }
+    }
+}
+
+@Composable
+private fun ReadingActivity(stats: ReadingStatsDto) {
+    Column {
+        SectionHeading("Reading Activity")
+        Column(
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(BookweenPalette.card)
+                .border(1.dp, BookweenPalette.border, RoundedCornerShape(12.dp))
+                .padding(16.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Period(
+                    "THIS MONTH", highlighted = true,
+                    articles = stats.monthArticles, avgMinutes = stats.monthAvgMinutes,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(Modifier.width(1.dp).height(96.dp).background(BookweenPalette.border))
+                Period(
+                    "LIFETIME", highlighted = false,
+                    articles = stats.lifetimeArticles, avgMinutes = stats.lifetimeAvgMinutes,
+                    modifier = Modifier.weight(1f).padding(start = 16.dp),
+                )
+            }
+            Box(
+                Modifier.padding(top = 16.dp).fillMaxWidth().height(1.dp)
+                    .background(BookweenPalette.border),
+            )
+            Row(
+                modifier = Modifier.padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box(Modifier.size(6.dp).clip(CircleShape).background(BookweenPalette.accentSoft))
+                BookweenLabel(
+                    // Singular and plural, as the site writes it.
+                    "${stats.readingDaysThisMonth} reading day" +
+                        (if (stats.readingDaysThisMonth == 1) "" else "s") + " this month",
+                    11, BookweenPalette.textMuted, FontWeight.W500,
+                    modifier = Modifier.testTag(ProfileTags.READING_DAYS),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun Period(
+    label: String,
+    highlighted: Boolean,
+    articles: Int,
+    avgMinutes: Double,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        BookweenLabel(
+            label, 10, if (highlighted) BookweenPalette.accentSoft else BookweenPalette.textMuted,
+            FontWeight.W600,
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .background(
+                    if (highlighted) BookweenPalette.accent.copy(alpha = 0.2f)
+                    else BookweenPalette.surface,
+                )
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+        Metric(BookweenIcons.openBook, articles.toString(), "articles read")
+        Metric(
+            BookweenIcons.clock,
+            // An account that has read nothing has no average to state, and a
+            // fabricated "0.0 min" would read as a measurement.
+            if (avgMinutes > 0) String.format(java.util.Locale.US, "%.1f min", avgMinutes) else "—",
+            "avg reading time",
+        )
+    }
+}
+
+@Composable
+private fun Metric(icon: Int, value: String, label: String) {
+    Row(
+        modifier = Modifier.padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = BookweenPalette.accentSoft,
+            modifier = Modifier.size(18.dp),
+        )
+        Column {
+            BookweenLabel(value, 16, BookweenPalette.text, FontWeight.W700)
+            BookweenLabel(label, 11, BookweenPalette.textMuted)
+        }
+    }
+}
+
+@Composable
+private fun SectionHeading(text: String) {
+    BookweenLabel(text.uppercase(), 12, BookweenPalette.textMuted, FontWeight.W600)
 }

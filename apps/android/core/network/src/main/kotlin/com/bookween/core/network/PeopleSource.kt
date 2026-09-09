@@ -58,7 +58,39 @@ data class PublicProfileDto(
      * it does cannot disagree about what the relationship is.
      */
     val friendStatus: String,
+    /**
+     * What this reader says they are interested in, with the taxonomy's LIVE
+     * labels — the categories are admin-editable and take effect with no
+     * deploy, so a label compiled into this build would be the stale one.
+     */
+    val interests: List<InterestDto>,
+    /**
+     * What they have read.
+     *
+     * Public on purpose, and not a courtesy: the founder's call is that
+     * letting friends see and compare encourages reading. Bookmarks are the
+     * private half; this is not.
+     */
+    val readingStats: ReadingStatsDto?,
     val posts: List<PostPreviewDto>,
+)
+
+data class InterestDto(val slug: String, val label: String)
+
+/**
+ * A reader's activity, exactly as the profile page reports it.
+ *
+ * `avgMinutes` is NOT measured time on page — nothing in this product measures
+ * that. It is the same word-count estimate every card shows as "X min read",
+ * averaged over what they have read. An honest number under the app's one
+ * definition of reading time; inventing a real duration would not be.
+ */
+data class ReadingStatsDto(
+    val monthArticles: Int,
+    val monthAvgMinutes: Double,
+    val lifetimeArticles: Int,
+    val lifetimeAvgMinutes: Double,
+    val readingDaysThisMonth: Int,
 )
 
 /** One friend, and one request waiting on an answer. */
@@ -358,6 +390,19 @@ class HttpPeopleSource(
         unreadPosts = (node["unreadPosts"] as? JsonPrimitive)?.intOrNull ?: 0,
     )
 
+    private fun readingStats(node: JsonObject?): ReadingStatsDto? {
+        if (node == null) return null
+        val month = node["thisMonth"] as? JsonObject
+        val lifetime = node["lifetime"] as? JsonObject
+        return ReadingStatsDto(
+            monthArticles = month?.int("articlesRead") ?: 0,
+            monthAvgMinutes = month?.double("avgMinutes") ?: 0.0,
+            lifetimeArticles = lifetime?.int("articlesRead") ?: 0,
+            lifetimeAvgMinutes = lifetime?.double("avgMinutes") ?: 0.0,
+            readingDaysThisMonth = node.int("readingDaysThisMonth") ?: 0,
+        )
+    }
+
     private fun profileFrom(root: JsonObject) = PublicProfileDto(
         id = root.string("id").orEmpty(),
         code = root.string("code").orEmpty(),
@@ -380,6 +425,12 @@ class HttpPeopleSource(
         isFollowing = (root["isFollowing"] as? JsonPrimitive)?.booleanOrNull ?: false,
         friendStatus = (root["friendStatus"] as? JsonPrimitive)
             ?.takeIf { it.isString }?.content ?: "none",
+        interests = (root["interests"] as? JsonArray).orEmpty().mapNotNull {
+            val node = it as? JsonObject ?: return@mapNotNull null
+            val slug = node.string("slug") ?: return@mapNotNull null
+            InterestDto(slug = slug, label = node.string("label") ?: slug)
+        },
+        readingStats = readingStats(root["readingStats"] as? JsonObject),
         posts = FeedParser.postsFrom(root["posts"]),
     )
 
@@ -398,6 +449,13 @@ class HttpPeopleSource(
 
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+    // A double, because an average of word-count estimates is not a whole
+    // number and rounding it here would round it differently from the page.
+    private fun JsonObject.double(key: String): Double? =
+        (this[key] as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull()
 
     // URLEncoder is FORM encoding: "+" for a space is wrong in a path segment.
     private fun encode(value: String) = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")

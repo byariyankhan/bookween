@@ -13,6 +13,7 @@ import com.bookween.core.network.BookmarkResult
 import com.bookween.core.network.CommentsResult
 import com.bookween.core.network.ConversationKeysResult
 import com.bookween.core.network.EngagementSource
+import com.bookween.core.network.ReadStage
 import com.bookween.core.network.NotificationSource
 import com.bookween.core.network.NotificationsResult
 import com.bookween.core.network.PostCommentResult
@@ -216,7 +217,7 @@ open class FakeEngagement : EngagementSource {
     override suspend fun setBookmarked(articleId: String, bookmarked: Boolean) =
         BookmarkResult.Failed("not in this test")
     override suspend fun countView(articleId: String) = Unit
-    override suspend fun reportReadProgress(articleId: String, percent: Int, seconds: Int) = Unit
+    override suspend fun reportReadProgress(articleId: String, stage: ReadStage) = Unit
     override suspend fun countShare(articleId: String) = Unit
     override suspend fun comments(articleId: String, sort: CommentSort, offset: Int, limit: Int) =
         CommentsResult.Failed("not in this test")

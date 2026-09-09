@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -12,9 +13,11 @@ import com.bookween.core.network.BadgeDto
 import com.bookween.core.network.FollowedWriterDto
 import com.bookween.core.network.FollowingResult
 import com.bookween.core.network.FriendsResult
+import com.bookween.core.network.InterestDto
 import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.PublicProfileDto
+import com.bookween.core.network.ReadingStatsDto
 import com.bookween.core.network.WritersResult
 import org.junit.Rule
 import org.junit.Test
@@ -47,7 +50,8 @@ class PeopleTest {
         bio = "Writes about rivers.", about = "", location = "Barisal, Bangladesh",
         joinedAt = "2026-01-01T00:00:00.000Z", lastSeenAt = null, isWriter = true,
         badge = BadgeDto("author", "Verified Author", "Bookween has reviewed this publisher's background."),
-        followers = 1, isFollowing = false, friendStatus = "none", posts = emptyList(),
+        followers = 1, isFollowing = false, friendStatus = "none",
+        interests = emptyList(), readingStats = null, posts = emptyList(),
     )
 
     private open class Fake(
@@ -261,6 +265,92 @@ class PeopleTest {
         compose.onNodeWithText("Verified Author").assertIsDisplayed()
         compose.onNodeWithTag(ProfileTags.BADGE_MEANING)
             .assertTextEquals("Bookween has reviewed this publisher's background.")
+    }
+
+    /**
+     * A reader's profile is mostly these two sections on the site, and the app
+     * drew neither — it ended at "Readers don't publish articles", which is the
+     * one line on it that is not their profile.
+     */
+    @Test
+    fun `a reader's profile shows their interests and their reading`() {
+        val reader = ariyan.copy(
+            isWriter = false,
+            badge = null,
+            posts = emptyList(),
+            interests = listOf(InterestDto("nod-nodi", "নদ-নদী"), InterestDto("history", "History")),
+            readingStats = ReadingStatsDto(
+                monthArticles = 4,
+                monthAvgMinutes = 6.25,
+                lifetimeArticles = 31,
+                lifetimeAvgMinutes = 5.0,
+                readingDaysThisMonth = 3,
+            ),
+        )
+        compose.setContent {
+            ProfileRoute("আরিয়ানখান70", Fake(profile = ProfileReadResult.Found(reader)))
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.READER_SECTIONS).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("নদ-নদী").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("READING ACTIVITY").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("4").performScrollTo().assertIsDisplayed()
+        // One decimal, the site's own formatting.
+        compose.onNodeWithText("6.3 min").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("31").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ProfileTags.READING_DAYS)
+            .performScrollTo()
+            .assertTextEquals("3 reading days this month")
+    }
+
+    /** "1 reading days" is the kind of thing a reader notices and we do not. */
+    @Test
+    fun `one reading day is a day, not days`() {
+        val reader = ariyan.copy(
+            isWriter = false,
+            badge = null,
+            readingStats = ReadingStatsDto(0, 0.0, 0, 0.0, readingDaysThisMonth = 1),
+        )
+        compose.setContent {
+            ProfileRoute("আরিয়ানখান70", Fake(profile = ProfileReadResult.Found(reader)))
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.READING_DAYS)
+            .performScrollTo()
+            .assertTextEquals("1 reading day this month")
+    }
+
+    /**
+     * An account that has read nothing has no average to state, and a
+     * fabricated "0.0 min" would read as a measurement of something.
+     */
+    @Test
+    fun `no reading is a dash, never a zero`() {
+        val reader = ariyan.copy(
+            isWriter = false,
+            badge = null,
+            readingStats = ReadingStatsDto(0, 0.0, 0, 0.0, 0),
+        )
+        compose.setContent {
+            ProfileRoute("আরিয়ানখান70", Fake(profile = ProfileReadResult.Found(reader)))
+        }
+        compose.waitForIdle()
+
+        compose.onAllNodesWithText("—")[0].performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("0.0 min").assertDoesNotExist()
+    }
+
+    /** A writer's page draws neither section, and neither does this. */
+    @Test
+    fun `a writer's profile has no reader sections`() {
+        compose.setContent {
+            ProfileRoute("আরিয়ানখান70", Fake(profile = ProfileReadResult.Found(ariyan)))
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.READER_SECTIONS).assertDoesNotExist()
     }
 
     /** "1 followers" is the kind of thing a reader notices and nobody fixes. */

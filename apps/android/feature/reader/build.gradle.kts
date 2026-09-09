@@ -51,6 +51,10 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
+    // Declared rather than leaned on: the read tracker runs its dwell
+    // clock under repeatOnLifecycle, and a transitive dependency that
+    // happens to supply it today is not a dependency.
+    implementation(libs.lifecycle.runtime.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     testImplementation(libs.kotlin.test)

@@ -4,6 +4,8 @@ import { db } from "@/server/db/client";
 import { locationLabel } from "@/server/geo";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
 import { getFriendStatus } from "@/server/friends";
+import { getReadingActivityStats } from "@/server/reading-activity";
+import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { getVerificationCategory } from "@/server/verification-categories";
 
 // One writer or reader, by their profile code.
@@ -20,11 +22,18 @@ import { getVerificationCategory } from "@/server/verification-categories";
 // whether the CALLER follows them — which is the one field that makes a Follow
 // button possible.
 //
+// A READER's profile is mostly this, and it was missing: the page's reader
+// branch draws their interests and their reading activity, and this route
+// returned neither. A comment here claimed the statistics were "the account's
+// own, rendered only on your own profile" — that was simply wrong. Reading
+// activity is deliberately public, the founder's call, because the point is
+// letting friends see and compare. Without them a reader's profile on a phone
+// ended at "Readers don't publish articles", which is the one thing on it that
+// is not their profile.
+//
 // Deliberately NOT here, matching the page:
 //   - the following count. How many people a writer follows is private on this
 //     site, and the page has no query for it.
-//   - the reading statistics. They are the account's own, rendered only on
-//     your own profile.
 //   - email, and anything else that identifies an account rather than
 //     presenting it.
 export async function GET(request: Request, { params }: RouteContext<"/api/v1/users/[code]">) {
@@ -49,6 +58,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
       "profile.countryCode",
       "profile.regionCode",
       "profile.code",
+      "profile.interests",
       "profile.verifiedCategory",
       "profile.membershipPriceUsdCents",
     ])
@@ -66,7 +76,8 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
     ? await getVerificationCategory(row.verifiedCategory)
     : null;
 
-  const [followers, isFollowing, friendStatus, posts] = await Promise.all([
+  const [followers, isFollowing, friendStatus, posts, readingStats, taxonomyLabels] =
+    await Promise.all([
     db
       .selectFrom("follow")
       .select((eb) => eb.fn.countAll<string>().as("count"))
@@ -89,6 +100,13 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
     // The same cards every other surface renders, so a native profile screen
     // reuses the one card rather than growing a second.
     getPublishedPostsByAuthor(row.id, session?.user.id ?? null),
+    // Public on purpose. Shared with the page rather than recomputed here, so
+    // the two cannot disagree about what someone has read.
+    getReadingActivityStats(row.id),
+    // Interests render with their LIVE labels — the taxonomy is admin-editable
+    // and takes effect with no deploy, so a label compiled into a client would
+    // be the stale one.
+    getTaxonomyLabelMap(),
   ]);
 
   return NextResponse.json({
@@ -124,6 +142,14 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
     // "none" for a signed-out reader and for your own profile.
     friendStatus,
     membershipPriceUsdCents: row.membershipPriceUsdCents ?? null,
+    // Slug AND label: the app draws the label and has no taxonomy of its own,
+    // and a slug the taxonomy has dropped falls back to itself rather than
+    // vanishing from someone's profile.
+    interests: (row.interests ?? []).map((slug: string) => ({
+      slug,
+      label: taxonomyLabels.get(slug) ?? slug,
+    })),
+    readingStats,
     posts,
   });
 }
