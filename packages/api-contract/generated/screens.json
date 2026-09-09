@@ -903,6 +903,7 @@
         "@/server/payments/paddle",
         "@/server/payments/provider",
         "@/server/post-preview",
+        "@/server/reading-activity",
         "@/server/series",
         "@/server/taxonomy",
         "@/server/verification-categories",
@@ -945,7 +946,7 @@
         "/api/verification/applications/me"
       ],
       "clientComponents": 39,
-      "modulesRead": 98
+      "modulesRead": 99
     },
     {
       "route": "/login",

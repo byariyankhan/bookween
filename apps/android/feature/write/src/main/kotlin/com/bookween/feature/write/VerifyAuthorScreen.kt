@@ -70,7 +70,7 @@ fun VerifyAuthorScreen(
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
@@ -178,7 +178,7 @@ fun VerifyAuthorScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(BookweenPalette.canvas)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(bottom = 16.dp)
                 .navigationBarsPadding(),
         ) {

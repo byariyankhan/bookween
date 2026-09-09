@@ -142,7 +142,7 @@ export function VerifyAuthorApplication() {
           <ArrowLeftIcon className="size-5" />
         </button>
       </div>
-      <section className="min-h-screen w-full bg-canvas px-6 py-5 md:min-h-0 md:max-w-[600px] md:px-0 md:py-14">
+      <section className="min-h-screen w-full bg-canvas px-4 py-5 md:min-h-0 md:max-w-[600px] md:px-0 md:py-14">
         <button
           type="button"
           aria-label="Back"

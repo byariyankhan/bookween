@@ -87,7 +87,7 @@ fun PreviewScreen(doc: EditorDoc, modifier: Modifier = Modifier, onBack: () -> U
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(top = 20.dp, bottom = 40.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

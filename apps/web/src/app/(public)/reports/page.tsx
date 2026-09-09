@@ -155,7 +155,7 @@ export default async function MyReportsPage() {
     <>
       <div className="mobile-page-no-nav-offset min-h-screen bg-canvas pb-10 md:hidden">
         <MobilePageHeader title="My Reports" fallbackHref="/" />
-        <main className="px-5 pt-6">
+        <main className="px-4 pt-6">
           <ReportsContent reports={reports} notices={notices} />
         </main>
       </div>

@@ -8442,23 +8442,6 @@
       ]
     },
     {
-      "className": "lg:max-w-[496px]",
-      "declarations": [
-        {
-          "property": "max-width",
-          "value": "496px",
-          "conditions": [
-            "@media (width >= 64rem)"
-          ],
-          "css": "496px",
-          "px": 496,
-          "unit": "px",
-          "number": 496,
-          "exact": true
-        }
-      ]
-    },
-    {
       "className": "lg:max-w-[556px]",
       "declarations": [
         {
@@ -8471,23 +8454,6 @@
           "px": 556,
           "unit": "px",
           "number": 556,
-          "exact": true
-        }
-      ]
-    },
-    {
-      "className": "lg:max-w-[656px]",
-      "declarations": [
-        {
-          "property": "max-width",
-          "value": "656px",
-          "conditions": [
-            "@media (width >= 64rem)"
-          ],
-          "css": "656px",
-          "px": 656,
-          "unit": "px",
-          "number": 656,
           "exact": true
         }
       ]
@@ -9644,21 +9610,6 @@
           "px": 320,
           "unit": "px",
           "number": 320,
-          "exact": true
-        }
-      ]
-    },
-    {
-      "className": "max-w-[327px]",
-      "declarations": [
-        {
-          "property": "max-width",
-          "value": "327px",
-          "conditions": [],
-          "css": "327px",
-          "px": 327,
-          "unit": "px",
-          "number": 327,
           "exact": true
         }
       ]
@@ -20970,6 +20921,40 @@
       ]
     },
     {
+      "className": "sm:max-w-[496px]",
+      "declarations": [
+        {
+          "property": "max-width",
+          "value": "496px",
+          "conditions": [
+            "@media (width >= 40rem)"
+          ],
+          "css": "496px",
+          "px": 496,
+          "unit": "px",
+          "number": 496,
+          "exact": true
+        }
+      ]
+    },
+    {
+      "className": "sm:max-w-[656px]",
+      "declarations": [
+        {
+          "property": "max-width",
+          "value": "656px",
+          "conditions": [
+            "@media (width >= 40rem)"
+          ],
+          "css": "656px",
+          "px": 656,
+          "unit": "px",
+          "number": 656,
+          "exact": true
+        }
+      ]
+    },
+    {
       "className": "sm:ml-12",
       "declarations": [
         {
@@ -20982,6 +20967,23 @@
           "px": 48,
           "unit": "rem",
           "number": 3,
+          "exact": true
+        }
+      ]
+    },
+    {
+      "className": "sm:mx-auto",
+      "declarations": [
+        {
+          "property": "margin-inline",
+          "value": "auto",
+          "conditions": [
+            "@media (width >= 40rem)"
+          ],
+          "css": "auto",
+          "px": null,
+          "unit": null,
+          "number": null,
           "exact": true
         }
       ]

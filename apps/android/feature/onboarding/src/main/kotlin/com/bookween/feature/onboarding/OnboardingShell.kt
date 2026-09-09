@@ -71,10 +71,16 @@ fun OnboardingShell(
             .background(BookweenPalette.canvas)
             .systemBarsPadding()
             .imePadding()
-            .padding(horizontal = 24.dp, vertical = 24.dp),
+            // 16dp, and no width cap below — the same fix the auth shell
+            // needed, and the same two measurements saying one thing: 375
+            // minus 24 twice is 327, so on the design frame the cap did
+            // nothing and on a 412dp phone it left 42dp of dead margin down
+            // each side. Onboarding is the screen straight after sign-up;
+            // the two must not disagree about how wide a phone is.
+            .padding(horizontal = 16.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(modifier = Modifier.widthIn(max = 327.dp).fillMaxWidth().weight(1f)) {
+        Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {
                     TapTarget(onBack, tag = OnboardingTags.BACK) {
@@ -110,7 +116,7 @@ fun OnboardingShell(
             }
         }
         Column(
-            modifier = Modifier.widthIn(max = 327.dp).fillMaxWidth().padding(top = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         ) { action() }
     }
 }

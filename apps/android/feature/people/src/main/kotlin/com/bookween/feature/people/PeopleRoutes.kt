@@ -92,6 +92,18 @@ fun ProfileRoute(
     onEdit: () -> Unit = {},
     onMessage: (userId: String) -> Unit = {},
     onPickAvatar: () -> Unit = {},
+    /**
+     * Whether anyone is signed in.
+     *
+     * A public profile opens without a session — the site works that way and
+     * so does this — but the three actions on it do not. Without this, Follow
+     * and Add friend took a visitor's tap, got a 401 and showed "Couldn't
+     * change that — try again", which is not what went wrong; Message did
+     * nothing at all, because `startConversation` answers null with no
+     * session. The site sends them to log in instead, and now so does this.
+     */
+    signedIn: Boolean = true,
+    onSignIn: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var profile by remember(code) { mutableStateOf<PublicProfileDto?>(null) }
@@ -129,8 +141,9 @@ fun ProfileRoute(
             onOpen = onOpen,
             onEdit = onEdit,
             onChangeAvatar = onPickAvatar,
-            onMessage = { onMessage(loaded.id) },
+            onMessage = { if (!signedIn) onSignIn() else onMessage(loaded.id) },
             onFollow = {
+                if (!signedIn) return@ProfileScreen onSignIn()
                 val wanted = !following
                 busy = true
                 scope.launch {
@@ -141,6 +154,7 @@ fun ProfileRoute(
                 }
             },
             onFriend = {
+                if (!signedIn) return@ProfileScreen onSignIn()
                 busy = true
                 error = null
                 scope.launch {

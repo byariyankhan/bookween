@@ -110,6 +110,9 @@ fun ArticleRoute(
             article = current.article,
             modifier = modifier,
             relatedCard = relatedCard,
+            // Reading is engagement too, and until now the only kind this app
+            // never reported.
+            readReporter = engagement,
             comments = comments,
             signedIn = signedIn,
             busy = busy,

@@ -67,6 +67,21 @@ sealed interface PostCommentResult {
  * bookmark that appears offline and vanishes on the next load is worse than a
  * button that says it could not.
  */
+/**
+ * The two things a read can become, in the server's own words.
+ *
+ * An enum rather than a string because there are exactly two and the route
+ * rejects anything else: `stage must be 'meaningful' or 'completed'`. The
+ * wire spelling lives here so no caller has to remember it.
+ */
+enum class ReadStage(val wire: String) {
+    /** 30s of active dwell AND 40% of the body scrolled past. */
+    MEANINGFUL("meaningful"),
+
+    /** The end of the body reached, after that same 30s. */
+    COMPLETED("completed"),
+}
+
 interface EngagementSource {
     /** `null` clears the reaction. The reply carries the article's new like count. */
     suspend fun react(articleId: String, value: String?): ReactionResult
@@ -81,8 +96,21 @@ interface EngagementSource {
      */
     suspend fun countView(articleId: String)
 
-    /** How far down the article this reader got. Feeds the engagement score. */
-    suspend fun reportReadProgress(articleId: String, percent: Int, seconds: Int)
+    /**
+     * That this reader got somewhere real in the article.
+     *
+     * A STAGE, not a percentage — `POST /api/articles/[id]/read-progress`
+     * takes `{ stage: "meaningful" | "completed" }` and nothing else. This
+     * used to send `{ percent, seconds }`, which the route rejected with a
+     * 400 every single time; because it is fire-and-forget, the rejection was
+     * invisible and no read this app ever made reached `meaningfulAt` or
+     * `completedAt`. Those are ranking-critical (weight 3 and 5 in
+     * `feed-ranking.ts`), so an article read on a phone counted for nothing.
+     *
+     * The server records each stage once per reader per article and ignores a
+     * repeat, so a caller may send the same stage twice without checking.
+     */
+    suspend fun reportReadProgress(articleId: String, stage: ReadStage)
 
     /** Records that the article was shared. The sheet is the platform's. */
     suspend fun countShare(articleId: String)
@@ -190,13 +218,10 @@ class HttpEngagementSource(
         fireAndForget("/api/articles/$articleId/view", buildJsonObject { })
     }
 
-    override suspend fun reportReadProgress(articleId: String, percent: Int, seconds: Int) {
+    override suspend fun reportReadProgress(articleId: String, stage: ReadStage) {
         fireAndForget(
             "/api/articles/$articleId/read-progress",
-            buildJsonObject {
-                put("percent", percent.coerceIn(0, 100))
-                put("seconds", seconds.coerceAtLeast(0))
-            },
+            buildJsonObject { put("stage", stage.wire) },
         )
     }
 

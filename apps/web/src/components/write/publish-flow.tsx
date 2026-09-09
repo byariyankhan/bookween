@@ -173,7 +173,7 @@ export function PublishFlow({
         {isSaving && <span className="ml-auto text-xs text-text-muted">Saving…</span>}
       </header>
 
-      <div className="mx-auto w-full max-w-[520px] px-5 pt-5 md:max-w-[560px] md:pt-8">
+      <div className="mx-auto w-full max-w-[520px] px-4 pt-5 md:max-w-[560px] md:pt-8">
         {step === "settings" && (
           <>
             <p className="text-[13px] text-text-muted">

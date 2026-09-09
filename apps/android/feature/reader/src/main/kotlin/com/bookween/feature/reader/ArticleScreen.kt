@@ -29,9 +29,16 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -92,6 +99,13 @@ fun ArticleScreen(
      * suggest — an offline read — should pass.
      */
     relatedCard: (@Composable (com.bookween.core.model.PostPreviewDto) -> Unit)? = null,
+    /**
+     * Where a read is reported, once it becomes one.
+     *
+     * Null in a test and on a cached read — there is nothing to tell a server
+     * about an article opened with no connection.
+     */
+    readReporter: com.bookween.core.network.EngagementSource? = null,
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -152,11 +166,28 @@ fun ArticleScreen(
             )
         },
     ) { insets ->
+        val scroll = rememberScrollState()
+        // Where the article BODY ends, and how much of the screen shows at
+        // once. Both are pixels in this scroller's own space, and both are
+        // what decides whether a read counts — the comments and the related
+        // list sit below the body and are not the article.
+        var bodyBottom by remember(article.id) { mutableStateOf(0) }
+        var viewportHeight by remember { mutableStateOf(0) }
+
+        ReadProgressTracker(
+            articleId = article.id,
+            scroll = scroll,
+            bodyBottom = bodyBottom,
+            viewportHeight = viewportHeight,
+            engagement = readReporter,
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(BookweenPalette.canvas)
-                .verticalScroll(rememberScrollState())
+                .onSizeChanged { viewportHeight = it.height }
+                .verticalScroll(scroll)
                 .padding(insets)
                 .padding(horizontal = 16.dp)
                 // article pb-6: the gap under the last thing on the page.
@@ -167,6 +198,15 @@ fun ArticleScreen(
             Cover(article)
             Spacer(Modifier.height(24.dp)) // body mt-6
             ArticleBlocks(article.content)
+
+            // The body's own foot. Measured here rather than at the bottom of
+            // the page so "completed" means the article was finished, not that
+            // the reader scrolled past the comments.
+            Spacer(
+                Modifier.onGloballyPositioned { coordinates ->
+                    bodyBottom = coordinates.positionInParent().y.toInt() + coordinates.size.height
+                },
+            )
 
             EngagementBar(
                 likeCount = article.likeCount,

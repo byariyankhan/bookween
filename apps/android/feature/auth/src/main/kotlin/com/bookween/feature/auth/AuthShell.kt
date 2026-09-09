@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -75,12 +74,19 @@ fun AuthShell(
                 .systemBarsPadding()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 32.dp),
+                // 16dp, and NO width cap. It was 24dp with widthIn(max =
+                // 327.dp), which are the same measurement said twice — 375
+                // minus 24 twice is 327 — so on the 375dp frame the cap did
+                // nothing and on every real phone it did: a 412dp device drew
+                // the same 327dp column with 42dp of dead margin down each
+                // side. The founder's rule is one small, consistent gutter
+                // and a column that is the rest of the screen.
+                .padding(horizontal = 16.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Column(
-                modifier = Modifier.widthIn(max = 327.dp).fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Lockup()

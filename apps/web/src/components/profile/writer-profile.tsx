@@ -194,7 +194,7 @@ export function WriterProfile({
         </button>
       </header>
 
-      <main className="px-5 pt-6 md:mx-auto md:w-full md:max-w-[948px] md:px-6 md:pb-20 md:pt-3">
+      <main className="px-4 pt-6 md:mx-auto md:w-full md:max-w-[948px] md:px-6 md:pb-20 md:pt-3">
         <div className="flex flex-col gap-4">
           {/* 909:160 / 269:1254: at desktop the photo, the stats and (for a
               visitor) the actions share one row, with name, place and bio on

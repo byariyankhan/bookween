@@ -5,7 +5,6 @@ import { Suspense } from "react";
 import { MobileProfileSkeleton } from "@/components/ui/mobile-page-skeleton";
 import { ReaderProfile } from "@/components/profile/reader-profile";
 import { WriterProfile } from "@/components/profile/writer-profile";
-import { estimateReadMinutesRaw } from "@/lib/feed-format";
 import {
   resolveWriterProfileTab,
   type WriterProfileTab,
@@ -15,6 +14,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { locationLabel } from "@/server/geo";
 import { isCheckoutConfigured } from "@/server/payments";
+import { getReadingActivityStats } from "@/server/reading-activity";
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { getFriendStatus } from "@/server/friends";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
@@ -46,50 +46,6 @@ function getProfileActivityStatus(lastSeenAt: Date | string | null) {
     online: false,
   };
 }
-
-// One `postRead` row per (post, user) forever — the write endpoint upserts
-// with `ON CONFLICT DO NOTHING`, so `createdAt` is fixed at the first time
-// this user read that article and a repeat read never adds a second row.
-// That means the fetched set below is already "one row per distinct
-// article ever read" with no further de-duplication needed.
-//
-// "avg reading time" has no real time-on-page tracking anywhere in this
-// app — there is no instrumentation for it. Rather than fabricate a
-// plausible-looking duration, this reuses the same word-count-based
-// estimate already shown as every article card's "X min read" badge
-// (estimateReadMinutesRaw), averaged over the articles this reader has
-// actually read. It's an honest, real number under the app's one existing
-// definition of "reading time" — not a measurement of time actually spent.
-async function getReadingActivityStats(userId: string) {
-  const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-
-  const reads = await db
-    .selectFrom("postRead")
-    .innerJoin("post", "post.id", "postRead.postId")
-    .select(["postRead.createdAt", "post.content"])
-    .where("postRead.userId", "=", userId)
-    .execute();
-
-  const thisMonthReads = reads.filter((row) => new Date(row.createdAt) >= monthStart);
-
-  function averageMinutes(rows: typeof reads) {
-    if (rows.length === 0) return 0;
-    const total = rows.reduce((sum, row) => sum + estimateReadMinutesRaw(row.content), 0);
-    return total / rows.length;
-  }
-
-  const readingDaysThisMonth = new Set(
-    thisMonthReads.map((row) => new Date(row.createdAt).toDateString()),
-  ).size;
-
-  return {
-    thisMonth: { articlesRead: thisMonthReads.length, avgMinutes: averageMinutes(thisMonthReads) },
-    lifetime: { articlesRead: reads.length, avgMinutes: averageMinutes(reads) },
-    readingDaysThisMonth,
-  };
-}
-
 async function getProfile(code: string) {
   const row = await db
     .selectFrom("profile")

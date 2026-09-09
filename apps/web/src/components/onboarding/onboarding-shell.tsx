@@ -54,9 +54,15 @@ export function OnboardingShell({
       <AnimatedBookLogo className="pointer-events-none absolute -left-10 top-12 h-32 w-52 opacity-[0.06] lg:left-20 lg:top-24 lg:h-56 lg:w-80 lg:opacity-[0.04]" />
       <AnimatedBookLogo className="pointer-events-none absolute -bottom-4 -right-12 h-40 w-52 opacity-[0.05] lg:bottom-16 lg:right-20 lg:h-64 lg:w-96 lg:opacity-[0.035]" />
 
-      <div className="relative z-10 flex min-h-screen flex-col px-6 py-6 lg:justify-center lg:py-16">
+      {/* 16px, and no cap until md — the same fix the auth shell needed, and
+          the same two measurements saying one thing: 375 - 24 - 24 is 327, so
+          on the design frame the cap did nothing and on a 412px phone it left
+          42px of dead margin down each side. Onboarding is the screen
+          immediately after sign-up; the two must not disagree about how wide
+          a phone is. */}
+      <div className="relative z-10 flex min-h-screen flex-col px-4 py-6 lg:justify-center lg:py-16">
         <div
-          className={`mx-auto flex w-full max-w-[327px] flex-1 flex-col md:max-w-[440px] lg:flex-none ${DESKTOP_MEASURE[step]}`}
+          className={`flex w-full flex-1 flex-col md:mx-auto md:max-w-[440px] lg:flex-none ${DESKTOP_MEASURE[step]}`}
         >
           {/* Back and step indicator sit at opposite ends of a phone's
               narrow column, which reads as one row. At the desktop measure

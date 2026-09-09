@@ -54,7 +54,7 @@ export default async function MyDraftsPage() {
         <Navbar />
       </div>
       <MobilePageHeader title="My Drafts" fallbackHref="/" desktop="column" />
-      <main className="mx-auto w-full max-w-[560px] px-5 pt-5 md:max-w-[1048px] md:px-6 md:pt-4">
+      <main className="mx-auto w-full max-w-[560px] px-4 pt-5 md:max-w-[1048px] md:px-6 md:pt-4">
         <DraftsList initialDrafts={drafts} />
       </main>
     </div>

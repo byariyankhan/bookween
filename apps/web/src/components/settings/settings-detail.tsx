@@ -47,7 +47,7 @@ export function SettingsDetail({ title, children }: { title: string; children: R
           </Link>
           <h1 className="text-[28px] font-bold text-text">{title}</h1>
         </div>
-        <main className="px-5 py-6 md:mt-6 md:p-0">{children}</main>
+        <main className="px-4 py-6 md:mt-6 md:p-0">{children}</main>
       </div>
     </div>
   );

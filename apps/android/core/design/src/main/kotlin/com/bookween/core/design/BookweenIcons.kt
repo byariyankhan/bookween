@@ -67,6 +67,10 @@ object BookweenIcons {
      */
     @DrawableRes val send: Int = R.drawable.ic_send
 
+    /** A reader's activity card: what they read, and for how long. */
+    @DrawableRes val openBook: Int = R.drawable.ic_open_book
+    @DrawableRes val clock: Int = R.drawable.ic_clock
+
     /** The feed card's stats row, as `post-card.tsx` draws it. */
     @DrawableRes val cardEye: Int = R.drawable.ic_card_eye
     @DrawableRes val cardLike: Int = R.drawable.ic_card_like

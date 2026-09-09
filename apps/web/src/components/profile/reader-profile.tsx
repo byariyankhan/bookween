@@ -129,7 +129,7 @@ export function ReaderProfile({
         </button>
       </header>
 
-      <main className="flex flex-col gap-2.5 px-5 py-4 md:mx-auto md:w-full md:max-w-[1148px] md:gap-6 md:px-6 md:pb-20 md:pt-6">
+      <main className="flex flex-col gap-2.5 px-4 py-4 md:mx-auto md:w-full md:max-w-[1148px] md:gap-6 md:px-6 md:pb-20 md:pt-6">
         {/* 909:364: at desktop the photo sits BESIDE the details (160px
             avatar, 16px gap) with the visitor's actions closing the same
             row at the right edge. On a phone the frames stack them, so this

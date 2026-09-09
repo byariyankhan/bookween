@@ -36,7 +36,7 @@ export default async function SuspendedRoute() {
     : null;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-canvas px-6">
+    <main className="flex min-h-screen items-center justify-center bg-canvas px-4">
       <section className="w-full max-w-[420px] rounded-card border border-border bg-surface p-8 text-center">
         <h1 className="text-2xl font-bold text-text">Your account is suspended</h1>
         <p className="mt-3 text-sm leading-6 text-text-muted">

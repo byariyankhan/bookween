@@ -13,6 +13,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -385,11 +388,21 @@ fun BookweenApp(
     // keep claiming its reader is online. Without it every Android reader is
     // permanently offline in every other reader's strip — a wrong answer
     // nobody would think to look for.
-    LaunchedEffect(signedIn != null) {
+    //
+    // Under the lifecycle, not a bare LaunchedEffect. A composition survives
+    // the activity being stopped, so the loop went on posting every 45 seconds
+    // from the background: a reader who put the phone in their pocket stayed
+    // "Active now" to everyone else indefinitely. `repeatOnLifecycle(STARTED)`
+    // stops it when the app leaves the screen and starts it again on return,
+    // which is what "online" is supposed to mean.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(signedIn != null, lifecycleOwner) {
         if (signedIn == null) return@LaunchedEffect
-        while (true) {
-            people.heartbeat()
-            kotlinx.coroutines.delay(PRESENCE_INTERVAL_MILLIS)
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                people.heartbeat()
+                kotlinx.coroutines.delay(PRESENCE_INTERVAL_MILLIS)
+            }
         }
     }
 
@@ -461,6 +474,14 @@ fun BookweenApp(
             composable(Destinations.FEED) {
                 FeedRoute(
                     source = feed,
+                    // Not decoration: the two cursors are not interchangeable.
+                    // `getHomeFeedPage` IGNORES `offset` for a session and
+                    // pages by the ids already shown, so a signed-in reader
+                    // left on the offset cursor got the same ranked page for
+                    // every "load more" — every card filtered out as a
+                    // duplicate, nothing appended, the feed stuck on page one
+                    // with no error to see. Left at the default, this was that.
+                    signedIn = signedIn != null,
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
                 )
             }
@@ -604,6 +625,8 @@ fun BookweenApp(
                 deepLinks = listOf(navDeepLink { uriPattern = "$SITE/id/{code}" }),
             ) { entry ->
                 ProfileRoute(
+                    signedIn = signedIn != null,
+                    onSignIn = { navController.navigate(Destinations.LOG_IN) },
                     code = entry.arguments?.getString("code").orEmpty(),
                     source = people,
                     myCode = myCode,

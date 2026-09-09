@@ -56,7 +56,7 @@ fun VerificationPendingScreen(
             .fillMaxSize()
             .background(BookweenPalette.canvas)
             .systemBarsPadding()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 16.dp)
             .semantics { contentDescription = "Verification pending" }
             .testTag(WriteTags.PENDING),
         verticalArrangement = Arrangement.Center,

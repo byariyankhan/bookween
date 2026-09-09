@@ -11,7 +11,7 @@ export function LegalPage({ policyKey }: { policyKey: PolicyKey }) {
   return (
     <div className="min-h-screen bg-canvas">
       <Navbar />
-      <main className="mx-auto max-w-[800px] px-5 py-10 pb-24 sm:px-8 sm:py-14">
+      <main className="mx-auto max-w-[800px] px-4 py-10 pb-24 sm:px-8 sm:py-14">
         <article>
           <header className="border-b border-border pb-9">
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-accent">Bookween policy</p>
