@@ -70,26 +70,43 @@ fun FollowingRoute(
     )
 }
 
-/** One profile, by the code its `profileHref` carried. */
+/**
+ * One profile, by the code its `profileHref` carried.
+ *
+ * The same screen draws a stranger, a friend and the reader themselves — which
+ * is what the site does too. What differs is the row of buttons, and every one
+ * of them is decided by the SERVER's answer rather than by a guess: the follow
+ * state, the friendship state and whether this is your own profile all arrive
+ * in the payload.
+ */
 @Composable
 fun ProfileRoute(
     code: String,
     source: PeopleSource,
     modifier: Modifier = Modifier,
+    profiles: com.bookween.core.network.ProfileSource? = null,
+    /** The reader's own code, so the screen knows when it is looking at itself. */
+    myCode: String? = null,
     onBack: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
+    onEdit: () -> Unit = {},
+    onMessage: (userId: String) -> Unit = {},
+    onPickAvatar: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var profile by remember(code) { mutableStateOf<PublicProfileDto?>(null) }
     var missing by remember(code) { mutableStateOf(false) }
     var following by remember(code) { mutableStateOf(false) }
+    var friendStatus by remember(code) { mutableStateOf("none") }
     var busy by remember(code) { mutableStateOf(false) }
+    var error by remember(code) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(code) {
         when (val result = source.profile(code)) {
             is ProfileReadResult.Found -> {
                 profile = result.profile
                 following = result.profile.isFollowing
+                friendStatus = result.profile.friendStatus
             }
             ProfileReadResult.NotFound -> missing = true
             else -> Unit
@@ -104,15 +121,39 @@ fun ProfileRoute(
             profile = loaded,
             modifier = modifier,
             following = following,
-            followBusy = busy,
+            friendStatus = friendStatus,
+            isSelf = myCode != null && myCode == loaded.code,
+            busy = busy,
+            error = error,
             onBack = onBack,
             onOpen = onOpen,
+            onEdit = onEdit,
+            onChangeAvatar = onPickAvatar,
+            onMessage = { onMessage(loaded.id) },
             onFollow = {
                 val wanted = !following
                 busy = true
                 scope.launch {
                     // Pessimistic: the label moves on a 2xx and not before.
                     if (source.setFollowing(loaded.id, wanted)) following = wanted
+                    else error = "Couldn't change that — try again."
+                    busy = false
+                }
+            },
+            onFriend = {
+                busy = true
+                error = null
+                scope.launch {
+                    // One verb for four states, because the server has one:
+                    // POST creates a request OR accepts the one pointing at
+                    // you, and DELETE cancels, declines and unfriends alike.
+                    // The reply says where you ended up, so nothing is guessed.
+                    val next = when (friendStatus) {
+                        "none" -> source.requestFriend(loaded.id)
+                        else -> source.removeFriend(loaded.id)
+                    }
+                    if (next != null) friendStatus = next
+                    else error = "Couldn't change that — try again."
                     busy = false
                 }
             },

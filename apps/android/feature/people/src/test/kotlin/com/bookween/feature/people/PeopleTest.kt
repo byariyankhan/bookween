@@ -10,6 +10,7 @@ import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.BadgeDto
 import com.bookween.core.network.FollowedWriterDto
 import com.bookween.core.network.FollowingResult
+import com.bookween.core.network.FriendsResult
 import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.PublicProfileDto
@@ -45,7 +46,7 @@ class PeopleTest {
         bio = "Writes about rivers.", about = "", location = "Barisal, Bangladesh",
         joinedAt = "2026-01-01T00:00:00.000Z", lastSeenAt = null, isWriter = true,
         badge = BadgeDto("author", "Verified Author", "Bookween has reviewed this publisher's background."),
-        followers = 1, isFollowing = false, posts = emptyList(),
+        followers = 1, isFollowing = false, friendStatus = "none", posts = emptyList(),
     )
 
     private open class Fake(
@@ -64,6 +65,20 @@ class PeopleTest {
             return followSucceeds
         }
         override suspend fun heartbeat(): Boolean { heartbeats += 1; return true }
+
+        // The friend half of this interface, recorded rather than answered:
+        // these tests are about the following screens, and a fake that
+        // silently reported success would let a broken button pass.
+        val friendCalls = mutableListOf<Pair<String, Boolean>>()
+        override suspend fun friends() = FriendsResult.Failed("no friends list in this test")
+        override suspend fun requestFriend(userId: String): String? {
+            friendCalls += userId to true
+            return null
+        }
+        override suspend fun removeFriend(userId: String, pendingOnly: Boolean): String? {
+            friendCalls += userId to false
+            return null
+        }
     }
 
     // ---- following ----

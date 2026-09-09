@@ -44,6 +44,13 @@ object ProfileTags {
     const val FOLLOWERS = "profile:followers"
     const val EMPTY = "profile:empty"
     const val MISSING = "profile:missing"
+
+    // Your own profile, and the things only it offers.
+    const val EDIT = "profile:edit"
+    const val AVATAR = "profile:avatar"
+    const val FRIEND = "profile:friend"
+    const val MESSAGE = "profile:message"
+    const val ERROR = "profile:error"
 }
 
 /**
@@ -62,9 +69,17 @@ fun ProfileScreen(
     profile: PublicProfileDto,
     modifier: Modifier = Modifier,
     following: Boolean = profile.isFollowing,
-    followBusy: Boolean = false,
+    friendStatus: String = profile.friendStatus,
+    /** True when this is the reader's own profile: a different set of actions. */
+    isSelf: Boolean = false,
+    busy: Boolean = false,
+    error: String? = null,
     onBack: () -> Unit = {},
     onFollow: () -> Unit = {},
+    onFriend: () -> Unit = {},
+    onMessage: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    onChangeAvatar: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
 ) {
     Column(
@@ -91,7 +106,21 @@ fun ProfileScreen(
         FeedScreen(
             posts = profile.posts,
             onOpen = onOpen,
-            header = { ProfileHeader(profile, following, followBusy, onFollow) },
+            header = {
+                ProfileHeader(
+                    profile = profile,
+                    following = following,
+                    friendStatus = friendStatus,
+                    isSelf = isSelf,
+                    busy = busy,
+                    error = error,
+                    onFollow = onFollow,
+                    onFriend = onFriend,
+                    onMessage = onMessage,
+                    onEdit = onEdit,
+                    onChangeAvatar = onChangeAvatar,
+                )
+            },
         )
     }
 }
@@ -100,8 +129,15 @@ fun ProfileScreen(
 private fun ProfileHeader(
     profile: PublicProfileDto,
     following: Boolean,
-    followBusy: Boolean,
+    friendStatus: String,
+    isSelf: Boolean,
+    busy: Boolean,
+    error: String?,
     onFollow: () -> Unit,
+    onFriend: () -> Unit,
+    onMessage: () -> Unit,
+    onEdit: () -> Unit,
+    onChangeAvatar: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -109,7 +145,14 @@ private fun ProfileHeader(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
-            modifier = Modifier.size(88.dp).clip(CircleShape).background(BookweenPalette.surface),
+            modifier = Modifier
+                .size(88.dp)
+                .clip(CircleShape)
+                .background(BookweenPalette.surface)
+                // Tappable only on your OWN profile: this is where a photo is
+                // changed, and there is nothing to change on someone else's.
+                .then(if (isSelf) Modifier.clickable(onClick = onChangeAvatar) else Modifier)
+                .then(if (isSelf) Modifier.testTag(ProfileTags.AVATAR) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             if (profile.image != null) {
@@ -161,11 +204,52 @@ private fun ProfileHeader(
             modifier = Modifier.testTag(ProfileTags.FOLLOWERS),
         )
 
-        // Only a writer can be followed — the server refuses a reader with
-        // "Only writers can be followed", so offering the button to everyone
-        // would be offering a refusal.
-        if (profile.isWriter) {
-            FollowButton(following, followBusy, onFollow)
+        if (isSelf) {
+            // Your own profile has no Follow, no Friend and no Message — the
+            // server refuses all three against yourself. What it has instead
+            // is the one thing only you can do here.
+            ActionButton(
+                label = "Edit profile",
+                filled = false,
+                busy = busy,
+                onClick = onEdit,
+                tag = ProfileTags.EDIT,
+            )
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Only a writer can be followed — the server refuses a reader
+                // with "Only writers can be followed", so offering the button
+                // to everyone would be offering a refusal.
+                if (profile.isWriter) {
+                    FollowButton(following, busy, onFollow)
+                }
+                // And only a READER can be friended: a writer keeps existing
+                // friendships and may accept a pending request, but cannot
+                // receive new ones. So the button appears where it can work.
+                if (!profile.isWriter || friendStatus != "none") {
+                    ActionButton(
+                        label = friendLabel(friendStatus),
+                        filled = friendStatus == "pending-received",
+                        busy = busy,
+                        onClick = onFriend,
+                        tag = ProfileTags.FRIEND,
+                    )
+                }
+                ActionButton(
+                    label = "Message",
+                    filled = false,
+                    busy = busy,
+                    onClick = onMessage,
+                    tag = ProfileTags.MESSAGE,
+                )
+            }
+        }
+
+        error?.let {
+            BookweenLabel(
+                it, 12, BookweenPalette.error, align = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().testTag(ProfileTags.ERROR),
+            )
         }
 
         HorizontalDivider(
@@ -256,3 +340,52 @@ internal fun initialsOf(name: String): String =
     name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.take(2)
         .joinToString("") { it.take(1) }
         .ifEmpty { "?" }
+
+
+/**
+ * What the friend button says, given where the two of you stand.
+ *
+ * Four states and four words, because they ask for different things: one is an
+ * offer, one is a withdrawal, one is an answer to someone else, and one is a
+ * relationship you already have.
+ */
+internal fun friendLabel(status: String): String = when (status) {
+    "friends" -> "Friends"
+    "pending-sent" -> "Requested"
+    "pending-received" -> "Accept request"
+    else -> "Add friend"
+}
+
+/** The pill the profile draws for everything that is not Follow. */
+@Composable
+private fun ActionButton(
+    label: String,
+    filled: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+) {
+    Box(
+        modifier = Modifier
+            .padding(top = 8.dp)
+            .height(40.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(if (filled) BookweenPalette.accent else BookweenPalette.input)
+            .border(
+                1.dp,
+                if (filled) BookweenPalette.accent else BookweenPalette.border,
+                RoundedCornerShape(percent = 50),
+            )
+            .clickable(enabled = !busy, onClick = onClick)
+            .padding(horizontal = 20.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) {
+        BookweenLabel(
+            label,
+            14,
+            if (filled) BookweenPalette.accentContrast else BookweenPalette.text,
+            FontWeight.W600,
+        )
+    }
+}

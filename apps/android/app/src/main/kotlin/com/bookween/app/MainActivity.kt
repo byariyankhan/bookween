@@ -8,12 +8,14 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import com.bookween.core.database.BookweenCache
 import com.bookween.core.network.HttpArticleSource
+import com.bookween.core.network.HttpEngagementSource
 import com.bookween.core.network.HttpFeedSource
 import com.bookween.core.network.HttpAuthSource
 import com.bookween.core.network.HttpDiscoverySource
 import com.bookween.core.network.HttpPeopleSource
 import com.bookween.core.network.HttpProfileSource
 import com.bookween.core.network.HttpMessageSource
+import com.bookween.core.network.HttpNotificationSource
 import com.bookween.core.network.HttpVerificationSource
 import com.bookween.core.network.HttpWriteSource
 import com.bookween.core.session.BookweenSession
@@ -73,6 +75,16 @@ class MainActivity : ComponentActivity() {
     private val messages by lazy { HttpMessageSource(baseUrl = SITE, token = session::token) }
 
     /**
+     * Liking, saving, sharing and commenting.
+     *
+     * Not behind the cache, deliberately: a like answered from a cache is a
+     * like that did not happen, and a bookmark that appears offline and
+     * vanishes on the next load is worse than a button that says it could not.
+     */
+    private val engagement by lazy { HttpEngagementSource(baseUrl = SITE, token = session::token) }
+    private val notifications by lazy { HttpNotificationSource(baseUrl = SITE, token = session::token) }
+
+    /**
      * This device's message identity, in its own preference file.
      *
      * Separate from the session's, because they have different lifetimes: a
@@ -109,6 +121,8 @@ class MainActivity : ComponentActivity() {
                     verification = verification,
                     messages = messages,
                     identities = identities,
+                    engagement = engagement,
+                    notifications = notifications,
                 )
             }
         }

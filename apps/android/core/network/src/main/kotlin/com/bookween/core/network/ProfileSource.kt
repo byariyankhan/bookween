@@ -13,6 +13,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -75,9 +76,51 @@ interface ProfileSource {
      */
     suspend fun saveLocation(countryCode: String, regionCode: String): SaveResult
 
+    /** The bio and about text, which the settings screen edits together. */
+    suspend fun saveAbout(bio: String, about: String): SaveResult
+
+    /**
+     * This reader's own profile code, and their writer badge if they have one.
+     *
+     * One query, two answers, because the header needs both: the code is the
+     * only way an app can open its OWN profile — `/api/v1/users/{code}` takes
+     * a code and nothing else — and the badge rides along for the same menu.
+     */
+    suspend fun profileCode(): ProfileCodeResult
+
+    /**
+     * A new profile photo.
+     *
+     * Its own endpoint rather than the article uploader: an avatar is cropped
+     * to a square and written to `user.image` in the same request, and the
+     * article route deliberately does neither.
+     */
+    suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String): AvatarResult
+
+    /** Which notification types this reader has switched off. */
+    suspend fun mutedNotifications(): List<String>
+    suspend fun saveMutedNotifications(types: List<String>): SaveResult
+
     suspend fun categories(): List<TaxonomyEntryDto>
     suspend fun countries(): OptionsResult
     suspend fun regions(countryCode: String): OptionsResult
+}
+
+sealed interface ProfileCodeResult {
+    data class Found(val code: String?, val verifiedCategory: String?) : ProfileCodeResult
+    data object NotAuthenticated : ProfileCodeResult
+    data class Offline(val cause: String) : ProfileCodeResult
+    data class Failed(val reason: String) : ProfileCodeResult
+}
+
+sealed interface AvatarResult {
+    data class Uploaded(val url: String) : AvatarResult
+    data object NotAuthenticated : AvatarResult
+
+    /** The server's own sentence: too large, not an image, storage unconfigured. */
+    data class Refused(val message: String) : AvatarResult
+    data class Offline(val cause: String) : AvatarResult
+    data class Failed(val reason: String) : AvatarResult
 }
 
 class HttpProfileSource(
@@ -131,6 +174,116 @@ class HttpProfileSource(
         patch {
             put("countryCode", countryCode)
             put("regionCode", regionCode)
+        }
+
+    override suspend fun saveAbout(bio: String, about: String): SaveResult = patch {
+        put("bio", bio)
+        put("about", about)
+    }
+
+    override suspend fun profileCode(): ProfileCodeResult = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(get("/api/user/profile-code")).execute().use { response ->
+                when (response.code) {
+                    in 200..299 -> {
+                        val root = root(response.body?.string())
+                            ?: return@use ProfileCodeResult.Failed("not a code")
+                        ProfileCodeResult.Found(
+                            // Null is a real answer: a profile row that has
+                            // not been given a code yet. The caller must not
+                            // invent one — there is no own-profile screen to
+                            // open without it.
+                            code = root.string("code"),
+                            verifiedCategory = root.string("verifiedCategory"),
+                        )
+                    }
+                    401 -> ProfileCodeResult.NotAuthenticated
+                    else -> ProfileCodeResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            ProfileCodeResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
+    override suspend fun uploadAvatar(
+        bytes: ByteArray,
+        filename: String,
+        mimeType: String,
+    ): AvatarResult = withContext(Dispatchers.IO) {
+        if (bytes.size > MAX_AVATAR_BYTES) {
+            return@withContext AvatarResult.Refused(AVATAR_TOO_LARGE)
+        }
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "file",
+                filename,
+                bytes.toRequestBody(runCatching { mimeType.toMediaType() }.getOrNull()),
+            )
+            .build()
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/api/user/avatar")
+            .post(body)
+            .header("Accept", "application/json")
+            .apply { token()?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string()
+                when (response.code) {
+                    in 200..299 -> root(raw)?.string("url")
+                        ?.let { AvatarResult.Uploaded(it) }
+                        ?: AvatarResult.Failed("no url")
+                    401 -> AvatarResult.NotAuthenticated
+                    in 400..499, 503 -> AvatarResult.Refused(
+                        root(raw)?.string("error") ?: "Couldn't upload that picture — try again.",
+                    )
+                    else -> AvatarResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            AvatarResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
+    override suspend fun mutedNotifications(): List<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            client.newCall(get("/api/user/notification-settings")).execute().use { response ->
+                if (!response.isSuccessful) emptyList()
+                else root(response.body?.string())?.strings("muted").orEmpty()
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    override suspend fun saveMutedNotifications(types: List<String>): SaveResult =
+        withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url("${baseUrl.trimEnd('/')}/api/user/notification-settings")
+                .patch(
+                    buildJsonObject {
+                        put("muted", buildJsonArray { types.forEach { add(it) } })
+                    }.toString().toRequestBody(JSON_MEDIA),
+                )
+                .header("Accept", "application/json")
+                .apply { token()?.let { header("Authorization", "Bearer $it") } }
+                .build()
+            try {
+                client.newCall(request).execute().use { response ->
+                    when (response.code) {
+                        in 200..299 -> SaveResult.Saved
+                        401 -> SaveResult.NotAuthenticated
+                        429 -> SaveResult.RateLimited(response.header("Retry-After")?.toIntOrNull())
+                        in 400..499 -> SaveResult.Rejected(
+                            root(response.body?.string())?.string("error")
+                                ?: "Couldn't save that — try again.",
+                        )
+                        else -> SaveResult.Failed("HTTP ${response.code}")
+                    }
+                }
+            } catch (e: IOException) {
+                SaveResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+            }
         }
 
     override suspend fun categories(): List<TaxonomyEntryDto> = withContext(Dispatchers.IO) {
@@ -226,5 +379,9 @@ class HttpProfileSource(
 
     private companion object {
         val JSON_MEDIA = "application/json".toMediaType()
+
+        /** `MAX_IMAGE_UPLOAD_BYTES`, the one shared cap the uploads share. */
+        const val MAX_AVATAR_BYTES = 4 * 1024 * 1024
+        const val AVATAR_TOO_LARGE = "Image is too large (max 4MB)"
     }
 }

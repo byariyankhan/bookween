@@ -45,9 +45,17 @@ import com.bookween.core.network.ArticleSource
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.FeedSource
 import com.bookween.core.network.PeopleSource
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableIntStateOf
+import com.bookween.core.network.AvatarResult
+import com.bookween.core.network.ProfileCodeResult
+import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.ProfileSource
 import com.bookween.core.network.WriteSource
 import com.bookween.core.network.VerificationSource
+import com.bookween.core.network.EngagementSource
+import com.bookween.core.network.NotificationSource
 import com.bookween.core.network.MessageSource
 import com.bookween.core.model.MessageIdentity
 import com.bookween.core.session.MessageIdentities
@@ -80,6 +88,9 @@ import com.bookween.feature.messages.ChatsRoute
 import com.bookween.feature.messages.DevicesRoute
 import com.bookween.feature.messages.NewChatSheet
 import com.bookween.feature.messages.ThreadRoute
+import com.bookween.feature.account.FriendsRoute
+import com.bookween.feature.account.NotificationsRoute
+import com.bookween.feature.account.SettingsRoute
 import com.bookween.feature.people.ProfileRoute
 import com.bookween.feature.discover.HubRoute
 import com.bookween.feature.discover.SearchRoute
@@ -167,6 +178,12 @@ object Destinations {
      */
     const val DEVICES = "settings/devices"
 
+    /** Everything a reader may change about themselves, at the site's path. */
+    const val SETTINGS = "settings"
+
+    /** The reader's friends and the requests waiting on them. */
+    const val FRIENDS = "friends"
+
     /** The application form, its waiting room and its receipt. */
     const val VERIFY_AUTHOR = "verify-author"
     const val VERIFY_AUTHOR_PENDING = "verify-author/pending"
@@ -220,8 +237,11 @@ fun BookweenApp(
     verification: VerificationSource,
     messages: MessageSource,
     identities: MessageIdentities,
+    engagement: EngagementSource,
+    notifications: NotificationSource,
     navController: NavHostController = rememberNavController(),
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val current by navController.currentBackStackEntryAsState()
     val route = current?.destination?.route
     val state by session.state.collectAsState()
@@ -262,6 +282,62 @@ fun BookweenApp(
     LaunchedEffect(userId) {
         val id = userId ?: return@LaunchedEffect
         identity = withContext(Dispatchers.IO) { identities.identity(id) }
+    }
+
+    // The reader's OWN profile code and picture.
+    //
+    // The code is the only way an app can open its own profile —
+    // `/api/v1/users/{code}` takes a code and nothing else — and the picture
+    // is what the header draws. Both are read once per signed-in reader; the
+    // picture is re-read after an upload so the header changes with it.
+    var myCode by remember(userId) { mutableStateOf<String?>(null) }
+    var myImage by remember(userId) { mutableStateOf<String?>(null) }
+    var avatarReload by remember(userId) { mutableIntStateOf(0) }
+    LaunchedEffect(userId, avatarReload) {
+        if (userId == null) {
+            myCode = null
+            myImage = null
+            return@LaunchedEffect
+        }
+        val code = (profiles.profileCode() as? ProfileCodeResult.Found)?.code ?: return@LaunchedEffect
+        myCode = code
+        myImage = (people.profile(code) as? ProfileReadResult.Found)?.profile?.image
+    }
+
+    // The avatar picker. One launcher for the whole app, because there is one
+    // avatar; the upload replaces `user.image` in the same request.
+    var avatarError by remember { mutableStateOf<String?>(null) }
+    val avatarPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+            } ?: return@launch
+            when (
+                val result = profiles.uploadAvatar(
+                    bytes = bytes,
+                    filename = uri.lastPathSegment?.substringAfterLast('/') ?: "avatar",
+                    mimeType = context.contentResolver.getType(uri) ?: "image/jpeg",
+                )
+            ) {
+                is AvatarResult.Uploaded -> {
+                    myImage = result.url
+                    // Re-read so the profile screen behind the picker shows
+                    // the new picture too, rather than the one it loaded with.
+                    avatarReload += 1
+                    avatarError = null
+                }
+                is AvatarResult.Refused -> avatarError = result.message
+                is AvatarResult.Offline ->
+                    avatarError = "You appear to be offline. The picture was not changed."
+                AvatarResult.NotAuthenticated -> navController.toSignIn(session)
+                is AvatarResult.Failed -> avatarError = "Couldn't change your picture."
+            }
+        }
     }
 
     fun openWrite() {
@@ -326,6 +402,7 @@ fun BookweenApp(
         topBar = {
             if (chrome) {
                 BookweenTopBar(
+                    avatarUrl = myImage,
                     onLogo = { navController.switchTo(Tab.HOME) },
                     onNotifications = { navController.navigate(Destinations.NOTIFICATIONS) },
                     onProfile = { navController.navigate(Destinations.PROFILE) },
@@ -346,6 +423,24 @@ fun BookweenApp(
             }
         },
     ) { bars ->
+        Column(modifier = Modifier.fillMaxSize()) {
+        avatarError?.let { message ->
+            // The picker is app-wide, so its refusal is too — "Image is too
+            // large (max 4MB)" belongs where the reader is, not inside a
+            // screen that may already have been left.
+            BasicText(
+                text = ArticleText.build(
+                    listOf(Inline(message)),
+                    pairing = BookweenFonts.Interface,
+                ),
+                style = TextStyle(fontSize = 12.sp, color = BookweenPalette.error),
+                modifier = Modifier
+                    .padding(bars)
+                    .fillMaxWidth()
+                    .clickable { avatarError = null }
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+            )
+        }
         NavHost(
             navController = navController,
             startDestination = Destinations.FEED,
@@ -353,7 +448,7 @@ fun BookweenApp(
             // screens inside that the system insets are already paid for.
             // Without the second, a Scaffold inside adds them again and every
             // list ends a gesture bar's height above the tabs.
-            modifier = Modifier.padding(bars).consumeWindowInsets(bars),
+            modifier = Modifier.padding(bars).consumeWindowInsets(bars).weight(1f),
         ) {
             composable(Destinations.FEED) {
                 FeedRoute(
@@ -500,8 +595,20 @@ fun BookweenApp(
                 ProfileRoute(
                     code = entry.arguments?.getString("code").orEmpty(),
                     source = people,
+                    myCode = myCode,
                     onBack = { navController.backOrHome() },
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
+                    onEdit = { navController.navigate(Destinations.SETTINGS) },
+                    onPickAvatar = { avatarPicker.launch("image/*") },
+                    onMessage = { userId ->
+                        scope.launch {
+                            // Find-or-create, so messaging someone you already
+                            // talk to opens the thread you have.
+                            messages.startConversation(userId)?.let {
+                                navController.navigate(Destinations.thread(it))
+                            }
+                        }
+                    },
                 )
             }
 
@@ -557,19 +664,75 @@ fun BookweenApp(
                 )
             }
 
-            for ((route, title) in listOf(
-                Destinations.NOTIFICATIONS to "Notifications",
-            )) {
-                composable(route) {
-                    if (signedIn == null) {
-                        LaunchedEffect(Unit) {
-                            navController.navigate(Destinations.LOG_IN) {
-                                popUpTo(route) { inclusive = true }
-                            }
+            composable(Destinations.NOTIFICATIONS) {
+                if (signedIn == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Destinations.LOG_IN) {
+                            popUpTo(Destinations.NOTIFICATIONS) { inclusive = true }
                         }
-                    } else {
-                        NotInThisBuild(title)
                     }
+                } else {
+                    NotificationsRoute(
+                        source = notifications,
+                        people = people,
+                        onBack = { navController.backOrHome() },
+                        onArticle = { id -> navController.navigate(Destinations.article(id)) },
+                        onProfile = { code -> navController.navigate(Destinations.profileOf(code)) },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings" }),
+            ) {
+                if (signedIn == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Destinations.LOG_IN) {
+                            popUpTo(Destinations.SETTINGS) { inclusive = true }
+                        }
+                    }
+                } else {
+                    SettingsRoute(
+                        profiles = profiles,
+                        email = signedIn.user.email,
+                        onBack = { navController.backOrHome() },
+                        onDrafts = { navController.navigate(Destinations.DRAFTS) },
+                        onFriends = { navController.navigate(Destinations.FRIENDS) },
+                        onDevices = { navController.navigate(Destinations.DEVICES) },
+                        onSignOut = {
+                            scope.launch { session.signOut() }
+                            navController.navigate(Destinations.LOG_IN) { popUpTo(0) }
+                        },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.FRIENDS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/friends" }),
+            ) {
+                if (signedIn == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Destinations.LOG_IN) {
+                            popUpTo(Destinations.FRIENDS) { inclusive = true }
+                        }
+                    }
+                } else {
+                    FriendsRoute(
+                        people = people,
+                        onBack = { navController.backOrHome() },
+                        onProfile = { code -> navController.navigate(Destinations.profileOf(code)) },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
                 }
             }
 
@@ -580,18 +743,29 @@ fun BookweenApp(
                             popUpTo(Destinations.PROFILE) { inclusive = true }
                         }
                     }
-                } else {
-                    // The mobile web's profile popup with the one row this
-                    // build can actually serve. "My Drafts" lives under
-                    // "Writer tools" there, and it is not decoration: without
-                    // an entry to /drafts a draft closed on a phone is a draft
-                    // lost, which is the founder-reported bug the drafts list
-                    // was written to fix. The rest of the popup says plainly
-                    // that it is not here yet rather than showing dead rows.
-                    ProfileMenuPlaceholder(
-                        onDrafts = { navController.navigate(Destinations.DRAFTS) },
-                        onDevices = { navController.navigate(Destinations.DEVICES) },
+                } else if (myCode != null) {
+                    // The reader's own profile is the SAME screen everyone
+                    // else's is — the site works that way too. What differs is
+                    // the row of buttons, and the screen decides that from the
+                    // code rather than from a flag someone has to remember to
+                    // pass.
+                    ProfileRoute(
+                        code = myCode.orEmpty(),
+                        source = people,
+                        myCode = myCode,
+                        onBack = { navController.backOrHome() },
+                        onOpen = { post ->
+                            navController.navigate(Destinations.article(post.slug ?: post.id))
+                        },
+                        onEdit = { navController.navigate(Destinations.SETTINGS) },
+                        onPickAvatar = { avatarPicker.launch("image/*") },
                     )
+                } else {
+                    // No code yet: either it is still being read, or this
+                    // account genuinely has no `profile.code` and there is no
+                    // profile page to open. Settings is reachable either way,
+                    // and it is where everything else lives.
+                    ProfileUnavailable(onSettings = { navController.navigate(Destinations.SETTINGS) })
                 }
             }
 
@@ -727,7 +901,13 @@ fun BookweenApp(
                 ArticleRoute(
                     slugOrId = entry.arguments?.getString("slugOrId").orEmpty(),
                     source = articles,
+                    engagement = engagement,
+                    people = people,
+                    signedIn = signedIn != null,
                     onBack = { navController.backOrHome() },
+                    onShare = { url, title -> share(context, url, title) },
+                    onProfile = { code -> navController.navigate(Destinations.profileOf(code)) },
+                    onSignIn = { navController.navigate(Destinations.LOG_IN) },
                 )
             }
 
@@ -749,6 +929,7 @@ fun BookweenApp(
                     )
                 }
             }
+        }
         }
     }
 
@@ -782,49 +963,32 @@ fun BookweenApp(
 }
 
 /**
- * The profile destination, honestly.
+ * The reader's profile, when there is no code to open one with.
  *
- * The mobile web's avatar opens a popup of rows — Saved Articles, Friends, My
- * Memberships, then a "Writer tools" section, then Settings and help. One of
- * those rows has a screen in this build. It is here rather than hidden until
- * the whole popup lands, because the drafts list is unreachable without it and
- * an unreachable screen is the bug it was written to fix.
+ * `profile.code` is what `/api/v1/users/{code}` takes and the only way an app
+ * can ask for its own profile. Null is a real answer — a row that never got a
+ * code — so this says so and offers the screen that does work rather than
+ * spinning forever or inventing a page.
  */
 @Composable
-private fun ProfileMenuPlaceholder(onDrafts: () -> Unit, onDevices: () -> Unit) {
+private fun ProfileUnavailable(onSettings: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BasicText(
             text = ArticleText.build(
-                listOf(Inline("Writer tools")),
+                listOf(Inline("Your profile page isn't ready yet.")),
                 pairing = BookweenFonts.Interface,
-                baseWeight = FontWeight.W700,
+                baseWeight = FontWeight.W600,
             ),
             style = TextStyle(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.W700,
-                color = BookweenPalette.textFaint,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.W600,
+                color = BookweenPalette.text,
             ),
         )
-        MenuRow("My Drafts", DRAFTS_LINK_TAG, onDrafts)
-        // Ahead of the website on purpose: the app is the first client that
-        // can make the ten-device cap bite — a browser is one device forever,
-        // while an install, a reinstall and a clear-data are three — so it is
-        // also the first that owes a reader a way to see and retire them.
-        MenuRow("Your devices", DEVICES_LINK_TAG, onDevices)
-        BasicText(
-            text = ArticleText.build(
-                listOf(Inline("The rest of your profile is not in this build of the app yet.")),
-                pairing = BookweenFonts.Interface,
-            ),
-            style = TextStyle(
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                color = BookweenPalette.textMuted,
-            ),
-        )
+        MenuRow("Settings", SETTINGS_LINK_TAG, onSettings)
     }
 }
 
@@ -852,8 +1016,7 @@ private fun MenuRow(label: String, tag: String, onClick: () -> Unit) {
     }
 }
 
-const val DRAFTS_LINK_TAG = "profile:drafts"
-const val DEVICES_LINK_TAG = "profile:devices"
+const val SETTINGS_LINK_TAG = "profile:settings"
 
 /**
  * Switches to a tab the way Android expects a tab to behave.
@@ -954,3 +1117,23 @@ private fun NavHostController.toSignIn(session: BookweenSession) {
 
 /** The site pings every 45 seconds while its tab is visible; so does this. */
 private const val PRESENCE_INTERVAL_MILLIS = 45_000L
+
+
+/**
+ * The platform's share sheet.
+ *
+ * `ACTION_SEND` with a chooser, which is what a reader expects on Android and
+ * what the web's `navigator.share` falls back to copying a link for. The URL
+ * is the one the SERVER built — a link assembled from a slug here would one
+ * day disagree with the canonical one.
+ */
+private fun share(context: android.content.Context, url: String, title: String) {
+    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(android.content.Intent.EXTRA_SUBJECT, title)
+        putExtra(android.content.Intent.EXTRA_TEXT, url)
+    }
+    runCatching {
+        context.startActivity(android.content.Intent.createChooser(intent, null))
+    }
+}

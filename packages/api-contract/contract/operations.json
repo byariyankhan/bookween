@@ -681,6 +681,32 @@
         "reason": "No pagination of any kind: getFollowedWritersPosts takes a limit that this route never passes, so it is hard-coded at 30 with no offset, cursor or since parameter — a native Following screen can never load post 31. Same PostPreview shape problems as /api/feed/page (formatted-string publishedAt with no raw timestamp, author.username = user id, profileHref is a web path). One more mobile-visible gap: showMemberLabel is always false here because this call site passes no memberWriterIds to toPostPreview, so a member-only article by a writer the reader already pays shows no chip on this screen (it does on the home feed and profile). Also note this endpoint currently has NO web caller — /following is server-rendered from the same helper — so it is effectively an app-only surface and untested in production traffic. Not rate limited."
       }
     },
+    "GET /api/friends": {
+      "file": "apps/web/src/app/api/friends/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ friends: { id, name, initials, image, profileHref, badgeSlug, isOnline }[], incoming: { requesterId, name, initials, image, profileHref, mutualCount, mutualPreviews: { id, name, image }[] }[] }",
+      "statusCodes": [
+        "200:both lists, either of which may be empty",
+        "401:no session",
+        "403:proxy.ts unverified email",
+        "429:the browse limiter"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR a native client. getFriends and getPendingFriendRequests already existed and had no HTTP route: /friends is a server component that calls them directly, so an app could POST /api/friends/[userId] to change a friendship it had no way to read back, and an incoming request was visible only inside a notification row. Two lists in one response because one screen draws both. mutualCount and mutualPreviews are computed from accepted friendships on both sides — never a stand-in number."
+      }
+    },
     "GET /api/geo/countries": {
       "file": "apps/web/src/app/api/geo/countries/route.ts",
       "auth": {
@@ -1302,9 +1328,9 @@
       ],
       "query": [],
       "request": [],
-      "response": "{ id, code, name, image, bio, about, location: string|null, joinedAt: ISO, lastSeenAt: ISO|null, isWriter: boolean, badge: { slug, label, meaning }|null, followers: number, isFollowing: boolean, membershipPriceUsdCents: number|null, posts: PostPreview[] }",
+      "response": "{ id, code, name, image, bio, about, location: string|null, joinedAt: ISO, lastSeenAt: ISO|null, isWriter: boolean, badge: { slug, label, meaning }|null, followers: number, isFollowing: boolean, friendStatus: \"none\" | \"pending-sent\" | \"pending-received\" | \"friends\", membershipPriceUsdCents: number|null, posts: PostPreview[] }",
       "statusCodes": [
-        "200:the profile /id/[code] renders. isFollowing is about the CALLER and is false with no session",
+        "200:the profile /id/[code] renders. isFollowing and friendStatus are both about the CALLER — false and \"none\" with no session, and \"none\" on your own profile",
         "404:no profile with that code — { error: \"Profile not found\" }"
       ],
       "mobile": {

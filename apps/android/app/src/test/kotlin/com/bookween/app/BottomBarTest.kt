@@ -72,7 +72,8 @@ class BottomBarTest {
                 feed = stub, articles = stub, discovery = stub, people = people,
                 session = session, profiles = profiles,
                 write = writer, verification = verification,
-                messages = FakeMessages(), identities = FakeIdentities(), navController = nav,
+                messages = FakeMessages(), identities = FakeIdentities(),
+                engagement = FakeEngagement(), notifications = FakeNotifications(), navController = nav,
             )
         }
         compose.waitForIdle()

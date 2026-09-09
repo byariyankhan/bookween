@@ -3,6 +3,7 @@ import { auth } from "@/server/auth";
 import { db } from "@/server/db/client";
 import { locationLabel } from "@/server/geo";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
+import { getFriendStatus } from "@/server/friends";
 import { getVerificationCategory } from "@/server/verification-categories";
 
 // One writer or reader, by their profile code.
@@ -65,7 +66,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
     ? await getVerificationCategory(row.verifiedCategory)
     : null;
 
-  const [followers, isFollowing, posts] = await Promise.all([
+  const [followers, isFollowing, friendStatus, posts] = await Promise.all([
     db
       .selectFrom("follow")
       .select((eb) => eb.fn.countAll<string>().as("count"))
@@ -80,6 +81,11 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
           .executeTakeFirst()
           .then((found) => Boolean(found))
       : Promise.resolve(false),
+    // The live relationship, computed here rather than guessed by a client.
+    // A native profile draws one of four buttons off it, and the mutation
+    // routes authorize against this same function — so the button and the
+    // action it performs cannot disagree about what the relationship is.
+    getFriendStatus(session?.user.id ?? null, row.id),
     // The same cards every other surface renders, so a native profile screen
     // reuses the one card rather than growing a second.
     getPublishedPostsByAuthor(row.id, session?.user.id ?? null),
@@ -114,6 +120,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
       : null,
     followers: Number(followers?.count ?? 0),
     isFollowing,
+    // "none" | "pending-sent" | "pending-received" | "friends". Always
+    // "none" for a signed-out reader and for your own profile.
+    friendStatus,
     membershipPriceUsdCents: row.membershipPriceUsdCents ?? null,
     posts,
   });

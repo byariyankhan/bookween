@@ -30,6 +30,11 @@
 
                 Paths mirror the site's own. /p/ is the short form a share sheet
                 produces and resolves to the same article.
+
+                Every path the navigation graph declares a deep link for is
+                listed here, and DeepLinkTest fails if the two lists disagree.
+                A graph-level deep link with no filter is unreachable from
+                outside the app: nothing ever hands the intent to us.
             -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -40,6 +45,13 @@
                 <data android:pathPrefix="/p/" />
                 <data android:pathPrefix="/category/" />
                 <data android:pathPrefix="/topic/" />
+                <data android:pathPrefix="/id/" />
+                <data android:pathPrefix="/messages/" />
+                <data android:pathPrefix="/write/" />
+                <data android:pathPrefix="/verify-author" />
+                <data android:path="/settings" />
+                <data android:path="/friends" />
+                <data android:path="/drafts" />
             </intent-filter>
         </activity>
     </application>

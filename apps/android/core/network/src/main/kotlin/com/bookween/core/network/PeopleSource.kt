@@ -49,8 +49,49 @@ data class PublicProfileDto(
     val badge: BadgeDto?,
     val followers: Int,
     val isFollowing: Boolean,
+    /**
+     * The live relationship, computed server-side: "none", "pending-sent",
+     * "pending-received" or "friends".
+     *
+     * Always "none" with no session and on your own profile. The mutation
+     * routes authorize against the same function, so the button and the thing
+     * it does cannot disagree about what the relationship is.
+     */
+    val friendStatus: String,
     val posts: List<PostPreviewDto>,
 )
+
+/** One friend, and one request waiting on an answer. */
+data class FriendDto(
+    val id: String,
+    val name: String,
+    val initials: String,
+    val image: String?,
+    val profileHref: String?,
+    val badgeSlug: String?,
+    val isOnline: Boolean,
+)
+
+data class FriendRequestDto(
+    val requesterId: String,
+    val name: String,
+    val initials: String,
+    val image: String?,
+    val profileHref: String?,
+    /** Real, from accepted friendships on both sides — never a stand-in. */
+    val mutualCount: Int,
+)
+
+sealed interface FriendsResult {
+    data class Found(
+        val friends: List<FriendDto>,
+        val incoming: List<FriendRequestDto>,
+    ) : FriendsResult
+    data object NotAuthenticated : FriendsResult
+    data object NotVerified : FriendsResult
+    data class Offline(val cause: String) : FriendsResult
+    data class Failed(val reason: String) : FriendsResult
+}
 
 data class BadgeDto(val slug: String, val label: String, val meaning: String)
 
@@ -83,6 +124,29 @@ interface PeopleSource {
     suspend fun followingFeed(): FollowingResult
     suspend fun followedWriters(): WritersResult
     suspend fun profile(code: String): ProfileReadResult
+
+    /** This reader's friends, and the requests waiting on them. */
+    suspend fun friends(): FriendsResult
+
+    /**
+     * Ask to be someone's friend, or accept their asking.
+     *
+     * One verb for both, because the server has one: POST creates a request
+     * or accepts the one already pointing at you, and answers with the state
+     * you ended up in. That is the only way a client can know — there is no
+     * separate "accept" route to call.
+     */
+    suspend fun requestFriend(userId: String): String?
+
+    /**
+     * Cancel, decline or unfriend — one operation server-side, three words.
+     *
+     * [pendingOnly] is the guard the contract insists on: without it, a
+     * Cancel tapped on a stale notification silently deletes a friendship
+     * that has since been accepted. Pass it whenever the tap came from a
+     * notification rather than from a live profile.
+     */
+    suspend fun removeFriend(userId: String, pendingOnly: Boolean = false): String?
 
     /**
      * Follow, or stop.
@@ -193,6 +257,85 @@ class HttpPeopleSource(
             runCatching { client.newCall(request).execute().use { it.isSuccessful } }.getOrDefault(false)
         }
 
+    override suspend fun friends(): FriendsResult = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(get("/api/friends")).execute().use { response ->
+                val raw = response.body?.string()
+                when (response.code) {
+                    in 200..299 -> {
+                        val root = root(raw) ?: return@use FriendsResult.Failed("not a friend list")
+                        FriendsResult.Found(
+                            friends = (root["friends"] as? JsonArray).orEmpty().mapNotNull { entry ->
+                                val node = entry as? JsonObject ?: return@mapNotNull null
+                                val id = node.string("id") ?: return@mapNotNull null
+                                FriendDto(
+                                    id = id,
+                                    name = node.string("name").orEmpty(),
+                                    initials = node.string("initials").orEmpty(),
+                                    image = node.string("image"),
+                                    profileHref = node.string("profileHref"),
+                                    badgeSlug = node.string("badgeSlug"),
+                                    isOnline = (node["isOnline"] as? JsonPrimitive)?.booleanOrNull ?: false,
+                                )
+                            },
+                            incoming = (root["incoming"] as? JsonArray).orEmpty().mapNotNull { entry ->
+                                val node = entry as? JsonObject ?: return@mapNotNull null
+                                val id = node.string("requesterId") ?: return@mapNotNull null
+                                FriendRequestDto(
+                                    requesterId = id,
+                                    name = node.string("name").orEmpty(),
+                                    initials = node.string("initials").orEmpty(),
+                                    image = node.string("image"),
+                                    profileHref = node.string("profileHref"),
+                                    mutualCount = (node["mutualCount"] as? JsonPrimitive)
+                                        ?.intOrNull ?: 0,
+                                )
+                            },
+                        )
+                    }
+                    401 -> FriendsResult.NotAuthenticated
+                    403 -> FriendsResult.NotVerified
+                    else -> FriendsResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            FriendsResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
+    override suspend fun requestFriend(userId: String): String? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/api/friends/${encode(userId)}")
+            .post("".toRequestBody(JSON_MEDIA))
+            .header("Accept", "application/json")
+            .apply { token()?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) null else root(response.body?.string())?.string("status")
+            }
+        }.getOrNull()
+    }
+
+    override suspend fun removeFriend(userId: String, pendingOnly: Boolean): String? =
+        withContext(Dispatchers.IO) {
+            val url = StringBuilder("${baseUrl.trimEnd('/')}/api/friends/${encode(userId)}")
+                .apply { if (pendingOnly) append("?pendingOnly=1") }
+                .toString()
+            val request = Request.Builder()
+                .url(url)
+                .delete()
+                .header("Accept", "application/json")
+                .apply { token()?.let { header("Authorization", "Bearer $it") } }
+                .build()
+            runCatching {
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) null
+                    else root(response.body?.string())?.string("status")
+                }
+            }.getOrNull()
+        }
+
     override suspend fun heartbeat(): Boolean = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/api/presence/heartbeat")
@@ -235,6 +378,8 @@ class HttpPeopleSource(
         },
         followers = (root["followers"] as? JsonPrimitive)?.intOrNull ?: 0,
         isFollowing = (root["isFollowing"] as? JsonPrimitive)?.booleanOrNull ?: false,
+        friendStatus = (root["friendStatus"] as? JsonPrimitive)
+            ?.takeIf { it.isString }?.content ?: "none",
         posts = FeedParser.postsFrom(root["posts"]),
     )
 

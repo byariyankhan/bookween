@@ -27,4 +27,14 @@ object BookweenIcons {
     // site's icon set draws them with `fill: none; stroke: currentColor`.
     @DrawableRes val link: Int = R.drawable.ic_link
     @DrawableRes val image: Int = R.drawable.ic_image
+
+    // The engagement row. `ArticleEngagementIcon` is the ONE place the site
+    // draws these, for a reason it learned the hard way — a report flag once
+    // lived inside a `md:hidden` branch, so a desktop reader could not report
+    // a comment at all. Same rule here: one set, drawn once.
+    @DrawableRes val thumbsUp: Int = R.drawable.ic_thumbs_up
+    @DrawableRes val comment: Int = R.drawable.ic_comment
+    @DrawableRes val bookmark: Int = R.drawable.ic_bookmark
+    @DrawableRes val bookmarkFilled: Int = R.drawable.ic_bookmark_filled
+    @DrawableRes val share: Int = R.drawable.ic_share
 }

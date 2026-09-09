@@ -11,8 +11,10 @@ import androidx.compose.ui.test.performScrollTo
 import com.bookween.core.model.OnboardingGate
 import com.bookween.core.model.ProfileDto
 import com.bookween.core.model.TaxonomyEntryDto
+import com.bookween.core.network.AvatarResult
 import com.bookween.core.network.GeoOptionDto
 import com.bookween.core.network.OptionsResult
+import com.bookween.core.network.ProfileCodeResult
 import com.bookween.core.network.ProfileResult
 import com.bookween.core.network.ProfileSource
 import com.bookween.core.network.SaveResult
@@ -53,6 +55,15 @@ class OnboardingTest {
         override suspend fun saveLanguages(ids: List<String>) = save.also { savedLanguages += ids }
         override suspend fun saveLocation(countryCode: String, regionCode: String) =
             save.also { savedLocations += countryCode to regionCode }
+        // Onboarding asks for none of these. They are here because the one
+        // interface serves the settings screen too, and a fake that lies about
+        // what it saved would be worse than one that refuses to answer.
+        override suspend fun saveAbout(bio: String, about: String) = save
+        override suspend fun profileCode() = ProfileCodeResult.Failed("not used in onboarding")
+        override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
+            AvatarResult.Failed("not used in onboarding")
+        override suspend fun mutedNotifications() = emptyList<String>()
+        override suspend fun saveMutedNotifications(types: List<String>) = save
         override suspend fun countries() = OptionsResult.Found(
             listOf(GeoOptionDto("BD", "Bangladesh"), GeoOptionDto("AX", "Åland Islands")),
         )

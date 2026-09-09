@@ -8,7 +8,15 @@ import com.bookween.core.model.MessageIdentity
 import com.bookween.core.model.PublicKeyJwk
 import com.bookween.core.model.SealedMessage
 import com.bookween.core.network.AuthResult
+import com.bookween.core.model.CommentSort
+import com.bookween.core.network.BookmarkResult
+import com.bookween.core.network.CommentsResult
 import com.bookween.core.network.ConversationKeysResult
+import com.bookween.core.network.EngagementSource
+import com.bookween.core.network.NotificationSource
+import com.bookween.core.network.NotificationsResult
+import com.bookween.core.network.PostCommentResult
+import com.bookween.core.network.ReactionResult
 import com.bookween.core.network.ConversationsResult
 import com.bookween.core.network.DevicesResult
 import com.bookween.core.network.MessageSource
@@ -28,10 +36,13 @@ import com.bookween.core.network.VerificationSource
 import com.bookween.core.network.WriteSource
 import com.bookween.core.network.WriterGate
 import com.bookween.core.network.AuthSource
+import com.bookween.core.network.AvatarResult
 import com.bookween.core.network.OptionsResult
+import com.bookween.core.network.ProfileCodeResult
 import com.bookween.core.network.OtpResult
 import com.bookween.core.network.ProfileResult
 import com.bookween.core.network.FollowingResult
+import com.bookween.core.network.FriendsResult
 import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.ProfileSource
@@ -80,6 +91,14 @@ open class FakeProfiles(
     override suspend fun saveInterests(slugs: List<String>) = SaveResult.Saved
     override suspend fun saveLanguages(ids: List<String>) = SaveResult.Saved
     override suspend fun saveLocation(countryCode: String, regionCode: String) = SaveResult.Saved
+    override suspend fun saveAbout(bio: String, about: String) = SaveResult.Saved
+    // No code, which is a real state: the profile screen says so rather than
+    // spinning, and these tests never open it.
+    override suspend fun profileCode() = ProfileCodeResult.Found(code = null, verifiedCategory = null)
+    override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
+        AvatarResult.Failed("not in this test")
+    override suspend fun mutedNotifications() = emptyList<String>()
+    override suspend fun saveMutedNotifications(types: List<String>) = SaveResult.Saved
     override suspend fun categories() = emptyList<TaxonomyEntryDto>()
     override suspend fun countries() = OptionsResult.Found(emptyList())
     override suspend fun regions(countryCode: String) = OptionsResult.Found(emptyList())
@@ -104,6 +123,9 @@ open class FakePeople : PeopleSource {
     override suspend fun followedWriters() = WritersResult.Found(emptyList())
     override suspend fun profile(code: String) = ProfileReadResult.NotFound
     override suspend fun setFollowing(userId: String, following: Boolean) = true
+    override suspend fun friends() = FriendsResult.Found(emptyList(), emptyList())
+    override suspend fun requestFriend(userId: String): String? = null
+    override suspend fun removeFriend(userId: String, pendingOnly: Boolean): String? = null
     override suspend fun heartbeat() = true
 }
 
@@ -186,4 +208,28 @@ open class FakeMessages : MessageSource {
  */
 open class FakeIdentities : MessageIdentities {
     override fun identity(userId: String): MessageIdentity? = null
+}
+
+/** Engagement that refuses everything. The navigation tests never tap a pill. */
+open class FakeEngagement : EngagementSource {
+    override suspend fun react(articleId: String, value: String?) = ReactionResult.Failed("not in this test")
+    override suspend fun setBookmarked(articleId: String, bookmarked: Boolean) =
+        BookmarkResult.Failed("not in this test")
+    override suspend fun countView(articleId: String) = Unit
+    override suspend fun reportReadProgress(articleId: String, percent: Int, seconds: Int) = Unit
+    override suspend fun countShare(articleId: String) = Unit
+    override suspend fun comments(articleId: String, sort: CommentSort, offset: Int, limit: Int) =
+        CommentsResult.Failed("not in this test")
+    override suspend fun postComment(articleId: String, body: String, parentId: String?) =
+        PostCommentResult.Failed("not in this test")
+    override suspend fun likeComment(commentId: String, liked: Boolean) = false
+    override suspend fun editComment(commentId: String, body: String) = false
+    override suspend fun deleteComment(commentId: String) = false
+}
+
+/** Notifications that are always empty. The navigation tests never open the bell. */
+open class FakeNotifications : NotificationSource {
+    override suspend fun notifications() = NotificationsResult.Found(emptyList())
+    override suspend fun markRead(id: String) = false
+    override suspend fun markAllRead() = false
 }

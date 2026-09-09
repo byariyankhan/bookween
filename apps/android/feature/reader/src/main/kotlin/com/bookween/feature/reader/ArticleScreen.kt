@@ -1,6 +1,9 @@
 package com.bookween.feature.reader
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,8 +65,18 @@ import com.bookween.tokens.BookweenPalette
 fun ArticleScreen(
     article: Article,
     modifier: Modifier = Modifier,
+    /** The thread under the article. Null while it has not been asked for. */
+    comments: CommentState? = null,
+    signedIn: Boolean = false,
+    busy: Boolean = false,
     onBack: () -> Unit = {},
     onShare: () -> Unit = {},
+    onLike: () -> Unit = {},
+    onBookmark: () -> Unit = {},
+    onFollow: () -> Unit = {},
+    onProfile: (String) -> Unit = {},
+    onSignIn: () -> Unit = {},
+    comment: CommentActions = CommentActions(),
 ) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -116,10 +128,44 @@ fun ArticleScreen(
                 .padding(bottom = 24.dp),
         ) {
             Title(article.title)
-            WriterRow(article)
+            WriterRow(article, signedIn = signedIn, onFollow = onFollow, onProfile = onProfile)
             Cover(article)
             Spacer(Modifier.height(24.dp)) // body mt-6
             ArticleBlocks(article.content)
+
+            EngagementBar(
+                likeCount = article.likeCount,
+                commentCount = comments?.page?.totalCount ?: article.commentCount,
+                liked = article.reaction == "like",
+                bookmarked = article.isBookmarked,
+                busy = busy,
+                onLike = onLike,
+                onComments = comment.onFocusThread,
+                onBookmark = onBookmark,
+                onShare = onShare,
+            )
+
+            if (comments != null) {
+                CommentThread(
+                    comments = comments.page.comments,
+                    totalCount = comments.page.totalCount,
+                    hasMore = comments.page.comments.size < comments.page.threadCount,
+                    loadingMore = comments.loadingMore,
+                    signedIn = signedIn,
+                    draft = comments.draft,
+                    replyingTo = comments.replyingTo,
+                    posting = comments.posting,
+                    error = comments.error,
+                    onDraft = comment.onDraft,
+                    onPost = comment.onPost,
+                    onReply = comment.onReply,
+                    onLike = comment.onLike,
+                    onDelete = comment.onDelete,
+                    onLoadMore = comment.onLoadMore,
+                    onProfile = onProfile,
+                    onSignIn = onSignIn,
+                )
+            }
         }
     }
 }
@@ -145,13 +191,42 @@ private fun Title(title: String) {
     )
 }
 
+/** Everything the thread needs to draw itself, held by the route. */
+data class CommentState(
+    val page: com.bookween.core.model.CommentPageDto,
+    val draft: String = "",
+    val replyingTo: com.bookween.core.model.CommentDto? = null,
+    val posting: Boolean = false,
+    val loadingMore: Boolean = false,
+    val error: String? = null,
+)
+
+/** What the thread can ask for. One object rather than eight parameters. */
+data class CommentActions(
+    val onFocusThread: () -> Unit = {},
+    val onDraft: (String) -> Unit = {},
+    val onPost: () -> Unit = {},
+    val onReply: (com.bookween.core.model.CommentDto?) -> Unit = {},
+    val onLike: (com.bookween.core.model.CommentDto) -> Unit = {},
+    val onDelete: (com.bookween.core.model.CommentDto) -> Unit = {},
+    val onLoadMore: () -> Unit = {},
+)
+
 @Composable
-private fun WriterRow(article: Article) {
+private fun WriterRow(
+    article: Article,
+    signedIn: Boolean,
+    onFollow: () -> Unit,
+    onProfile: (String) -> Unit,
+) {
     // mt-6, avatar size-10, gap-3, border-b border-border pb-6
     Column(modifier = Modifier.padding(top = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(article.authorName)
-            Column(modifier = Modifier.padding(start = 12.dp)) {
+            val openProfile = article.authorCode?.let { code ->
+                Modifier.clickable { onProfile(code) }
+            } ?: Modifier
+            Box(modifier = openProfile) { Avatar(article.authorName, article.authorImage) }
+            Column(modifier = Modifier.padding(start = 12.dp).weight(1f).then(openProfile)) {
                 BasicText(
                     text = ArticleText.build(
                         listOf(Inline(article.authorName)),
@@ -187,6 +262,15 @@ private fun WriterRow(article: Article) {
                     )
                 }
             }
+            // Never on your own byline. And shown, not hidden, for a
+            // signed-out reader — the site's own convention: they see what
+            // the product does and are taken to sign in.
+            if (!article.isAuthor && article.authorId.isNotEmpty()) {
+                FollowButton(
+                    following = article.isFollowingAuthor,
+                    onClick = onFollow,
+                )
+            }
         }
         // border-b border-border pb-6
         Spacer(Modifier.height(24.dp))
@@ -200,11 +284,52 @@ private fun WriterRow(article: Article) {
 }
 
 @Composable
-private fun Avatar(name: String) {
-    // size-10 text-sm. The colour comes from the palette rather than being
-    // hashed from the id the way the web does — the id is not on this screen
-    // yet, and inventing a hash that disagrees with the site would be worse
-    // than one flat colour until the network layer supplies it.
+private fun FollowButton(following: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .height(32.dp)
+            .clip(CircleShape)
+            .background(if (following) Color.Transparent else BookweenPalette.accent)
+            .then(
+                if (following) Modifier.border(1.dp, BookweenPalette.border, CircleShape)
+                else Modifier,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp)
+            .testTag(ReaderTags.FOLLOW),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(
+            text = ArticleText.build(
+                listOf(Inline(if (following) "Following" else "Follow")),
+                pairing = com.bookween.core.design.BookweenFonts.Interface,
+                baseWeight = FontWeight.W600,
+            ),
+            style = TextStyle(
+                fontSize = 13.sp,
+                fontWeight = FontWeight.W600,
+                color = if (following) BookweenPalette.text else BookweenPalette.accentContrast,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun Avatar(name: String, image: String? = null) {
+    // size-10 text-sm. A real photo when the writer has one; otherwise the
+    // initials on the surface tone. The colour is still not hashed from the
+    // author id — the server sends a palette slot for a COMMENTER and none
+    // for an article's author, and inventing a hash here would give the app
+    // its own answer to a question the server already decides elsewhere.
+    if (image != null) {
+        AsyncImage(
+            model = image,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.size(40.dp).clip(CircleShape),
+        )
+        return
+    }
     Row(
         modifier = Modifier
             .size(40.dp)

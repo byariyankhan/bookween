@@ -1,6 +1,7 @@
 package com.bookween.app
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,6 +27,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -82,7 +85,8 @@ class DeepLinkTest {
                 feed = asked, articles = asked, discovery = asked, people = people,
                 session = session, profiles = profiles,
                 write = write, verification = verification,
-                messages = FakeMessages(), identities = FakeIdentities(), navController = nav,
+                messages = FakeMessages(), identities = FakeIdentities(),
+                engagement = FakeEngagement(), notifications = FakeNotifications(), navController = nav,
             )
         }
         compose.waitForIdle()
@@ -170,5 +174,49 @@ class DeepLinkTest {
         compose.waitForIdle()
 
         assertEquals(Destinations.FEED, route())
+    }
+
+    /**
+     * A deep link in the graph that the manifest does not claim is dead: the
+     * system hands the intent to a browser and the route is never reached.
+     * Nothing in a build catches that — the graph compiles, the test that
+     * calls `handleDeepLink` directly still passes, and only a phone shows it.
+     *
+     * So the patterns are read from the graph's own source rather than
+     * re-typed here: add a `navDeepLink` and forget the filter, and this
+     * fails on the next run.
+     */
+    @Test
+    fun `every deep link the graph declares is one the manifest claims`() {
+        val patterns = Regex("""uriPattern = "([^"]+)"""")
+            .findAll(File("src/main/kotlin/com/bookween/app/BookweenApp.kt").readText())
+            .map { it.groupValues[1] }
+            .toList()
+        // The graph really was read. An empty list would pass every assertion
+        // below while proving nothing.
+        assertTrue(patterns.size >= 12, "read only ${patterns.size} deep links from the graph")
+
+        val packages = RuntimeEnvironment.getApplication().packageManager
+        for (url in patterns.flatMap(::urlsFor)) {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+            val matches = packages.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            assertTrue(matches.isNotEmpty(), "AndroidManifest.xml claims no filter for $url")
+        }
+    }
+
+    /**
+     * The concrete URLs a pattern stands for: `\$SITE` is the site, an
+     * argument is any value, and the hubs' `\$sitePath` is both of the
+     * two paths that loop builds a route for.
+     */
+    private fun urlsFor(pattern: String): List<String> {
+        val filled = pattern.replace("${'$'}SITE", "https://bookween.com")
+        val paths = if (filled.contains("${'$'}sitePath")) {
+            listOf(filled.replace("${'$'}sitePath", "category"), filled.replace("${'$'}sitePath", "topic"))
+        } else {
+            listOf(filled)
+        }
+        return paths.map { Regex("""\{[^}]+\}""").replace(it, "x") }
     }
 }

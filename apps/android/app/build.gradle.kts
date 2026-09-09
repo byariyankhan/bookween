@@ -73,6 +73,7 @@ dependencies {
     implementation(project(":feature:people"))
     implementation(project(":feature:write"))
     implementation(project(":feature:messages"))
+    implementation(project(":feature:account"))
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.navigation.compose)
     implementation(libs.androidx.core.ktx)
