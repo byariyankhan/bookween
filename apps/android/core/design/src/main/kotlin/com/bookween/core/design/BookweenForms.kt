@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,13 +30,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -217,6 +223,61 @@ fun PrimaryButton(
 }
 
 /**
+ * A row with a switch: a label, a sentence, and the control.
+ *
+ * A switch, drawn rather than Material's.
+ *
+ * Material's Switch brings its own colour roles and its own thumb; this is the
+ * site's language — an accent track and a plain knob — with Android's touch
+ * target and ripple around it, which is the rule the whole app follows.
+ */
+@Composable
+fun ToggleRow(
+    label: String,
+    body: String,
+    on: Boolean,
+    tag: String,
+    onToggle: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onToggle)
+            .padding(vertical = 8.dp)
+            .semantics { contentDescription = if (on) "$label, on" else "$label, off" }
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BookweenLabel(label, 15, BookweenPalette.text, FontWeight.W500)
+            BookweenLabel(body, 12, BookweenPalette.textMuted, lineHeight = 17)
+        }
+        Box(
+            modifier = Modifier
+                .padding(start = 12.dp)
+                .size(width = 44.dp, height = 26.dp)
+                .clip(RoundedCornerShape(percent = 50))
+                .background(if (on) BookweenPalette.accent else BookweenPalette.input)
+                .border(
+                    1.dp,
+                    if (on) BookweenPalette.accent else BookweenPalette.border,
+                    RoundedCornerShape(percent = 50),
+                )
+                .padding(3.dp),
+            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(if (on) BookweenPalette.accentContrast else BookweenPalette.textMuted),
+            )
+        }
+    }
+}
+
+/**
  * A pill: an interest, a language.
  *
  * `--radius-pill`, 16dp by 10dp of padding, 14sp — and a 48dp tap target
@@ -267,6 +328,10 @@ fun BookweenLabel(
     modifier: Modifier = Modifier,
     lineHeight: Int = size + 6,
     align: TextAlign = TextAlign.Start,
+    /** The site's own italic placeholders — "Add a bio", "Add location". */
+    italic: Boolean = false,
+    /** `truncate` and `line-clamp-2`: the ellipsis is the site's, not a cut. */
+    maxLines: Int = Int.MAX_VALUE,
 ) {
     BasicText(
         text = ArticleText.build(listOf(Inline(text)), pairing = BookweenFonts.Interface, baseWeight = weight),
@@ -274,9 +339,12 @@ fun BookweenLabel(
             fontSize = size.sp,
             lineHeight = lineHeight.sp,
             fontWeight = weight,
+            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
             color = colour,
             textAlign = align,
         ),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier,
     )
 }

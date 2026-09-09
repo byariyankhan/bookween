@@ -81,7 +81,28 @@ async function main() {
   // How many people a writer follows is private on this site — the page has
   // no query for it, and neither may this.
   check("no following count", body?.following === undefined && !("followingCount" in (body ?? {})));
-  check("no reading statistics", !("thisMonth" in (body ?? {})) && !("lifetime" in (body ?? {})));
+  // Reading activity IS carried, and deliberately: it is public on this site
+  // (the founder's call — the point is letting friends see and compare), and
+  // without it a reader's profile on a phone had nothing on it at all. What
+  // must not appear is a FORMATTED one — a client decides the wording.
+  check("reading statistics, as numbers under their own key",
+    typeof body?.readingStats?.monthArticles === "number" &&
+      typeof body?.readingStats?.lifetimeArticles === "number",
+    JSON.stringify(body?.readingStats));
+  check("and interests, with their live labels", Array.isArray(body?.interests));
+
+  console.log("\n2b. the writer half, which decides the LAYOUT\n");
+  check("services is an array", Array.isArray(body?.services));
+  // "Books" for an author, "Portfolio" for a designer, or whatever an admin
+  // renamed it to for that category — never a mapping compiled into a client.
+  check("servicesLabel is a word the server chose",
+    typeof body?.servicesLabel === "string" && body.servicesLabel.length > 0,
+    JSON.stringify(body?.servicesLabel));
+  check("series is an array", Array.isArray(body?.series));
+  check("viewerMembership says where the CALLER stands",
+    body?.viewerMembership === "none", JSON.stringify(body?.viewerMembership));
+  check("checkoutAvailable is a boolean, so a dead Join button can be disabled",
+    typeof body?.checkoutAvailable === "boolean");
 
   console.log("\n3. isFollowing is about the CALLER\n");
   const readerToken = reader.token;
@@ -108,11 +129,33 @@ async function main() {
   body = await json(await fetch(`${BASE}/api/v1/users/${readerCode}`, { headers: { Origin: BASE } }));
   check("isWriter false", body?.isWriter === false);
   check("and no badge at all, rather than an empty one", body?.badge === null, JSON.stringify(body?.badge));
+  // `verifiedCategory` IS the branch: a reader gets the reader layout (Add
+  // Friend, interests, reading activity) and none of the writer's shelves, so
+  // every writer-only list comes back empty rather than absent.
+  check("no services", Array.isArray(body?.services) && body.services.length === 0);
+  check("no series", Array.isArray(body?.series) && body.series.length === 0);
+  check("no membership price", body?.membershipPriceUsdCents === null);
+  check("but the reader's own two sections are here",
+    Array.isArray(body?.interests) && body?.readingStats != null);
+
+  console.log("\n4b. a PRIVATE series is the writer's own shelf\n");
+  const seriesId = "01920000-0000-7000-8000-00000000ab01";
+  sql(`insert into series (id, "userId", title, visibility, "createdAt", "updatedAt")
+       values ('${seriesId}', '${writerId}', 'Notes in progress', 'private', now(), now())`);
+  body = await json(await fetch(`${BASE}/api/v1/users/${code}`, { headers: { Origin: BASE } }));
+  check("a visitor is not told it exists", (body?.series ?? []).length === 0,
+    JSON.stringify(body?.series));
+  body = await json(await fetch(`${BASE}/api/v1/users/${code}`, {
+    headers: { Origin: BASE, Authorization: `Bearer ${writer.token}` },
+  }));
+  check("its owner is", (body?.series ?? []).some((s) => s.visibility === "private"),
+    JSON.stringify(body?.series));
 
   console.log("\n5. and a code nobody holds\n");
   res = await fetch(`${BASE}/api/v1/users/definitely-not-a-code`, { headers: { Origin: BASE } });
   check("is a real 404", res.status === 404, `HTTP ${res.status}`);
 
+  sql(`delete from series where "userId" = '${writerId}'`);
   sql(`delete from "user" where email like '%@profile.test'`);
   console.log(`\n${failures === 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED"}\n`);
   process.exit(failures === 0 ? 0 : 1);

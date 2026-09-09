@@ -12,6 +12,7 @@ import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.FollowedWriterDto
 import com.bookween.core.network.FollowingResult
 import com.bookween.core.network.PeopleSource
+import com.bookween.core.network.SaveResult
 import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.PublicProfileDto
 import com.bookween.core.network.WritersResult
@@ -89,9 +90,29 @@ fun ProfileRoute(
     myCode: String? = null,
     onBack: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
-    onEdit: () -> Unit = {},
-    onMessage: (userId: String) -> Unit = {},
+    /**
+     * Tap-to-edit, your own profile only. There is no "Edit profile" button
+     * on either layout — the founder's direction is that you tap the thing
+     * you want to change, and each of these opens that field's own sheet.
+     */
     onPickAvatar: () -> Unit = {},
+    onEditLocation: () -> Unit = {},
+    onMessage: (userId: String) -> Unit = {},
+    onShare: (code: String, name: String) -> Unit = { _, _ -> },
+    /** A writer's shelves: a series, and an item in Books/Portfolio/Services. */
+    onSeries: (seriesId: String) -> Unit = {},
+    onOpenUrl: (url: String) -> Unit = {},
+    /**
+     * The membership card's button on someone ELSE's profile: Join when the
+     * viewer holds nothing, Manage when they already do. Both are pages this
+     * app does not have — checkout is Paddle's, and the site states the offer
+     * before any card field appears — so both open on the site.
+     */
+    onMembership: (code: String, join: Boolean) -> Unit = { _, _ -> },
+    /** The owner's two ways into /series, a screen this app does not have. */
+    onManageSeries: () -> Unit = {},
+    /** The owner's add tile: a cover upload this app has no screen for. */
+    onAddService: () -> Unit = {},
     /**
      * Whether anyone is signed in.
      *
@@ -112,6 +133,16 @@ fun ProfileRoute(
     var friendStatus by remember(code) { mutableStateOf("none") }
     var busy by remember(code) { mutableStateOf(false) }
     var error by remember(code) { mutableStateOf<String?>(null) }
+    // Which of your own fields is open. Null is the ordinary state; there is
+    // no Edit button, so this only ever opens by tapping the thing itself.
+    var editing by remember(code) { mutableStateOf<ProfileField?>(null) }
+    // The writer's own price sheet. Their own profile only — it is the one
+    // control on this screen that writes to their account rather than to a
+    // relationship, and the site opens it from the same card.
+    var pricing by remember(code) { mutableStateOf(false) }
+    // "Unfriend {first name}?" — the site asks before it removes, and asks
+    // nothing before it cancels a request you sent or declines one you got.
+    var unfriending by remember(code) { mutableStateOf(false) }
 
     LaunchedEffect(code) {
         when (val result = source.profile(code)) {
@@ -122,6 +153,28 @@ fun ProfileRoute(
             }
             ProfileReadResult.NotFound -> missing = true
             else -> Unit
+        }
+    }
+
+    /**
+     * One verb for four states, because the server has one.
+     *
+     * POST creates a request OR accepts the one pointing at you, and DELETE
+     * cancels, declines and unfriends alike. The reply says where you ended
+     * up, so nothing about the new state is guessed.
+     */
+    fun changeFriendship(userId: String) {
+        busy = true
+        error = null
+        scope.launch {
+            val next = when (friendStatus) {
+                "none" -> source.requestFriend(userId)
+                else -> source.removeFriend(userId)
+            }
+            if (next != null) friendStatus = next
+            else error = "Couldn't change that — try again."
+            busy = false
+            unfriending = false
         }
     }
 
@@ -139,8 +192,21 @@ fun ProfileRoute(
             error = error,
             onBack = onBack,
             onOpen = onOpen,
-            onEdit = onEdit,
-            onChangeAvatar = onPickAvatar,
+            onEditPhoto = { editing = ProfileField.PHOTO },
+            onEditBio = { editing = ProfileField.BIO },
+            onEditLocation = { editing = ProfileField.LOCATION },
+            onShare = { onShare(loaded.code, loaded.name) },
+            onSeries = { onSeries(it.id) },
+            onManageSeries = onManageSeries,
+            onService = { onOpenUrl(it.url) },
+            onAddService = onAddService,
+            // The owner sets their own price here; anyone else is going to
+            // Paddle, which happens on the site.
+            onMembership = {
+                if (myCode != null && myCode == loaded.code) pricing = true
+                else if (!signedIn) onSignIn()
+                else onMembership(loaded.code, loaded.viewerMembership == "none")
+            },
             onMessage = { if (!signedIn) onSignIn() else onMessage(loaded.id) },
             onFollow = {
                 if (!signedIn) return@ProfileScreen onSignIn()
@@ -155,22 +221,99 @@ fun ProfileRoute(
             },
             onFriend = {
                 if (!signedIn) return@ProfileScreen onSignIn()
+                // Removing a friend is the one answer the site confirms —
+                // nothing else on this button destroys a relationship.
+                if (friendStatus == "friends") return@ProfileScreen run { unfriending = true }
+                changeFriendship(loaded.id)
+            },
+            onDeclineFriend = { if (!signedIn) onSignIn() else changeFriendship(loaded.id) },
+        )
+    }
+
+    editing?.let { field ->
+        ProfileFieldSheet(
+            field = field,
+            name = profile?.name.orEmpty(),
+            image = profile?.image,
+            bio = profile?.bio.orEmpty(),
+            busy = busy,
+            error = error,
+            onDismiss = { editing = null; error = null },
+            onPickPhoto = { editing = null; onPickAvatar() },
+            onRemovePhoto = {
+                busy = true
+                scope.launch {
+                    // Better-Auth's own column, cleared through Better-Auth's
+                    // own endpoint — the same primitive the web uses.
+                    when (profiles?.setAvatar(null)) {
+                        is SaveResult.Saved -> {
+                            profile = profile?.copy(image = null)
+                            editing = null
+                        }
+                        null -> error = "Couldn't remove that — try again."
+                        else -> error = "Couldn't remove that — try again."
+                    }
+                    busy = false
+                }
+            },
+            onSaveBio = { text ->
+                busy = true
+                scope.launch {
+                    // "" clears it server-side; the endpoint is a partial
+                    // update, so `about` is left exactly as it was.
+                    when (profiles?.saveAbout(text, profile?.about.orEmpty())) {
+                        is SaveResult.Saved -> {
+                            profile = profile?.copy(bio = text)
+                            editing = null
+                        }
+                        null -> error = "Couldn't save that — try again."
+                        else -> error = "Couldn't save that — try again."
+                    }
+                    busy = false
+                }
+            },
+            onEditLocation = { editing = null; onEditLocation() },
+        )
+    }
+
+    // The writer's own price, saved through the same partial-update PATCH the
+    // rest of this screen writes with. Writer-gated on the server, so an
+    // unverified account is refused there rather than trusted here.
+    if (pricing) {
+        MembershipPriceSheet(
+            priceUsdCents = profile?.membershipPriceUsdCents,
+            busy = busy,
+            error = error,
+            onDismiss = { pricing = false; error = null },
+            onSave = { cents ->
                 busy = true
                 error = null
                 scope.launch {
-                    // One verb for four states, because the server has one:
-                    // POST creates a request OR accepts the one pointing at
-                    // you, and DELETE cancels, declines and unfriends alike.
-                    // The reply says where you ended up, so nothing is guessed.
-                    val next = when (friendStatus) {
-                        "none" -> source.requestFriend(loaded.id)
-                        else -> source.removeFriend(loaded.id)
+                    when (val result = profiles?.saveMembershipPrice(cents)) {
+                        is SaveResult.Saved -> {
+                            profile = profile?.copy(membershipPriceUsdCents = cents)
+                            pricing = false
+                        }
+                        // The endpoint names its own refusal — the price
+                        // range, or "Only verified writers can offer
+                        // memberships." — and that sentence says what to do.
+                        is SaveResult.Rejected -> error = result.message
+                        else -> error = "Couldn't save — try again."
                     }
-                    if (next != null) friendStatus = next
-                    else error = "Couldn't change that — try again."
                     busy = false
                 }
             },
         )
+    }
+
+    if (unfriending) {
+        profile?.let { them ->
+            UnfriendSheet(
+                name = them.name,
+                busy = busy,
+                onDismiss = { unfriending = false },
+                onConfirm = { changeFriendship(them.id) },
+            )
+        }
     }
 }

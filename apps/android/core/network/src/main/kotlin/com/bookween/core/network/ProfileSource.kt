@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -80,6 +81,17 @@ interface ProfileSource {
     suspend fun saveAbout(bio: String, about: String): SaveResult
 
     /**
+     * The writer's own monthly membership price, in US cents — null turns
+     * membership off entirely, which is what the site's own toggle sends.
+     *
+     * The same partial-update PATCH every other answer goes through, and
+     * writer-gated on the server: an account with no verified category is
+     * refused with "Only verified writers can offer memberships." rather
+     * than trusted because a client drew the control.
+     */
+    suspend fun saveMembershipPrice(cents: Int?): SaveResult
+
+    /**
      * This reader's own profile code, and their writer badge if they have one.
      *
      * One query, two answers, because the header needs both: the code is the
@@ -96,6 +108,17 @@ interface ProfileSource {
      * article route deliberately does neither.
      */
     suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String): AvatarResult
+
+    /**
+     * Persists a picture as the account's own, or clears it with null.
+     *
+     * `POST /api/user/avatar` is STORAGE ONLY — it says so in the route: it
+     * writes the file and hands back a URL, and the web then persists that
+     * URL through Better-Auth's `updateUser`. The app uploaded and stopped,
+     * so choosing a picture on a phone did nothing at all: the file reached
+     * R2 and `user.image` never moved. This is the second half.
+     */
+    suspend fun setAvatar(url: String?): SaveResult
 
     /** Which notification types this reader has switched off. */
     suspend fun mutedNotifications(): List<String>
@@ -181,6 +204,11 @@ class HttpProfileSource(
         put("about", about)
     }
 
+    override suspend fun saveMembershipPrice(cents: Int?): SaveResult = patch {
+        if (cents == null) put("membershipPriceUsdCents", JsonNull)
+        else put("membershipPriceUsdCents", cents)
+    }
+
     override suspend fun profileCode(): ProfileCodeResult = withContext(Dispatchers.IO) {
         try {
             client.newCall(get("/api/user/profile-code")).execute().use { response ->
@@ -244,6 +272,32 @@ class HttpProfileSource(
             }
         } catch (e: IOException) {
             AvatarResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
+    override suspend fun setAvatar(url: String?): SaveResult = withContext(Dispatchers.IO) {
+        // Better-Auth's own endpoint, the same primitive the web calls —
+        // not a route of ours, because `user.image` is Better-Auth's column
+        // and a second writer of it would be a second source of truth.
+        val body = buildJsonObject {
+            if (url == null) put("image", JsonNull) else put("image", url)
+        }
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/api/auth/update-user")
+            .post(body.toString().toRequestBody(JSON_MEDIA))
+            .header("Accept", "application/json")
+            .apply { token()?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                when (response.code) {
+                    in 200..299 -> SaveResult.Saved
+                    401 -> SaveResult.NotAuthenticated
+                    else -> SaveResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            SaveResult.Offline(e.message ?: e::class.simpleName.orEmpty())
         }
     }
 

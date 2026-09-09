@@ -4,7 +4,11 @@ import { db } from "@/server/db/client";
 import { locationLabel } from "@/server/geo";
 import { getPublishedPostsByAuthor } from "@/server/post-preview";
 import { getFriendStatus } from "@/server/friends";
+import { isCheckoutConfigured } from "@/server/payments";
 import { getReadingActivityStats } from "@/server/reading-activity";
+import { getSeriesSummariesForUser } from "@/server/series";
+import { getServicesForUser } from "@/server/writer-services";
+import { servicesTabLabel } from "@/lib/writer-services";
 import { getTaxonomyLabelMap } from "@/server/taxonomy";
 import { getVerificationCategory } from "@/server/verification-categories";
 
@@ -76,8 +80,20 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
     ? await getVerificationCategory(row.verifiedCategory)
     : null;
 
-  const [followers, isFollowing, friendStatus, posts, readingStats, taxonomyLabels] =
-    await Promise.all([
+  const isWriter = Boolean(row.verifiedCategory);
+  const isOwnProfile = session?.user.id === row.id;
+
+  const [
+    followers,
+    isFollowing,
+    friendStatus,
+    posts,
+    readingStats,
+    taxonomyLabels,
+    services,
+    series,
+    viewerMembership,
+  ] = await Promise.all([
     db
       .selectFrom("follow")
       .select((eb) => eb.fn.countAll<string>().as("count"))
@@ -107,6 +123,27 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
     // and takes effect with no deploy, so a label compiled into a client would
     // be the stale one.
     getTaxonomyLabelMap(),
+    // A writer's own curated Books/Portfolio/Services items, in the order
+    // they added them: it is a curated list, so their ordering is the order.
+    isWriter ? getServicesForUser(row.id) : Promise.resolve([]),
+    // A PRIVATE series is the writer's own shelf — a visitor never sees the
+    // card at all, only its owner does.
+    isWriter
+      ? getSeriesSummariesForUser(row.id, { includePrivate: isOwnProfile })
+      : Promise.resolve([]),
+    // Whether the CALLER already supports this writer, so the membership
+    // card offers Manage rather than telling a member to buy what they have.
+    // Only for a signed-in visitor on someone else's profile: nobody is a
+    // member of themselves, and a signed-out reader has nothing to look up.
+    session && !isOwnProfile && isWriter
+      ? db
+          .selectFrom("membership")
+          .select("status")
+          .where("readerId", "=", session.user.id)
+          .where("writerId", "=", row.id)
+          .executeTakeFirst()
+          .then((found) => found?.status ?? "none")
+      : Promise.resolve("none"),
   ]);
 
   return NextResponse.json({
@@ -125,7 +162,7 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
     // A writer is an account with a verification category. Everyone else is a
     // reader, and readers are not followable — POST /api/follow refuses them
     // with "Only writers can be followed".
-    isWriter: Boolean(row.verifiedCategory),
+    isWriter,
     badge: row.verifiedCategory
       ? {
           slug: row.verifiedCategory,
@@ -150,6 +187,28 @@ export async function GET(request: Request, { params }: RouteContext<"/api/v1/us
       label: taxonomyLabels.get(slug) ?? slug,
     })),
     readingStats,
+    // ---- the writer half -------------------------------------------------
+    //
+    // Empty for a reader, and that is the branch itself: `verifiedCategory`
+    // is what turns an account's profile from the reader layout (Add Friend,
+    // interests, reading activity) into the writer layout (Follow, article
+    // stats, tabs). A client reads `isWriter` and draws one or the other.
+    //
+    // `posts` carries both halves of the Articles/Member-only split — each
+    // card's own `visibility` says which shelf it belongs on, exactly as the
+    // page filters it — so there is no second request for the second tab.
+    services,
+    // The tab's label is the automatic mapping for the writer's category
+    // unless an admin renamed it for that category from the dashboard.
+    servicesLabel:
+      categoryRow?.servicesLabel?.trim() || servicesTabLabel(row.verifiedCategory ?? ""),
+    series,
+    // "none" | "active" | … — what the viewer's own membership with this
+    // writer is, so the card can say Manage instead of Subscribe.
+    viewerMembership,
+    // Whether money can actually move. A Subscribe button on a site with no
+    // payment provider configured is a button that cannot work.
+    checkoutAvailable: isCheckoutConfigured(),
     posts,
   });
 }

@@ -71,6 +71,10 @@ object BookweenIcons {
     @DrawableRes val openBook: Int = R.drawable.ic_open_book
     @DrawableRes val clock: Int = R.drawable.ic_clock
 
+    /** The place under a profile name, and the membership card's crown. */
+    @DrawableRes val mapPin: Int = R.drawable.ic_map_pin
+    @DrawableRes val crown: Int = R.drawable.ic_crown
+
     /** The feed card's stats row, as `post-card.tsx` draws it. */
     @DrawableRes val cardEye: Int = R.drawable.ic_card_eye
     @DrawableRes val cardLike: Int = R.drawable.ic_card_like

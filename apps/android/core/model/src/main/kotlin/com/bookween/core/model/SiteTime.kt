@@ -101,6 +101,39 @@ object SiteTime {
         return a.atZone(zone).toLocalDate() == b.atZone(zone).toLocalDate()
     }
 
+    /**
+     * A profile's presence line, in the profile page's own words.
+     *
+     * `/id/[code]`'s own `getProfileActivityStatus`, and NOT
+     * `lib/presence.ts`'s `formatLastSeen` — the two differ deliberately and
+     * a phone must copy the one the profile uses: "Active now" over "Online",
+     * "Last seen 3h ago" where the other says "Active 3h ago", and a short
+     * US date once a day has passed. Online is under two minutes, the same
+     * threshold `isOnline` applies everywhere else.
+     *
+     * The wording is never localised, exactly as the site never localises it.
+     */
+    fun profileActivity(
+        lastSeenAt: Instant?,
+        now: Instant = Instant.now(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Presence {
+        if (lastSeenAt != null && ChronoUnit.MILLIS.between(lastSeenAt, now) < ONLINE_WITHIN_MILLIS) {
+            return Presence("Active now", online = true)
+        }
+        // No timestamp at all is an account that has not been seen since the
+        // column existed. The site says so vaguely rather than inventing one.
+        if (lastSeenAt == null) return Presence("Last seen a while ago", online = false)
+        val minutes = ChronoUnit.MINUTES.between(lastSeenAt, now).coerceAtLeast(0)
+        if (minutes < 60) return Presence("Active ${minutes}m ago", online = false)
+        val hours = minutes / 60
+        if (hours < 24) return Presence("Last seen ${hours}h ago", online = false)
+        return Presence("Last seen " + US_DAY.withZone(zone).format(lastSeenAt), online = false)
+    }
+
+    /** What the profile says about someone, and whether the dot is lit. */
+    data class Presence(val text: String, val online: Boolean)
+
     /** An ISO instant off the wire, or null when the field was blank or odd. */
     fun parse(iso: String?): Instant? {
         if (iso.isNullOrBlank()) return null
@@ -114,4 +147,10 @@ object SiteTime {
         DateTimeFormatter.ofPattern("d MMM uuuu", Locale.UK)
 
     private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
+
+    /** `toLocaleDateString("en-US", { month: "short", day: "numeric" })`. */
+    private val US_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
+
+    /** `lib/presence.ts`'s own two minutes. */
+    private const val ONLINE_WITHIN_MILLIS = 2 * 60 * 1000L
 }

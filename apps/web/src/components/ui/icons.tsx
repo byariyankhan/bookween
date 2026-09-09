@@ -414,15 +414,6 @@ export function ShieldCheckIcon(props: IconProps) {
   );
 }
 
-function filledBase(viewBox: string, props: IconProps) {
-  return {
-    xmlns: "http://www.w3.org/2000/svg",
-    viewBox,
-    fill: "currentColor",
-    ...props,
-  };
-}
-
 export function FileTextIcon(props: IconProps) {
   return (
     <svg {...base(props)}>
@@ -443,14 +434,30 @@ export function GearIcon(props: IconProps) {
   );
 }
 
+// Two more off-grid icons, and the same treatment as the four above — they
+// were missed because they are the only pair that appears nowhere but the
+// account menu, so nothing else on a screen was there to be measured
+// against. Rasterised at 20px they painted 20.0 of 20 where the set's median
+// paints 15.0: a third too large, side by side with twelve neighbours that
+// are not. That is the "big and small" the founder is looking at.
+//
+// Placed, not redrawn. The help circle is 18 units of artwork, so it lands on
+// the set's 18.00 with no scaling at all — only the window changes.
 export function HelpCircleIcon(props: IconProps) {
   return (
-    <svg {...filledBase("0 0 18 18", props)}>
-      <path
-        fillRule="evenodd"
-        clipRule="evenodd"
-        d="M9 0C4.03 0 0 4.03 0 9C0 13.97 4.03 18 9 18C13.97 18 18 13.97 18 9C18 4.03 13.97 0 9 0Z M9 16C5.13 16 2 12.87 2 9C2 5.13 5.13 2 9 2C12.87 2 16 5.13 16 9C16 12.87 12.87 16 9 16Z M9 13C8.45 13 8 13.45 8 14C8 14.55 8.45 15 9 15C9.55 15 10 14.55 10 14C10 13.45 9.55 13 9 13Z M9.5 5L8.5 5C7.12 5 6 6.12 6 7.5L8 7.5C8 7.22 8.22 7 8.5 7L9.5 7C9.78 7 10 7.22 10 7.5C10 7.78 9.78 8 9.5 8L8.5 8L8.5 10.5L10 10.5L10 9.72C11.19 9.23 12 8.05 12 7.5C12 6.12 10.88 5 9.5 5Z"
-      />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      {...props}
+    >
+      <g transform="translate(3 3)">
+        <path
+          fillRule="evenodd"
+          clipRule="evenodd"
+          d="M9 0C4.03 0 0 4.03 0 9C0 13.97 4.03 18 9 18C13.97 18 18 13.97 18 9C18 4.03 13.97 0 9 0Z M9 16C5.13 16 2 12.87 2 9C2 5.13 5.13 2 9 2C12.87 2 16 5.13 16 9C16 12.87 12.87 16 9 16Z M9 13C8.45 13 8 13.45 8 14C8 14.55 8.45 15 9 15C9.55 15 10 14.55 10 14C10 13.45 9.55 13 9 13Z M9.5 5L8.5 5C7.12 5 6 6.12 6 7.5L8 7.5C8 7.22 8.22 7 8.5 7L9.5 7C9.78 7 10 7.22 10 7.5C10 7.78 9.78 8 9.5 8L8.5 8L8.5 10.5L10 10.5L10 9.72C11.19 9.23 12 8.05 12 7.5C12 6.12 10.88 5 9.5 5Z"
+        />
+      </g>
     </svg>
   );
 }
@@ -475,10 +482,18 @@ export function LightbulbIcon(props: IconProps) {
   );
 }
 
+/** 16 units of artwork onto the set's 18: 18/16 = 1.125, centred by 3. */
 export function LogOutIcon(props: IconProps) {
   return (
-    <svg {...filledBase("0 0 16 16", props)}>
-      <path d="M6 0L6 2L14 2L14 14L6 14L6 16L16 16L16 0L6 0Z M4 4L0 8L4 12L4 9L12 9L12 7L4 7L4 4Z" />
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      {...props}
+    >
+      <g transform="translate(3 3) scale(1.125)">
+        <path d="M6 0L6 2L14 2L14 14L6 14L6 16L16 16L16 0L6 0Z M4 4L0 8L4 12L4 9L12 9L12 7L4 7L4 4Z" />
+      </g>
     </svg>
   );
 }
