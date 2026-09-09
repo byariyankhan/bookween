@@ -48,8 +48,9 @@ data class AuthFormValues(
      * The site computes this from `dateOfBirth.trim().length > 0`, and that
      * string is `" /  / "` once any date box has been touched and cleared —
      * never empty, so the button un-disables with no date entered. This asks
-     * the three parts instead. See README: it is a deliberate divergence, and
-     * the web bug is worth fixing there too.
+     * the three parts instead. One of the three places the port does not copy
+     * the site (README, "Porting a screen"), and every one of them is a site
+     * BUG rather than a design choice — the web bug is worth fixing there too.
      */
     val signUpComplete: Boolean
         get() = firstName.isNotBlank() && lastName.isNotBlank() &&

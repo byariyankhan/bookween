@@ -76,7 +76,7 @@ class ArticleScreenTest {
 
     @Test
     fun `the back and share targets are at least 48dp, which is Android's minimum`() {
-        // The divergence list's first row, asserted rather than asserted-in-a-
+        // The touch-target mechanic, asserted rather than asserted-in-a-
         // comment: the web draws these controls at 32px and grows the HIT AREA
         // to 44 on phones. Android's minimum is 48dp, and this is the app, so
         // it is 48 here.

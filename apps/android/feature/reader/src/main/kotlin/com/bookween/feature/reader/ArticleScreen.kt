@@ -106,8 +106,8 @@ fun ArticleScreen(
                     // 48dp. It is not: in this BOM it measures 40x40, which is
                     // under Android's own minimum, and the test caught it. The
                     // icon stays the size the site draws it; the TARGET is
-                    // Android's. This is the divergence list's first row in
-                    // code.
+                    // Android's — a mechanic, and the only kind of difference
+                    // from the web this app is allowed (README).
                     IconButton(
                         onClick = onBack,
                         modifier = Modifier.size(48.dp).testTag(ReaderTags.BACK),

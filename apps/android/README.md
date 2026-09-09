@@ -55,44 +55,32 @@ about what a screen contains or where it sits.
 - https://developer.android.com/develop/ui/compose/designsystems/material3
 - https://developer.android.com/develop/ui/compose/system/material-insets
 
-### Where the line falls (founder-approved, 2026-09-09)
+### What "mechanics" covers, and what it does not
 
-The rule as stated leaves three things open, and guessing differently each time
-is how one product becomes three. These are settled:
+The rule leaves exactly one door open, and this is how wide. A native mechanic
+is something a finger, a window or the OS does — never something a reader
+sees. Three exist, and adding a fourth is the founder's call, not a judgement
+made while writing a screen:
 
-| Question | Decision |
-| --- | --- |
-| Prose spacing — the 26px paragraph gap, the 44/40/32 heading margins | **Identity. Unchanged.** It is the reading rhythm, and an article that reads differently on Android is a different article. |
-| Chrome spacing — nav, sheets, dialogs, lists | **Platform.** Material 3. |
-| Typography | **The VALUES are identity, not only the roles.** 18sp body at 31.5 line height stays. "Serif for reading, sans for interface" is the role; keeping only the role and re-picking the sizes would change the product for a reading app. |
-| A card's LOOK — colour, radius, flatness | **Bookween wins.** |
-| A card's BEHAVIOUR — ripple, press state, touch target | **Material wins.** |
-
-The cost this creates, stated so it is not discovered later:
-`packages/design-tokens` can no longer be the single source of truth for
-LAYOUT — only for colour and type. Every place Android deliberately departs
-from the web belongs in the table below, or the divergence stops being a
-decision and becomes drift.
-
-### The divergence list
-
-Every deliberate difference from the web, and why.
-
-| Where | Web | Android | Why |
+| Where | Web | Android | Why it is a mechanic |
 | --- | --- | --- | --- |
-| Touch targets | 32px drawn, grown to a 44x44 hit area on phones by `globals.css` | 48dp minimum | Android's platform minimum. The web already concedes the principle; the app uses Android's number. |
-| Article scrolling | the page scrolls | `verticalScroll` with the system bars as content padding | Edge-to-edge is the Android convention: an article passes under the status bar rather than stopping short of it. |
-| Window insets | n/a | `Scaffold` provides them; components take `PaddingValues` | There is no web equivalent. A component that decides its own insets cannot sit inside a Scaffold that already accounted for them. |
+| Touch targets | 32px drawn, grown to a 44x44 hit area on phones by `globals.css` | the drawn control stays the web's size; the TARGET around it is 48dp | What is drawn is unchanged. The web already grows the hit area past the drawn size for the same reason; Android's minimum is 48. |
+| Article scrolling | the page scrolls | `verticalScroll` with the system bars as content padding | There is no web equivalent of a window inset. The content and its spacing are the site's. |
+| Window insets | n/a | `Scaffold` provides them; components take `PaddingValues` | Same: a component that decides its own insets cannot sit inside a Scaffold that already accounted for them. |
 
-What this means in practice, and where the line falls: `BookweenProse` and
-`BookweenPalette` — generated from the web's own compiled CSS — stay
-authoritative for type and colour, because those ARE the identity. A 26px gap
-between paragraphs is identity too and stays. A 32px touch target is not: it is
-a web measurement that fails Android's 48dp minimum, and the app uses 48.
+Everything else is identity and is the web's: spacing, sizes, radii, colour,
+type, what a screen contains, where each thing sits, what every control says.
+`packages/design-tokens` is authoritative, and a measurement that is not in it
+comes from reading the web component — not from a Material spec and not from
+judgement.
 
-The web's own `globals.css` already grows small controls to a 44x44 hit area on
-phones for the same reason, so this is the site's rule as well — the app just
-uses Android's number for it.
+This replaces a table that stood here until 2026-09-09 and a "divergence list"
+beside it. That table sent "chrome spacing — nav, sheets, dialogs, lists" to
+"Platform. Material 3." and said `design-tokens` "can no longer be the single
+source of truth for LAYOUT". Under it, a screen could be re-spaced, re-sized
+and re-arranged and still be in the right; that is how the app came to have a
+Follow button in the wrong place, a badge drawn as a bare dot, a stats row
+with no icons and a send button that was the character `→`.
 
 ## Layout
 
@@ -299,7 +287,10 @@ and not bold; the resend button is disabled during ANY in-flight request and
 not only during its cooldown. None of those would have been noticed by
 looking at the screen.
 
-**Three deliberate divergences, each because the site has a defect:**
+**Three places the port does NOT copy the site, each because the site has a
+defect — and this is the complete list.** They are logic, never look: nothing
+here moves a control, changes a size or renames a button. A fourth needs the
+founder's word, not a judgement made while writing a screen.
 
 1. **The date of birth counts as answered only when all three boxes hold
    something.** The site's own check is `dateOfBirth.trim().length > 0` on a
@@ -326,7 +317,8 @@ looking at the screen.
 boxes are drawn from ONE invisible field instead of seven inputs, so the
 platform's own autofill and backspace work and there is no focus to shuffle;
 the country and region pickers are `ModalBottomSheet`s, which is the shape the
-site already uses at that width. What a reader sees is unchanged.
+site already uses at that width. What a reader sees is unchanged — which is
+the test any mechanic has to pass.
 
 **The launch gate is `proxy.ts`, run in the app.** There is no gate between an
 app and its own screens, so the same questions are asked in the same order:
