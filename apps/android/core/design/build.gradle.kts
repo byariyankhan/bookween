@@ -1,6 +1,10 @@
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
+    // Needed since BookweenForms.kt arrived: this module used to hold only
+    // types (fonts, tokens), and a @Composable without the plugin fails deep
+    // in IR lowering rather than at the call site.
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
@@ -28,15 +32,38 @@ android {
         // android.yml compiles it without running the generator.
         rootProject.file("../../packages/design-tokens/generated"),
     )
+
+    buildFeatures { compose = true }
+
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+}
+
+// Unit tests run on the DEBUG variant only, for the reason spelled out in
+// feature/reader/build.gradle.kts: ui-test-manifest is a debugImplementation
+// because it merges a test-only activity into the manifest.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.enableUnitTest = false
+    }
 }
 
 kotlin { jvmToolchain(21) }
 
 dependencies {
-    // api, not implementation. BookweenTokens.kt's public surface IS Compose —
-    // Color, TextUnit, Dp, FontWeight, Easing — so anything reading a token
-    // needs those types on its own compile classpath.
+    // api, not implementation, throughout. BookweenTokens.kt's public surface
+    // IS Compose — Color, TextUnit, Dp, FontWeight, Easing — and ArticleText's
+    // takes the parsed Inline/Mark shapes, so anything reading either needs
+    // those types on its own compile classpath.
+    api(project(":core:model"))
     api(platform(libs.compose.bom))
     api(libs.compose.ui)
     api(libs.compose.animation.core)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

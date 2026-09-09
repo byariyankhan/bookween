@@ -90,6 +90,8 @@ apps/android/
 ├── feature/feed/     the home feed
 ├── core/session/     the session, sealed by the Keystore
 ├── feature/discover/ search, and one category or topic
+├── feature/auth/     sign up, log in, the code, the password reset
+├── feature/onboarding/ interests, languages, where you are
 └── app/              the Android application module
 ```
 
@@ -210,7 +212,14 @@ run in milliseconds against a real local socket (MockWebServer), not a mocked
 client. That matters: the bugs at this layer are things like a Bengali slug
 never being percent-encoded, and a mock would accept that happily.
 
-One test does go to production, and it is opt-in:
+**`@GraphicsMode(NATIVE)` is required for any screen whose layout is
+asserted**, not only for text metrics: without it nothing is measured, every
+label comes back a handful of pixels wide, and a form that overflows its
+screen looks identical to one that fits — so `assertIsDisplayed` stops meaning
+anything. The auth and onboarding suites use it and scroll to a node before
+asserting it is shown.
+
+Two tests go beyond a local socket, and both are opt-in:
 
 ```
 ./gradlew :core:network:test -Dbookween.live=1 --tests '*LiveApiTest*'
@@ -221,8 +230,21 @@ the flag it prints `LIVE-SKIPPED` rather than passing quietly — the first
 version returned in silence, which made a run that never left the machine look
 identical to one that reached the internet.
 
+And one drives the client itself against a real Better-Auth on the throwaway
+stack — the only check that proves the requests this client BUILDS are ones
+the server accepts, rather than that it handles shapes correctly:
+
+```
+./gradlew :core:network:test \
+  -Dbookween.stack=http://127.0.0.1:3113 --tests '*LiveAuthTest*'
+```
+
+It signs an account up, verifies it, onboards it and signs it out, reading the
+code straight from the throwaway database because the real one arrives by
+email. That is also why it can never point at production.
+
 Note `-D` reaches the Gradle JVM, not the forked test worker; the root build
-file forwards it explicitly.
+file forwards both flags explicitly.
 
 ## Size is a feature here
 
@@ -238,12 +260,69 @@ The audience reads on Bangladeshi mobile data, so the APK is watched.
 | Room, and offline reading | 10.8 MB |
 | Navigation Compose, search, deep links | 11.6 MB |
 | the site's chrome, its icons, the session store | 11.6 MB |
+| auth and onboarding, ten screens | 12.0 MB |
 
 One trap already caught: pulling `material-icons-extended` in for TWO icons
 took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that
 `material3` already brings, so the extended artifact bought nothing and cost
 6.4 MB. Check the APK size when adding a dependency; do not add
 `material-icons-extended` without checking whether the icon is already there.
+
+## Porting a screen
+
+The mobile web is the source of truth, and "port" means what it says: the
+copy is verbatim, the field order is the site's, the states are the site's,
+and where the site disagrees with itself the port disagrees with itself too.
+
+Every screen here was built from a spec extracted by reading the web source
+and then checked, adversarially, against that same source. What the checks
+caught is the argument for doing it that way: the OTP boxes use
+`--radius-card` and not `--radius-control`; the verify form's column gap is
+12px where the sign-up form's is 16px; the code-dead card's title is semibold
+and not bold; the resend button is disabled during ANY in-flight request and
+not only during its cooldown. None of those would have been noticed by
+looking at the screen.
+
+**Three deliberate divergences, each because the site has a defect:**
+
+1. **The date of birth counts as answered only when all three boxes hold
+   something.** The site's own check is `dateOfBirth.trim().length > 0` on a
+   string it builds as `` `${day} / ${month} / ${year}` `` — which is
+   `" /  / "` once any box has been touched and cleared, and never empty. So
+   the Create Account button un-disables with no date entered, and four of the
+   form's own error strings ("Enter your first name.", "Enter your last
+   name.", "Enter your date of birth.", "Select your gender.") are
+   unreachable. The intent here is the site's; the arithmetic is not.
+
+2. **The resend button goes back to reading "Resend Code" once it is live
+   again.** On the site `resendState` is `"sent"` for the rest of the mount,
+   so a pressable button is labelled "Code resent" for as long as the screen
+   is open. Here it says that only while the cooldown is running — while it is
+   still true.
+
+3. **A dead code is decided by the server's own error code, not by a regex
+   over its prose.** The site tests `/expired|too many|attempts/i` on the
+   message; this reads `TOO_MANY_ATTEMPTS` / `OTP_EXPIRED` and keeps the
+   message test as a fallback. Measured against a real server: the statuses
+   differ between those cases (403 vs 400) and the prose does not always.
+
+**Two platform mechanics replace controls, not decisions.** The seven code
+boxes are drawn from ONE invisible field instead of seven inputs, so the
+platform's own autofill and backspace work and there is no focus to shuffle;
+the country and region pickers are `ModalBottomSheet`s, which is the shape the
+site already uses at that width. What a reader sees is unchanged.
+
+**The launch gate is `proxy.ts`, run in the app.** There is no gate between an
+app and its own screens, so the same questions are asked in the same order:
+verification before onboarding, because an unverified account is answered 403
+by every profile write and the interests picker would be a screen whose only
+button cannot work. `LaunchGateTest` pins that order.
+
+The gate's two effects are not tidiness. The check has to start at once, but
+`NavHost` has not set its graph on the controller at that moment, and
+navigating first throws "Navigation graph has not been set" — on launch, for
+every signed-in reader. The answer is parked in state and acted on when the
+graph says it is ready. A test found that, not a run.
 
 ## Testing without a device
 
@@ -257,6 +336,7 @@ guards was deliberately broken and the test was watched to fail.
 | Android unit | `:feature:reader` — what `ArticleText` builds | ~0.1s |
 | **Real composition** | `:feature:reader`, `:feature:discover` — Robolectric | ~20s |
 | **The whole graph** | `:app` — every bookween.com URL, into the real NavHost | ~20s |
+| **A real server** | `:core:network` — the client against Better-Auth, opt-in | ~10s |
 
 The session store is tested against a fake cipher, and that split is forced:
 Robolectric has no AndroidKeyStore provider — `KeyStore.getInstance

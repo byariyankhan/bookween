@@ -11,6 +11,7 @@ import com.bookween.core.network.HttpArticleSource
 import com.bookween.core.network.HttpFeedSource
 import com.bookween.core.network.HttpAuthSource
 import com.bookween.core.network.HttpDiscoverySource
+import com.bookween.core.network.HttpProfileSource
 import com.bookween.core.session.BookweenSession
 import com.bookween.core.session.KeystoreCipher
 import com.bookween.core.session.SecureSessionStore
@@ -54,6 +55,7 @@ class MainActivity : ComponentActivity() {
     private val articles by lazy { cache.articles(HttpArticleSource(baseUrl = SITE, token = session::token)) }
     private val feed by lazy { cache.feed(HttpFeedSource(baseUrl = SITE, token = session::token)) }
     private val discovery by lazy { HttpDiscoverySource(baseUrl = SITE, token = session::token) }
+    private val profiles by lazy { HttpProfileSource(baseUrl = SITE, token = session::token) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets
@@ -69,7 +71,13 @@ class MainActivity : ComponentActivity() {
                     surface = BookweenPalette.canvas,
                 ),
             ) {
-                BookweenApp(feed = feed, articles = articles, discovery = discovery)
+                BookweenApp(
+                    feed = feed,
+                    articles = articles,
+                    discovery = discovery,
+                    session = session,
+                    profiles = profiles,
+                )
             }
         }
     }

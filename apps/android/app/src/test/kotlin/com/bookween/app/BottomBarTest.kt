@@ -54,6 +54,8 @@ class BottomBarTest {
         override suspend fun page(cursor: FeedCursor) = FeedResult.Page(FeedPageDto(emptyList(), hasMore = false))
     }
 
+    private var session = signedOutSession()
+    private val profiles = FakeProfiles()
     private lateinit var nav: TestNavHostController
 
     private fun launch() {
@@ -62,7 +64,10 @@ class BottomBarTest {
             nav = TestNavHostController(LocalContext.current).apply {
                 navigatorProvider.addNavigator(ComposeNavigator())
             }
-            BookweenApp(feed = stub, articles = stub, discovery = stub, navController = nav)
+            BookweenApp(
+                feed = stub, articles = stub, discovery = stub,
+                session = session, profiles = profiles, navController = nav,
+            )
         }
         compose.waitForIdle()
     }
@@ -92,8 +97,15 @@ class BottomBarTest {
         )
     }
 
+    /**
+     * Signed in, every tab goes to its own screen.
+     *
+     * Three of the five have only a placeholder behind them so far, but the
+     * DESTINATION is real — which is the thing this asserts.
+     */
     @Test
-    fun `every tab reaches its screen`() {
+    fun `signed in, every tab reaches its own screen`() {
+        session = signedInSession()
         launch()
 
         for (tab in Tab.entries) {
@@ -103,12 +115,36 @@ class BottomBarTest {
     }
 
     /**
+     * Signed out, the four that need an account send the reader to log in —
+     * which is what the site does with /write, /messages and /following, and
+     * what makes them worth having on the bar before their screens exist.
+     * Home and Search are the two a signed-out reader may use, and they stay.
+     */
+    @Test
+    fun `signed out, the tabs that need an account go to log in`() {
+        launch()
+
+        for (tab in listOf(Tab.WRITE, Tab.MESSAGES, Tab.FOLLOWING)) {
+            tap(tab.tag)
+            assertEquals(Destinations.LOG_IN, route(), "${tab.label} did not ask for an account")
+            compose.runOnIdle { nav.navigate(Destinations.FEED) { popUpTo(0) } }
+            compose.waitForIdle()
+        }
+
+        tap(Tab.SEARCH.tag)
+        assertEquals(Destinations.SEARCH, route(), "search must not need an account")
+        tap(Tab.HOME.tag)
+        assertEquals(Destinations.FEED, route())
+    }
+
+    /**
      * Without `popUpTo(start)`, every tab visited stays on the stack and the
      * back gesture walks the reader back through their whole tour instead of
      * leaving the app.
      */
     @Test
     fun `back from any tab goes to the feed, not through every tab visited`() {
+        session = signedInSession()
         launch()
         tap(Tab.SEARCH.tag)
         tap(Tab.FOLLOWING.tag)
@@ -150,6 +186,7 @@ class BottomBarTest {
 
     @Test
     fun `both bars are on every tab`() {
+        session = signedInSession()
         launch()
 
         for (tab in Tab.entries) {
@@ -162,6 +199,7 @@ class BottomBarTest {
     /** The header's two controls, which the site's mobile header also has. */
     @Test
     fun `the header reaches notifications and the profile`() {
+        session = signedInSession()
         launch()
 
         compose.onNodeWithTag(BELL_TAG).performClick()

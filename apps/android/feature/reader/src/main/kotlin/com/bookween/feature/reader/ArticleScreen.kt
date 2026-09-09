@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.bookween.core.design.ArticleText
 import com.bookween.core.model.Inline
 import com.bookween.tokens.BookweenPalette
 

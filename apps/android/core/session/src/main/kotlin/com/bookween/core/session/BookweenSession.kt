@@ -2,6 +2,7 @@ package com.bookween.core.session
 
 import com.bookween.core.network.AuthResult
 import com.bookween.core.network.AuthSource
+import com.bookween.core.network.OtpResult
 import com.bookween.core.network.SessionDto
 import com.bookween.core.network.SessionResult
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,6 +91,32 @@ class BookweenSession(
         gender: String,
     ): AuthResult = auth.signUp(name, email, password, dateOfBirth, gender)
         .also { if (it is AuthResult.SignedIn) adopt(it.session) }
+
+    /**
+     * The verification code, and the reset flow.
+     *
+     * These go through the session rather than straight to [AuthSource]
+     * because the session is what knows whether any of them changed who is
+     * signed in — verifying does (the user becomes verified), resetting does
+     * (`revokeSessionsOnPasswordReset` kills every session including this
+     * device's). A screen calling the source directly would be right about the
+     * network and wrong about the app.
+     */
+    suspend fun sendVerificationOtp(email: String): OtpResult = auth.sendVerificationOtp(email)
+
+    suspend fun verifyEmail(email: String, otp: String): OtpResult = auth.verifyEmail(email, otp)
+
+    suspend fun requestPasswordReset(email: String): OtpResult = auth.requestPasswordReset(email)
+
+    suspend fun checkResetOtp(email: String, otp: String): OtpResult = auth.checkResetOtp(email, otp)
+
+    /**
+     * A successful reset signs every device out, this one included — the
+     * server does it, and pretending otherwise would leave the app holding a
+     * token that answers 401 to everything.
+     */
+    suspend fun resetPassword(email: String, otp: String, password: String): OtpResult =
+        auth.resetPassword(email, otp, password).also { if (it == OtpResult.Done) signOutLocally() }
 
     /**
      * After the code is accepted. The session row does not change, only

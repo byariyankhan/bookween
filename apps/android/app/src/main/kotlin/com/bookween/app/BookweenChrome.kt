@@ -34,7 +34,7 @@ import coil3.compose.AsyncImage
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.design.BookweenIcons
 import com.bookween.core.model.Inline
-import com.bookween.feature.reader.ArticleText
+import com.bookween.core.design.ArticleText
 import com.bookween.tokens.BookweenPalette
 
 /**

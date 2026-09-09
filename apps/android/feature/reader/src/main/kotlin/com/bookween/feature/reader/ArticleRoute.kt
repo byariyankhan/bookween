@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.model.ArticleDto
 import com.bookween.core.model.Inline

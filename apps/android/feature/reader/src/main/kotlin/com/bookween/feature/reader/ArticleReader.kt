@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicText
+import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.model.Inline
 import com.bookween.core.model.TiptapDocument

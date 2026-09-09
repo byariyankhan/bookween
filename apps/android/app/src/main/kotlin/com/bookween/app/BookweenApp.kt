@@ -9,7 +9,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.lifecycle.compose.collectAsStateWithLifecycle as collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -27,14 +33,29 @@ import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.model.Inline
+import com.bookween.core.model.OnboardingGate
+import com.bookween.core.network.ProfileResult
+import kotlinx.coroutines.launch
 import com.bookween.core.network.ArticleSource
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.FeedSource
+import com.bookween.core.network.ProfileSource
+import com.bookween.core.model.OnboardingStep
+import com.bookween.core.session.BookweenSession
+import com.bookween.core.session.SessionState
+import com.bookween.feature.auth.LogInRoute
+import com.bookween.feature.auth.PasswordResetRoute
+import com.bookween.feature.auth.SignUpRoute
+import com.bookween.feature.auth.VerifyEmailRoute
+import com.bookween.feature.auth.VerifyOrigin
+import com.bookween.feature.onboarding.InterestsRoute
+import com.bookween.feature.onboarding.LanguageRoute
+import com.bookween.feature.onboarding.LocationRoute
 import com.bookween.feature.discover.HubRoute
 import com.bookween.feature.discover.SearchRoute
 import com.bookween.feature.feed.FeedRoute
 import com.bookween.feature.reader.ArticleRoute
-import com.bookween.feature.reader.ArticleText
+import com.bookween.core.design.ArticleText
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -58,6 +79,23 @@ object Destinations {
     const val FOLLOWING = "following"
     const val NOTIFICATIONS = "notifications"
     const val PROFILE = "me"
+
+    /** The auth screens, at the site's own paths. */
+    const val SIGN_UP = "signup"
+    const val LOG_IN = "login"
+    const val VERIFY_EMAIL = "verify-email"
+    const val FORGOT_PASSWORD = "forgot-password"
+
+    /** The three onboarding steps, in the order the gate asks them. */
+    const val ONBOARDING_INTERESTS = "onboarding/interests"
+    const val ONBOARDING_LANGUAGE = "onboarding/language"
+    const val ONBOARDING_LOCATION = "onboarding/location"
+
+    fun onboarding(step: OnboardingStep): String = when (step) {
+        OnboardingStep.INTERESTS -> ONBOARDING_INTERESTS
+        OnboardingStep.LANGUAGE -> ONBOARDING_LANGUAGE
+        OnboardingStep.LOCATION -> ONBOARDING_LOCATION
+    }
     const val ARTICLE = "article/{slugOrId}"
 
     /**
@@ -85,11 +123,52 @@ fun BookweenApp(
     feed: FeedSource,
     articles: ArticleSource,
     discovery: DiscoverySource,
+    session: BookweenSession,
+    profiles: ProfileSource,
     navController: NavHostController = rememberNavController(),
 ) {
     val current by navController.currentBackStackEntryAsState()
     val route = current?.destination?.route
+    val state by session.state.collectAsState()
     val chrome = isTopLevel(route)
+
+    // The chrome is for a reader who is reading. An auth or onboarding screen
+    // owns the whole display, the way it does on the site.
+    val signedIn = state as? SessionState.SignedIn
+    val scope = rememberCoroutineScope()
+
+    // One check at launch: is the stored session still real, and if so has
+    // this reader finished answering. Offline keeps them signed in — being on
+    // a train is not one of the things that ends a session.
+    //
+    // The ANSWER and the ACT are two effects, and that is not tidiness. The
+    // check has to start immediately, but the NavHost below has not set its
+    // graph on the controller yet at that moment, and navigating before it
+    // does throws "Navigation graph has not been set" — on launch, for every
+    // signed-in reader. So the answer is parked in state and acted on only
+    // once `route` is non-null, which is the graph saying it is ready.
+    var launchTarget by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        session.restore()
+        val user = (session.state.value as? SessionState.SignedIn)?.user ?: return@LaunchedEffect
+        // Verification before onboarding, in the site's order. An unverified
+        // account is answered 403 by every profile write, so the interests
+        // picker would be a screen whose only button cannot work.
+        if (!user.emailVerified) {
+            launchTarget = Destinations.VERIFY_EMAIL
+            return@LaunchedEffect
+        }
+        val profile = (profiles.profile() as? ProfileResult.Found)?.profile
+        OnboardingGate.firstMissingStep(profile)?.let { launchTarget = Destinations.onboarding(it) }
+    }
+
+    LaunchedEffect(launchTarget, route != null) {
+        val target = launchTarget ?: return@LaunchedEffect
+        if (route == null) return@LaunchedEffect
+        launchTarget = null
+        navController.navigate(target) { popUpTo(0) }
+    }
 
     Scaffold(
         containerColor = BookweenPalette.canvas,
@@ -136,11 +215,88 @@ fun BookweenApp(
                 )
             }
 
+            composable(Destinations.SIGN_UP) {
+                SignUpRoute(
+                    session = session,
+                    onLogIn = { navController.navigate(Destinations.LOG_IN) { popUpTo(Destinations.SIGN_UP) { inclusive = true } } },
+                    // Verified, from the in-place stage. The site pushes "/"
+                    // and the gate then sends a fresh account to its first
+                    // onboarding step; that is done here explicitly, because
+                    // there is no gate between an app and its own screens.
+                    onSignedIn = { scope.launch { navController.afterSignIn(profiles) } },
+                )
+            }
+
+            composable(Destinations.LOG_IN) {
+                LogInRoute(
+                    session = session,
+                    onSignUp = { navController.navigate(Destinations.SIGN_UP) { popUpTo(Destinations.LOG_IN) { inclusive = true } } },
+                    onForgotPassword = { navController.navigate(Destinations.FORGOT_PASSWORD) },
+                    onSignedIn = { scope.launch { navController.afterSignIn(profiles) } },
+                )
+            }
+
+            composable(Destinations.VERIFY_EMAIL) {
+                VerifyEmailRoute(
+                    session = session,
+                    email = signedIn?.user?.email.orEmpty(),
+                    // Nothing was sent to open this screen, so the resend is
+                    // live immediately — the standalone page's own behaviour.
+                    origin = VerifyOrigin.STANDALONE,
+                    onVerified = { scope.launch { navController.afterSignIn(profiles) } },
+                    onEscape = {
+                        scope.launch { session.signOut() }
+                        navController.navigate(Destinations.LOG_IN) { popUpTo(0) }
+                    },
+                )
+            }
+
+            composable(Destinations.FORGOT_PASSWORD) {
+                PasswordResetRoute(
+                    session = session,
+                    onDone = { navController.navigate(Destinations.LOG_IN) { popUpTo(0) } },
+                    onBackToLogIn = { navController.navigate(Destinations.LOG_IN) { popUpTo(0) } },
+                )
+            }
+
+            composable(Destinations.ONBOARDING_INTERESTS) {
+                InterestsRoute(
+                    profiles = profiles,
+                    onNext = { navController.navigate(Destinations.ONBOARDING_LANGUAGE) },
+                    onSignedOut = { navController.toSignIn(session) },
+                )
+            }
+
+            composable(Destinations.ONBOARDING_LANGUAGE) {
+                LanguageRoute(
+                    profiles = profiles,
+                    onNext = { navController.navigate(Destinations.ONBOARDING_LOCATION) },
+                    onBack = { navController.popBackStack() },
+                    onSignedOut = { navController.toSignIn(session) },
+                )
+            }
+
+            composable(Destinations.ONBOARDING_LOCATION) {
+                LocationRoute(
+                    profiles = profiles,
+                    // Onboarding is finished. Everything behind it goes with
+                    // it: there is no way back into the flow, exactly as on the
+                    // site, where all three paths then redirect to "/".
+                    onDone = { navController.navigate(Destinations.FEED) { popUpTo(0) } },
+                    onBack = { navController.popBackStack() },
+                    onSignedOut = { navController.toSignIn(session) },
+                )
+            }
+
             // The five tabs' remaining screens, the bell and the profile.
             // They are destinations because the site has them, and they are
             // stubs because this build does not have them yet — which is a
             // statement about the build, not about the product. Each is
             // replaced by its real screen as it lands.
+            // Write, Messages, Following, Notifications and the profile all
+            // need an account on the site, and a signed-out reader following
+            // one is sent to log in. That much is real here. What is behind
+            // them is not built yet, and says so rather than pretending.
             for ((route, title) in listOf(
                 Destinations.WRITE to "Write",
                 Destinations.MESSAGES to "Messages",
@@ -148,7 +304,17 @@ fun BookweenApp(
                 Destinations.NOTIFICATIONS to "Notifications",
                 Destinations.PROFILE to "Your profile",
             )) {
-                composable(route) { NotInThisBuild(title) }
+                composable(route) {
+                    if (signedIn == null) {
+                        LaunchedEffect(Unit) {
+                            navController.navigate(Destinations.LOG_IN) {
+                                popUpTo(route) { inclusive = true }
+                            }
+                        }
+                    } else {
+                        NotInThisBuild(title)
+                    }
+                }
             }
 
             composable(
@@ -254,4 +420,34 @@ private fun NotInThisBuild(title: String) {
             modifier = Modifier.padding(top = 8.dp),
         )
     }
+}
+
+
+/**
+ * Where a reader goes the moment they are signed in.
+ *
+ * The site pushes "/" and lets `proxy.ts` re-route from there. There is no
+ * gate between an app and its own screens, so the same question is asked
+ * here — is anything still missing — and the answer decides between the
+ * onboarding step they stopped at and the feed.
+ *
+ * A profile that cannot be read counts as NOT STARTED, not as finished. The
+ * cost of the wrong guess is asymmetric: sending a finished reader to
+ * onboarding shows them answers they already gave, while waving an unfinished
+ * one through leaves them on a feed built from nothing.
+ *
+ * Everything behind is dropped — nobody should be able to press back into a
+ * sign-in screen they have just left.
+ */
+private suspend fun NavHostController.afterSignIn(profiles: ProfileSource) {
+    val profile = (profiles.profile() as? ProfileResult.Found)?.profile
+    val step = OnboardingGate.firstMissingStep(profile)
+    val target = if (step == null) Destinations.FEED else Destinations.onboarding(step)
+    navigate(target) { popUpTo(0) }
+}
+
+/** A 401 from anywhere: the row is gone, so wipe and start again. */
+private fun NavHostController.toSignIn(session: BookweenSession) {
+    session.signOutLocally()
+    navigate(Destinations.LOG_IN) { popUpTo(0) }
 }
