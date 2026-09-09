@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.bookween.core.database.BookweenCache
 import com.bookween.core.network.HttpArticleSource
 import com.bookween.core.network.HttpFeedSource
 import com.bookween.feature.feed.FeedRoute
@@ -33,8 +34,13 @@ import com.bookween.tokens.BookweenPalette
  */
 class MainActivity : ComponentActivity() {
 
-    private val articles by lazy { HttpArticleSource(baseUrl = SITE) }
-    private val feed by lazy { HttpFeedSource(baseUrl = SITE) }
+    // Every read goes through the cache, so the app opens on something and an
+    // article read once stays readable with no connection. The HTTP sources are
+    // wrapped rather than replaced: the network is still the first thing asked,
+    // and the cache answers only when it cannot.
+    private val cache by lazy { BookweenCache.open(this) }
+    private val articles by lazy { cache.articles(HttpArticleSource(baseUrl = SITE)) }
+    private val feed by lazy { cache.feed(HttpFeedSource(baseUrl = SITE)) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets

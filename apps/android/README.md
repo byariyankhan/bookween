@@ -84,6 +84,7 @@ uses Android's number for it.
 apps/android/
 ├── core/model/       plain JVM — Tiptap, the script split, the API's shapes
 ├── core/network/     plain JVM — HTTP, tested against a real local socket
+├── core/database/    Room — the feed and read articles, kept for offline
 ├── core/design/      the fonts and the generated design tokens
 ├── feature/reader/   an article: its screen, its text, its images
 ├── feature/feed/     the home feed
@@ -102,6 +103,37 @@ Its tests run on any JDK in seconds with no SDK, no emulator and no device,
 which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
+
+## Offline is the feature, not an optimisation
+
+The audience reads on Bangladeshi mobile data, so every read goes through the
+cache and the ORDER is the product decision: ask the network first, and when it
+cannot answer, serve what is stored rather than an error. A reader on a train
+gets their feed; an article read once stays readable with no connection at all.
+
+Four rules the tests hold:
+
+- **The server's order is kept.** The feed is a personal ranking computed
+  server-side; re-sorting locally by date would quietly replace it with a
+  reverse-chronological list.
+- **An empty answer never wipes a good cache.** A server returning nothing for
+  a moment must not cost a reader the last feed they could have seen.
+- **A 401 or 403 is never answered from cache.** That is the server saying this
+  reader may not have it now, and serving the stored copy would show a member's
+  article to an account that lost access. Offline and 5xx are cached; the
+  authentication states are not.
+- **The body is stored as the server's own JSON**, not as parsed blocks — the
+  parser is what gains node types, and a cache of parsed blocks would need
+  migrating every time it did.
+
+The article cache is trimmed to 20; the feed cache holds page one only, since
+page two exists because someone is already scrolling.
+
+`BookweenCache` is the only thing outside this module: Room stays inside it,
+the same way OkHttp stays inside `HttpArticleSource`. Both leaked once — as
+"Cannot access 'androidx.room.RoomDatabase' which is a supertype" and "Cannot
+access class 'okhttp3.OkHttpClient'" — and both times the fix was to stop
+exposing the library rather than to export it.
 
 ## Navigation
 
@@ -150,6 +182,7 @@ The audience reads on Bangladeshi mobile data, so the APK is watched.
 | Coil, Material 3, the article screen | 10.6 MB |
 | the network layer (OkHttp, coroutines) | 10.6 MB |
 | the feed, and navigation to an article | 10.6 MB |
+| Room, and offline reading | 10.8 MB |
 
 One trap already caught: pulling `material-icons-extended` in for TWO icons
 took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that

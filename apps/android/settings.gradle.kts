@@ -34,6 +34,7 @@ rootProject.name = "bookween-android"
 include(":core:model")
 include(":core:design")
 include(":core:network")
+include(":core:database")
 include(":feature:reader")
 include(":feature:feed")
 include(":app")

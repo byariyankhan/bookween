@@ -37,6 +37,16 @@ data class ArticleDto(
     /** Set when the reader is being shown a teaser rather than the whole piece. */
     val paywalled: Boolean,
     val content: TiptapDocument,
+    /**
+     * The body's JSON, exactly as it arrived.
+     *
+     * Kept beside the parsed [content] so a cache can store what the SERVER
+     * said rather than what this build understood of it. A cache holding
+     * parsed blocks would have to be migrated every time the parser learns a
+     * node type; holding the original means an updated app re-reads old rows
+     * correctly, and an older one is no worse off than it was.
+     */
+    val contentJson: String,
 )
 
 /**
@@ -77,6 +87,7 @@ object ArticleParser {
             // would silently be false forever.
             paywalled = root["paywall"] is JsonObject,
             content = TiptapParser.parse(root["content"]),
+            contentJson = root["content"]?.toString() ?: "",
         )
     }
 
