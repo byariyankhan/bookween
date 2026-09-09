@@ -1,0 +1,50 @@
+{
+  "note": "Sealed by apps/web/scripts/verify-message-crypto.mjs. Opened by MessageCryptoInteropTest.",
+  "text": "পদ্মা নদীর উপর সেতুটা কাল খুলছে — যাবে নাকি? 🚉",
+  "sender": {
+    "deviceId": "web",
+    "publicKeyJwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "hoMGC19RWAl699fenvarKvyq0b1Grtz6W7vwXE7xnI0",
+      "y": "uCIMWnf18Hi-QKEqBeBsCfOYYmW8DRavf_W11rDfUng"
+    }
+  },
+  "phone": {
+    "deviceId": "phone",
+    "publicKeyJwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "njUQrqZfxz--Wvh0HSkabzTlYN68u9ZX3x1Twn4l6eQ",
+      "y": "v-5V310ELwoyNInHl5aGGAcd9lVmXzLMnumuPSHVPsE"
+    },
+    "pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgRxgG0WOEDalPOafP51C3Dz7j5a8eFBiZ6ncTxblD0FuhRANCAASeNRCupl/HP75a+HQdKRpvNOVg3ry71lffHVPCfiXp5L/uVd9dBC8KMjSJx5eWhhgHHfZVZl8yzJ7prj0h1T7B"
+  },
+  "other": {
+    "deviceId": "other",
+    "publicKeyJwk": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "_FxNe7Ea1JRydO1YovoBIjixUmxdStW1BScMEF5v-0c",
+      "y": "2txUDWvo12waB_iY-XcDIzNeNU_1TtTWBbVUAG0zd4E"
+    },
+    "pkcs8": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgMDj1P3rbsx632S3vI3oko/IWvcQ8yj1a2GbAhhqzQZihRANCAAT8XE17sRrUlHJ07Vii+gEiOLFSbF1K1bUFJwwQXm/7R9rcVA1r6NdsGgf4mPl3AyMzXjVP9U7U1gW1VABtM3eB"
+  },
+  "sealed": {
+    "ciphertext": "1QKzEqN6zCykl3jzmpT9yBY3pnr0QfD/bMRahW4rqElWTtJoY8Wx/RJtFllVSm94ZJHOm5eEwcYEz+GivL80p16C2AHl1fBB51EXfVPktpl9QtpgiSGTSDdGHtWrEHvkl/k68+sHwHMqqpDnqbypTWfZnWFP3nvWJJ4vsu+q3u3YW9nJmLpHPHQ5UdZOPLQypy9D",
+    "envelopes": [
+      {
+        "deviceId": "phone",
+        "wrappedKey": "AZPsuCnMTzkk492mEyjwdvs0Tw6IoG78Lro0oYBEHOj49KGpQSUSUoEyKSD7lEo1oNH1w3h8za4qLj0n"
+      },
+      {
+        "deviceId": "other",
+        "wrappedKey": "T+RCPlZFVtmQegvY38Pw7tNmb+SKrGbJYX1wyAV8Pwmh0NNaQO63pOUAbBymhv5PNRYnJsMrT3dai4N2"
+      }
+    ]
+  },
+  "legacy": {
+    "ciphertext": "U6UzkGdxcxW4UsOruLt/LaBA1ABYrj/jpHQcC5yPTZFy77M4dmJenGXPDKy5Voesl78=",
+    "text": "before per-device keys"
+  }
+}

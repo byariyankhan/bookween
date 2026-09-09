@@ -12,7 +12,7 @@ import {
   type MessageKeyPair,
   type SealedMessage,
 } from "@/lib/message-crypto";
-import { LEGACY_DEVICE_ID } from "@/lib/message-devices";
+import { legacyPeerDevice } from "@/lib/message-devices";
 import { ensureKeyPublished, loadOrCreateKeyPair } from "@/lib/message-key-store";
 
 /**
@@ -49,6 +49,17 @@ type Devices = {
   own: { pair: MessageKeyPair; deviceId: string };
   /** Every device seen in this conversation, by id, for deriving against a sender. */
   byId: Map<string, DeviceKey>;
+  /**
+   * The OTHER participant's devices, kept apart from `byId` on purpose.
+   *
+   * A pre-0075 message is opened by deriving against the peer's old key, and
+   * `byId` cannot answer that: it is built with this device LAST, so a browser
+   * whose own id is `legacy` — which is every browser that existed before the
+   * migration — looked itself up, derived ECDH(own, own), and could not read a
+   * single message from before per-device keys. Keeping the peer's list
+   * separate is what makes that mistake unspellable.
+   */
+  peerDevices: DeviceKey[];
 };
 
 /**
@@ -139,6 +150,7 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
             targets,
             own: { pair: own.pair, deviceId: own.deviceId },
             byId: new Map(targets.map((d) => [d.deviceId, d])),
+            peerDevices: data.peerDevices,
           });
           builtFrom = fingerprint;
           setStatus("ready");
@@ -199,7 +211,9 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
       if (!devices) return null;
 
       if (!message.senderDeviceId) {
-        const legacy = devices.byId.get(LEGACY_DEVICE_ID);
+        // The PEER's legacy row, never whatever `byId` happens to hold under
+        // that id — see the comment on Devices.peerDevices.
+        const legacy = legacyPeerDevice(devices.peerDevices);
         if (!legacy) return null;
         try {
           const theirs = await importPublicKey(legacy.publicKeyJwk);
