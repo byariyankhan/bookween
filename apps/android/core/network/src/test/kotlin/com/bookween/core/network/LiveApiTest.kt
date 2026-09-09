@@ -55,4 +55,15 @@ class LiveApiTest {
         val source = HttpArticleSource(baseUrl = "https://bookween.com")
         assertIs<ArticleResult.NotFound>(source.article("definitely-not-a-real-article-xyz"))
     }
+
+    @Test
+    fun `the home feed comes back from production and parses`() = runTest {
+        if (skipped("feed page")) return@runTest
+        val result = HttpFeedSource(baseUrl = "https://bookween.com").page(FeedCursor())
+        val page = assertIs<FeedResult.Page>(result, "production said: $result")
+        assertTrue(page.page.posts.isNotEmpty(), "the feed came back empty")
+        assertTrue(page.page.posts.all { it.title.isNotBlank() }, "a card came back without a title")
+        println("LIVE: feed ${page.page.posts.size} posts, hasMore=${page.page.hasMore}")
+        println("LIVE: first card — ${page.page.posts.first().title.take(60)}")
+    }
 }

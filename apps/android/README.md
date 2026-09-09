@@ -82,7 +82,11 @@ uses Android's number for it.
 
 ```
 apps/android/
-├── core/model/       plain JVM Kotlin — the Tiptap document model and parser
+├── core/model/       plain JVM — Tiptap, the script split, the API's shapes
+├── core/network/     plain JVM — HTTP, tested against a real local socket
+├── core/design/      the fonts and the generated design tokens
+├── feature/reader/   an article: its screen, its text, its images
+├── feature/feed/     the home feed
 └── app/              the Android application module
 ```
 
@@ -98,6 +102,21 @@ Its tests run on any JDK in seconds with no SDK, no emulator and no device,
 which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
+
+## Navigation
+
+One piece of state in `MainActivity`, not a navigation library — a decision to
+revisit rather than a shortcut. With two destinations a library buys a back
+stack this already has and costs a dependency, an argument-serialization format
+and a set of conventions.
+
+Deep links are what will turn that trade over: an intent arriving from outside
+has to open a destination directly, and reconstructing a stack by hand is where
+hand-rolled navigation stops being cheaper. The right moment is when the SECOND
+thing needs to navigate.
+
+The system back gesture is registered only while an article is open, so on the
+feed it still closes the app the way Android expects.
 
 ## Reaching the real API
 
@@ -130,6 +149,7 @@ The audience reads on Bangladeshi mobile data, so the APK is watched.
 | the four font families, subset | 9.7 MB |
 | Coil, Material 3, the article screen | 10.6 MB |
 | the network layer (OkHttp, coroutines) | 10.6 MB |
+| the feed, and navigation to an article | 10.6 MB |
 
 One trap already caught: pulling `material-icons-extended` in for TWO icons
 took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that
