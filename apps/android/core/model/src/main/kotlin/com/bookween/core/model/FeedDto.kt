@@ -63,6 +63,17 @@ object FeedParser {
         )
     }
 
+    /**
+     * The cards out of any array of them.
+     *
+     * Public because the feed is not the only thing that sends this shape:
+     * `/api/search` sends the same cards under `articles`, and a taxonomy hub
+     * under `posts`. One parser for one shape — a second would be a second
+     * place for it to drift.
+     */
+    fun postsFrom(element: kotlinx.serialization.json.JsonElement?): List<PostPreviewDto> =
+        (element as? JsonArray)?.mapNotNull { post(it as? JsonObject ?: return@mapNotNull null) }.orEmpty()
+
     private fun post(node: JsonObject): PostPreviewDto? {
         val title = node.string("title") ?: return null
         val author = node["author"] as? JsonObject

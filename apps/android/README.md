@@ -88,6 +88,7 @@ apps/android/
 ├── core/design/      the fonts and the generated design tokens
 ├── feature/reader/   an article: its screen, its text, its images
 ├── feature/feed/     the home feed
+├── feature/discover/ search, the taxonomy, and one category or topic
 └── app/              the Android application module
 ```
 
@@ -137,18 +138,43 @@ exposing the library rather than to export it.
 
 ## Navigation
 
-One piece of state in `MainActivity`, not a navigation library — a decision to
-revisit rather than a shortcut. With two destinations a library buys a back
-stack this already has and costs a dependency, an argument-serialization format
-and a set of conventions.
+Navigation Compose, and the graph is `app/BookweenApp.kt`. It replaced one piece
+of state in `MainActivity` at exactly the moment this file predicted: deep links
+arrived, an intent from outside has to open a destination directly and leave a
+sensible stack behind it, and reconstructing that by hand is where hand-rolled
+navigation stops being cheaper.
 
-Deep links are what will turn that trade over: an intent arriving from outside
-has to open a destination directly, and reconstructing a stack by hand is where
-hand-rolled navigation stops being cheaper. The right moment is when the SECOND
-thing needs to navigate.
+Routes mirror the site's own paths, so a deep link is the same string with a
+host in front of it — one shape to keep right instead of two that must agree.
 
-The system back gesture is registered only while an article is open, so on the
-feed it still closes the app the way Android expects.
+**A category and a topic are separate destinations, and that is forced rather
+than chosen.** The obvious graph is one `hub/{kind}/{slug}` route carrying deep
+links for `/category/{slug}` and `/topic/{slug}`. It cannot work: neither URL
+contains a `{kind}` to fill, so the argument arrives missing. Reading it back
+from `destination.route` does not rescue it either — that is the *pattern*,
+`hub/{kind}/{slug}`, not the URL that arrived. Every topic link would have
+fetched a category, got a 404 and shown "Not found" for a topic that exists.
+With the kind literal in the route there is nothing to infer.
+
+`DeepLinkTest` asserts what each URL makes the app **ask the server for**, not
+only which route it stopped on — the broken graph stops on the right route and
+still fetches the wrong thing, so the route alone proves nothing.
+
+That test opens links through `handleDeepLink`, not `navigate(uri)`, and the
+difference is load-bearing. `navigate` pushes onto the stack the app already
+has, leaving the feed underneath, so backing out works whatever the route does.
+A real App Links intent arrives cold: `handleDeepLink` clears the stack and
+rebuilds it from the destination's parents, and this graph is flat, so the
+destination ends up **alone**. `popBackStack()` then returns false and the
+fallback to the feed is the only thing between a reader and a screen they
+cannot leave. Written the first way, the test passed against code with the
+fallback deleted.
+
+The App Links filter in the manifest is `autoVerify="true"`, which makes Android
+fetch `/.well-known/assetlinks.json`. That route is live and answers 404 until
+`ANDROID_PACKAGE_NAME` and `ANDROID_SHA256_FINGERPRINTS` are set, so
+verification fails today and these links open the browser — the intended order:
+nothing is invented before the app is signed.
 
 ## Reaching the real API
 
@@ -198,8 +224,10 @@ guards was deliberately broken and the test was watched to fail.
 | Layer | Where | Cost |
 | --- | --- | --- |
 | Plain JVM | `:core:model` — the Tiptap parser, the script split | milliseconds |
+| Coroutine | `:feature:discover` — the search debounce, in virtual time | milliseconds |
 | Android unit | `:feature:reader` — what `ArticleText` builds | ~0.1s |
-| **Real composition** | `:feature:reader` — Robolectric, no emulator | ~20s |
+| **Real composition** | `:feature:reader`, `:feature:discover` — Robolectric | ~20s |
+| **The whole graph** | `:app` — every bookween.com URL, into the real NavHost | ~20s |
 
 The third layer is the one worth knowing about: `ArticleReaderRenderTest` runs a
 genuine Compose composition on the JVM through Robolectric and asserts what
@@ -215,6 +243,13 @@ because the layout was right, but because nothing scaled. With NATIVE the same
 text measures 24 / 32 / 93 / 414dp at 1x / 1.5x / 2x / 3x, and the suite catches
 a rule sized in fixed dp beside text sized in sp. It costs roughly twice the
 wall clock, so it goes on the classes that need it rather than on the module.
+
+**The search debounce is a plain suspend function, not the body of a
+`LaunchedEffect`.** Testing a 300 ms pause through a composable means fighting
+the frame clock; as `searchAfterPause` the pause is virtual time and a
+cancelled keystroke is a `cancel()` call, so the property that actually matters
+— a query abandoned mid-pause never reaches the network — is asserted directly
+rather than inferred from what the screen drew.
 
 Unit tests run on the DEBUG variant only, set explicitly in
 `feature/reader/build.gradle.kts`. `ui-test-manifest` is a `debugImplementation`
