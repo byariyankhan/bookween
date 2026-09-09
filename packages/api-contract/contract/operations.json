@@ -572,6 +572,35 @@
         "reason": "Anonymous callers are allowed; a session is optional and only fills isLiked/isOwn. Native paging is plain offset+limit (limit capped at 10) and threadCount tells the client when to stop, so no cursor is needed. Two shape notes, neither blocking: `timestamp` is a pre-formatted English relative string (\"3h ago\") — use the sibling `createdAt` ISO string for a Bengali/localised UI — and `profileHref` is the web path \"/id/{code}\", so a native router must parse the code out of it (the raw code is not returned). CAVEAT: a signed-in-but-unverified user is refused 403 by proxy.ts even though the endpoint is otherwise public."
       }
     },
+    "GET /api/articles/[id]/draft": {
+      "file": "apps/web/src/app/api/articles/[id]/draft/route.ts",
+      "auth": {
+        "gate": "writer",
+        "marker": "requireWriterSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "writer"
+      },
+      "rateLimited": true,
+      "pathParams": [
+        "id — the draft's UUIDv7, minted by the client"
+      ],
+      "query": [],
+      "request": [],
+      "response": "{ id, title, subtitle, content (Tiptap/ProseMirror JSON), primaryCategory, topicTags, keywords, coverImageUrl, coverImageCredit, coverImageAlt, language, seriesId, visibility, updatedAt: ISO }",
+      "statusCodes": [
+        "200:the draft, as stored",
+        "401:no session",
+        "403:signed in but not a verified writer",
+        "404:no such draft, someone else's draft, or a PUBLISHED post — all three answer the same, because whether a draft exists is not a thing to tell someone who does not own it",
+        "429:draftSave budget"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR native clients, closing the gap this contract recorded. The web never needed it: /write/[id] is a server component that reads the row directly, so the editor's initial state arrives with the page. A native editor has no such page, and with only the PUT it could CREATE a draft and blind-overwrite it but never open one again — not an editor, a one-way writing box, and a writer who closed the app lost everything whose id they had not memorised. `content` is the stored ProseMirror JSON verbatim, which is also the format the PUT expects back: the draft route validates nothing, and an unknown node type saves 200 and then breaks the PUBLISHED ARTICLE for every reader, so a client must confine itself to the schema in lib/tiptap-content.ts. Verified by apps/web/scripts/verify-write-contract.mjs."
+      }
+    },
     "GET /api/auth/[...all]": {
       "file": "apps/web/src/app/api/auth/[...all]/route.ts",
       "auth": {
@@ -600,6 +629,30 @@
       "mobile": {
         "reuse": "as-is",
         "reason": "/get-session is the app's session read and answers a bearer token: 200 with the session and user for a live row, and 200 with a literal `null` body when there is no session — NOT a 401, which a client that treats an unparseable body as an error will get wrong and leave a dead token on the device forever. It answers 200 for a signed-in-but-UNVERIFIED account too, which is what lets an app close and reopen back onto the verification screen. A 401 here means the session row is gone: signed out elsewhere, expired, or suspended. Note the per-IP authOther budget (120/60s) is shared by every anonymous caller behind one carrier NAT, and every app launch calls this."
+      }
+    },
+    "GET /api/drafts": {
+      "file": "apps/web/src/app/api/drafts/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "reader"
+      },
+      "rateLimited": false,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ drafts: { id: string; title: string; updatedAt: ISO }[] }  // publishedAt IS NULL, updatedAt DESC, no limit",
+      "statusCodes": [
+        "200:the caller's own unpublished posts",
+        "401:no session"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR native clients. /drafts is a server component that queries this directly, so no route existed and a native drafts list had nowhere to get it. Session-gated only and NOT writer-gated, exactly like the page: an account whose verification was withdrawn can still see and delete what it wrote. `title` is the raw column and may be empty — \"Untitled draft\" is the LIST's wording for that, and a client rendering in its own language should not be handed an English string to translate back. `updatedAt` is the instant for the same reason: \"Edited 2 hours ago\" is a sentence the client builds, and one baked here could not be rebuilt as the hours passed. Verified by apps/web/scripts/verify-write-contract.mjs."
       }
     },
     "GET /api/following/feed": {

@@ -17,6 +17,85 @@ function asStringArray(value: unknown, max: number): string[] {
     .map((item) => item.trim());
 }
 
+// Reopen a draft.
+//
+// The web never needed this: /write/[id] is a server component that reads the
+// row directly, so the editor's initial state arrives with the page. A native
+// editor has no such page, and without this route it can CREATE a draft and
+// blind-overwrite it but never open one again — which is not an editor, it is
+// a one-way writing box. The api-contract recorded the gap; this closes it.
+//
+// The same writer gate as the PUT, and the same ownership rule: another
+// writer's draft is 404, not 403. Whether a draft exists is not a thing to
+// tell someone who does not own it.
+export async function GET(request: Request, { params }: RouteContext<"/api/articles/[id]/draft">) {
+  const gate = await requireWriterSession(
+    request,
+    RATE_LIMITS.draftSave,
+    "Only verified writers can write articles. Apply for verification from your profile.",
+  );
+  if (!gate.ok) return gate.response;
+  const { session } = gate;
+
+  const { id } = await params;
+  const row = await db
+    .selectFrom("post")
+    .select([
+      "id",
+      "authorId",
+      "title",
+      "subtitle",
+      "content",
+      "categoryTags",
+      "primaryCategory",
+      "topicTags",
+      "keywords",
+      "coverImageUrl",
+      "coverImageCredit",
+      "coverImageAlt",
+      "language",
+      "seriesId",
+      "visibility",
+      "publishedAt",
+      "updatedAt",
+    ])
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+  if (!row || row.authorId !== session.user.id) {
+    return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+  }
+
+  // A published post is not a draft. The editor route itself notFound()s on
+  // one, and letting this answer would give a native client an editing
+  // surface the web does not offer for live articles.
+  if (row.publishedAt !== null) {
+    return NextResponse.json({ error: "Draft not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({
+    id: row.id,
+    title: row.title ?? "",
+    subtitle: row.subtitle,
+    // Tiptap/ProseMirror JSON, exactly as stored. An empty document rather
+    // than null, so a client never has to invent one.
+    content: row.content ?? emptyTiptapDoc(),
+    // The slug is what the editor sends back; the label mirror in
+    // categoryTags is for older display surfaces and is not what a client
+    // should round-trip.
+    primaryCategory: row.primaryCategory,
+    topicTags: row.topicTags ?? [],
+    keywords: row.keywords ?? [],
+    coverImageUrl: row.coverImageUrl,
+    coverImageCredit: row.coverImageCredit,
+    coverImageAlt: row.coverImageAlt,
+    language: row.language,
+    seriesId: row.seriesId,
+    visibility: row.visibility ?? "public",
+    updatedAt: new Date(row.updatedAt).toISOString(),
+  });
+}
+
 export async function PUT(request: Request, { params }: RouteContext<"/api/articles/[id]/draft">) {
   const gate = await requireWriterSession(
     request,
