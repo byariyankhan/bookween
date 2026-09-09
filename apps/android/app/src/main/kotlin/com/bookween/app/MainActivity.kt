@@ -1,5 +1,6 @@
 package com.bookween.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,7 +9,11 @@ import androidx.compose.material3.MaterialTheme
 import com.bookween.core.database.BookweenCache
 import com.bookween.core.network.HttpArticleSource
 import com.bookween.core.network.HttpFeedSource
+import com.bookween.core.network.HttpAuthSource
 import com.bookween.core.network.HttpDiscoverySource
+import com.bookween.core.session.BookweenSession
+import com.bookween.core.session.KeystoreCipher
+import com.bookween.core.session.SecureSessionStore
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -27,9 +32,28 @@ class MainActivity : ComponentActivity() {
     // wrapped rather than replaced: the network is still the first thing asked,
     // and the cache answers only when it cannot.
     private val cache by lazy { BookweenCache.open(this) }
-    private val articles by lazy { cache.articles(HttpArticleSource(baseUrl = SITE)) }
-    private val feed by lazy { cache.feed(HttpFeedSource(baseUrl = SITE)) }
-    private val discovery by lazy { HttpDiscoverySource(baseUrl = SITE) }
+
+    /**
+     * Who is signed in, sealed by the Keystore.
+     *
+     * Built before the sources, because every one of them takes `session::token`
+     * — one credential, presented as `Authorization: Bearer` on every call, with
+     * no cookie jar anywhere. That is the whole of the app's authentication, and
+     * it is one line here because `bearer()` is registered server-side.
+     */
+    private val session by lazy {
+        BookweenSession(
+            store = SecureSessionStore(
+                prefs = getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE),
+                cipher = KeystoreCipher(),
+            ),
+            auth = HttpAuthSource(baseUrl = SITE),
+        )
+    }
+
+    private val articles by lazy { cache.articles(HttpArticleSource(baseUrl = SITE, token = session::token)) }
+    private val feed by lazy { cache.feed(HttpFeedSource(baseUrl = SITE, token = session::token)) }
+    private val discovery by lazy { HttpDiscoverySource(baseUrl = SITE, token = session::token) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets
@@ -52,5 +76,11 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val SITE = "https://bookween.com"
+
+        /**
+         * This app's own preference file, holding one entry: the sealed
+         * session. Named rather than defaulted so it is obvious what is in it.
+         */
+        const val SESSION_PREFS = "bookween.session"
     }
 }

@@ -67,6 +67,7 @@ dependencies {
     implementation(project(":feature:feed"))
     implementation(project(":core:database"))
     implementation(project(":feature:discover"))
+    implementation(project(":core:session"))
     implementation(libs.navigation.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
