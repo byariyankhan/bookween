@@ -33,8 +33,6 @@ fun SettingsRoute(
     modifier: Modifier = Modifier,
     email: String = "",
     onBack: () -> Unit = {},
-    onDrafts: () -> Unit = {},
-    onFriends: () -> Unit = {},
     onDevices: () -> Unit = {},
     onSignOut: () -> Unit = {},
     onSignedOut: () -> Unit = {},
@@ -124,8 +122,6 @@ fun SettingsRoute(
                 report(profiles.saveMutedNotifications(next)) { state = state.copy(muted = next) }
             }
         },
-        onDrafts = onDrafts,
-        onFriends = onFriends,
         onDevices = onDevices,
         onSignOut = onSignOut,
     )

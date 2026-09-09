@@ -64,8 +64,6 @@ fun SettingsScreen(
     onInterest: (String) -> Unit = {},
     onLanguage: (String) -> Unit = {},
     onMute: (String) -> Unit = {},
-    onDrafts: () -> Unit = {},
-    onFriends: () -> Unit = {},
     onDevices: () -> Unit = {},
     onSignOut: () -> Unit = {},
 ) {
@@ -204,8 +202,10 @@ fun SettingsScreen(
 
             Divider()
             SectionLabel("YOUR THINGS")
-            LinkRow("My Drafts", AccountTags.SETTINGS_DRAFTS, onDrafts)
-            LinkRow("Friends", AccountTags.SETTINGS_FRIENDS, onFriends)
+            // My Drafts and Friends were here because the app had no account
+            // menu and they had to live SOMEWHERE. They live where the site
+            // puts them now, and a control in two places is two places to
+            // keep in step.
             LinkRow(
                 "Your devices",
                 AccountTags.SETTINGS_DEVICES,

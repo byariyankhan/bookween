@@ -3,10 +3,16 @@ package com.bookween.app
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
+import androidx.compose.ui.geometry.Offset
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import com.bookween.core.model.FeedPageDto
@@ -24,6 +30,7 @@ import com.bookween.core.network.HubResult
 import com.bookween.core.network.SearchResult
 import com.bookween.core.network.TaxonomyResult
 import com.bookween.core.network.WriterGate
+import com.bookween.feature.account.AccountMenuTags
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +49,10 @@ import kotlin.test.assertNull
 @RunWith(RobolectricTestRunner::class)
 class BottomBarTest {
 
-    @get:Rule val compose = createComposeRule()
+    // The Android rule rather than the bare one, for the activity behind it:
+    // the account menu closes on BACK, and a back press needs a dispatcher to
+    // press against.
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     private class Stub : DiscoverySource, ArticleSource, FeedSource {
         override suspend fun hub(kind: String, slug: String, page: Int) =
@@ -56,7 +66,7 @@ class BottomBarTest {
     }
 
     private var session = signedOutSession()
-    private val profiles = FakeProfiles()
+    private var profiles = FakeProfiles()
     private var writer = FakeWrite()
     private val verification = FakeVerification()
     private val people = FakePeople()
@@ -250,7 +260,7 @@ class BottomBarTest {
 
     /** The header's two controls, which the site's mobile header also has. */
     @Test
-    fun `the header reaches notifications and the profile`() {
+    fun `the header reaches notifications and the account menu`() {
         session = signedInSession()
         launch()
 
@@ -259,9 +269,88 @@ class BottomBarTest {
         assertEquals(Destinations.NOTIFICATIONS, route())
 
         compose.runOnIdle { nav.popBackStack() }
+        // The avatar opens the MENU, as it does on the site. Going straight
+        // to the profile is one of its twelve rows, not the whole control —
+        // and while the avatar did that, eight of the rows had no way in at
+        // all.
         compose.onNodeWithTag(AVATAR_TAG).performClick()
         compose.waitForIdle()
+        assertEquals(Destinations.FEED, route())
+        compose.onNodeWithTag(AccountMenuTags.PANEL).assertIsDisplayed()
+
+        compose.onNodeWithTag(AccountMenuTags.IDENTITY).performClick()
+        compose.waitForIdle()
         assertEquals(Destinations.PROFILE, route())
+        compose.onNodeWithTag(AccountMenuTags.PANEL).assertDoesNotExist()
+    }
+
+    /**
+     * Every row the site's menu has, and the three sections it splits them
+     * into. A reader does not get Writer Tools — a reader has no drafts and
+     * no earnings, and the rows would lead to a page that could only say so.
+     */
+    @Test
+    fun `the account menu carries the site's own twelve rows`() {
+        session = signedInSession()
+        launch()
+
+        compose.onNodeWithTag(AVATAR_TAG).performClick()
+        compose.waitForIdle()
+
+        for (row in listOf(
+            "Saved Articles", "Friends", "My Memberships",
+            "Settings",
+            "Help & Support", "Request a Feature", "Report a Problem", "About Bookween",
+            "Log out",
+        )) {
+            compose.onNodeWithText(row).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithText("View your profile").assertIsDisplayed()
+        // A reader has no Writer Tools, and none of its three rows.
+        compose.onNodeWithTag(AccountMenuTags.WRITER_TOOLS).assertDoesNotExist()
+        compose.onNodeWithText("My Drafts").assertDoesNotExist()
+        compose.onNodeWithText("My Series").assertDoesNotExist()
+        compose.onNodeWithText("Earnings").assertDoesNotExist()
+    }
+
+    /** A verification is what opens the writer's half of the menu. */
+    @Test
+    fun `a writer gets the three tools a reader does not`() {
+        session = signedInSession()
+        profiles = FakeProfiles(verifiedCategory = "author")
+        launch()
+
+        compose.onNodeWithTag(AVATAR_TAG).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(AccountMenuTags.WRITER_TOOLS).performScrollTo().assertIsDisplayed()
+        for (row in listOf("My Drafts", "My Series", "Earnings")) {
+            compose.onNodeWithText(row).performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    /** Back closes it, exactly as Escape does on the site. */
+    @Test
+    fun `the account menu closes on back, and on the scrim`() {
+        session = signedInSession()
+        launch()
+
+        compose.onNodeWithTag(AVATAR_TAG).performClick()
+        compose.waitForIdle()
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(AccountMenuTags.PANEL).assertDoesNotExist()
+        // And the reader is still where they were, rather than a step back.
+        assertEquals(Destinations.FEED, route())
+
+        compose.onNodeWithTag(AVATAR_TAG).performClick()
+        compose.waitForIdle()
+        // The dim, which is deliberately not a control a screen reader is
+        // offered — the panel has a real Close button — so this taps where
+        // it is rather than by tag: the strip above the panel's top edge.
+        compose.onRoot().performTouchInput { click(Offset(width / 2f, 8f)) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(AccountMenuTags.PANEL).assertDoesNotExist()
     }
 
     /** A hub is what a link leads to, not a tab — it gets the whole display. */

@@ -144,16 +144,31 @@ export function BookmarkIcon(props: IconProps) {
   );
 }
 
+/**
+ * The Write mark — the site's own pencil, drawn as a line rather
+ * than a solid.
+ *
+ * It was the only SOLID glyph in a set of outlines, so at the same measured
+ * size it still read heavier than every neighbour: 27% of its box in ink
+ * against a stroked median of 20%. In the account menu that made "My Drafts"
+ * look larger than the eleven rows around it even after the sizes matched,
+ * which is the founder's second look at the same screen (2026-09-09).
+ *
+ * The SILHOUETTE is unchanged — this is the same path, stroked instead of
+ * filled, so the pencil is still this site's pencil and not a stock one. A
+ * stroke centred on the path adds half its width to each edge, so the scale
+ * comes down to 1.1607 (14 units + 1.75 of stroke = the set's 18) and the
+ * stroke is pre-divided by that scale to come out at 1.75 painted.
+ */
 export function PencilIcon(props: IconProps) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      {...props}
-    >
-      <g transform="translate(3.025 3.025) scale(1.2818)">
+    <svg {...base(props)}>
+      <g transform="translate(3.875 3.875) scale(1.1607)" strokeWidth={1.5077}>
         <path d="M14 1 12 0h-2L0 10v3l1 1h3l10-10V2Z" />
+        {/* The ferrule. A filled pencil reads as one at any size; the same
+            shape in line alone is a bar until the tip is separated from the
+            body, which is the mark every stroked pencil in the wild has. */}
+        <path d="M2.4 7.6 6.4 11.6" />
       </g>
     </svg>
   );
