@@ -7,76 +7,80 @@ are shared. Nothing here is a pnpm workspace package; there is no
 `deploy.yml` ignores `apps/android/**` so a Kotlin commit never recreates the
 production container.
 
-## The design rule (founder, 2026-09-09)
+## The design rule (founder, 2026-09-09, REPLACING the earlier one)
 
-**Bookween's visual identity and the current mobile-web design are the source of
-truth — but Android and iOS are NOT to be pixel-identical to it.**
+**Whatever feature, button, option or section the current mobile web version
+has, wherever it has it and however it looks — the app has exactly that.**
 
-Keep, because they are the product:
+No redesign. No reinterpretation. No Material-style replacement. Where a
+native platform genuinely requires something different, change the MECHANICS
+underneath; never the visual, the layout, or where a feature sits.
 
-- the colours
-- the content hierarchy
-- the typography ROLES — a serif reading face, a sans interface, the heading
-  ladder, Bengali paired with its own face on both
-- cards, and the overall visual language
+This replaces the rule that stood here until 2026-09-09, which said the app
+was "NOT to be pixel-identical" to mobile web and licensed adapting sizing,
+spacing, navigation and "icon treatment" to the platform. That licence is
+withdrawn. It is worth recording why, because it is what the first version of
+almost every screen got wrong: given permission to adapt, screens were built
+from the API's shape and a plausible design invented around it, instead of
+from the web component that already renders that data. What that produced,
+found by the founder on a real phone, in one sitting:
 
-Adapt to the platform, because a native app that ignores its OS reads as a
-website in a shell:
+- the article byline's Follow button as a large filled pill at the far right,
+  where the site puts a small outlined one immediately after the name
+- the verification badge drawn as a plain green dot in comments and as an
+  outlined text chip on a profile — and drawn nowhere else at all, though
+  every payload carried `badgeSlug`
+- a feed card whose stats row was three bare numbers, the site's eye, thumb,
+  speech-bubble and calendar icons simply absent
+- Save missing from the article header, which the site puts there
+- no Related Articles anywhere, though `suggested` was in the response
+- a search screen with no magnifier, no clear button, neither filter pill, a
+  one-line empty state instead of the icon-and-heading block, writer results
+  parsed and discarded, and a "Browse by category" section that exists
+  nowhere on the site
+- a send button that was the character `→`
+- no app icon at all
 
-- sizing and spacing
-- touch targets
-- safe areas and window insets
-- navigation
-- sheets and dialogs
-- gestures
-- icon treatment
+**So: read the web component before writing the screen.** `docs/design/
+SECTION_MAP.md` says which file a screen lives in. When something on a phone
+cannot work the way it does in a browser — a hover explainer, a sticky
+element, a keyboard inset — keep the content and the placement and change
+only the mechanism, and say in a comment which web file it came from and what
+had to change.
 
-Android follows Material 3 / Compose conventions; iOS follows Apple's HIG.
+Material 3 is still the toolkit, and touch targets, insets, gestures and
+ripple are still native mechanics. That is the whole of the licence: nothing
+about what a screen contains or where it sits.
 
 - https://developer.android.com/develop/ui/compose/designsystems/material3
 - https://developer.android.com/develop/ui/compose/system/material-insets
-- https://developer.android.com/reference/kotlin/androidx/compose/material3/IconButton
-- https://developer.apple.com/design/human-interface-guidelines/accessibility
-- https://developer.apple.com/design/human-interface-guidelines/toolbars
 
-### Where the line falls (founder-approved, 2026-09-09)
+### What "mechanics" covers, and what it does not
 
-The rule as stated leaves three things open, and guessing differently each time
-is how one product becomes three. These are settled:
+The rule leaves exactly one door open, and this is how wide. A native mechanic
+is something a finger, a window or the OS does — never something a reader
+sees. Three exist, and adding a fourth is the founder's call, not a judgement
+made while writing a screen:
 
-| Question | Decision |
-| --- | --- |
-| Prose spacing — the 26px paragraph gap, the 44/40/32 heading margins | **Identity. Unchanged.** It is the reading rhythm, and an article that reads differently on Android is a different article. |
-| Chrome spacing — nav, sheets, dialogs, lists | **Platform.** Material 3. |
-| Typography | **The VALUES are identity, not only the roles.** 18sp body at 31.5 line height stays. "Serif for reading, sans for interface" is the role; keeping only the role and re-picking the sizes would change the product for a reading app. |
-| A card's LOOK — colour, radius, flatness | **Bookween wins.** |
-| A card's BEHAVIOUR — ripple, press state, touch target | **Material wins.** |
-
-The cost this creates, stated so it is not discovered later:
-`packages/design-tokens` can no longer be the single source of truth for
-LAYOUT — only for colour and type. Every place Android deliberately departs
-from the web belongs in the table below, or the divergence stops being a
-decision and becomes drift.
-
-### The divergence list
-
-Every deliberate difference from the web, and why.
-
-| Where | Web | Android | Why |
+| Where | Web | Android | Why it is a mechanic |
 | --- | --- | --- | --- |
-| Touch targets | 32px drawn, grown to a 44x44 hit area on phones by `globals.css` | 48dp minimum | Android's platform minimum. The web already concedes the principle; the app uses Android's number. |
-| Article scrolling | the page scrolls | `verticalScroll` with the system bars as content padding | Edge-to-edge is the Android convention: an article passes under the status bar rather than stopping short of it. |
-| Window insets | n/a | `Scaffold` provides them; components take `PaddingValues` | There is no web equivalent. A component that decides its own insets cannot sit inside a Scaffold that already accounted for them. |
+| Touch targets | 32px drawn, grown to a 44x44 hit area on phones by `globals.css` | the drawn control stays the web's size; the TARGET around it is 48dp | What is drawn is unchanged. The web already grows the hit area past the drawn size for the same reason; Android's minimum is 48. |
+| Article scrolling | the page scrolls | `verticalScroll` with the system bars as content padding | There is no web equivalent of a window inset. The content and its spacing are the site's. |
+| Window insets | n/a | `Scaffold` provides them; components take `PaddingValues` | Same: a component that decides its own insets cannot sit inside a Scaffold that already accounted for them. |
 
-What this means in practice, and where the line falls: `BookweenProse` and
-`BookweenPalette` — generated from the web's own compiled CSS — stay
-authoritative for type and colour, because those ARE the identity. A 26px gap
-between paragraphs is identity too and stays. A 32px touch target is not: it is
-a web measurement that fails Android's 48dp minimum, and the app uses 48.
+Everything else is identity and is the web's: spacing, sizes, radii, colour,
+type, what a screen contains, where each thing sits, what every control says.
+`packages/design-tokens` is authoritative, and a measurement that is not in it
+comes from reading the web component — not from a Material spec and not from
+judgement.
 
-The web's own `globals.css` already grows small controls to a 44x44 hit area on
-phones for the same reason, so this is the site's rule as well — the app just
-uses Android's number for it.
+This replaces a table that stood here until 2026-09-09 and a "divergence list"
+beside it. That table sent "chrome spacing — nav, sheets, dialogs, lists" to
+"Platform. Material 3." and said `design-tokens` "can no longer be the single
+source of truth for LAYOUT". Under it, a screen could be re-spaced, re-sized
+and re-arranged and still be in the right; that is how the app came to have a
+Follow button in the wrong place, a badge drawn as a bare dot, a stats row
+with no icons and a send button that was the character `→`.
 
 ## Layout
 
@@ -88,6 +92,10 @@ apps/android/
 ├── core/design/      the fonts and the generated design tokens
 ├── feature/reader/   an article: its screen, its text, its images
 ├── feature/feed/     the home feed
+├── core/session/     the session, sealed by the Keystore
+├── feature/discover/ search, and one category or topic
+├── feature/auth/     sign up, log in, the code, the password reset
+├── feature/onboarding/ interests, languages, where you are
 └── app/              the Android application module
 ```
 
@@ -137,18 +145,69 @@ exposing the library rather than to export it.
 
 ## Navigation
 
-One piece of state in `MainActivity`, not a navigation library — a decision to
-revisit rather than a shortcut. With two destinations a library buys a back
-stack this already has and costs a dependency, an argument-serialization format
-and a set of conventions.
+Navigation Compose, and the graph is `app/BookweenApp.kt`. It replaced one piece
+of state in `MainActivity` at exactly the moment this file predicted: deep links
+arrived, an intent from outside has to open a destination directly and leave a
+sensible stack behind it, and reconstructing that by hand is where hand-rolled
+navigation stops being cheaper.
 
-Deep links are what will turn that trade over: an intent arriving from outside
-has to open a destination directly, and reconstructing a stack by hand is where
-hand-rolled navigation stops being cheaper. The right moment is when the SECOND
-thing needs to navigate.
+Routes mirror the site's own paths, so a deep link is the same string with a
+host in front of it — one shape to keep right instead of two that must agree.
 
-The system back gesture is registered only while an article is open, so on the
-feed it still closes the app the way Android expects.
+**The mobile web's information architecture is the source of truth, and it is
+not negotiable.** The destinations are the site's destinations, at the site's
+paths, with the site's names in the site's order: Home, Search, Write,
+Messages, Following on the bar, and the mark, the bell and the reader's avatar
+in the header — `components/navigation/mobile-bottom-nav.tsx` and the mobile
+half of `components/navigation/navbar.tsx`. Material adapts MECHANICS only:
+touch targets, window insets, gestures, ripple. Not what the destinations are.
+
+This is written this firmly because the first version of this file got it
+wrong. It shipped a three-tab bar — Home, Search and a "Browse" of its own
+invention — dropping Write, Messages and Following, and left the header off
+the feed entirely. There is no `/browse` on bookween.com, and there is no
+list-of-all-categories page either; `/category/[slug]` and `/topic/[slug]` are
+detail pages reached from links, and that is how they are reached here.
+`BottomBarTest` now asserts the five labels and the five routes as a list, so
+a tab added, removed, renamed or reordered fails a test rather than shipping.
+
+Write, Messages, Following, Notifications and the profile are destinations
+with placeholder screens that say so in plain words. The alternative — leaving
+the tab out until its screen exists — is what produced the bug above: the
+product has those sections whether or not this build does.
+
+Material's own `NavigationBar` is not used. Its selected-tab pill, its heights
+and its label behaviour are Material's visual language, and the site marks an
+active tab with weight and colour alone. What is taken from the platform is
+the part that is mechanical: 48dp+ targets, the real navigation-bar inset
+instead of the site's fixed `h-5`, and the ripple.
+
+The icons are the site's own paths, converted to vector drawables, not the
+nearest thing in `material-icons` — and that is also the cheaper answer, since
+`material-icons-extended` costs 6.4 MB. The logo is the same artwork too:
+`scripts/lottie-to-vector.py` converts the eight stroked paths of
+`public/bookween-logo.json` from Lottie's bezier format to Android path data,
+so the mark is generated from the web's file rather than redrawn by hand.
+
+`DeepLinkTest` asserts what each URL makes the app **ask the server for**, not
+only which route it stopped on — the broken graph stops on the right route and
+still fetches the wrong thing, so the route alone proves nothing.
+
+That test opens links through `handleDeepLink`, not `navigate(uri)`, and the
+difference is load-bearing. `navigate` pushes onto the stack the app already
+has, leaving the feed underneath, so backing out works whatever the route does.
+A real App Links intent arrives cold: `handleDeepLink` clears the stack and
+rebuilds it from the destination's parents, and this graph is flat, so the
+destination ends up **alone**. `popBackStack()` then returns false and the
+fallback to the feed is the only thing between a reader and a screen they
+cannot leave. Written the first way, the test passed against code with the
+fallback deleted.
+
+The App Links filter in the manifest is `autoVerify="true"`, which makes Android
+fetch `/.well-known/assetlinks.json`. That route is live and answers 404 until
+`ANDROID_PACKAGE_NAME` and `ANDROID_SHA256_FINGERPRINTS` are set, so
+verification fails today and these links open the browser — the intended order:
+nothing is invented before the app is signed.
 
 ## Reaching the real API
 
@@ -157,7 +216,14 @@ run in milliseconds against a real local socket (MockWebServer), not a mocked
 client. That matters: the bugs at this layer are things like a Bengali slug
 never being percent-encoded, and a mock would accept that happily.
 
-One test does go to production, and it is opt-in:
+**`@GraphicsMode(NATIVE)` is required for any screen whose layout is
+asserted**, not only for text metrics: without it nothing is measured, every
+label comes back a handful of pixels wide, and a form that overflows its
+screen looks identical to one that fits — so `assertIsDisplayed` stops meaning
+anything. The auth and onboarding suites use it and scroll to a node before
+asserting it is shown.
+
+Two tests go beyond a local socket, and both are opt-in:
 
 ```
 ./gradlew :core:network:test -Dbookween.live=1 --tests '*LiveApiTest*'
@@ -168,8 +234,21 @@ the flag it prints `LIVE-SKIPPED` rather than passing quietly — the first
 version returned in silence, which made a run that never left the machine look
 identical to one that reached the internet.
 
+And one drives the client itself against a real Better-Auth on the throwaway
+stack — the only check that proves the requests this client BUILDS are ones
+the server accepts, rather than that it handles shapes correctly:
+
+```
+./gradlew :core:network:test \
+  -Dbookween.stack=http://127.0.0.1:3113 --tests '*LiveAuthTest*'
+```
+
+It signs an account up, verifies it, onboards it and signs it out, reading the
+code straight from the throwaway database because the real one arrives by
+email. That is also why it can never point at production.
+
 Note `-D` reaches the Gradle JVM, not the forked test worker; the root build
-file forwards it explicitly.
+file forwards both flags explicitly.
 
 ## Size is a feature here
 
@@ -183,12 +262,75 @@ The audience reads on Bangladeshi mobile data, so the APK is watched.
 | the network layer (OkHttp, coroutines) | 10.6 MB |
 | the feed, and navigation to an article | 10.6 MB |
 | Room, and offline reading | 10.8 MB |
+| Navigation Compose, search, deep links | 11.6 MB |
+| the site's chrome, its icons, the session store | 11.6 MB |
+| auth and onboarding, ten screens | 12.0 MB |
 
 One trap already caught: pulling `material-icons-extended` in for TWO icons
 took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that
 `material3` already brings, so the extended artifact bought nothing and cost
 6.4 MB. Check the APK size when adding a dependency; do not add
 `material-icons-extended` without checking whether the icon is already there.
+
+## Porting a screen
+
+The mobile web is the source of truth, and "port" means what it says: the
+copy is verbatim, the field order is the site's, the states are the site's,
+and where the site disagrees with itself the port disagrees with itself too.
+
+Every screen here was built from a spec extracted by reading the web source
+and then checked, adversarially, against that same source. What the checks
+caught is the argument for doing it that way: the OTP boxes use
+`--radius-card` and not `--radius-control`; the verify form's column gap is
+12px where the sign-up form's is 16px; the code-dead card's title is semibold
+and not bold; the resend button is disabled during ANY in-flight request and
+not only during its cooldown. None of those would have been noticed by
+looking at the screen.
+
+**Three places the port does NOT copy the site, each because the site has a
+defect — and this is the complete list.** They are logic, never look: nothing
+here moves a control, changes a size or renames a button. A fourth needs the
+founder's word, not a judgement made while writing a screen.
+
+1. **The date of birth counts as answered only when all three boxes hold
+   something.** The site's own check is `dateOfBirth.trim().length > 0` on a
+   string it builds as `` `${day} / ${month} / ${year}` `` — which is
+   `" /  / "` once any box has been touched and cleared, and never empty. So
+   the Create Account button un-disables with no date entered, and four of the
+   form's own error strings ("Enter your first name.", "Enter your last
+   name.", "Enter your date of birth.", "Select your gender.") are
+   unreachable. The intent here is the site's; the arithmetic is not.
+
+2. **The resend button goes back to reading "Resend Code" once it is live
+   again.** On the site `resendState` is `"sent"` for the rest of the mount,
+   so a pressable button is labelled "Code resent" for as long as the screen
+   is open. Here it says that only while the cooldown is running — while it is
+   still true.
+
+3. **A dead code is decided by the server's own error code, not by a regex
+   over its prose.** The site tests `/expired|too many|attempts/i` on the
+   message; this reads `TOO_MANY_ATTEMPTS` / `OTP_EXPIRED` and keeps the
+   message test as a fallback. Measured against a real server: the statuses
+   differ between those cases (403 vs 400) and the prose does not always.
+
+**Two platform mechanics replace controls, not decisions.** The seven code
+boxes are drawn from ONE invisible field instead of seven inputs, so the
+platform's own autofill and backspace work and there is no focus to shuffle;
+the country and region pickers are `ModalBottomSheet`s, which is the shape the
+site already uses at that width. What a reader sees is unchanged — which is
+the test any mechanic has to pass.
+
+**The launch gate is `proxy.ts`, run in the app.** There is no gate between an
+app and its own screens, so the same questions are asked in the same order:
+verification before onboarding, because an unverified account is answered 403
+by every profile write and the interests picker would be a screen whose only
+button cannot work. `LaunchGateTest` pins that order.
+
+The gate's two effects are not tidiness. The check has to start at once, but
+`NavHost` has not set its graph on the controller at that moment, and
+navigating first throws "Navigation graph has not been set" — on launch, for
+every signed-in reader. The answer is parked in state and acted on when the
+graph says it is ready. A test found that, not a run.
 
 ## Testing without a device
 
@@ -198,8 +340,17 @@ guards was deliberately broken and the test was watched to fail.
 | Layer | Where | Cost |
 | --- | --- | --- |
 | Plain JVM | `:core:model` — the Tiptap parser, the script split | milliseconds |
+| Coroutine | `:feature:discover` — the search debounce, in virtual time | milliseconds |
 | Android unit | `:feature:reader` — what `ArticleText` builds | ~0.1s |
-| **Real composition** | `:feature:reader` — Robolectric, no emulator | ~20s |
+| **Real composition** | `:feature:reader`, `:feature:discover` — Robolectric | ~20s |
+| **The whole graph** | `:app` — every bookween.com URL, into the real NavHost | ~20s |
+| **A real server** | `:core:network` — the client against Better-Auth, opt-in | ~10s |
+
+The session store is tested against a fake cipher, and that split is forced:
+Robolectric has no AndroidKeyStore provider — `KeyStore.getInstance
+("AndroidKeyStore")` throws "AndroidKeyStore not found", checked in this
+container rather than assumed. So `KeystoreCipher` is the one class here with
+no test, which is why it is thirty lines and does nothing but AES-GCM.
 
 The third layer is the one worth knowing about: `ArticleReaderRenderTest` runs a
 genuine Compose composition on the JVM through Robolectric and asserts what
@@ -215,6 +366,13 @@ because the layout was right, but because nothing scaled. With NATIVE the same
 text measures 24 / 32 / 93 / 414dp at 1x / 1.5x / 2x / 3x, and the suite catches
 a rule sized in fixed dp beside text sized in sp. It costs roughly twice the
 wall clock, so it goes on the classes that need it rather than on the module.
+
+**The search debounce is a plain suspend function, not the body of a
+`LaunchedEffect`.** Testing a 300 ms pause through a composable means fighting
+the frame clock; as `searchAfterPause` the pause is virtual time and a
+cancelled keystroke is a `cancel()` call, so the property that actually matters
+— a query abandoned mid-pause never reaches the network — is asserted directly
+rather than inferred from what the screen drew.
 
 Unit tests run on the DEBUG variant only, set explicitly in
 `feature/reader/build.gradle.kts`. `ui-test-manifest` is a `debugImplementation`

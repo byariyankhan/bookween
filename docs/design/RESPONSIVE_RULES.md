@@ -43,10 +43,17 @@ Worked examples from this repo:
    the responsive feed and two in the split profile. Five bugs were found that
    day; a fully split codebase would have needed ten fixes, and any one missed
    would have left a platform broken.
-4. **A future app reuses none of this.** React Native has no `<div>` and no
-   Tailwind classes. All 214 `.tsx` files are web-only either way. What an app
-   reuses is the API (78 routes), the server logic (111 files) and the shared
-   lib (50) — so keeping THOSE clean is the real preparation.
+4. **A native app reuses none of this CODE — but all of this DESIGN.** Compose
+   has no `<div>` and no Tailwind classes, so every `.tsx` file is web-only
+   either way; what an app reuses as code is the API, the server logic and the
+   shared lib, and keeping those clean is the real preparation. What it reuses
+   as a SPECIFICATION is these components themselves: the founder's rule
+   (2026-09-09, `apps/android/README.md`) is that whatever mobile web has,
+   wherever it has it and however it looks, the app has that. So a native
+   screen is written by reading the web component that renders the same data —
+   never from the endpoint's shape with a design invented around it, which is
+   the mistake that produced a badge drawn as a bare dot and a stats row with
+   no icons.
 
 ## Never duplicated, on any platform
 

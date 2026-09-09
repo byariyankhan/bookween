@@ -27,5 +27,9 @@ subprojects {
         // test skips itself, and the build reports a pass for a test that did
         // not run — which is how it behaved the first time.
         System.getProperty("bookween.live")?.let { systemProperty("bookween.live", it) }
+        // The same for the throwaway-stack flag. LiveAuthTest signs accounts
+        // up and resets passwords, so it never runs by accident and never
+        // points anywhere but a local server it was given explicitly.
+        System.getProperty("bookween.stack")?.let { systemProperty("bookween.stack", it) }
     }
 }

@@ -1,9 +1,8 @@
-package com.bookween.feature.reader
+package com.bookween.core.design
 
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
-import com.bookween.core.design.BookweenFonts
 import com.bookween.core.model.Inline
 import com.bookween.core.model.Mark
 import com.bookween.tokens.BookweenPalette

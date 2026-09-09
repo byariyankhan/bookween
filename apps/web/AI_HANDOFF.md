@@ -212,7 +212,7 @@ drift on. The API returns the Tiptap document rather than HTML by default
 Bengali UI cannot show "September 1, 2026". Raw HTML is never stored or
 rendered, which is what keeps stored XSS off the table structurally.
 
-Publishing requires a title of 50–100 characters, a category, a language, at
+Publishing requires a title of 40–100 characters, a category, a language, at
 least one topic, and alt text whenever there is a cover image.
 `src/lib/publish-validation.ts` returns **every** failure at once. Slugs come
 from the title through a Unicode-safe slugifier (Bengali titles keep Bengali

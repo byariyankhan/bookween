@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicText
+import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.model.Inline
 import com.bookween.core.model.TiptapDocument
@@ -100,9 +101,13 @@ fun ArticleReader(
  * scroll all of it as one column, so the body cannot own the scroll. Kept
  * separate rather than parameterised: a composable that sometimes scrolls is a
  * composable someone will nest inside another scroll by accident.
+ *
+ * Public because the WRITE preview needs it for the same reason and from
+ * another module: a preview that laid its body out differently from the
+ * published article would not be a preview of anything.
  */
 @Composable
-internal fun ArticleBlocks(document: TiptapDocument) {
+fun ArticleBlocks(document: TiptapDocument) {
     document.blocks.forEachIndexed { index, block ->
         Block(block, isFirst = index == 0)
     }

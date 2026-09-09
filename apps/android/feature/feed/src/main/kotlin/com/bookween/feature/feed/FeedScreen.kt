@@ -1,5 +1,6 @@
 package com.bookween.feature.feed
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,23 +21,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.bookween.core.design.BookweenFonts
+import com.bookween.core.design.BookweenIcons
+import com.bookween.core.design.WriterBadge
 import com.bookween.core.model.Inline
 import com.bookween.core.model.PostPreviewDto
-import com.bookween.feature.reader.ArticleText
+import com.bookween.core.design.ArticleText
 import com.bookween.tokens.BookweenPalette
 
 object FeedTags {
@@ -67,6 +73,15 @@ fun FeedScreen(
     loadingMore: Boolean = false,
     onOpen: (PostPreviewDto) -> Unit = {},
     onReachEnd: () -> Unit = {},
+    /**
+     * Anything that scrolls WITH the cards rather than above them.
+     *
+     * A profile's header and a Following strip both belong to the same scroll
+     * as the list under them — the site scrolls them away together. Stacking
+     * them in a Column outside instead pins them, and on a small screen a long
+     * bio then pushes the whole feed off the display with no way to reach it.
+     */
+    header: (@Composable () -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier
@@ -75,6 +90,7 @@ fun FeedScreen(
             .testTag(FeedTags.LIST),
         contentPadding = contentPadding,
     ) {
+        header?.let { item(key = "header") { it() } }
         items(posts, key = { it.id }) { post ->
             PostCard(post, onOpen = { onOpen(post) })
         }
@@ -99,8 +115,17 @@ private fun LaunchedOnce(action: () -> Unit) {
     androidx.compose.runtime.LaunchedEffect(Unit) { action() }
 }
 
+/**
+ * ONE card, everywhere a post appears.
+ *
+ * Public because the feed is not the only surface that shows a post: the
+ * article page's Related Articles list draws the same card, and so does a
+ * hub and a search result. The site's own standing rule
+ * (`components/feed/post-card.tsx`): "this card is what a post looks like
+ * everywhere on the site. Do not fork it per screen."
+ */
 @Composable
-private fun PostCard(post: PostPreviewDto, onOpen: () -> Unit) {
+fun PostCard(post: PostPreviewDto, onOpen: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -133,7 +158,23 @@ private fun PostCard(post: PostPreviewDto, onOpen: () -> Unit) {
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.heightIn(min = 44.dp),
                 )
-                Label(post.authorName, size = 13, colour = BookweenPalette.body, weight = FontWeight.W500, top = 2)
+                Row(
+                    modifier = Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Label(
+                        post.authorName,
+                        size = 13,
+                        colour = BookweenPalette.body,
+                        weight = FontWeight.W500,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    // size-3.5 beside the name, exactly where post-card.tsx
+                    // puts it. The card carried `authorBadgeSlug` from the
+                    // first day and drew nothing with it.
+                    WriterBadge(post.authorBadgeSlug, size = 14.dp)
+                }
                 Stats(post)
             }
         }
@@ -189,6 +230,18 @@ private fun Avatar(post: PostPreviewDto) {
     }
 }
 
+/**
+ * The card's quiet meta line: views, likes, comments, then the date.
+ *
+ * Each number has its icon, as it does on the site. Without them the row is
+ * three bare numbers — "6 1 0" — which says nothing at all about what was
+ * counted, and that is what this card shipped as.
+ *
+ * The icons are `text-text-faint` against `text-text-muted` numbers, a step
+ * quieter than the figure they label. That is deliberate on the web too: the
+ * icons used to default to accent green and made the stats row as loud as the
+ * title above it.
+ */
 @Composable
 private fun Stats(post: PostPreviewDto) {
     Row(
@@ -196,11 +249,33 @@ private fun Stats(post: PostPreviewDto) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Label(formatFeedCount(post.views), size = 11, colour = BookweenPalette.textMuted)
-        Label(formatFeedCount(post.likes), size = 11, colour = BookweenPalette.textMuted)
-        Label(formatFeedCount(post.comments), size = 11, colour = BookweenPalette.textMuted)
+        Stat(BookweenIcons.cardEye, 16.dp, 10.dp, formatFeedCount(post.views))
+        Stat(BookweenIcons.cardLike, 12.dp, 12.dp, formatFeedCount(post.likes))
+        Stat(BookweenIcons.cardComment, 12.dp, 12.dp, formatFeedCount(post.comments))
         Label("·", size = 11, colour = BookweenPalette.textMuted)
-        Label(post.publishedShort.orEmpty(), size = 11, colour = BookweenPalette.textMuted)
+        Stat(BookweenIcons.cardCalendar, 12.dp, 12.dp, post.publishedShort.orEmpty())
+    }
+}
+
+/**
+ * One icon and its figure.
+ *
+ * The width and height are passed rather than one size because they are not
+ * all square on the site: the card's eye is 16x10 and everything else is 12x12.
+ */
+@Composable
+private fun Stat(@DrawableRes icon: Int, width: Dp, height: Dp, value: String) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = BookweenPalette.textFaint,
+            modifier = Modifier.size(width = width, height = height),
+        )
+        Label(value, size = 11, colour = BookweenPalette.textMuted, weight = FontWeight.W500)
     }
 }
 
@@ -211,6 +286,7 @@ private fun Label(
     colour: androidx.compose.ui.graphics.Color,
     weight: FontWeight = FontWeight.W400,
     top: Int = 0,
+    modifier: Modifier = Modifier,
 ) {
     BasicText(
         // Through ArticleText so a Bengali title, name or topic gets the
@@ -225,7 +301,7 @@ private fun Label(
         ),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = if (top > 0) Modifier.padding(top = top.dp) else Modifier,
+        modifier = if (top > 0) modifier.padding(top = top.dp) else modifier,
     )
 }
 

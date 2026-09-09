@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HomeIcon, components/ui/icons.tsx. Path data copied verbatim from the
+     SVG; the group carries the same translate/scale the web applies. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="3.45" android:translateY="3"
+        android:scaleX="0.9" android:scaleY="0.9">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M11,0.5C10.6,0.18 10.05,0 9.5,0C8.95,0 8.4,0.18 8,0.5L0.5,6.75C0.18,7.02 0,7.4 0,7.8V18C0,18.55 0.2,19.05 0.59,19.41C0.97,19.78 1.47,20 2,20H6.5C7.05,20 7.5,19.55 7.5,19V13.5C7.5,13.22 7.72,13 8,13H11C11.28,13 11.5,13.22 11.5,13.5V19C11.5,19.55 11.95,20 12.5,20H17C17.53,20 18.03,19.78 18.41,19.41C18.8,19.05 19,18.55 19,18V7.8C19,7.4 18.82,7.02 18.5,6.75Z" />
+    </group>
+</vector>

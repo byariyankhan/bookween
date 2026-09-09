@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BookmarkFilledIcon. Filled rather than stroked, as the site draws it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="5.5" android:translateY="3"
+        android:scaleX="0.72" android:scaleY="0.72">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M0,1c0,-0.55 0.45,-1 1,-1h16c0.55,0 1,0.45 1,1v24l-9,-5.5L0,25V1Z" />
+    </group>
+</vector>

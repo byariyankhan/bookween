@@ -47,6 +47,41 @@ data class ArticleDto(
      * correctly, and an older one is no worse off than it was.
      */
     val contentJson: String,
+
+    // ---- who wrote it, and what this reader has done about it -------------
+
+    val authorId: String,
+    /** The profile code, so the byline can open `/id/{code}`. */
+    val authorCode: String?,
+    /** The canonical URL, built by the server. Never guessed from the slug. */
+    val shareUrl: String?,
+    /** Every comment on the article, replies included. */
+    val commentCount: Int,
+    val isBookmarked: Boolean,
+    /** "like", "dislike", or null. A dislike is per-reader and never global. */
+    val reaction: String?,
+    val isFollowingAuthor: Boolean,
+    /**
+     * Whether the reader is the author.
+     *
+     * Not vanity: a writer must not be offered Follow on their own byline, and
+     * their own view is never counted toward their own numbers server-side —
+     * a client that offered the buttons anyway would just be lying about what
+     * the taps do.
+     */
+    val isAuthor: Boolean,
+    /** The first page of the thread, sent with the article so it draws at once. */
+    val comments: CommentPageDto?,
+    /**
+     * What to read next, chosen by the server.
+     *
+     * The same cards the feed draws, and the same list the web's Related
+     * Articles rail shows — `getSuggestedPosts`, filtered by the reader's own
+     * languages. It has been in this response the whole time under
+     * `suggested`; the app simply never read it, so an article ended at its
+     * last paragraph and offered a reader nowhere to go.
+     */
+    val suggested: List<PostPreviewDto>,
 )
 
 /**
@@ -65,6 +100,7 @@ object ArticleParser {
         val root = runCatching { json.parseToJsonElement(raw) }.getOrNull() as? JsonObject ?: return null
         val title = root.string("title") ?: return null
         val author = root["author"] as? JsonObject
+        val viewer = root["viewer"] as? JsonObject
         return ArticleDto(
             id = root.string("id").orEmpty(),
             slug = root.string("slug"),
@@ -88,6 +124,16 @@ object ArticleParser {
             paywalled = root["paywall"] is JsonObject,
             content = TiptapParser.parse(root["content"]),
             contentJson = root["content"]?.toString() ?: "",
+            authorId = author?.string("id").orEmpty(),
+            authorCode = author?.string("code"),
+            shareUrl = root.string("shareUrl"),
+            commentCount = (root["comments"] as? JsonObject)?.int("totalCount") ?: 0,
+            isBookmarked = viewer?.bool("isBookmarked") ?: false,
+            reaction = viewer?.string("reaction"),
+            isFollowingAuthor = viewer?.bool("isFollowingAuthor") ?: false,
+            isAuthor = viewer?.bool("isAuthor") ?: false,
+            comments = CommentParser.pageOf(root["comments"] as? JsonObject),
+            suggested = FeedParser.postsFrom(root["suggested"]),
         )
     }
 

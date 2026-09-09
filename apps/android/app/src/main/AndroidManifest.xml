@@ -5,14 +5,55 @@
 
     <application
         android:label="Bookween"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Bookween">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--
+                App Links for bookween.com.
+
+                android:autoVerify makes Android fetch
+                https://bookween.com/.well-known/assetlinks.json and open these
+                links in the app WITHOUT a chooser — but only once that file
+                names this package and this signing certificate. The route
+                handler is live and answers 404 until ANDROID_PACKAGE_NAME and
+                ANDROID_SHA256_FINGERPRINTS are set, so verification fails today
+                and these links simply open the browser. That is the intended
+                order: nothing is invented before the app is signed.
+
+                Paths mirror the site's own. /p/ is the short form a share sheet
+                produces and resolves to the same article.
+
+                Every path the navigation graph declares a deep link for is
+                listed here, and DeepLinkTest fails if the two lists disagree.
+                A graph-level deep link with no filter is unreachable from
+                outside the app: nothing ever hands the intent to us.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="bookween.com" />
+                <data android:pathPrefix="/article/" />
+                <data android:pathPrefix="/p/" />
+                <data android:pathPrefix="/category/" />
+                <data android:pathPrefix="/topic/" />
+                <data android:pathPrefix="/id/" />
+                <data android:pathPrefix="/messages/" />
+                <data android:pathPrefix="/write/" />
+                <data android:pathPrefix="/verify-author" />
+                <data android:path="/settings" />
+                <data android:path="/friends" />
+                <data android:path="/drafts" />
             </intent-filter>
         </activity>
     </application>

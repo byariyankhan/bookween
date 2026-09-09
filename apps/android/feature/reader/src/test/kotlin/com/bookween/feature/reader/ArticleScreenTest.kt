@@ -64,13 +64,19 @@ class ArticleScreenTest {
 
     @Test
     fun `the meta line reads the way the site orders it`() {
+        // Two nodes now, not one string: the eye belongs to the view count and
+        // to nothing else, so the count is its own text with the icon beside
+        // it and the date and reading time follow. Joining them into one
+        // sentence is what left the app with a bare "1.2K" where the site
+        // draws an eye and 1.2K.
         compose.setContent { ArticleScreen(article) }
-        compose.onNodeWithText("1.2K · 8 Sept 2026 · 7 min read").assertIsDisplayed()
+        compose.onNodeWithText("1.2K").assertIsDisplayed()
+        compose.onNodeWithText("8 Sept 2026 · 7 min read").assertIsDisplayed()
     }
 
     @Test
     fun `the back and share targets are at least 48dp, which is Android's minimum`() {
-        // The divergence list's first row, asserted rather than asserted-in-a-
+        // The touch-target mechanic, asserted rather than asserted-in-a-
         // comment: the web draws these controls at 32px and grows the HIT AREA
         // to 44 on phones. Android's minimum is 48dp, and this is the app, so
         // it is 48 here.

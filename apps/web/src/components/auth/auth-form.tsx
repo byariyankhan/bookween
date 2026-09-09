@@ -15,6 +15,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { EmailOtpForm } from "@/components/auth/email-otp-form";
 import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 import { authClient } from "@/lib/auth-client";
+import { validatePersonName } from "@/lib/person-name";
 
 export type AuthMode = "signup" | "login";
 
@@ -33,7 +34,6 @@ type FieldName = keyof FormValues;
 type FormErrors = Partial<Record<FieldName, string>>;
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const namePattern = /^\p{L}+(?:[ '-]\p{L}+)*$/u;
 const datePattern = /^(\d{1,2})\s*\/\s*(\d{1,2})\s*\/\s*(\d{4})$/;
 
 const genderOptions: Array<{ value: Exclude<GenderValue, "">; label: string }> = [
@@ -66,28 +66,6 @@ const copy = {
     bottomHref: "/signup",
   },
 } as const;
-
-function letterCount(value: string) {
-  return value.match(/\p{L}/gu)?.length ?? 0;
-}
-
-function validateName(value: string, label: "First name" | "Last name") {
-  const trimmed = value.trim();
-
-  if (!trimmed) {
-    return `Enter your ${label.toLowerCase()}.`;
-  }
-
-  if (letterCount(trimmed) < 2) {
-    return `${label} must be at least 2 letters.`;
-  }
-
-  if (!namePattern.test(trimmed)) {
-    return `${label} can only contain letters.`;
-  }
-
-  return undefined;
-}
 
 function parseDateOfBirth(value: string) {
   const match = value.trim().match(datePattern);
@@ -132,8 +110,8 @@ function validate(values: FormValues, mode: AuthMode): FormErrors {
   const errors: FormErrors = {};
 
   if (mode === "signup") {
-    errors.firstName = validateName(values.firstName, "First name");
-    errors.lastName = validateName(values.lastName, "Last name");
+    errors.firstName = validatePersonName(values.firstName, "First name");
+    errors.lastName = validatePersonName(values.lastName, "Last name");
 
     const dateOfBirth = parseDateOfBirth(values.dateOfBirth);
     if (!values.dateOfBirth.trim()) {

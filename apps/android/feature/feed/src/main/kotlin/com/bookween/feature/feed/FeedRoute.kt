@@ -30,7 +30,7 @@ import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.FeedCursor
 import com.bookween.core.network.FeedResult
 import com.bookween.core.network.FeedSource
-import com.bookween.feature.reader.ArticleText
+import com.bookween.core.design.ArticleText
 import com.bookween.tokens.BookweenPalette
 
 /**

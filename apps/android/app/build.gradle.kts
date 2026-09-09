@@ -33,6 +33,25 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests {
+            // Robolectric needs the merged resources — the fonts among them —
+            // on the unit-test classpath.
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+// Unit tests run on the DEBUG variant only, for the same reason as in the
+// feature modules: the test-only activity a Compose UI test composes into
+// arrives with ui-test-manifest, which is a debugImplementation on purpose.
+// Left enabled, testReleaseUnitTest fails every test with "Unable to resolve
+// activity for Intent" — a red suite that says nothing about the code.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.enableUnitTest = false
+    }
 }
 
 kotlin {
@@ -47,10 +66,30 @@ dependencies {
     implementation(project(":feature:reader"))
     implementation(project(":feature:feed"))
     implementation(project(":core:database"))
+    implementation(project(":feature:discover"))
+    implementation(project(":core:session"))
+    implementation(project(":feature:auth"))
+    implementation(project(":feature:onboarding"))
+    implementation(project(":feature:people"))
+    implementation(project(":feature:write"))
+    implementation(project(":feature:messages"))
+    implementation(project(":feature:account"))
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.navigation.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.compose.material3)
+    // The header shows the reader's own profile photo.
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.navigation.testing)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

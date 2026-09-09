@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- BellIcon, the header's notifications control. A filled body with a
+     stroked clapper — two treatments in one mark, as on the site. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="3.8" android:translateY="3.025"
+        android:scaleX="0.8204" android:scaleY="0.8204">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M11,0H9C5,0.6 2,4.3 2,8.5V14l-2,3h20l-2,-3V8.5C18,4.3 15,0.6 11,0Z" />
+        <path android:pathData="M6.2,17a3.8,3.8 0 0 0 7.6,0"
+            android:strokeColor="#FFFFFFFF" android:strokeWidth="2.1331"
+            android:strokeLineCap="round" />
+    </group>
+</vector>

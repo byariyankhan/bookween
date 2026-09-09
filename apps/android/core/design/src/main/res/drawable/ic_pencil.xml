@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PencilIcon. The Write tab's mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="3.025" android:translateY="3.025"
+        android:scaleX="1.2818" android:scaleY="1.2818">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M14,1L12,0h-2L0,10v3l1,1h3l10,-10V2Z" />
+    </group>
+</vector>

@@ -118,6 +118,20 @@ internal fun ArticleDto.toEntity(key: String, at: Long) = CachedArticle(
     coverImageCredit = coverImageCredit, contentJson = contentJson, cachedAt = at,
 )
 
+/**
+ * A cached article carries the ARTICLE and none of the reader's state.
+ *
+ * There is no column for a like, a bookmark or a follow, and there should not
+ * be. The cache exists so an article read once stays readable with no
+ * connection; it was never a record of what this reader did to it, and only
+ * the server knows that. So those fields come back at their neutral values and
+ * the engagement row draws as untouched — which is the honest thing for a row
+ * whose truth is elsewhere, and the buttons say so plainly when a tap on them
+ * cannot reach the server either.
+ *
+ * `authorId` is empty for the same reason, which is also what suppresses
+ * Follow on a cached read: there is nobody to follow without an id.
+ */
 internal fun CachedArticle.toDto() = ArticleDto(
     id = slugOrId, slug = slugOrId, title = title, subtitle = null, authorName = authorName,
     authorImage = null, authorBadgeSlug = authorBadgeSlug, publishedAt = publishedAt,
@@ -125,4 +139,11 @@ internal fun CachedArticle.toDto() = ArticleDto(
     coverImageUrl = coverImageUrl, coverImageAlt = coverImageAlt, coverImageCredit = coverImageCredit,
     isMembersOnly = false, paywalled = false, content = TiptapParser.parse(contentJson),
     contentJson = contentJson,
+    authorId = "", authorCode = null, shareUrl = null, commentCount = 0,
+    isBookmarked = false, reaction = null, isFollowingAuthor = false, isAuthor = false,
+    comments = null,
+    // Nothing to suggest offline. The cache holds articles a reader opened,
+    // not the server's ranking of what to read next, and inventing a "related"
+    // list out of whatever happens to be cached would be a fabrication.
+    suggested = emptyList(),
 )

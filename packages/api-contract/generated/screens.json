@@ -956,7 +956,7 @@
       "serverModules": [],
       "endpoints": [],
       "clientComponents": 5,
-      "modulesRead": 11
+      "modulesRead": 12
     },
     {
       "route": "/me",
@@ -2202,7 +2202,7 @@
       "serverModules": [],
       "endpoints": [],
       "clientComponents": 5,
-      "modulesRead": 11
+      "modulesRead": 12
     },
     {
       "route": "/suspended",

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The message composer's send arrow, from message-composer.tsx. A stroked
+     paper plane at 1.6 in a 20-unit box, not a "→" and not Material's. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp" android:height="20dp"
+    android:viewportWidth="20" android:viewportHeight="20">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:pathData="M3,10L17,3l-4,14 -3,-6 -7,-1Z" />
+</vector>

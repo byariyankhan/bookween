@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- EnvelopeIcon. evenOdd is load-bearing: the flap is a hole in the body,
+     not a second shape drawn over it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="3" android:translateY="5.25"
+        android:scaleX="0.75" android:scaleY="0.75">
+        <path
+            android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+            android:pathData="M2.5,0h19A2.5,2.5 0 0 1 24,2.5v13a2.5,2.5 0 0 1 -2.5,2.5h-19A2.5,2.5 0 0 1 0,15.5v-13A2.5,2.5 0 0 1 2.5,0ZM3.4,2.2L12,9l8.6,-6.8H3.4Z" />
+    </group>
+</vector>
