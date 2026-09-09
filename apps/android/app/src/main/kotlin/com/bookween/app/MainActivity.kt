@@ -4,12 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.ui.Modifier
-import com.bookween.core.model.TiptapDocument
-import com.bookween.feature.reader.ArticleReader
+import com.bookween.feature.reader.Article
+import com.bookween.feature.reader.ArticleScreen
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -22,8 +19,8 @@ import com.bookween.tokens.BookweenPalette
  * reader is handed them as content padding so an article scrolls UNDER the
  * system bars rather than stopping short of them.
  *
- * The reader's own screen — a top bar, the article's header, the writer, the
- * actions — is not built yet. This is the wiring that will hold it.
+ * ArticleScreen carries its own Scaffold, top bar and insets, so this activity
+ * only sets the theme and goes edge-to-edge.
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,13 +37,10 @@ class MainActivity : ComponentActivity() {
                     surface = BookweenPalette.canvas,
                 ),
             ) {
-                Scaffold(modifier = Modifier.fillMaxSize()) { insets ->
-                    ArticleReader(
-                        document = TiptapDocument.EMPTY,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = insets,
-                    )
-                }
+                // Nothing is fetched yet — there is no network module — so
+                // this opens on an empty article rather than on invented
+                // content. The screen is what the feed will navigate into.
+                ArticleScreen(article = Article(title = "", authorName = ""))
             }
         }
     }

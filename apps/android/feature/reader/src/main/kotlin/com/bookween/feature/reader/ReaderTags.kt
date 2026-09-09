@@ -11,4 +11,8 @@ package com.bookween.feature.reader
 object ReaderTags {
     const val QUOTE_RULE = "reader:quote-rule"
     const val QUOTE_BODY = "reader:quote-body"
+    const val ARTICLE_IMAGE = "reader:article-image"
+    const val BACK = "reader:back"
+    const val SHARE = "reader:share"
+    const val TITLE = "reader:title"
 }

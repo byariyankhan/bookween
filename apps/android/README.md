@@ -99,6 +99,22 @@ which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
 
+## Size is a feature here
+
+The audience reads on Bangladeshi mobile data, so the APK is watched.
+
+| Change | APK |
+| --- | --- |
+| skeleton + parser | 8.9 MB |
+| the four font families, subset | 9.7 MB |
+| Coil, Material 3, the article screen | 10.6 MB |
+
+One trap already caught: pulling `material-icons-extended` in for TWO icons
+took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that
+`material3` already brings, so the extended artifact bought nothing and cost
+6.4 MB. Check the APK size when adding a dependency; do not add
+`material-icons-extended` without checking whether the icon is already there.
+
 ## Testing without a device
 
 Three layers, cheapest first — and each is mutation-tested, meaning the code it
