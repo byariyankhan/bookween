@@ -238,3 +238,46 @@ object Marks {
         link = covering.firstOrNull { it.mark == Mark.LINK }?.href,
     )
 }
+
+/** One replacement, as a text field reports it: [from, until) became [inserted] characters. */
+data class TextEdit(val from: Int, val until: Int, val inserted: Int) {
+    val isEmpty: Boolean get() = from == until && inserted == 0
+}
+
+/**
+ * What changed between two versions of a block's text.
+ *
+ * Compose hands an editor the whole new string, not the edit that produced it,
+ * and [Marks.afterEdit] needs the edit. Recovering it is the common prefix and
+ * the common suffix: everything between them is what was replaced.
+ *
+ * That recovery is not always the edit the reader actually made — replacing
+ * "cat" with "cart" could be an inserted "r" or a rewritten word — but it is
+ * always the SMALLEST edit consistent with both strings, which is the one that
+ * disturbs the fewest marks. Guessing bigger would move marks that did not
+ * need to move.
+ */
+object TextDiff {
+
+    fun between(old: String, new: String): TextEdit {
+        if (old == new) return TextEdit(old.length, old.length, 0)
+
+        var prefix = 0
+        val shortest = minOf(old.length, new.length)
+        while (prefix < shortest && old[prefix] == new[prefix]) prefix++
+
+        // The suffix is measured from the end and may not run back past the
+        // prefix — otherwise "aa" -> "aaa" reports a negative-length removal.
+        var suffix = 0
+        while (
+            suffix < shortest - prefix &&
+            old[old.length - 1 - suffix] == new[new.length - 1 - suffix]
+        ) suffix++
+
+        return TextEdit(
+            from = prefix,
+            until = old.length - suffix,
+            inserted = new.length - suffix - prefix,
+        )
+    }
+}

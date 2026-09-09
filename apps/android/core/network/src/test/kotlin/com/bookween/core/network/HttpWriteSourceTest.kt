@@ -262,4 +262,88 @@ class HttpWriteSourceTest {
         assertIs<PublishResult.Offline>(dead.publish("d1", null))
         assertEquals(emptyList(), dead.drafts())
     }
+    // ---- clearing a cover, deleting a draft, uploading an image ----------
+
+    @Test
+    fun `a normal save never mentions a key it was not given`() = runTest {
+        server.enqueue(json(200, """{"savedAt":"2026-09-09T12:00:00.000Z"}"""))
+        write.saveDraft(id = "d1", title = "A river")
+        val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()) as JsonObject
+        // The whole reason the endpoint is a partial update: `sent(key)` is
+        // hasOwnProperty, so a key present with a null value CLEARS the column.
+        assertEquals(setOf("title"), body.keys)
+    }
+
+    @Test
+    fun `clearing a cover sends the three keys as null, which is how you clear them`() = runTest {
+        server.enqueue(json(200, """{"savedAt":"2026-09-09T12:00:00.000Z"}"""))
+        write.saveDraft(id = "d1", clearCover = true)
+        val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()) as JsonObject
+        assertEquals(setOf("coverImageUrl", "coverImageCredit", "coverImageAlt"), body.keys)
+        for (key in body.keys) {
+            assertTrue(body[key] is kotlinx.serialization.json.JsonNull, "$key was not null")
+        }
+    }
+
+    @Test
+    fun `a delete that worked is Deleted`() = runTest {
+        server.enqueue(json(200, """{"ok":true}"""))
+        assertEquals(DeleteDraftResult.Deleted, write.deleteDraft("d1"))
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/api/articles/d1", request.path)
+    }
+
+    @Test
+    fun `a delete that was refused carries the server's sentence`() = runTest {
+        // 404, deliberately, for a post that is not yours — not 403. Either
+        // way the sheet stays open and shows what the server said.
+        server.enqueue(json(404, """{"error":"Article not found"}"""))
+        val result = write.deleteDraft("d1")
+        assertIs<DeleteDraftResult.Refused>(result)
+        assertEquals("Article not found", result.message)
+    }
+
+    @Test
+    fun `an image over four megabytes never leaves the phone`() = runTest {
+        val result = write.uploadImage(
+            articleId = "d1",
+            title = "A river",
+            bytes = ByteArray(Uploads.MAX_IMAGE_BYTES + 1),
+            filename = "big.jpg",
+            mimeType = "image/jpeg",
+        )
+        assertIs<ImageUploadResult.Refused>(result)
+        assertEquals(Uploads.TOO_LARGE, result.message)
+        // Nothing was sent — that is the point of checking first.
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `an upload sends the four parts the server builds its key from`() = runTest {
+        server.enqueue(json(200, """{"url":"https://cdn.bookween.com/a.webp"}"""))
+        val result = write.uploadImage(
+            articleId = "0198f0aa-0000-7000-8000-000000000001",
+            title = "A river",
+            bytes = byteArrayOf(1, 2, 3),
+            filename = "river.jpg",
+            mimeType = "image/jpeg",
+        )
+        assertIs<ImageUploadResult.Uploaded>(result)
+        assertEquals("https://cdn.bookween.com/a.webp", result.url)
+
+        val sent = server.takeRequest().body.readUtf8()
+        assertTrue("""name="file"""" in sent && "river.jpg" in sent, sent)
+        assertTrue("article-image" in sent, "kind is what names the object")
+        assertTrue("0198f0aa-0000-7000-8000-000000000001" in sent, "articleId is missing")
+        assertTrue("A river" in sent, "title is missing")
+    }
+
+    @Test
+    fun `an upload the server refused shows the server's own sentence`() = runTest {
+        server.enqueue(json(503, """{"error":"Image uploads aren't configured yet"}"""))
+        val result = write.uploadImage("d1", "t", byteArrayOf(1), "a.jpg", "image/jpeg")
+        assertIs<ImageUploadResult.Refused>(result)
+        assertEquals("Image uploads aren't configured yet", result.message)
+    }
 }

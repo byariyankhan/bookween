@@ -1,0 +1,60 @@
+package com.bookween.feature.write
+
+/** Test tags for the Write surface. Named once so a rename cannot half-happen. */
+object WriteTags {
+    const val SHEET = "write:sheet"
+    const val SHEET_SCRIM = "write:sheet:scrim"
+    const val SHEET_DISMISS = "write:sheet:dismiss"
+    const val SHEET_APPLY = "write:sheet:apply"
+
+    const val PENDING = "write:pending"
+    const val PENDING_BACK = "write:pending:back"
+
+    const val APPLY = "write:apply"
+    const val APPLY_NOTES = "write:apply:notes"
+    const val APPLY_SUBMIT = "write:apply:submit"
+    const val APPLY_UPLOAD = "write:apply:upload"
+    const val APPLY_ERROR = "write:apply:error"
+    const val SUBMITTED = "write:submitted"
+
+    const val DRAFTS = "write:drafts"
+    const val DRAFTS_BACK = "write:drafts:back"
+    const val DRAFTS_NEW = "write:drafts:new"
+    const val DRAFTS_EMPTY = "write:drafts:empty"
+    const val DELETE_SHEET = "write:drafts:delete"
+    const val DELETE_CONFIRM = "write:drafts:delete:confirm"
+    const val DELETE_CANCEL = "write:drafts:delete:cancel"
+    const val DELETE_ERROR = "write:drafts:delete:error"
+    fun draftCard(id: String) = "write:draft:$id"
+    fun draftMenu(id: String) = "write:draft:$id:menu"
+
+    const val EDITOR = "write:editor"
+    const val EDITOR_BACK = "write:editor:back"
+    const val EDITOR_TITLE = "write:editor:title"
+    const val EDITOR_COUNTER = "write:editor:counter"
+    const val EDITOR_STATUS = "write:editor:status"
+    const val EDITOR_PUBLISH = "write:editor:publish"
+    const val EDITOR_TOOLBAR = "write:editor:toolbar"
+    const val EDITOR_MORE = "write:editor:more"
+    const val EDITOR_LINK_SHEET = "write:editor:link"
+    const val EDITOR_ALT_SHEET = "write:editor:alt"
+    const val EDITOR_COVER = "write:editor:cover"
+    const val EDITOR_TOAST = "write:editor:toast"
+    fun block(index: Int) = "write:editor:block:$index"
+    fun tool(label: String) = "write:editor:tool:$label"
+
+    const val PUBLISH = "write:publish"
+    const val PUBLISH_BACK = "write:publish:back"
+    const val PUBLISH_BANNER = "write:publish:banner"
+    const val PUBLISH_CONTINUE = "write:publish:continue"
+    const val PUBLISH_PREVIEW = "write:publish:preview"
+    const val PUBLISH_CONFIRM = "write:publish:confirm"
+    const val PUBLISH_ISSUES = "write:publish:issues"
+    const val PUBLISH_DONE = "write:publish:done"
+    const val PUBLISH_RETRY = "write:publish:retry"
+    fun row(step: String) = "write:publish:row:$step"
+    fun option(value: String) = "write:publish:option:$value"
+
+    const val PREVIEW = "write:preview"
+    const val PREVIEW_BACK = "write:preview:back"
+}

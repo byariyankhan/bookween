@@ -27,35 +27,20 @@ import com.bookween.core.network.OptionsResult
 import com.bookween.core.network.ProfileResult
 import com.bookween.core.network.ProfileSource
 import com.bookween.core.network.SaveResult
+import com.bookween.core.model.Languages
 import com.bookween.tokens.BookweenPalette
 import kotlinx.coroutines.launch
 
 /**
  * The languages a reader can pick, in the site's order.
  *
- * Bundled rather than fetched, and that is the one list where bundling is
- * right: `apps/web/src/lib/languages.ts` is a fixed set of sixteen with a
- * validator on the server keyed to the same ids, and there is no endpoint that
- * serves it. The interests are the opposite case — see [InterestsRoute].
+ * The list itself lives in `:core:model` now — the editor's language field
+ * and the publish flow's Language step need the same sixteen, and two copies
+ * of a fixed list is how a seventeenth ends up in one screen and not the
+ * other.
  */
-internal val LANGUAGES: List<Pair<String, String>> = listOf(
-    "bengali" to "বাংলা (Bengali)",
-    "english" to "English",
-    "hindi" to "हिन्दी (Hindi)",
-    "arabic" to "(Arabic) العربية",
-    "spanish" to "Español (Spanish)",
-    "french" to "Français (French)",
-    "german" to "Deutsch (German)",
-    "japanese" to "日本語 (Japanese)",
-    "korean" to "한국어 (Korean)",
-    "portuguese" to "Português (Portuguese)",
-    "turkish" to "Türkçe (Turkish)",
-    "italian" to "Italiano (Italian)",
-    "russian" to "Русский (Russian)",
-    "chinese" to "中文 (Chinese)",
-    "thai" to "ไทย (Thai)",
-    "indonesian" to "Bahasa Indonesia",
-)
+internal val LANGUAGES: List<Pair<String, String>> = Languages.ALL
+
 
 /**
  * Step one: what a reader is interested in.

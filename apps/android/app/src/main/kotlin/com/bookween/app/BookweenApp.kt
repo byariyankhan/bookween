@@ -1,6 +1,9 @@
 package com.bookween.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -18,7 +21,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle as collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +46,8 @@ import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.FeedSource
 import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.ProfileSource
+import com.bookween.core.network.WriteSource
+import com.bookween.core.network.VerificationSource
 import com.bookween.core.model.OnboardingStep
 import com.bookween.core.session.BookweenSession
 import com.bookween.core.session.SessionState
@@ -54,6 +61,16 @@ import com.bookween.feature.onboarding.InterestsRoute
 import com.bookween.feature.onboarding.LanguageRoute
 import com.bookween.feature.onboarding.LocationRoute
 import com.bookween.feature.people.FollowingRoute
+import com.bookween.feature.write.DraftsRoute
+import com.bookween.feature.write.PublishRoute
+import com.bookween.feature.write.VerificationPendingRoute
+import com.bookween.feature.write.VerifyAuthorRoute
+import com.bookween.feature.write.VerifyAuthorSheet
+import com.bookween.feature.write.WriteEditorRoute
+import com.bookween.feature.write.WritePreviewRoute
+import com.bookween.feature.write.ApplicationSubmittedScreen
+import com.bookween.feature.write.WriteEntry
+import com.bookween.feature.write.decideWrite
 import com.bookween.feature.people.ProfileRoute
 import com.bookween.feature.discover.HubRoute
 import com.bookween.feature.discover.SearchRoute
@@ -108,6 +125,32 @@ object Destinations {
     const val ONBOARDING_LANGUAGE = "onboarding/language"
     const val ONBOARDING_LOCATION = "onboarding/location"
 
+    /**
+     * The editor, at the site's own path.
+     *
+     * `/write` itself is NOT a destination here, and that is the site's shape
+     * rather than a simplification: its `/write` route renders nothing at all
+     * — `await requireWriterPage(); redirect(`/write/${uuidv7()}`)` — so a
+     * press of Write mints an id and lands here. Building it as a screen, a
+     * landing page or a drafts list would be wrong in three directions at
+     * once.
+     */
+    const val WRITE_EDITOR = "write/{id}"
+    const val WRITE_PUBLISH = "write/{id}/publish"
+    const val WRITE_PREVIEW = "write/{id}/preview"
+
+    /** The writer's unpublished articles. Session-gated on the site, not writer-gated. */
+    const val DRAFTS = "drafts"
+
+    /** The application form, its waiting room and its receipt. */
+    const val VERIFY_AUTHOR = "verify-author"
+    const val VERIFY_AUTHOR_PENDING = "verify-author/pending"
+    const val VERIFY_AUTHOR_SUBMITTED = "verify-author/submitted"
+
+    fun writeEditor(id: String) = "write/$id"
+    fun writePublish(id: String) = "write/$id/publish"
+    fun writePreview(id: String) = "write/$id/preview"
+
     /** One writer or reader, by the code every profileHref carries. */
     const val PROFILE_OF = "id/{code}"
 
@@ -148,6 +191,8 @@ fun BookweenApp(
     people: PeopleSource,
     session: BookweenSession,
     profiles: ProfileSource,
+    write: WriteSource,
+    verification: VerificationSource,
     navController: NavHostController = rememberNavController(),
 ) {
     val current by navController.currentBackStackEntryAsState()
@@ -171,6 +216,32 @@ fun BookweenApp(
     // signed-in reader. So the answer is parked in state and acted on only
     // once `route` is non-null, which is the graph saying it is ready.
     var launchTarget by remember { mutableStateOf<String?>(null) }
+
+    // The verification sheet is an OVERLAY, not a destination: on the site it
+    // opens in place and the reader stays exactly where they were. And the
+    // gate is asked on the TAP, never on mount — the bar is on every screen,
+    // so a check per navigation would multiply the request count by every
+    // move a reader makes, on a route with no rate limit to catch it.
+    var verifySheet by remember { mutableStateOf(false) }
+    var checkingWrite by remember { mutableStateOf(false) }
+
+    fun openWrite() {
+        // A second tap while a check is running does nothing at all, silently
+        // — the same re-entrancy guard `openWrite()` has, and the same absence
+        // of a busy state.
+        if (checkingWrite) return
+        checkingWrite = true
+        scope.launch {
+            val entry = decideWrite(write, signedIn = signedIn != null)
+            checkingWrite = false
+            when (entry) {
+                WriteEntry.SignIn -> navController.navigate(Destinations.LOG_IN)
+                is WriteEntry.Editor -> navController.navigate(Destinations.writeEditor(entry.draftId))
+                WriteEntry.Pending -> navController.navigate(Destinations.VERIFY_AUTHOR_PENDING)
+                WriteEntry.Sheet -> verifySheet = true
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         session.restore()
@@ -224,7 +295,15 @@ fun BookweenApp(
         },
         bottomBar = {
             if (chrome) {
-                BookweenBottomBar(current = route, onSelect = { navController.switchTo(it) })
+                BookweenBottomBar(
+                    current = route,
+                    onSelect = { tab ->
+                        // Write is not a tab you land on. It asks the server
+                        // and then decides, which is why it is the only one
+                        // that does not switch.
+                        if (tab == Tab.WRITE) openWrite() else navController.switchTo(tab)
+                    },
+                )
             }
         },
     ) { bars ->
@@ -388,10 +467,8 @@ fun BookweenApp(
             }
 
             for ((route, title) in listOf(
-                Destinations.WRITE to "Write",
                 Destinations.MESSAGES to "Messages",
                 Destinations.NOTIFICATIONS to "Notifications",
-                Destinations.PROFILE to "Your profile",
             )) {
                 composable(route) {
                     if (signedIn == null) {
@@ -404,6 +481,146 @@ fun BookweenApp(
                         NotInThisBuild(title)
                     }
                 }
+            }
+
+            composable(Destinations.PROFILE) {
+                if (signedIn == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Destinations.LOG_IN) {
+                            popUpTo(Destinations.PROFILE) { inclusive = true }
+                        }
+                    }
+                } else {
+                    // The mobile web's profile popup with the one row this
+                    // build can actually serve. "My Drafts" lives under
+                    // "Writer tools" there, and it is not decoration: without
+                    // an entry to /drafts a draft closed on a phone is a draft
+                    // lost, which is the founder-reported bug the drafts list
+                    // was written to fix. The rest of the popup says plainly
+                    // that it is not here yet rather than showing dead rows.
+                    ProfileMenuPlaceholder(
+                        onDrafts = { navController.navigate(Destinations.DRAFTS) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.WRITE_EDITOR,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/write/{id}" }),
+            ) { entry ->
+                WriteEditorRoute(
+                    draftId = entry.arguments?.getString("id").orEmpty(),
+                    write = write,
+                    discovery = discovery,
+                    onBack = { navController.backOrHome() },
+                    onPublish = { id -> navController.navigate(Destinations.writePublish(id)) },
+                    onSignedOut = { navController.toSignIn(session) },
+                    // A 403 mid-session is the verification wall arriving
+                    // between two keystrokes, not an error to retry.
+                    onNotWriter = { navController.navigate(Destinations.VERIFY_AUTHOR) },
+                )
+            }
+
+            composable(
+                route = Destinations.WRITE_PUBLISH,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/write/{id}/publish" }),
+            ) { entry ->
+                val id = entry.arguments?.getString("id").orEmpty()
+                PublishRoute(
+                    draftId = id,
+                    write = write,
+                    discovery = discovery,
+                    siteUrl = SITE,
+                    onBack = { navController.backOrHome() },
+                    onEditor = {
+                        navController.navigate(Destinations.writeEditor(id)) {
+                            popUpTo(Destinations.WRITE_PUBLISH) { inclusive = true }
+                        }
+                    },
+                    onPreview = { navController.navigate(Destinations.writePreview(id)) },
+                    onSignedOut = { navController.toSignIn(session) },
+                    onNotWriter = { navController.navigate(Destinations.VERIFY_AUTHOR) },
+                    onOpenArticle = { slug ->
+                        navController.navigate(Destinations.article(slug)) { popUpTo(0) }
+                    },
+                    onWriteAnother = { openWrite() },
+                )
+            }
+
+            composable(
+                route = Destinations.WRITE_PREVIEW,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/write/{id}/preview" }),
+            ) { entry ->
+                WritePreviewRoute(
+                    draftId = entry.arguments?.getString("id").orEmpty(),
+                    write = write,
+                    onBack = { navController.backOrHome() },
+                )
+            }
+
+            composable(
+                route = Destinations.DRAFTS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/drafts" }),
+            ) {
+                if (signedIn == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Destinations.LOG_IN) {
+                            popUpTo(Destinations.DRAFTS) { inclusive = true }
+                        }
+                    }
+                } else {
+                    DraftsRoute(
+                        write = write,
+                        onBack = { navController.backOrHome() },
+                        onOpen = { id -> navController.navigate(Destinations.writeEditor(id)) },
+                        // "New Article" goes through the same gate the tab
+                        // does — the site's button links to /write, which is
+                        // the gate. A reader can reach this screen (it is
+                        // session-gated, not writer-gated) and gets the sheet.
+                        onNewArticle = { openWrite() },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.VERIFY_AUTHOR,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/verify-author" }),
+            ) {
+                VerifyAuthorRoute(
+                    verification = verification,
+                    onBack = { navController.backOrHome() },
+                    onSubmitted = {
+                        navController.navigate(Destinations.VERIFY_AUTHOR_SUBMITTED) {
+                            popUpTo(Destinations.VERIFY_AUTHOR) { inclusive = true }
+                        }
+                    },
+                    onSignedOut = { navController.toSignIn(session) },
+                )
+            }
+
+            composable(
+                route = Destinations.VERIFY_AUTHOR_PENDING,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/verify-author/pending" }),
+            ) {
+                VerificationPendingRoute(
+                    write = write,
+                    onGoBack = { navController.navigate(Destinations.FEED) { popUpTo(0) } },
+                    // The site replaces to "/" when the application is no
+                    // longer pending, so a decided applicant never sits in a
+                    // waiting room they have left.
+                    onNoLongerPending = {
+                        navController.navigate(Destinations.FEED) { popUpTo(0) }
+                    },
+                )
+            }
+
+            composable(Destinations.VERIFY_AUTHOR_SUBMITTED) {
+                ApplicationSubmittedScreen(
+                    onDone = { navController.navigate(Destinations.FEED) { popUpTo(0) } },
+                )
             }
 
             composable(
@@ -443,7 +660,86 @@ fun BookweenApp(
             }
         }
     }
+
+    // Over everything, including the bars — the site's sheet is z-220 and the
+    // reader stays on the screen they were on.
+    if (verifySheet) {
+        VerifyAuthorSheet(
+            onDismiss = { verifySheet = false },
+            onApply = {
+                // Closed BEFORE navigating. The web's button pushes the route
+                // and never calls onClose, relying on the host unmounting;
+                // ported literally that leaves a sheet sitting over the
+                // application form.
+                verifySheet = false
+                navController.navigate(Destinations.VERIFY_AUTHOR)
+            },
+        )
+    }
 }
+
+/**
+ * The profile destination, honestly.
+ *
+ * The mobile web's avatar opens a popup of rows — Saved Articles, Friends, My
+ * Memberships, then a "Writer tools" section, then Settings and help. One of
+ * those rows has a screen in this build. It is here rather than hidden until
+ * the whole popup lands, because the drafts list is unreachable without it and
+ * an unreachable screen is the bug it was written to fix.
+ */
+@Composable
+private fun ProfileMenuPlaceholder(onDrafts: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BasicText(
+            text = ArticleText.build(
+                listOf(Inline("Writer tools")),
+                pairing = BookweenFonts.Interface,
+                baseWeight = FontWeight.W700,
+            ),
+            style = TextStyle(
+                fontSize = 11.sp,
+                fontWeight = FontWeight.W700,
+                color = BookweenPalette.textFaint,
+            ),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onDrafts)
+                .padding(vertical = 12.dp)
+                .testTag(DRAFTS_LINK_TAG),
+        ) {
+            BasicText(
+                text = ArticleText.build(
+                    listOf(Inline("My Drafts")),
+                    pairing = BookweenFonts.Interface,
+                    baseWeight = FontWeight.W600,
+                ),
+                style = TextStyle(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.W600,
+                    color = BookweenPalette.text,
+                ),
+            )
+        }
+        BasicText(
+            text = ArticleText.build(
+                listOf(Inline("The rest of your profile is not in this build of the app yet.")),
+                pairing = BookweenFonts.Interface,
+            ),
+            style = TextStyle(
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = BookweenPalette.textMuted,
+            ),
+        )
+    }
+}
+
+const val DRAFTS_LINK_TAG = "profile:drafts"
 
 /**
  * Switches to a tab the way Android expects a tab to behave.

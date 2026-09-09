@@ -22,8 +22,21 @@ data class WriterResultDto(
     val articles: Int,
 )
 
-/** A category or a topic, as `/api/taxonomy` lists them. */
-data class TaxonomyEntryDto(val slug: String, val label: String)
+/**
+ * A category or a topic, as `/api/taxonomy` lists them.
+ *
+ * [primary] is a TOPIC's category slug and is null on a category. It is not
+ * decoration: the editor's topic picker and the publish flow's Topics step
+ * both show only the topics belonging to the chosen category, because the
+ * server drops the rest — `topicTags` is "filtered to active topics of that
+ * primary" on every draft save — and a chip that vanishes when saved is worse
+ * than one that was never offered.
+ */
+data class TaxonomyEntryDto(
+    val slug: String,
+    val label: String,
+    val primary: String? = null,
+)
 
 data class TaxonomyDto(
     val categories: List<TaxonomyEntryDto>,
@@ -112,7 +125,11 @@ object DiscoveryParser {
         (element as? JsonArray).orEmpty().mapNotNull {
             val node = it as? JsonObject ?: return@mapNotNull null
             val slug = node.string("slug") ?: return@mapNotNull null
-            TaxonomyEntryDto(slug = slug, label = node.string("label") ?: slug)
+            TaxonomyEntryDto(
+                slug = slug,
+                label = node.string("label") ?: slug,
+                primary = node.string("primary"),
+            )
         }
 
     private fun root(raw: String?): JsonObject? {

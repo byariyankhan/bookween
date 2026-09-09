@@ -67,6 +67,8 @@ class DeepLinkTest {
     private val asked = Asked()
     private val session = signedOutSession()
     private val profiles = FakeProfiles()
+    private val write = FakeWrite()
+    private val verification = FakeVerification()
     private val people = FakePeople()
     private lateinit var nav: TestNavHostController
 
@@ -78,7 +80,8 @@ class DeepLinkTest {
             }
             BookweenApp(
                 feed = asked, articles = asked, discovery = asked, people = people,
-                session = session, profiles = profiles, navController = nav,
+                session = session, profiles = profiles,
+                write = write, verification = verification, navController = nav,
             )
         }
         compose.waitForIdle()

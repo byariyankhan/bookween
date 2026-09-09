@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -14,6 +15,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -108,6 +110,42 @@ sealed interface PublishResult {
     data class Failed(val reason: String) : PublishResult
 }
 
+/**
+ * What a delete did.
+ *
+ * `Boolean` was not enough: the drafts sheet stays open on failure and shows
+ * the server's own `error` line, so the message has to survive the call.
+ */
+sealed interface DeleteDraftResult {
+    data object Deleted : DeleteDraftResult
+    data object NotAuthenticated : DeleteDraftResult
+
+    /** Including 404 — the route answers that for a draft that is not yours. */
+    data class Refused(val message: String) : DeleteDraftResult
+    data class Offline(val cause: String) : DeleteDraftResult
+    data class Failed(val reason: String) : DeleteDraftResult
+}
+
+sealed interface ImageUploadResult {
+    data class Uploaded(val url: String) : ImageUploadResult
+    data object NotAuthenticated : ImageUploadResult
+
+    /** The server's sentence: too large, not an image, storage not configured. */
+    data class Refused(val message: String) : ImageUploadResult
+    data class Offline(val cause: String) : ImageUploadResult
+    data class Failed(val reason: String) : ImageUploadResult
+}
+
+/** What the editor may send, and what it must refuse before sending. */
+object Uploads {
+    const val MAX_IMAGE_BYTES = 4 * 1024 * 1024
+    const val MAX_IMAGE_LABEL = "4MB"
+
+    /** The site's toast, character for character. */
+    const val TOO_LARGE = "Image is too large (max 4MB)"
+    const val UPLOAD_FAILED = "Couldn't upload image — try again."
+}
+
 interface WriteSource {
     suspend fun gate(): WriterGate
     suspend fun drafts(): List<DraftSummaryDto>
@@ -133,10 +171,36 @@ interface WriteSource {
         coverImageUrl: String? = null,
         coverImageCredit: String? = null,
         coverImageAlt: String? = null,
+        /**
+         * The one thing `null` cannot say.
+         *
+         * Every other parameter reads null as "not sent", which is what keeps
+         * a save from blanking a field another screen wrote. But REMOVING a
+         * cover has to send the key with a null value — the route's `sent()`
+         * is `hasOwnProperty`, so a present-and-null key is exactly how the
+         * web clears one. This flag is that key, spelled out, rather than an
+         * Optional wrapper on every parameter for the sake of one of them.
+         */
+        clearCover: Boolean = false,
     ): SaveDraftResult
 
     suspend fun publish(id: String, visibility: String?): PublishResult
-    suspend fun deleteDraft(id: String): Boolean
+    suspend fun deleteDraft(id: String): DeleteDraftResult
+
+    /**
+     * A cover or a body image.
+     *
+     * The same endpoint the web editor uses, with the same four form parts —
+     * `kind` and `articleId` are what let the server build a key that says
+     * which article the object belongs to, so they are not optional decoration.
+     */
+    suspend fun uploadImage(
+        articleId: String,
+        title: String,
+        bytes: ByteArray,
+        filename: String,
+        mimeType: String,
+    ): ImageUploadResult
 }
 
 class HttpWriteSource(
@@ -147,7 +211,9 @@ class HttpWriteSource(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(30, TimeUnit.SECONDS)
+        // No call timeout: a four-megabyte upload on a train is not a
+        // failure. The connect and read timeouts still bound a dead socket.
+        .writeTimeout(60, TimeUnit.SECONDS)
         .build()
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -253,6 +319,7 @@ class HttpWriteSource(
         coverImageUrl: String?,
         coverImageCredit: String?,
         coverImageAlt: String?,
+        clearCover: Boolean,
     ): SaveDraftResult = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             title?.let { put("title", it) }
@@ -262,9 +329,15 @@ class HttpWriteSource(
             topicTags?.let { tags -> put("topicTags", buildJsonArray { tags.forEach { add(it) } }) }
             language?.let { put("language", it) }
             visibility?.let { put("visibility", it) }
-            coverImageUrl?.let { put("coverImageUrl", it) }
-            coverImageCredit?.let { put("coverImageCredit", it) }
-            coverImageAlt?.let { put("coverImageAlt", it) }
+            if (clearCover) {
+                put("coverImageUrl", JsonNull)
+                put("coverImageCredit", JsonNull)
+                put("coverImageAlt", JsonNull)
+            } else {
+                coverImageUrl?.let { put("coverImageUrl", it) }
+                coverImageCredit?.let { put("coverImageCredit", it) }
+                coverImageAlt?.let { put("coverImageAlt", it) }
+            }
         }
 
         val request = Request.Builder()
@@ -332,13 +405,80 @@ class HttpWriteSource(
             }
         }
 
-    override suspend fun deleteDraft(id: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun deleteDraft(id: String): DeleteDraftResult = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/api/articles/$id")
             .delete()
+            .header("Accept", "application/json")
             .apply { token()?.let { header("Authorization", "Bearer $it") } }
             .build()
-        runCatching { client.newCall(request).execute().use { it.isSuccessful } }.getOrDefault(false)
+        try {
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string()
+                when (response.code) {
+                    in 200..299 -> DeleteDraftResult.Deleted
+                    401 -> DeleteDraftResult.NotAuthenticated
+                    // 404 is deliberate on that route for a post that is not
+                    // yours — not 403. Either way the writer gets the
+                    // server's sentence rather than a status code.
+                    in 400..499 -> DeleteDraftResult.Refused(
+                        root(raw)?.string("error") ?: DELETE_FAILED,
+                    )
+                    else -> DeleteDraftResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            DeleteDraftResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
+    override suspend fun uploadImage(
+        articleId: String,
+        title: String,
+        bytes: ByteArray,
+        filename: String,
+        mimeType: String,
+    ): ImageUploadResult = withContext(Dispatchers.IO) {
+        // Refused here rather than uploaded and refused there: four megabytes
+        // over a phone connection is a long wait for a sentence the app
+        // already knew it would get.
+        if (bytes.size > Uploads.MAX_IMAGE_BYTES) {
+            return@withContext ImageUploadResult.Refused(Uploads.TOO_LARGE)
+        }
+        val body = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart(
+                "file",
+                filename,
+                bytes.toRequestBody(runCatching { mimeType.toMediaType() }.getOrNull()),
+            )
+            .addFormDataPart("kind", "article-image")
+            .addFormDataPart("articleId", articleId)
+            .addFormDataPart("title", title)
+            .build()
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/api/upload/image")
+            .post(body)
+            .header("Accept", "application/json")
+            .apply { token()?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string()
+                when (response.code) {
+                    in 200..299 -> root(raw)?.string("url")
+                        ?.let { ImageUploadResult.Uploaded(it) }
+                        ?: ImageUploadResult.Failed("no url")
+                    401 -> ImageUploadResult.NotAuthenticated
+                    in 400..499, 503 -> ImageUploadResult.Refused(
+                        root(raw)?.string("error") ?: Uploads.UPLOAD_FAILED,
+                    )
+                    else -> ImageUploadResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            ImageUploadResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
     }
 
     private fun get(path: String) = Request.Builder()
@@ -364,6 +504,7 @@ class HttpWriteSource(
 
     private companion object {
         val JSON_MEDIA = "application/json".toMediaType()
+        const val DELETE_FAILED = "Couldn't delete the draft — try again."
         const val WRITER_ONLY =
             "Only verified writers can write articles. Apply for verification from your profile."
     }

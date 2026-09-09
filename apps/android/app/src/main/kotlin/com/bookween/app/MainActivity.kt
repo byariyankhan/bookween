@@ -13,6 +13,8 @@ import com.bookween.core.network.HttpAuthSource
 import com.bookween.core.network.HttpDiscoverySource
 import com.bookween.core.network.HttpPeopleSource
 import com.bookween.core.network.HttpProfileSource
+import com.bookween.core.network.HttpVerificationSource
+import com.bookween.core.network.HttpWriteSource
 import com.bookween.core.session.BookweenSession
 import com.bookween.core.session.KeystoreCipher
 import com.bookween.core.session.SecureSessionStore
@@ -59,6 +61,14 @@ class MainActivity : ComponentActivity() {
     private val profiles by lazy { HttpProfileSource(baseUrl = SITE, token = session::token) }
     private val people by lazy { HttpPeopleSource(baseUrl = SITE, token = session::token) }
 
+    // Not cached, and that is the point on both counts. The writer gate is
+    // re-read fresh on every request server-side and is explicitly not to be
+    // trusted from a client, and a draft answered from a cache is a writer
+    // shown an older version of their own article than the one they are
+    // about to publish.
+    private val write by lazy { HttpWriteSource(baseUrl = SITE, token = session::token) }
+    private val verification by lazy { HttpVerificationSource(baseUrl = SITE, token = session::token) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets
         // are measured from.
@@ -80,6 +90,8 @@ class MainActivity : ComponentActivity() {
                     people = people,
                     session = session,
                     profiles = profiles,
+                    write = write,
+                    verification = verification,
                 )
             }
         }

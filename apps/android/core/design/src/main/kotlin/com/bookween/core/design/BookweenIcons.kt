@@ -10,7 +10,7 @@ import androidx.annotation.DrawableRes
  * Bookween's, so these are the exact paths from `components/ui/icons.tsx`
  * rather than the nearest thing in `material-icons`. Which is also the
  * cheaper answer: `material-icons-extended` took the APK from 9.7 to 17.0 MB
- * for two icons; these eight files are about a kilobyte each.
+ * for two icons; these files are about a kilobyte each.
  */
 object BookweenIcons {
     @DrawableRes val logo: Int = R.drawable.ic_bookween_logo
@@ -21,4 +21,10 @@ object BookweenIcons {
     @DrawableRes val users: Int = R.drawable.ic_users
     @DrawableRes val bell: Int = R.drawable.ic_bell
     @DrawableRes val person: Int = R.drawable.ic_person
+
+    // The editor's toolbar. Stroked rather than filled, which is why they
+    // carry an explicit stroke width here and the eight above do not: the
+    // site's icon set draws them with `fill: none; stroke: currentColor`.
+    @DrawableRes val link: Int = R.drawable.ic_link
+    @DrawableRes val image: Int = R.drawable.ic_image
 }

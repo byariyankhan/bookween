@@ -1,8 +1,21 @@
 package com.bookween.app
 
 import com.bookween.core.model.ProfileDto
+import com.bookween.core.model.EditorBlock
 import com.bookween.core.model.TaxonomyEntryDto
+import com.bookween.core.network.ApplyResult
 import com.bookween.core.network.AuthResult
+import com.bookween.core.network.CategoriesResult
+import com.bookween.core.network.DeleteDraftResult
+import com.bookween.core.network.DocumentResult
+import com.bookween.core.network.DraftResult
+import com.bookween.core.network.DraftSummaryDto
+import com.bookween.core.network.ImageUploadResult
+import com.bookween.core.network.PublishResult
+import com.bookween.core.network.SaveDraftResult
+import com.bookween.core.network.VerificationSource
+import com.bookween.core.network.WriteSource
+import com.bookween.core.network.WriterGate
 import com.bookween.core.network.AuthSource
 import com.bookween.core.network.OptionsResult
 import com.bookween.core.network.OtpResult
@@ -81,4 +94,49 @@ open class FakePeople : PeopleSource {
     override suspend fun profile(code: String) = ProfileReadResult.NotFound
     override suspend fun setFollowing(userId: String, following: Boolean) = true
     override suspend fun heartbeat() = true
+}
+
+/**
+ * A write source that refuses everything.
+ *
+ * The navigation tests never press Write, so the honest answer for all of it
+ * is "no" — a fake that pretended to be a verified writer would make a test
+ * that strays into Write look like it worked.
+ */
+open class FakeWrite(private val gate: WriterGate = WriterGate.NotAllowed(null)) : WriteSource {
+    override suspend fun gate() = gate
+    override suspend fun drafts() = emptyList<DraftSummaryDto>()
+    override suspend fun draft(id: String) = DraftResult.NotFound
+    override suspend fun saveDraft(
+        id: String,
+        title: String?,
+        subtitle: String?,
+        blocks: List<EditorBlock>?,
+        primaryCategory: String?,
+        topicTags: List<String>?,
+        language: String?,
+        visibility: String?,
+        coverImageUrl: String?,
+        coverImageCredit: String?,
+        coverImageAlt: String?,
+        clearCover: Boolean,
+    ) = SaveDraftResult.Failed("not in this test")
+    override suspend fun publish(id: String, visibility: String?) =
+        PublishResult.Failed("not in this test")
+    override suspend fun deleteDraft(id: String) = DeleteDraftResult.Failed("not in this test")
+    override suspend fun uploadImage(
+        articleId: String,
+        title: String,
+        bytes: ByteArray,
+        filename: String,
+        mimeType: String,
+    ) = ImageUploadResult.Failed("not in this test")
+}
+
+open class FakeVerification : VerificationSource {
+    override suspend fun categories() = CategoriesResult.Found(emptyList())
+    override suspend fun uploadDocument(bytes: ByteArray, filename: String, mimeType: String) =
+        DocumentResult.Failed("not in this test")
+    override suspend fun apply(category: String, notes: String, documentIds: List<String>) =
+        ApplyResult.Failed("not in this test")
 }

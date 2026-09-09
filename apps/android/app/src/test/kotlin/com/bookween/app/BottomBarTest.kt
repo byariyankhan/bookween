@@ -23,6 +23,7 @@ import com.bookween.core.network.FeedSource
 import com.bookween.core.network.HubResult
 import com.bookween.core.network.SearchResult
 import com.bookween.core.network.TaxonomyResult
+import com.bookween.core.network.WriterGate
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,6 +57,8 @@ class BottomBarTest {
 
     private var session = signedOutSession()
     private val profiles = FakeProfiles()
+    private var writer = FakeWrite()
+    private val verification = FakeVerification()
     private val people = FakePeople()
     private lateinit var nav: TestNavHostController
 
@@ -67,7 +70,8 @@ class BottomBarTest {
             }
             BookweenApp(
                 feed = stub, articles = stub, discovery = stub, people = people,
-                session = session, profiles = profiles, navController = nav,
+                session = session, profiles = profiles,
+                write = writer, verification = verification, navController = nav,
             )
         }
         compose.waitForIdle()
@@ -109,10 +113,55 @@ class BottomBarTest {
         session = signedInSession()
         launch()
 
-        for (tab in Tab.entries) {
+        // Write is the exception, and it is the site's exception too: its tab
+        // is the only non-link on the bar. It asks the server first and then
+        // decides, so it has no screen of its own to land on. See below.
+        for (tab in Tab.entries.filterNot { it.isWrite }) {
             tap(tab.tag)
             assertEquals(tab.route, route(), "${tab.label} went somewhere else")
         }
+    }
+
+    /**
+     * Write asks, and a refusal happens where the reader already is.
+     *
+     * `use-write-gate.ts` opens the sheet in place — `setIsVerifyOpen(true)` —
+     * and the reader stays on the page they were on. A tab that navigated
+     * somewhere and THEN said no would lose them their place.
+     */
+    @Test
+    fun `Write refused opens the sheet without leaving the screen`() {
+        session = signedInSession()
+        launch()
+
+        tap(Tab.SEARCH.tag)
+        assertEquals(Destinations.SEARCH, route())
+
+        tap(Tab.WRITE.tag)
+        compose.onNodeWithTag("write:sheet").assertIsDisplayed()
+        assertEquals(Destinations.SEARCH, route(), "Write moved the reader")
+    }
+
+    /** A verified writer gets a blank editor at an id nobody has used. */
+    @Test
+    fun `Write allowed opens a new draft`() {
+        session = signedInSession()
+        writer = FakeWrite(WriterGate.Allowed("science", "Science"))
+        launch()
+
+        tap(Tab.WRITE.tag)
+        assertEquals(Destinations.WRITE_EDITOR, route())
+    }
+
+    /** An applicant still waiting is not invited to apply again. */
+    @Test
+    fun `Write pending opens the waiting room`() {
+        session = signedInSession()
+        writer = FakeWrite(WriterGate.Pending("Science", "2026-09-01T09:00:00Z"))
+        launch()
+
+        tap(Tab.WRITE.tag)
+        assertEquals(Destinations.VERIFY_AUTHOR_PENDING, route())
     }
 
     /**

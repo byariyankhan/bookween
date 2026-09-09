@@ -53,6 +53,9 @@ class LaunchGateTest {
 
     private lateinit var nav: TestNavHostController
 
+    private val write = FakeWrite()
+    private val verification = FakeVerification()
+
     private fun openWith(session: BookweenSession, profiles: FakeProfiles): String? {
         val sources = Sources()
         compose.setContent {
@@ -61,7 +64,8 @@ class LaunchGateTest {
             }
             BookweenApp(
                 feed = sources, articles = sources, discovery = sources, people = FakePeople(),
-                session = session, profiles = profiles, navController = nav,
+                session = session, profiles = profiles,
+                write = write, verification = verification, navController = nav,
             )
         }
         compose.waitForIdle()

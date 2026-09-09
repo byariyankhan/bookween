@@ -173,6 +173,18 @@ object TiptapWriter {
      * [TiptapNode.Unknown] and becomes a paragraph of whatever text could be
      * recovered, rather than vanishing.
      */
+    /**
+     * The blocks, as the READER would parse them back.
+     *
+     * The preview's whole job: write the document the way the server will
+     * store it, then read it the way the app reads a published article. Doing
+     * it here rather than in the screen keeps `JsonObject` off the classpath
+     * of every module that only wants to draw the result — and makes the
+     * round trip itself testable without a device.
+     */
+    fun asDocument(blocks: List<EditorBlock>): TiptapDocument =
+        TiptapParser.parse(toJson(blocks).toString())
+
     fun toBlocks(document: TiptapDocument): List<EditorBlock> {
         var id = 0L
         fun next() = id++
