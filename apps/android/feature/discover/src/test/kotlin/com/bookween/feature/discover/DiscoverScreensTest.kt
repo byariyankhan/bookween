@@ -19,34 +19,11 @@ class DiscoverScreensTest {
 
     @get:Rule val compose = createComposeRule()
 
-    /**
-     * A category row and a topic row look identical and sit in the same list.
-     * The only thing telling them apart is the string this screen passes back,
-     * and getting it wrong sends every topic to the category endpoint — which
-     * answers 404, so the reader sees "Not found" for a topic that exists.
-     */
-    @Test
-    fun `browsing into a category asks for a category, and into a topic a topic`() {
-        val opened = mutableListOf<Pair<String, String>>()
-        compose.setContent {
-            TaxonomyScreen(
-                categories = listOf(entry("bhugol", "ভূগোল")),
-                topics = listOf(entry("nod-nodi", "নদ-নদী")),
-                onOpen = { kind, slug -> opened += kind to slug },
-            )
-        }
-
-        compose.onNodeWithText("ভূগোল").performClick()
-        compose.onNodeWithText("নদ-নদী").performClick()
-
-        assertEquals(listOf("category" to "bhugol", "topic" to "nod-nodi"), opened)
-    }
-
     @Test
     fun `an untouched search box invites a query instead of reporting none`() {
         compose.setContent { SearchScreen(query = "", articles = emptyList(), searched = false) }
 
-        compose.onNodeWithText("Search articles and writers.").assertIsDisplayed()
+        compose.onNodeWithText("Find articles by title or topic, and writers by name.").assertIsDisplayed()
     }
 
     @Test

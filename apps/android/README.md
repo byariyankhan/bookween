@@ -88,7 +88,8 @@ apps/android/
 ├── core/design/      the fonts and the generated design tokens
 ├── feature/reader/   an article: its screen, its text, its images
 ├── feature/feed/     the home feed
-├── feature/discover/ search, the taxonomy, and one category or topic
+├── core/session/     the session, sealed by the Keystore
+├── feature/discover/ search, and one category or topic
 └── app/              the Android application module
 ```
 
@@ -147,42 +148,40 @@ navigation stops being cheaper.
 Routes mirror the site's own paths, so a deep link is the same string with a
 host in front of it — one shape to keep right instead of two that must agree.
 
-**The tabs.** The site's bottom bar
-(`components/navigation/mobile-bottom-nav.tsx`) is Home, Search, Write,
-Messages and Following. Three of those lead somewhere Android does not have
-yet, and a tab that opens nothing is worse than an absent one, so the bar
-carries Home, Search and Browse; the rest join it in the site's order as their
-features land.
+**The mobile web's information architecture is the source of truth, and it is
+not negotiable.** The destinations are the site's destinations, at the site's
+paths, with the site's names in the site's order: Home, Search, Write,
+Messages, Following on the bar, and the mark, the bell and the reader's avatar
+in the header — `components/navigation/mobile-bottom-nav.tsx` and the mobile
+half of `components/navigation/navbar.tsx`. Material adapts MECHANICS only:
+touch targets, window insets, gestures, ripple. Not what the destinations are.
 
-Browse is the one addition, and it is a platform difference rather than a
-design change: the web has an address bar, so a reader reaches
-`/category/bhugol` by following a link or typing it. A phone has neither, so
-without a way in, the category and topic screens could only ever be opened by a
-deep link from OUTSIDE the app.
+This is written this firmly because the first version of this file got it
+wrong. It shipped a three-tab bar — Home, Search and a "Browse" of its own
+invention — dropping Write, Messages and Following, and left the header off
+the feed entirely. There is no `/browse` on bookween.com, and there is no
+list-of-all-categories page either; `/category/[slug]` and `/topic/[slug]` are
+detail pages reached from links, and that is how they are reached here.
+`BottomBarTest` now asserts the five labels and the five routes as a list, so
+a tab added, removed, renamed or reordered fails a test rather than shipping.
 
-The bar is hidden on an article and on a hub. Those are what a tab leads to,
-and Material gives a detail screen the whole display; the site does the same
-thing by a different mechanism — its bar slides away as you scroll into a
-piece. Material's selected-tab pill has no counterpart on the site, which marks
-the active tab with weight and colour alone, but the pill is how Android says
-"selected"; it is filled with an existing token rather than a new value.
+Write, Messages, Following, Notifications and the profile are destinations
+with placeholder screens that say so in plain words. The alternative — leaving
+the tab out until its screen exists — is what produced the bug above: the
+product has those sections whether or not this build does.
 
-The tab switch is `popUpTo(start) { saveState = true }` with `restoreState`.
-`popUpTo` is the part carrying weight: without it every tab visited stays on
-the stack and back walks a reader through their whole tour instead of leaving
-the app. `launchSingleTop`, the flag usually credited with stopping a tab from
-stacking a second copy of itself, was **measured to change nothing here** — the
-back stack is identical with and without it. It stays as the documented shape
-of the pattern, and no comment claims more than that.
+Material's own `NavigationBar` is not used. Its selected-tab pill, its heights
+and its label behaviour are Material's visual language, and the site marks an
+active tab with weight and colour alone. What is taken from the platform is
+the part that is mechanical: 48dp+ targets, the real navigation-bar inset
+instead of the site's fixed `h-5`, and the ripple.
 
-**A category and a topic are separate destinations, and that is forced rather
-than chosen.** The obvious graph is one `hub/{kind}/{slug}` route carrying deep
-links for `/category/{slug}` and `/topic/{slug}`. It cannot work: neither URL
-contains a `{kind}` to fill, so the argument arrives missing. Reading it back
-from `destination.route` does not rescue it either — that is the *pattern*,
-`hub/{kind}/{slug}`, not the URL that arrived. Every topic link would have
-fetched a category, got a 404 and shown "Not found" for a topic that exists.
-With the kind literal in the route there is nothing to infer.
+The icons are the site's own paths, converted to vector drawables, not the
+nearest thing in `material-icons` — and that is also the cheaper answer, since
+`material-icons-extended` costs 6.4 MB. The logo is the same artwork too:
+`scripts/lottie-to-vector.py` converts the eight stroked paths of
+`public/bookween-logo.json` from Lottie's bezier format to Android path data,
+so the mark is generated from the web's file rather than redrawn by hand.
 
 `DeepLinkTest` asserts what each URL makes the app **ask the server for**, not
 only which route it stopped on — the broken graph stops on the right route and
@@ -237,7 +236,8 @@ The audience reads on Bangladeshi mobile data, so the APK is watched.
 | the network layer (OkHttp, coroutines) | 10.6 MB |
 | the feed, and navigation to an article | 10.6 MB |
 | Room, and offline reading | 10.8 MB |
-| Navigation Compose, search, the taxonomy, deep links | 11.6 MB |
+| Navigation Compose, search, deep links | 11.6 MB |
+| the site's chrome, its icons, the session store | 11.6 MB |
 
 One trap already caught: pulling `material-icons-extended` in for TWO icons
 took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that
@@ -257,6 +257,12 @@ guards was deliberately broken and the test was watched to fail.
 | Android unit | `:feature:reader` — what `ArticleText` builds | ~0.1s |
 | **Real composition** | `:feature:reader`, `:feature:discover` — Robolectric | ~20s |
 | **The whole graph** | `:app` — every bookween.com URL, into the real NavHost | ~20s |
+
+The session store is tested against a fake cipher, and that split is forced:
+Robolectric has no AndroidKeyStore provider — `KeyStore.getInstance
+("AndroidKeyStore")` throws "AndroidKeyStore not found", checked in this
+container rather than assumed. So `KeystoreCipher` is the one class here with
+no test, which is why it is thirty lines and does nothing but AES-GCM.
 
 The third layer is the one worth knowing about: `ArticleReaderRenderTest` runs a
 genuine Compose composition on the JVM through Robolectric and asserts what

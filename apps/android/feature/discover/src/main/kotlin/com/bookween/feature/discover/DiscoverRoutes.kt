@@ -8,12 +8,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.bookween.core.model.PostPreviewDto
-import com.bookween.core.model.TaxonomyEntryDto
 import com.bookween.core.model.TaxonomyHubDto
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.HubResult
 import com.bookween.core.network.SearchResult
-import com.bookween.core.network.TaxonomyResult
 import kotlinx.coroutines.delay
 
 /** How long a reader stops typing before the query is sent. */
@@ -66,7 +64,6 @@ internal suspend fun searchAfterPause(
 fun SearchRoute(
     source: DiscoverySource,
     modifier: Modifier = Modifier,
-    onBack: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
 ) {
     var query by remember { mutableStateOf("") }
@@ -82,32 +79,8 @@ fun SearchRoute(
         modifier = modifier,
         searched = state.searched,
         onQueryChange = { query = it },
-        onBack = onBack,
         onOpen = onOpen,
     )
-}
-
-@Composable
-fun TaxonomyRoute(
-    source: DiscoverySource,
-    modifier: Modifier = Modifier,
-    onBack: () -> Unit = {},
-    onOpen: (kind: String, slug: String) -> Unit = { _, _ -> },
-) {
-    var categories by remember { mutableStateOf(emptyList<TaxonomyEntryDto>()) }
-    var topics by remember { mutableStateOf(emptyList<TaxonomyEntryDto>()) }
-
-    LaunchedEffect(Unit) {
-        when (val result = source.taxonomy()) {
-            is TaxonomyResult.Found -> {
-                categories = result.taxonomy.categories
-                topics = result.taxonomy.topics
-            }
-            else -> Unit
-        }
-    }
-
-    TaxonomyScreen(categories, topics, modifier, onBack, onOpen)
 }
 
 @Composable

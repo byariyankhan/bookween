@@ -74,18 +74,32 @@ class BottomBarTest {
         compose.waitForIdle()
     }
 
+    /**
+     * All five, by name and in order. The bar IS
+     * `components/navigation/mobile-bottom-nav.tsx`: a tab missing, renamed,
+     * reordered or added is a different product rather than an adaptation of
+     * this one, and that is the kind of drift nothing else here would catch.
+     */
+    @Test
+    fun `the tabs are the site's five, in the site's order`() {
+        assertEquals(
+            listOf("Home", "Search", "Write", "Messages", "Following"),
+            Tab.entries.map { it.label },
+        )
+        assertEquals(
+            listOf("feed", "search", "write", "messages", "following"),
+            Tab.entries.map { it.route },
+        )
+    }
+
     @Test
     fun `every tab reaches its screen`() {
         launch()
 
-        tap(Tab.SEARCH.tag)
-        assertEquals(Destinations.SEARCH, route())
-
-        tap(Tab.BROWSE.tag)
-        assertEquals(Destinations.BROWSE, route())
-
-        tap(Tab.HOME.tag)
-        assertEquals(Destinations.FEED, route())
+        for (tab in Tab.entries) {
+            tap(tab.tag)
+            assertEquals(tab.route, route(), "${tab.label} went somewhere else")
+        }
     }
 
     /**
@@ -97,8 +111,8 @@ class BottomBarTest {
     fun `back from any tab goes to the feed, not through every tab visited`() {
         launch()
         tap(Tab.SEARCH.tag)
-        tap(Tab.BROWSE.tag)
-        tap(Tab.SEARCH.tag)
+        tap(Tab.FOLLOWING.tag)
+        tap(Tab.MESSAGES.tag)
 
         assertEquals(true, compose.runOnIdle { nav.popBackStack() })
         assertEquals(Destinations.FEED, route())
@@ -135,23 +149,40 @@ class BottomBarTest {
     }
 
     @Test
-    fun `the bar is on the tabs`() {
+    fun `both bars are on every tab`() {
         launch()
-        compose.onNodeWithTag(BOTTOM_BAR_TAG).assertIsDisplayed()
 
-        tap(Tab.BROWSE.tag)
-        compose.onNodeWithTag(BOTTOM_BAR_TAG).assertIsDisplayed()
+        for (tab in Tab.entries) {
+            tap(tab.tag)
+            compose.onNodeWithTag(BOTTOM_BAR_TAG).assertIsDisplayed()
+            compose.onNodeWithTag(TOP_BAR_TAG).assertIsDisplayed()
+        }
     }
 
-    /** A hub is what a tab leads to, not a tab — it gets the whole display. */
+    /** The header's two controls, which the site's mobile header also has. */
     @Test
-    fun `the bar is gone once a reader is inside a hub`() {
+    fun `the header reaches notifications and the profile`() {
         launch()
-        tap(Tab.BROWSE.tag)
-        compose.onNodeWithText("ভূগোল").performClick()
+
+        compose.onNodeWithTag(BELL_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(Destinations.NOTIFICATIONS, route())
+
+        compose.runOnIdle { nav.popBackStack() }
+        compose.onNodeWithTag(AVATAR_TAG).performClick()
+        compose.waitForIdle()
+        assertEquals(Destinations.PROFILE, route())
+    }
+
+    /** A hub is what a link leads to, not a tab — it gets the whole display. */
+    @Test
+    fun `neither bar is drawn once a reader is inside a hub`() {
+        launch()
+        compose.runOnIdle { nav.navigate("hub/category/bhugol") }
         compose.waitForIdle()
 
         assertEquals(Destinations.CATEGORY, route())
         compose.onNodeWithTag(BOTTOM_BAR_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(TOP_BAR_TAG).assertDoesNotExist()
     }
 }

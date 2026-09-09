@@ -1,6 +1,6 @@
 package com.bookween.feature.discover
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,8 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,7 +32,6 @@ import androidx.compose.ui.unit.sp
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.model.Inline
 import com.bookween.core.model.PostPreviewDto
-import com.bookween.core.model.TaxonomyEntryDto
 import com.bookween.feature.feed.FeedScreen
 import com.bookween.feature.reader.ArticleText
 import com.bookween.tokens.BookweenPalette
@@ -43,19 +41,17 @@ object DiscoverTags {
     const val BACK = "discover:back"
     const val RESULTS = "discover:results"
     const val EMPTY = "discover:empty"
-    const val TAXONOMY = "discover:taxonomy"
-    const val ENTRY = "discover:entry"
     const val HUB_TITLE = "discover:hub-title"
 }
 
 /**
- * Search.
+ * Search: a field, then what it found.
  *
- * The field is the screen: a reader who opened search wants to type, so the
- * results are whatever the current query found and nothing competes with the
- * input for the top of the display.
+ * No bar of its own. Search is a TAB, not a screen pushed on top of one, so
+ * there is nothing to go back from and the app's own header is already above
+ * it — exactly the shape `/search` has on the site, where the box sits in the
+ * page under the site header rather than replacing it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     query: String,
@@ -63,92 +59,43 @@ fun SearchScreen(
     modifier: Modifier = Modifier,
     searched: Boolean = false,
     onQueryChange: (String) -> Unit = {},
-    onBack: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
 ) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = BookweenPalette.canvas,
-        topBar = {
-            TopAppBar(
-                navigationIcon = { BackButton(onBack, DiscoverTags.BACK) },
-                title = {
-                    TextField(
-                        value = query,
-                        onValueChange = onQueryChange,
-                        singleLine = true,
-                        placeholder = { Label("Search Bookween", 15, BookweenPalette.textMuted) },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = BookweenPalette.canvas,
-                            unfocusedContainerColor = BookweenPalette.canvas,
-                            focusedTextColor = BookweenPalette.text,
-                            unfocusedTextColor = BookweenPalette.text,
-                            cursorColor = BookweenPalette.accent,
-                            focusedIndicatorColor = BookweenPalette.canvas,
-                            unfocusedIndicatorColor = BookweenPalette.canvas,
-                        ),
-                        modifier = Modifier.fillMaxWidth().testTag(DiscoverTags.QUERY),
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BookweenPalette.canvas),
-            )
-        },
-    ) { insets ->
+    Column(modifier = modifier.fillMaxSize().background(BookweenPalette.canvas)) {
+        TextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            placeholder = { Label("Search articles, writers, tags...", 15, BookweenPalette.textMuted) },
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = BookweenPalette.input,
+                unfocusedContainerColor = BookweenPalette.input,
+                focusedTextColor = BookweenPalette.text,
+                unfocusedTextColor = BookweenPalette.text,
+                cursorColor = BookweenPalette.accent,
+                focusedIndicatorColor = BookweenPalette.input,
+                unfocusedIndicatorColor = BookweenPalette.input,
+            ),
+            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .testTag(DiscoverTags.QUERY),
+        )
+
         when {
             articles.isNotEmpty() -> FeedScreen(
                 posts = articles,
                 modifier = Modifier.testTag(DiscoverTags.RESULTS),
-                contentPadding = insets,
                 onOpen = onOpen,
             )
             // Only after a search has actually run. Saying "nothing found"
             // before anyone typed would be answering a question no one asked.
-            searched && query.isNotBlank() -> Centered(insets) {
+            searched && query.isNotBlank() -> Centered {
                 Label("No articles match “$query”.", 15, BookweenPalette.textSecondary, DiscoverTags.EMPTY)
             }
-            else -> Centered(insets) {
-                Label("Search articles and writers.", 15, BookweenPalette.textMuted)
-            }
-        }
-    }
-}
-
-/** The categories and topics, to browse into. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun TaxonomyScreen(
-    categories: List<TaxonomyEntryDto>,
-    topics: List<TaxonomyEntryDto>,
-    modifier: Modifier = Modifier,
-    onBack: () -> Unit = {},
-    onOpen: (kind: String, slug: String) -> Unit = { _, _ -> },
-) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = BookweenPalette.canvas,
-        topBar = {
-            TopAppBar(
-                title = { Label("Browse", 18, BookweenPalette.text, weight = FontWeight.W600) },
-                navigationIcon = { BackButton(onBack, DiscoverTags.BACK) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BookweenPalette.canvas),
-            )
-        },
-    ) { insets ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().testTag(DiscoverTags.TAXONOMY),
-            contentPadding = insets,
-        ) {
-            if (categories.isNotEmpty()) {
-                item { Heading("Categories") }
-                items(categories, key = { "c-${it.slug}" }) { entry ->
-                    Entry(entry) { onOpen("category", entry.slug) }
-                }
-            }
-            if (topics.isNotEmpty()) {
-                item { Heading("Topics") }
-                items(topics, key = { "t-${it.slug}" }) { entry ->
-                    Entry(entry) { onOpen("topic", entry.slug) }
-                }
+            else -> Centered {
+                Label("Find articles by title or topic, and writers by name.", 15, BookweenPalette.textMuted)
             }
         }
     }
@@ -202,22 +149,7 @@ private fun BackButton(onBack: () -> Unit, tag: String) {
 }
 
 @Composable
-private fun Heading(text: String) {
-    Label(text, 13, BookweenPalette.textMuted, weight = FontWeight.W600, padding = PaddingValues(16.dp, 20.dp, 16.dp, 8.dp))
-}
-
-@Composable
-private fun Entry(entry: TaxonomyEntryDto, onClick: () -> Unit) {
-    Label(
-        entry.label, 16, BookweenPalette.text, DiscoverTags.ENTRY,
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        // 48dp of vertical room: a list row is a touch target.
-        padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-    )
-}
-
-@Composable
-private fun Centered(insets: PaddingValues, content: @Composable () -> Unit) {
+private fun Centered(insets: PaddingValues = PaddingValues(0.dp), content: @Composable () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(insets).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
