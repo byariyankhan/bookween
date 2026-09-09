@@ -817,7 +817,7 @@ public enum BookweenSize {
     public static let dp448: CGFloat = 448
     /// web: md:w-[480px]
     public static let dp480: CGFloat = 480
-    /// web: lg:max-w-[496px]
+    /// web: sm:max-w-[496px]
     public static let dp496: CGFloat = 496
     /// web: md:w-[500px]
     public static let dp500: CGFloat = 500
@@ -839,7 +839,7 @@ public enum BookweenSize {
     public static let dp620: CGFloat = 620
     /// web: container, max-w-[640px], md:max-w-[640px], min-w-[640px]
     public static let dp640: CGFloat = 640
-    /// web: lg:max-w-[656px]
+    /// web: sm:max-w-[656px]
     public static let dp656: CGFloat = 656
     /// web: md:max-w-[680px], md:max-w-[var(--size-article-content)]
     public static let dp680: CGFloat = 680

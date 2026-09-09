@@ -41,20 +41,29 @@ export function AuthShell({
   wide?: boolean;
 }) {
   return (
-    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-canvas px-6 py-8 text-text">
-      {/* The frames' background decoration (node 237:73) could not be
-          exported — figma.com is unreachable from where this is built — so
-          the founder's call is to use the brand mark itself here, the same
-          animated logo the navbar carries, at every width: "bg তে mobile এর
-          মতই আমাদের এনিমেটেট আইকন ইউজ করবা". It is aria-hidden inside the
-          component and sits behind the column at a few percent opacity, so
-          it reads as texture rather than as a second thing on the page. */}
+    // px-4, and the column below has NO max-width until sm.
+    //
+    // It had px-6 and max-w-[327px], which are the same thing said twice:
+    // 375 - 24 - 24 is 327, so on the 375px frame the cap did nothing and on
+    // every real phone it did. A 412px device drew the same 327px column with
+    // 42px of dead margin down each side, and a 360px one got 24px gutters
+    // where the founder's rule is 16. Mobile is fluid: one small, consistent
+    // gutter and a column that is simply the rest of the screen.
+    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-canvas px-4 py-8 text-text">
+      {/* The decoration is two open books, drawn with the brand mark itself —
+          the same animated logo the navbar carries, the founder's call: "bg
+          তে mobile এর মতই আমাদের এনিমেটেট আইকন ইউজ করবা". Each is aria-hidden
+          and sits behind the column at a few percent opacity, so it reads as
+          texture rather than a second thing on the page. */}
       <AnimatedBookLogo className="pointer-events-none absolute -left-10 top-12 h-32 w-52 opacity-[0.06] lg:left-24 lg:top-24 lg:h-56 lg:w-80 lg:opacity-[0.04]" />
       <AnimatedBookLogo className="pointer-events-none absolute -bottom-4 -right-12 h-40 w-52 opacity-[0.05] lg:bottom-16 lg:right-24 lg:h-64 lg:w-96 lg:opacity-[0.035]" />
 
+      {/* Fluid to the screen on a phone; a fixed measure only from sm, where
+          there is room for one. The old md:max-w-[400px] step was a third
+          width nobody asked for, between the phone's and the desktop's. */}
       <div
-        className={`relative z-10 mx-auto flex w-full max-w-[327px] flex-col gap-3 md:max-w-[400px] lg:gap-4 ${
-          wide ? "lg:max-w-[656px]" : "lg:max-w-[496px]"
+        className={`relative z-10 flex w-full flex-col gap-3 sm:mx-auto lg:gap-4 ${
+          wide ? "sm:max-w-[656px]" : "sm:max-w-[496px]"
         }`}
       >
         <div className="flex items-center gap-0">
