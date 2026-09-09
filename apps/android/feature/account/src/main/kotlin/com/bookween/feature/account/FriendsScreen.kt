@@ -128,6 +128,7 @@ fun FriendsScreen(
                         colour = BookweenPalette.surface,
                         detail = if (friend.isOnline) "Active now" else null,
                         tag = AccountTags.friend(friend.id),
+                        badgeSlug = friend.badgeSlug,
                         onClick = { friend.profileHref?.substringAfterLast('/')?.let(onOpen) },
                     )
                 }

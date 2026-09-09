@@ -268,6 +268,10 @@ fun FriendsRoute(
                         initials = request.initials,
                         image = request.image,
                         profileHref = request.profileHref,
+                        // A REQUEST carries no badgeSlug — the server does not
+                        // send one on that payload — so this row has none
+                        // until the list is next fetched. Null is the honest
+                        // answer; guessing one from the name would not be.
                         badgeSlug = null,
                         isOnline = false,
                     )

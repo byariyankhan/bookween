@@ -34,6 +34,7 @@ import coil3.compose.AsyncImage
 import com.bookween.core.design.BookweenForms
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.TapTarget
+import com.bookween.core.design.WriterBadge
 import com.bookween.tokens.BookweenPalette
 
 /** The bar every account screen opens with. */
@@ -205,6 +206,8 @@ internal fun PersonRow(
     colour: Color,
     detail: String?,
     tag: String,
+    /** Null draws no badge — a reader has none, and that is not a blank circle. */
+    badgeSlug: String? = null,
     onClick: () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -232,7 +235,18 @@ internal fun PersonRow(
             modifier = Modifier.weight(1f).padding(start = 12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            BookweenLabel(name, 15, BookweenPalette.text, FontWeight.W600)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BookweenLabel(
+                    name, 15, BookweenPalette.text, FontWeight.W600,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                // Every name the site draws carries this. A friends list is
+                // not an exception, and it was one.
+                WriterBadge(badgeSlug, size = 14.dp)
+            }
             detail?.let { BookweenLabel(it, 12, BookweenPalette.textMuted, lineHeight = 17) }
         }
         trailing?.invoke()

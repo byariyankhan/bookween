@@ -134,6 +134,11 @@ private fun NotificationRow(
             colour = avatarColour(notification.actorColor),
             detail = detailOf(notification),
             tag = AccountTags.notification(notification.id),
+            // The site draws it here too (notifications-system.tsx). The
+            // payload has carried `badgeSlug` all along and this row ignored
+            // it, which is why a verified writer's follow looked like anyone
+            // else's.
+            badgeSlug = notification.actorBadgeSlug,
             onClick = { onOpen(notification) },
             trailing = {
                 Row(verticalAlignment = Alignment.CenterVertically) {

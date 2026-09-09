@@ -53,6 +53,7 @@ import com.bookween.core.network.OpenedMessage
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import com.bookween.core.design.BookweenIcons
+import com.bookween.core.design.WriterBadge
 import com.bookween.tokens.BookweenPalette
 import java.time.Instant
 
@@ -297,16 +298,16 @@ private fun ThreadHeader(
                         FontWeight.W600,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (conversation.badgeSlug != null) {
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 4.dp)
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(BookweenPalette.accent)
-                                .semantics { contentDescription = "Verified publisher" },
-                        )
-                    }
+                    // The shared badge, not a green circle. Two more of these
+                    // dots were here — the chats list and this header — drawn
+                    // the right colour and the right size with no icon in
+                    // them, so a verified writer's badge said nothing about
+                    // what they were verified as.
+                    WriterBadge(
+                        conversation.badgeSlug,
+                        size = 14.dp,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
                 }
                 BookweenLabel(
                     if (conversation.online) "Active now" else "Offline",

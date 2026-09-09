@@ -121,7 +121,7 @@ fun signedInSession(
 open class FakePeople : PeopleSource {
     override suspend fun followingFeed() = FollowingResult.Found(emptyList())
     override suspend fun followedWriters() = WritersResult.Found(emptyList())
-    override suspend fun profile(code: String) = ProfileReadResult.NotFound
+    override suspend fun profile(code: String): ProfileReadResult = ProfileReadResult.NotFound
     override suspend fun setFollowing(userId: String, following: Boolean) = true
     override suspend fun friends() = FriendsResult.Found(emptyList(), emptyList())
     override suspend fun requestFriend(userId: String): String? = null

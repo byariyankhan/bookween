@@ -43,6 +43,7 @@ import com.bookween.core.model.ConversationDto
 import com.bookween.core.model.Inline
 import com.bookween.core.model.Mark
 import com.bookween.core.model.SiteTime
+import com.bookween.core.design.WriterBadge
 import com.bookween.tokens.BookweenPalette
 import java.time.Instant
 
@@ -221,16 +222,16 @@ private fun ConversationRow(
                         if (conversation.unread) FontWeight.W700 else FontWeight.W500,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (conversation.badgeSlug != null) {
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 4.dp)
-                                .size(14.dp)
-                                .clip(CircleShape)
-                                .background(BookweenPalette.accent)
-                                .semantics { contentDescription = "Verified publisher" },
-                        )
-                    }
+                    // The shared badge, not a green circle. Two more of these
+                    // dots were here — the chats list and this header — drawn
+                    // the right colour and the right size with no icon in
+                    // them, so a verified writer's badge said nothing about
+                    // what they were verified as.
+                    WriterBadge(
+                        conversation.badgeSlug,
+                        size = 14.dp,
+                        modifier = Modifier.padding(start = 4.dp),
+                    )
                     Box(modifier = Modifier.weight(1f))
                     BookweenLabel(
                         SiteTime.shortRelative(SiteTime.parse(conversation.lastMessageAt), now),
