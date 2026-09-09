@@ -5,43 +5,50 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
-import com.bookween.feature.reader.Article
-import com.bookween.feature.reader.ArticleScreen
+import com.bookween.core.network.HttpArticleSource
+import com.bookween.feature.reader.ArticleRoute
 import com.bookween.tokens.BookweenPalette
 
 /**
  * The app's entry point.
  *
- * Edge-to-edge, and through a Material 3 [Scaffold], because that is Android's
- * convention and the founder's rule says the platform owns navigation, insets
- * and chrome even though it does not own Bookween's type and colour. The
- * Scaffold is what knows the height of the status and navigation bars; the
- * reader is handed them as content padding so an article scrolls UNDER the
- * system bars rather than stopping short of them.
+ * Edge-to-edge, and through Material 3, because the founder's rule gives the
+ * platform navigation, insets and chrome even though it does not give it
+ * Bookween's type and colour.
  *
- * ArticleScreen carries its own Scaffold, top bar and insets, so this activity
- * only sets the theme and goes edge-to-edge.
+ * It opens straight onto one article, because there is no feed and no
+ * navigation yet. That is a scaffold, not a design: the slug is the article
+ * this client was first proved against, and the moment a feed exists this
+ * becomes a destination it navigates to.
  */
 class MainActivity : ComponentActivity() {
+
+    private val source by lazy { HttpArticleSource(baseUrl = SITE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets
-        // are then measured from.
+        // are measured from.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            // Bookween's ground, not Material's default surface — the palette
-            // is identity and does not adapt.
             MaterialTheme(
+                // Bookween's ground, not Material's default surface — the
+                // palette is identity and does not adapt.
                 colorScheme = MaterialTheme.colorScheme.copy(
                     background = BookweenPalette.canvas,
                     surface = BookweenPalette.canvas,
                 ),
             ) {
-                // Nothing is fetched yet — there is no network module — so
-                // this opens on an empty article rather than on invented
-                // content. The screen is what the feed will navigate into.
-                ArticleScreen(article = Article(title = "", authorName = ""))
+                ArticleRoute(slugOrId = OPENING_ARTICLE, source = source, onBack = { finish() })
             }
         }
+    }
+
+    private companion object {
+        const val SITE = "https://bookween.com"
+        const val OPENING_ARTICLE = "\u09AE\u09BE\u09A8\u09C1\u09B7\u09C7\u09B0-" +
+            "\u099A\u09CB\u0996-\u098F\u09DC\u09BE\u09A8\u09CB-\u09AF\u09BE\u09AF\u09BC-" +
+            "\u0986\u09B2\u09CD\u09B2\u09BE\u09B9\u09B0-\u09A6\u09C3\u09B7\u09CD\u099F\u09BF-" +
+            "\u09A8\u09AF\u09BC"
     }
 }

@@ -20,5 +20,11 @@ subprojects {
     tasks.withType<Test>().configureEach {
         environment("LANG", "C.UTF-8")
         environment("LC_ALL", "C.UTF-8")
+
+        // Gradle's own -D reaches the GRADLE JVM, not the forked test worker.
+        // Without this line `-Dbookween.live=1` never arrives, the live API
+        // test skips itself, and the build reports a pass for a test that did
+        // not run — which is how it behaved the first time.
+        System.getProperty("bookween.live")?.let { systemProperty("bookween.live", it) }
     }
 }

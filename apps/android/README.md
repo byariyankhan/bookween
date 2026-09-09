@@ -99,6 +99,27 @@ which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
 
+## Reaching the real API
+
+`:core:network` is plain JVM — HTTP needs nothing from Android — so its tests
+run in milliseconds against a real local socket (MockWebServer), not a mocked
+client. That matters: the bugs at this layer are things like a Bengali slug
+never being percent-encoded, and a mock would accept that happily.
+
+One test does go to production, and it is opt-in:
+
+```
+./gradlew :core:network:test -Dbookween.live=1 --tests '*LiveApiTest*'
+```
+
+It reads one published article, unauthenticated, and writes nothing. Without
+the flag it prints `LIVE-SKIPPED` rather than passing quietly — the first
+version returned in silence, which made a run that never left the machine look
+identical to one that reached the internet.
+
+Note `-D` reaches the Gradle JVM, not the forked test worker; the root build
+file forwards it explicitly.
+
 ## Size is a feature here
 
 The audience reads on Bangladeshi mobile data, so the APK is watched.
@@ -108,6 +129,7 @@ The audience reads on Bangladeshi mobile data, so the APK is watched.
 | skeleton + parser | 8.9 MB |
 | the four font families, subset | 9.7 MB |
 | Coil, Material 3, the article screen | 10.6 MB |
+| the network layer (OkHttp, coroutines) | 10.6 MB |
 
 One trap already caught: pulling `material-icons-extended` in for TWO icons
 took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that

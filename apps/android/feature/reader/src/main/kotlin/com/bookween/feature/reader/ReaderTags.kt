@@ -15,4 +15,6 @@ object ReaderTags {
     const val BACK = "reader:back"
     const val SHARE = "reader:share"
     const val TITLE = "reader:title"
+    const val LOADING = "reader:loading"
+    const val RETRY = "reader:retry"
 }

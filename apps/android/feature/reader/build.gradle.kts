@@ -46,6 +46,7 @@ kotlin { jvmToolchain(21) }
 dependencies {
     api(project(":core:model"))
     api(project(":core:design"))
+    api(project(":core:network"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
