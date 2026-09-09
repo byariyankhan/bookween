@@ -33,7 +33,7 @@ export function VerifyAuthorSubmitted() {
       }
       primary={{ label: "Done", onClick: () => router.push("/") }}
     >
-      <div className="flex flex-col gap-4 px-6 pt-2 text-left text-sm leading-[1.55] text-text-muted">
+      <div className="flex flex-col gap-4 px-4 pt-2 text-left text-sm leading-[1.55] text-text-muted">
         <p>
           Our team will review your application based on your work, profession, expertise, or
           established background. We take this process seriously because every verification helps

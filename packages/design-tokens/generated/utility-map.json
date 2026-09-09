@@ -5,7 +5,7 @@
     "layout": "apps/web/src/app/layout.tsx",
     "tailwindVersion": "4.3.3",
     "rootFontSizePx": 16,
-    "utilitiesCompiled": 1389
+    "utilitiesCompiled": 1388
   },
   "utilities": [
     {
@@ -9610,21 +9610,6 @@
           "px": 320,
           "unit": "px",
           "number": 320,
-          "exact": true
-        }
-      ]
-    },
-    {
-      "className": "max-w-[327px]",
-      "declarations": [
-        {
-          "property": "max-width",
-          "value": "327px",
-          "conditions": [],
-          "css": "327px",
-          "px": 327,
-          "unit": "px",
-          "number": 327,
           "exact": true
         }
       ]

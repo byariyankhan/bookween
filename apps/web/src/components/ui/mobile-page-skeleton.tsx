@@ -307,7 +307,7 @@ export function MobileProfileSkeleton() {
           <Bone className="size-[22px] rounded-xs" />
         </header>
 
-        <main className="flex flex-col gap-2.5 px-5 py-4">
+        <main className="flex flex-col gap-2.5 px-4 py-4">
           <ProfileIdentitySkeleton />
           <ReaderSectionsSkeleton />
         </main>

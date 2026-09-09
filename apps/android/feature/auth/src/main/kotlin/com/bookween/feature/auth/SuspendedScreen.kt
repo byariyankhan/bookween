@@ -66,7 +66,7 @@ fun SuspendedScreen(
             .background(BookweenPalette.canvas)
             .systemBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp)
+            .padding(horizontal = 16.dp, vertical = 32.dp)
             .testTag(SuspendedTags.SCREEN),
         contentAlignment = Alignment.Center,
     ) {

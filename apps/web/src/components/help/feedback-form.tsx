@@ -73,7 +73,7 @@ export function FeedbackForm({ kind }: { kind: FeedbackKind }) {
 
   if (isDone) {
     return (
-      <div className="px-5 pt-10 text-center md:px-0">
+      <div className="px-4 pt-10 text-center md:px-0">
         <p className="text-base font-semibold text-text">Report submitted</p>
         <p className="mt-2 text-[13px] leading-5 text-text-muted">
           Thanks — our team will look into it and usually replies within {REVIEW_TURNAROUND}.
@@ -83,7 +83,7 @@ export function FeedbackForm({ kind }: { kind: FeedbackKind }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="px-5 pt-5 md:px-0 md:pt-8">
+    <form onSubmit={handleSubmit} className="px-4 pt-5 md:px-0 md:pt-8">
       <p className="text-[13px] leading-5 text-text-muted">{content.intro}</p>
       <label className="mt-6 block text-[12px] font-semibold text-text-muted" htmlFor={`${kind}-details`}>
         {content.label}

@@ -7,7 +7,7 @@
 //   source stylesheet : apps/web/src/app/globals.css
 //   fonts declared in : apps/web/src/app/layout.tsx
 //   root font size    : 16px (rem values are converted at this rate)
-//   utilities compiled: 1389
+//   utilities compiled: 1388
 //
 // Regenerate with:  node packages/design-tokens/bin/generate.mjs
 // Verify in CI with: node packages/design-tokens/bin/generate.mjs --check
@@ -843,8 +843,6 @@ object BookweenSize {
     val dp303 = 303.dp
     // web: lg:w-80, max-w-[320px], md:max-w-[320px], sm:w-[320px]
     val dp320 = 320.dp
-    // web: max-w-[327px]
-    val dp327 = 327.dp
     // web: md:w-[330px]
     val dp330 = 330.dp
     // web: max-w-[340px], md:w-[340px]

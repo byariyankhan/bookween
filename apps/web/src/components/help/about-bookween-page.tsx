@@ -7,7 +7,7 @@ export function AboutBookweenPage() {
       title="About Bookween"
       description="Ideas deserve more than a few seconds of attention."
     >
-      <div className="px-6 pt-8 md:px-0 md:pt-0">
+      <div className="px-4 pt-8 md:px-0 md:pt-0">
         <p className="text-xs font-medium uppercase text-accent md:hidden">Bookween</p>
         <h2 className="mt-2 text-3xl font-bold text-text md:hidden">
           Ideas worth spending time with.

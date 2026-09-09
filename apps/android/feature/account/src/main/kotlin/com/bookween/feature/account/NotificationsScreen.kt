@@ -125,7 +125,7 @@ private fun NotificationRow(
                 if (notification.isRead) BookweenPalette.canvas
                 else BookweenPalette.accent.copy(alpha = 0.06f),
             )
-            .padding(horizontal = 20.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         PersonRow(
             name = notification.actorName,

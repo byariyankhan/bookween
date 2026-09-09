@@ -155,7 +155,7 @@ fun EditorScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .padding(top = 12.dp, bottom = 32.dp),
         ) {
             TitleField(
