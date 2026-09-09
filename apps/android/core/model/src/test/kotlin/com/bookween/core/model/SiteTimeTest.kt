@@ -77,6 +77,44 @@ class SiteTimeTest {
         assertEquals("", SiteTime.shortDate(null, utc))
     }
 
+    /**
+     * The PROFILE page's presence wording, which is not `formatLastSeen`'s.
+     *
+     * The two differ on purpose and a phone must copy the profile's: "Active
+     * now" where the other says "Online", "Last seen 3h ago" where it says
+     * "Active 3h ago", and a short US date once a day has passed. Getting
+     * this wrong shows a reader two different sentences for one fact on two
+     * screens of one product.
+     */
+    private fun seen(seconds: Long) =
+        SiteTime.profileActivity(now.minusSeconds(seconds), now, utc)
+
+    @Test
+    fun `under two minutes is Active now, and the dot is lit`() {
+        assertEquals("Active now", seen(0).text)
+        assertEquals(true, seen(119).online)
+        // The threshold is `lib/presence.ts`'s own two minutes.
+        assertEquals(false, seen(120).online)
+    }
+
+    @Test
+    fun `the presence line changes sentence, not just its number`() {
+        assertEquals("Active 2m ago", seen(120).text)
+        assertEquals("Active 59m ago", seen(59 * 60).text)
+        // An hour in it stops being "Active" and starts being "Last seen".
+        assertEquals("Last seen 1h ago", seen(60 * 60).text)
+        assertEquals("Last seen 23h ago", seen(23 * 60 * 60).text)
+        // A day in it gives up on elapsed time and prints a US short date.
+        assertEquals("Last seen Sep 8", seen(24 * 60 * 60).text)
+    }
+
+    @Test
+    fun `an account nobody has ever seen is not given a time`() {
+        val never = SiteTime.profileActivity(null, now, utc)
+        assertEquals("Last seen a while ago", never.text)
+        assertEquals(false, never.online)
+    }
+
     @Test
     fun `both wire shapes parse, and rubbish does not`() {
         assertEquals(now, SiteTime.parse("2026-09-09T12:00:00Z"))

@@ -93,9 +93,11 @@ open class FakeProfiles(
     override suspend fun saveLanguages(ids: List<String>) = SaveResult.Saved
     override suspend fun saveLocation(countryCode: String, regionCode: String) = SaveResult.Saved
     override suspend fun saveAbout(bio: String, about: String) = SaveResult.Saved
+    override suspend fun saveMembershipPrice(cents: Int?) = SaveResult.Saved
     // No code, which is a real state: the profile screen says so rather than
     // spinning, and these tests never open it.
     override suspend fun profileCode() = ProfileCodeResult.Found(code = null, verifiedCategory = null)
+    override suspend fun setAvatar(url: String?) = SaveResult.Saved
     override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
         AvatarResult.Failed("not in this test")
     override suspend fun mutedNotifications() = emptyList<String>()

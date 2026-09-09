@@ -82,6 +82,24 @@ and re-arranged and still be in the right; that is how the app came to have a
 Follow button in the wrong place, a badge drawn as a bare dot, a stats row
 with no icons and a send button that was the character `→`.
 
+### Four controls open the site, and each one says why
+
+The rule is that every feature, button and option is where the mobile web puts
+it. Four of them are DRAWN here and hand the tap to the browser, because the
+screen behind them does not exist natively and inventing one would mean
+inventing its contents:
+
+| Control | Opens | Why not native |
+| --- | --- | --- |
+| A series card | `/series/{id}` | There is no public endpoint for someone else's series. `/api/series/*` is the writer's own management API, scoped to their session. |
+| "Manage series" / "Create a series" | `/series` | Creating, renaming and reordering live on a screen this app has not ported. |
+| The add tile on Books/Portfolio/Services | `/id/{code}?tab=services` | Adding an item uploads a cover under that item's own storage key, which needs the add sheet's own flow. |
+| "Join $X/mo" and "Manage" on a visitor's membership card | `/memberships/{code}` | Checkout is Paddle's, and the site states the offer — price, what it buys, cancel terms — before any card field appears. |
+
+The writer's OWN membership price is not on that list: it is a sheet in the
+app, saved through the same `PATCH /api/user/profile` the rest of the profile
+writes with. It used to open Settings, which does not carry the price at all.
+
 ## Layout
 
 ```

@@ -72,7 +72,66 @@ data class PublicProfileDto(
      * private half; this is not.
      */
     val readingStats: ReadingStatsDto?,
+
+    // ---- the writer half -------------------------------------------------
+    //
+    // All empty for a reader, and that is the branch: `isWriter` — a
+    // staff-approved verification — is what turns this profile from the
+    // reader layout (Add Friend, interests, reading activity) into the
+    // writer one (Follow, article stats, five tabs, the membership card).
+
+    /**
+     * The writer's own monthly price in US cents, or null when membership is
+     * off. Null is a real answer and not a zero — a writer with membership
+     * off has no price, and printing "$0.00" would be inventing one.
+     */
+    val membershipPriceUsdCents: Int?,
+    /** The writer's curated books, portfolio pieces or services. */
+    val services: List<ServiceItemDto>,
+    /**
+     * What that tab is CALLED.
+     *
+     * "Books", "Portfolio" or "Services" by category — unless an admin
+     * renamed it for that category from the dashboard, which takes effect
+     * with no deploy. So it arrives from the server rather than being mapped
+     * in this build.
+     */
+    val servicesLabel: String,
+    val series: List<SeriesSummaryDto>,
+    /**
+     * The CALLER's membership with this writer: "none" when they have none.
+     * The card offers Manage rather than Subscribe when they already do.
+     */
+    val viewerMembership: String,
+    /** Whether money can move at all. No provider, no Subscribe button. */
+    val checkoutAvailable: Boolean,
+
+    /**
+     * Every published article, both shelves.
+     *
+     * The Articles and Member-only tabs are this one list split by each
+     * card's own `membersOnly`, exactly as the page splits it — so opening
+     * the second tab costs no second request.
+     */
     val posts: List<PostPreviewDto>,
+)
+
+data class ServiceItemDto(
+    val id: String,
+    val title: String,
+    val url: String,
+    val coverImageUrl: String?,
+)
+
+data class SeriesSummaryDto(
+    val id: String,
+    val title: String,
+    /** Published articles only — a draft sitting in a series is not public. */
+    val articleCount: Int,
+    /** The newest published article's cover, as the shelf's thumbnail. */
+    val coverImageUrl: String?,
+    /** "public" or "private". A private series is only ever sent to its owner. */
+    val visibility: String,
 )
 
 data class InterestDto(val slug: String, val label: String)
@@ -431,6 +490,31 @@ class HttpPeopleSource(
             InterestDto(slug = slug, label = node.string("label") ?: slug)
         },
         readingStats = readingStats(root["readingStats"] as? JsonObject),
+        membershipPriceUsdCents = root.int("membershipPriceUsdCents"),
+        services = (root["services"] as? JsonArray).orEmpty().mapNotNull {
+            val node = it as? JsonObject ?: return@mapNotNull null
+            val id = node.string("id") ?: return@mapNotNull null
+            ServiceItemDto(
+                id = id,
+                title = node.string("title").orEmpty(),
+                url = node.string("url").orEmpty(),
+                coverImageUrl = node.string("coverImageUrl"),
+            )
+        },
+        servicesLabel = root.string("servicesLabel") ?: "Services",
+        series = (root["series"] as? JsonArray).orEmpty().mapNotNull {
+            val node = it as? JsonObject ?: return@mapNotNull null
+            val id = node.string("id") ?: return@mapNotNull null
+            SeriesSummaryDto(
+                id = id,
+                title = node.string("title").orEmpty(),
+                articleCount = node.int("articleCount") ?: 0,
+                coverImageUrl = node.string("coverImageUrl"),
+                visibility = node.string("visibility") ?: "public",
+            )
+        },
+        viewerMembership = root.string("viewerMembership") ?: "none",
+        checkoutAvailable = (root["checkoutAvailable"] as? JsonPrimitive)?.booleanOrNull ?: false,
         posts = FeedParser.postsFrom(root["posts"]),
     )
 

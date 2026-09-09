@@ -101,59 +101,6 @@ internal fun LinkRow(label: String, tag: String, onClick: () -> Unit, detail: St
     }
 }
 
-/**
- * A switch, drawn rather than Material's.
- *
- * Material's Switch brings its own colour roles and its own thumb; this is the
- * site's language — an accent track and a plain knob — with Android's touch
- * target and ripple around it, which is the rule the whole app follows.
- */
-@Composable
-internal fun ToggleRow(
-    label: String,
-    body: String,
-    on: Boolean,
-    tag: String,
-    onToggle: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(onClick = onToggle)
-            .padding(vertical = 8.dp)
-            .semantics { contentDescription = if (on) "$label, on" else "$label, off" }
-            .testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            BookweenLabel(label, 15, BookweenPalette.text, FontWeight.W500)
-            BookweenLabel(body, 12, BookweenPalette.textMuted, lineHeight = 17)
-        }
-        Box(
-            modifier = Modifier
-                .padding(start = 12.dp)
-                .size(width = 44.dp, height = 26.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(if (on) BookweenPalette.accent else BookweenPalette.input)
-                .border(
-                    1.dp,
-                    if (on) BookweenPalette.accent else BookweenPalette.border,
-                    RoundedCornerShape(percent = 50),
-                )
-                .padding(3.dp),
-            contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(if (on) BookweenPalette.accentContrast else BookweenPalette.textMuted),
-            )
-        }
-    }
-}
-
 /** A multi-line field with a counter the server's own limit decides. */
 @Composable
 internal fun TextArea(

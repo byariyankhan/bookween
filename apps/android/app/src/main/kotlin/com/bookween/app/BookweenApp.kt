@@ -629,11 +629,43 @@ fun BookweenApp(
                     onSignIn = { navController.navigate(Destinations.LOG_IN) },
                     code = entry.arguments?.getString("code").orEmpty(),
                     source = people,
+                    // The tap-to-edit sheets write through this: without it
+                    // saving a bio, removing a photo and setting a membership
+                    // price all failed with "try again" and no request sent.
+                    profiles = profiles,
                     myCode = myCode,
                     onBack = { navController.backOrHome() },
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
-                    onEdit = { navController.navigate(Destinations.SETTINGS) },
+                    // Tap-to-edit: the photo opens the picker, the bio saves
+                    // in the sheet, and the location is the one field with a
+                    // screen of its own — the onboarding step, where the
+                    // country and region pickers already live.
                     onPickAvatar = { avatarPicker.launch("image/*") },
+                    onEditLocation = { navController.navigate(Destinations.ONBOARDING_LOCATION) },
+                    onShare = { code, name -> share(context, "$SITE/id/$code", name) },
+                    // The Series tab LISTS a writer's shelves, which is the
+                    // profile's job and is what this fixes. Opening one is
+                    // not: there is no native series screen, and no public
+                    // endpoint to build one from — /api/series/* is the
+                    // writer's own management API, scoped to their session,
+                    // so it cannot serve a visitor someone else's series. So
+                    // a tap opens the real page on the site rather than a
+                    // screen that would have to invent its contents.
+                    onSeries = { id -> openUrl(context, "$SITE/series/$id") },
+                    onOpenUrl = { url -> openUrl(context, url) },
+                    // Creating and reordering series is /series, and adding a
+                    // Books/Portfolio/Services item needs a cover upload —
+                    // two screens this app does not have, so both open the
+                    // real page rather than a control that does nothing.
+                    onManageSeries = { openUrl(context, "$SITE/series") },
+                    onAddService = {
+                        openUrl(context, "$SITE/id/${entry.arguments?.getString("code").orEmpty()}?tab=services")
+                    },
+                    // Someone else's card: Paddle's checkout, and the offer
+                    // page the site states it on, are both on the site.
+                    onMembership = { code, join ->
+                        openUrl(context, "$SITE/memberships/$code" + if (join) "/join" else "")
+                    },
                     onMessage = { userId ->
                         scope.launch {
                             // Find-or-create, so messaging someone you already
@@ -786,13 +818,37 @@ fun BookweenApp(
                     ProfileRoute(
                         code = myCode.orEmpty(),
                         source = people,
+                        profiles = profiles,
                         myCode = myCode,
                         onBack = { navController.backOrHome() },
                         onOpen = { post ->
                             navController.navigate(Destinations.article(post.slug ?: post.id))
                         },
-                        onEdit = { navController.navigate(Destinations.SETTINGS) },
                         onPickAvatar = { avatarPicker.launch("image/*") },
+                        onEditLocation = {
+                            navController.navigate(Destinations.ONBOARDING_LOCATION)
+                        },
+                        onShare = { code, name -> share(context, "$SITE/id/$code", name) },
+                        // The Series tab LISTS a writer's shelves, which is the
+                    // profile's job and is what this fixes. Opening one is
+                    // not: there is no native series screen, and no public
+                    // endpoint to build one from — /api/series/* is the
+                    // writer's own management API, scoped to their session,
+                    // so it cannot serve a visitor someone else's series. So
+                    // a tap opens the real page on the site rather than a
+                    // screen that would have to invent its contents.
+                    onSeries = { id -> openUrl(context, "$SITE/series/$id") },
+                        onOpenUrl = { url -> openUrl(context, url) },
+                        onManageSeries = { openUrl(context, "$SITE/series") },
+                        onAddService = {
+                            openUrl(context, "$SITE/id/$myCode?tab=services")
+                        },
+                        // Your own card opens the price sheet in place; this
+                        // is only reached for someone else's, which your own
+                        // profile never shows.
+                        onMembership = { code, join ->
+                            openUrl(context, "$SITE/memberships/$code" + if (join) "/join" else "")
+                        },
                     )
                 } else {
                     // No code yet: either it is still being read, or this
@@ -1172,6 +1228,21 @@ private const val PRESENCE_INTERVAL_MILLIS = 45_000L
  * is the one the SERVER built — a link assembled from a slug here would one
  * day disagree with the canonical one.
  */
+/**
+ * Opens a link outside the app.
+ *
+ * Used where a surface exists on the site and not yet natively — a writer's
+ * Books/Portfolio/Services item, which is an outbound link by definition,
+ * and a series, which has no public endpoint to build a screen from.
+ */
+private fun openUrl(context: android.content.Context, url: String) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+        )
+    }
+}
+
 private fun share(context: android.content.Context, url: String, title: String) {
     val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
         type = "text/plain"

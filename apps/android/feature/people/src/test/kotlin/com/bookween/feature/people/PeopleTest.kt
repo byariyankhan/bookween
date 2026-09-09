@@ -1,6 +1,7 @@
 package com.bookween.feature.people
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -8,26 +9,43 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.BadgeDto
 import com.bookween.core.network.FollowedWriterDto
 import com.bookween.core.network.FollowingResult
 import com.bookween.core.network.FriendsResult
 import com.bookween.core.network.InterestDto
+import com.bookween.core.model.TaxonomyEntryDto
+import com.bookween.core.network.AvatarResult
+import com.bookween.core.network.OptionsResult
+import com.bookween.core.network.ProfileCodeResult
+import com.bookween.core.network.ProfileResult
+import com.bookween.core.network.ProfileSource
+import com.bookween.core.network.SaveResult
 import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.PublicProfileDto
+import com.bookween.core.network.SeriesSummaryDto
+import com.bookween.core.network.ServiceItemDto
 import com.bookween.core.network.ReadingStatsDto
 import com.bookween.core.network.WritersResult
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+// Robolectric's default screen is 320x470 at density 1, which no phone is.
+// The profile's tab row sits below 470px on a writer with a membership card,
+// and `performScrollTo` on a tab scrolls the tab ROW (its nearest scrollable)
+// rather than the list under it — so the tap landed off-screen and the shelf
+// never changed. A real phone's size is the honest fixture.
+@Config(qualifiers = "w360dp-h800dp")
 class PeopleTest {
 
     @get:Rule val compose = createComposeRule()
@@ -51,7 +69,10 @@ class PeopleTest {
         joinedAt = "2026-01-01T00:00:00.000Z", lastSeenAt = null, isWriter = true,
         badge = BadgeDto("author", "Verified Author", "Bookween has reviewed this publisher's background."),
         followers = 1, isFollowing = false, friendStatus = "none",
-        interests = emptyList(), readingStats = null, posts = emptyList(),
+        interests = emptyList(), readingStats = null,
+        membershipPriceUsdCents = null, services = emptyList(), servicesLabel = "Services",
+        series = emptyList(), viewerMembership = "none", checkoutAvailable = false,
+        posts = emptyList(),
     )
 
     private open class Fake(
@@ -59,6 +80,15 @@ class PeopleTest {
         private val feed: FollowingResult = FollowingResult.Found(emptyList()),
         private val profile: ProfileReadResult = ProfileReadResult.NotFound,
         private val followSucceeds: Boolean = true,
+        /**
+         * What the server says the relationship became.
+         *
+         * Null is a refusal, which is what most of these tests want — a fake
+         * that silently reported success would let a broken button pass. The
+         * friend-flow tests below pass the real answer instead, because they
+         * are about what the screen does with it.
+         */
+        private val friendNext: String? = null,
     ) : PeopleSource {
         val followCalls = mutableListOf<Pair<String, Boolean>>()
         var heartbeats = 0
@@ -78,12 +108,42 @@ class PeopleTest {
         override suspend fun friends() = FriendsResult.Failed("no friends list in this test")
         override suspend fun requestFriend(userId: String): String? {
             friendCalls += userId to true
-            return null
+            return friendNext
         }
         override suspend fun removeFriend(userId: String, pendingOnly: Boolean): String? {
             friendCalls += userId to false
-            return null
+            return friendNext
         }
+    }
+
+    /**
+     * The reader's own answers, recorded rather than sent.
+     *
+     * Only what this screen writes is answered; everything else fails loudly,
+     * so a screen that started calling one of them would be caught rather
+     * than quietly succeeding against a fake that says yes to everything.
+     */
+    private class FakeProfiles : ProfileSource {
+        val prices = mutableListOf<Int?>()
+        override suspend fun saveMembershipPrice(cents: Int?): SaveResult {
+            prices += cents
+            return SaveResult.Saved
+        }
+
+        override suspend fun profile() = ProfileResult.Failed("not used in these tests")
+        override suspend fun saveInterests(slugs: List<String>) = SaveResult.Saved
+        override suspend fun saveLanguages(ids: List<String>) = SaveResult.Saved
+        override suspend fun saveLocation(countryCode: String, regionCode: String) = SaveResult.Saved
+        override suspend fun saveAbout(bio: String, about: String) = SaveResult.Saved
+        override suspend fun profileCode() = ProfileCodeResult.Failed("not used in these tests")
+        override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
+            AvatarResult.Failed("not used in these tests")
+        override suspend fun setAvatar(url: String?) = SaveResult.Saved
+        override suspend fun mutedNotifications() = emptyList<String>()
+        override suspend fun saveMutedNotifications(types: List<String>) = SaveResult.Saved
+        override suspend fun categories() = emptyList<TaxonomyEntryDto>()
+        override suspend fun countries() = OptionsResult.Failed("not used in these tests")
+        override suspend fun regions(countryCode: String) = OptionsResult.Failed("not used in these tests")
     }
 
     // ---- following ----
@@ -235,10 +295,14 @@ class PeopleTest {
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("আরিয়ান খান").performScrollTo().assertIsDisplayed()
+        // BY TAG: the name is on screen twice now, and correctly — the row
+        // above the profile carries it as the title, the way the page's
+        // mobile header does, and the header itself carries it as the h1.
+        compose.onNodeWithTag(ProfileTags.NAME).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Writes about rivers.").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Barisal, Bangladesh").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("1 follower").performScrollTo().assertIsDisplayed()
+        // A writer's counts are a stat block, not a sentence.
+        compose.onNodeWithTag(ProfileTags.FOLLOWERS).performScrollTo().assertIsDisplayed()
         // The badge is an ICON beside the name, as it is on every other
         // surface. It used to be the category's LABEL as an outlined chip on
         // its own line, which is a second badge design and exists nowhere on
@@ -353,15 +417,239 @@ class PeopleTest {
         compose.onNodeWithTag(ProfileTags.READER_SECTIONS).assertDoesNotExist()
     }
 
-    /** "1 followers" is the kind of thing a reader notices and nobody fixes. */
+    /**
+     * A reader has NO follower count, because the reader page has none.
+     *
+     * The app drew one — "2 followers" under the name — which is a number the
+     * site does not show on that layout at all. Followers are a writer's
+     * public stat; a reader's profile is their interests and their reading.
+     */
     @Test
-    fun `the follower count is singular for one and plural for the rest`() {
+    fun `a reader's profile carries no follower count`() {
+        val reader = ariyan.copy(isWriter = false, badge = null, followers = 2)
         compose.setContent {
-            ProfileRoute("c", Fake(profile = ProfileReadResult.Found(ariyan.copy(followers = 2))))
+            ProfileRoute("c", Fake(profile = ProfileReadResult.Found(reader)))
         }
         compose.waitForIdle()
 
-        compose.onNodeWithText("2 followers").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ProfileTags.FOLLOWERS).assertDoesNotExist()
+        compose.onNodeWithText("2 followers").assertDoesNotExist()
+        compose.onNodeWithText("Followers").assertDoesNotExist()
+    }
+
+    /**
+     * A writer's two stats, and ONLY these two. How many people follow them
+     * is public; how many they follow is nobody's business, and the page has
+     * no query for it.
+     */
+    @Test
+    fun `a writer shows Articles and Followers, never Following`() {
+        val writer = ariyan.copy(
+            followers = 12,
+            posts = listOf(post("a", "One"), post("b", "Two"), post("c", "Three")),
+        )
+        compose.setContent {
+            ProfileRoute("c", Fake(profile = ProfileReadResult.Found(writer)))
+        }
+        compose.waitForIdle()
+
+        // BY TAG: "Articles" is on screen twice and both are right — the
+        // stat's label and the first tab's.
+        compose.onNodeWithTag(ProfileTags.ARTICLES).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ProfileTags.FOLLOWERS).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("3").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("12").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Following").assertDoesNotExist()
+    }
+
+    // ---- the writer layout's five shelves ------------------------------
+
+    private fun writerWith(
+        posts: List<PostPreviewDto> = emptyList(),
+        services: List<ServiceItemDto> = emptyList(),
+        servicesLabel: String = "Services",
+        series: List<SeriesSummaryDto> = emptyList(),
+        price: Int? = null,
+        viewerMembership: String = "none",
+        about: String = "",
+        checkoutAvailable: Boolean = true,
+    ) = ariyan.copy(
+        posts = posts, services = services, servicesLabel = servicesLabel, series = series,
+        membershipPriceUsdCents = price, viewerMembership = viewerMembership, about = about,
+        checkoutAvailable = checkoutAvailable,
+    )
+
+    private fun show(profile: PublicProfileDto, isSelf: Boolean = false) {
+        compose.setContent {
+            ProfileRoute(
+                "c",
+                Fake(profile = ProfileReadResult.Found(profile)),
+                myCode = if (isSelf) profile.code else null,
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    /**
+     * The Articles and Member-only tabs are ONE list split by each card's own
+     * `membersOnly`, exactly as the page splits it — so opening the second
+     * tab costs no second request, and a member-only piece never shows up on
+     * the public shelf.
+     */
+    @Test
+    fun `member-only articles live on their own tab, not the public one`() {
+        show(
+            writerWith(
+                posts = listOf(
+                    post("free", "A public piece"),
+                    post("paid", "A members piece").copy(membersOnly = true),
+                ),
+            ),
+        )
+
+        compose.onNodeWithText("A public piece").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("A members piece").assertDoesNotExist()
+
+        compose.onNodeWithTag(ProfileTags.tab("MEMBER_ONLY")).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("A members piece").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("A public piece").assertDoesNotExist()
+    }
+
+    /**
+     * The tab is named by the writer's CATEGORY, and an admin can rename it
+     * for that category with no deploy — so the label comes from the server
+     * rather than a mapping compiled into this build.
+     */
+    @Test
+    fun `the services tab wears the name the server gives it`() {
+        show(writerWith(servicesLabel = "Books"))
+
+        compose.onNodeWithText("Books").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Services").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the series shelf counts articles and marks a private one`() {
+        show(
+            writerWith(
+                series = listOf(
+                    SeriesSummaryDto("s1", "Rivers", 3, null, "public"),
+                    SeriesSummaryDto("s2", "Drafts of mine", 1, null, "private"),
+                ),
+            ),
+            isSelf = true,
+        )
+
+        compose.onNodeWithTag(ProfileTags.tab("SERIES")).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Rivers").performScrollTo().assertIsDisplayed()
+        // The playlist-style count sits on the thumbnail; singular for one.
+        compose.onNodeWithText("3 articles").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1 article").performScrollTo().assertIsDisplayed()
+        // A private series is the writer's own shelf and is only ever sent to
+        // them, so its card says so where a public one offers the way in.
+        compose.onNodeWithText("Private · only you").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("View full series").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the about tab falls back to the bio when nothing is written`() {
+        show(writerWith())
+
+        compose.onNodeWithTag(ProfileTags.tab("ABOUT")).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // ariyan's bio, because `about` is empty — the page's own fallback.
+        // BY TAG: the header carries the same words, and both are correct.
+        compose.onNodeWithTag(ProfileTags.ABOUT).performScrollTo()
+            .assertTextEquals("Writes about rivers.")
+    }
+
+    // ---- the membership card -------------------------------------------
+
+    /**
+     * A visitor sees it only when there is something to act on. A writer with
+     * membership off and a visitor who is not a member have neither.
+     */
+    @Test
+    fun `a writer with membership off shows a visitor no card`() {
+        show(writerWith(price = null))
+
+        compose.onNodeWithTag(ProfileTags.MEMBERSHIP).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a price is drawn to the cent, never rounded`() {
+        show(writerWith(price = 499, checkoutAvailable = true))
+
+        compose.onNodeWithText("Join $4.99/mo").performScrollTo().assertIsDisplayed()
+    }
+
+    /**
+     * A price with nowhere to pay it says so.
+     *
+     * No payment provider configured means the Join button cannot work, so
+     * the site disables it and prints the reason under it rather than taking
+     * the tap and failing at a checkout that does not exist.
+     */
+    @Test
+    fun `a writer with no checkout configured cannot be joined`() {
+        show(writerWith(price = 499, checkoutAvailable = false))
+
+        compose.onNodeWithText("Memberships open soon").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ProfileTags.MEMBERSHIP_ACTION).assertIsNotEnabled()
+    }
+
+    /** The owner always has it: it is how they reach their own price. */
+    @Test
+    fun `a writer sees their own card even with membership off`() {
+        show(writerWith(price = null), isSelf = true)
+
+        compose.onNodeWithTag(ProfileTags.MEMBERSHIP).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Membership Off").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Set up").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `a member is told they are one rather than sold what they have`() {
+        show(writerWith(price = 499, viewerMembership = "active"))
+
+        compose.onNodeWithText("Membership Active").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Manage").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Become a Member").assertDoesNotExist()
+    }
+
+    // ---- your own profile edits itself in place -------------------------
+
+    /**
+     * There is no "Edit profile" button on either layout. The founder's
+     * direction, written into the web component: you tap the thing you want
+     * to change. The app had a button that went to Settings — a control the
+     * site does not have — and this is what replaced it.
+     */
+    @Test
+    fun `your own profile has no Edit button and taps its own fields`() {
+        show(writerWith(), isSelf = true)
+
+        compose.onNodeWithText("Edit profile").assertDoesNotExist()
+
+        compose.onNodeWithTag(ProfileTags.BIO).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileSheetTags.SHEET).assertIsDisplayed()
+        compose.onNodeWithText("Bio").assertIsDisplayed()
+    }
+
+    @Test
+    fun `someone else's profile is not tappable to edit`() {
+        show(writerWith())
+
+        compose.onNodeWithTag(ProfileTags.BIO).assertDoesNotExist()
+        compose.onNodeWithTag(ProfileTags.LOCATION).assertDoesNotExist()
+        compose.onNodeWithTag(ProfileTags.AVATAR).assertDoesNotExist()
     }
 
     /**
@@ -413,6 +701,201 @@ class PeopleTest {
 
         compose.onNodeWithTag(ProfileTags.MISSING).assertExists()
         compose.onNodeWithText("Profile not found").assertIsDisplayed()
+    }
+
+    // ---- what both layouts say about a person -------------------------
+
+    /**
+     * A profile with no bio says so to a visitor.
+     *
+     * The app drew nothing at all, which reads as a rendering gap rather than
+     * as "this person has not written one". Its owner gets the site's own
+     * italic invitation instead, because only they can act on it.
+     */
+    @Test
+    fun `an empty bio reads differently to its owner and to a visitor`() {
+        show(writerWith().copy(bio = ""))
+        compose.onNodeWithText("No bio yet.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `an empty bio invites its owner to write one`() {
+        show(writerWith().copy(bio = ""), isSelf = true)
+        compose.onNodeWithText("Add a bio").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("No bio yet.").assertDoesNotExist()
+    }
+
+    /**
+     * The presence line, in the PROFILE page's words.
+     *
+     * Not `formatLastSeen`'s: that one says "Online" and "Active 3h ago"
+     * where this page says "Active now" and "Last seen 3h ago". Copying the
+     * wrong one is a difference a reader sees on two screens of one product.
+     */
+    @Test
+    fun `an account nobody has seen says so rather than inventing a time`() {
+        show(writerWith())
+        compose.onNodeWithTag(ProfileTags.ACTIVITY).performScrollTo()
+            .assertTextEquals("Last seen a while ago")
+    }
+
+    @Test
+    fun `someone here right now is Active now`() {
+        show(writerWith().copy(lastSeenAt = java.time.Instant.now().toString()))
+        compose.onNodeWithTag(ProfileTags.ACTIVITY).performScrollTo().assertTextEquals("Active now")
+    }
+
+    // ---- friendship ----------------------------------------------------
+
+    /**
+     * Four states, four labels — the site's own, capitals and all.
+     *
+     * "Requested" and "Accept request" were this app's own wording; the site
+     * writes "Request Sent" and "Accept Request", and a request pointing AT
+     * you carries a Decline under it, which the app had no way to answer.
+     */
+    @Test
+    fun `a request pointing at you can be declined as well as accepted`() {
+        val reader = ariyan.copy(isWriter = false, badge = null, friendStatus = "pending-received")
+        val fake = Fake(profile = ProfileReadResult.Found(reader), friendNext = "none")
+        compose.setContent { ProfileRoute("c", fake) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Accept Request").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(ProfileTags.DECLINE).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("u1" to false), fake.friendCalls)
+        compose.onNodeWithText("Add Friend").performScrollTo().assertIsDisplayed()
+    }
+
+    /**
+     * Unfriending asks first, and asks nobody else's permission for anything
+     * else: cancelling your own request and declining someone else's are one
+     * tap, because neither destroys a relationship that exists.
+     */
+    @Test
+    fun `unfriending confirms before it removes`() {
+        val reader = ariyan.copy(isWriter = false, badge = null, friendStatus = "friends")
+        val fake = Fake(profile = ProfileReadResult.Found(reader), friendNext = "none")
+        compose.setContent { ProfileRoute("c", fake) }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.FRIEND).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        // Nothing has been sent yet — the sheet is the question, not a toast
+        // after the fact.
+        assertEquals(emptyList<Pair<String, Boolean>>(), fake.friendCalls)
+        compose.onNodeWithTag(UnfriendTags.SHEET).assertIsDisplayed()
+        compose.onNodeWithText("Unfriend আরিয়ান?").assertIsDisplayed()
+
+        compose.onNodeWithTag(UnfriendTags.CONFIRM).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf("u1" to false), fake.friendCalls)
+    }
+
+    // ---- the writer's own price ----------------------------------------
+
+    /**
+     * The owner's card opens their price sheet, in the app.
+     *
+     * It used to open Settings, which does not carry the membership price —
+     * "that is the monetization surface, which the app does not have", says
+     * the screen's own comment — so the one control that reaches a writer's
+     * price led to a screen without it.
+     */
+    @Test
+    fun `the owner's membership card sets a price without leaving the app`() {
+        val profiles = FakeProfiles()
+        compose.setContent {
+            ProfileRoute(
+                "c",
+                Fake(profile = ProfileReadResult.Found(writerWith(price = null))),
+                profiles = profiles,
+                myCode = ariyan.code,
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.MEMBERSHIP_ACTION).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(MembershipSheetTags.SHEET).assertIsDisplayed()
+
+        compose.onNodeWithTag(MembershipSheetTags.PRICE).performTextInput("4.99")
+        compose.onNodeWithTag(MembershipSheetTags.SAVE).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf<Int?>(499), profiles.prices)
+    }
+
+    /** Switching membership off sends null, which is what clears it. */
+    @Test
+    fun `turning membership off sends no price at all`() {
+        val profiles = FakeProfiles()
+        compose.setContent {
+            ProfileRoute(
+                "c",
+                Fake(profile = ProfileReadResult.Found(writerWith(price = 499))),
+                profiles = profiles,
+                myCode = ariyan.code,
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.MEMBERSHIP_ACTION).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(MembershipSheetTags.TOGGLE).performScrollTo().performClick()
+        compose.onNodeWithTag(MembershipSheetTags.SAVE).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf<Int?>(null), profiles.prices)
+    }
+
+    /** A price under the server's own floor is refused before it is sent. */
+    @Test
+    fun `a price below a dollar is refused with the sentence that says why`() {
+        val profiles = FakeProfiles()
+        compose.setContent {
+            ProfileRoute(
+                "c",
+                Fake(profile = ProfileReadResult.Found(writerWith(price = null))),
+                profiles = profiles,
+                myCode = ariyan.code,
+            )
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithTag(ProfileTags.MEMBERSHIP_ACTION).performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(MembershipSheetTags.PRICE).performTextInput("0.50")
+        compose.onNodeWithTag(MembershipSheetTags.SAVE).performScrollTo().performClick()
+        compose.waitForIdle()
+
+        assertEquals(emptyList<Int?>(), profiles.prices)
+        compose.onNodeWithText("Set a monthly price of at least $1, or switch membership off.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun `dollars and cents survive the round trip`() {
+        assertEquals(499, parseUsdToCents("4.99"))
+        assertEquals(499, parseUsdToCents("$4.99"))
+        assertEquals(100, parseUsdToCents("1"))
+        assertEquals(null, parseUsdToCents(""))
+        assertEquals(null, parseUsdToCents("free"))
+        // The site prints every price to the cent — 5 is "$5.00", not "$5".
+        assertEquals("$5.00", dollars(500))
+    }
+
+    /** 1200 followers is "1.2K" on the site, and 1000 is "1K", not "1.0K". */
+    @Test
+    fun `a big follower count is compact, never localised`() {
+        assertEquals("999", compactCount(999))
+        assertEquals("1K", compactCount(1_000))
+        assertEquals("1.2K", compactCount(1_200))
+        assertEquals("1.5M", compactCount(1_500_000))
     }
 
     // ---- the avatar tint ----
