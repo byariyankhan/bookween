@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- GearIcon, from components/ui/icons.tsx. Stroked, 1.75, round caps. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M9,12a3,3 0 1 0 6,0a3,3 0 1 0 -6,0" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M19.3,13.5a1.7,1.7 0 0 0 0.3,1.9l0.1,0.1l-2.2,2.2l-0.1,-0.1a1.7,1.7 0 0 0 -1.9,-0.3a1.7,1.7 0 0 0 -1,1.6v0.2h-3v-0.2a1.7,1.7 0 0 0 -1,-1.6a1.7,1.7 0 0 0 -1.9,0.3l-0.1,0.1l-2.2,-2.2l0.1,-0.1a1.7,1.7 0 0 0 0.3,-1.9a1.7,1.7 0 0 0 -1.6,-1h-0.2v-3h0.2a1.7,1.7 0 0 0 1.6,-1a1.7,1.7 0 0 0 -0.3,-1.9l-0.1,-0.1l2.2,-2.2l0.1,0.1a1.7,1.7 0 0 0 1.9,0.3a1.7,1.7 0 0 0 1,-1.6v-0.2h3v0.2a1.7,1.7 0 0 0 1,1.6a1.7,1.7 0 0 0 1.9,-0.3l0.1,-0.1l2.2,2.2l-0.1,0.1a1.7,1.7 0 0 0 -0.3,1.9a1.7,1.7 0 0 0 1.6,1h0.2v3h-0.2a1.7,1.7 0 0 0 -1.6,1Z" />
+</vector>

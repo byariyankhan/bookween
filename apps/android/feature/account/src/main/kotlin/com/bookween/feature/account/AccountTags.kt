@@ -10,8 +10,6 @@ object AccountTags {
     const val SETTINGS_SAVED = "settings:saved"
     const val SIGN_OUT = "settings:signout"
     const val SETTINGS_DEVICES = "settings:devices"
-    const val SETTINGS_DRAFTS = "settings:drafts"
-    const val SETTINGS_FRIENDS = "settings:friends"
     fun mute(type: String) = "settings:mute:$type"
     fun interest(slug: String) = "settings:interest:$slug"
     fun language(id: String) = "settings:language:$id"

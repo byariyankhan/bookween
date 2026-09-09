@@ -75,6 +75,24 @@ object BookweenIcons {
     @DrawableRes val mapPin: Int = R.drawable.ic_map_pin
     @DrawableRes val crown: Int = R.drawable.ic_crown
 
+    /**
+     * The account menu's own rows, in the site's order.
+     *
+     * These are the last icons the app was missing, and the reason the menu
+     * itself was missing with them: `mobile-profile-popup.tsx` draws twelve
+     * rows and the app had five of the twelve marks.
+     */
+    @DrawableRes val gear: Int = R.drawable.ic_gear
+    @DrawableRes val monetization: Int = R.drawable.ic_monetization
+    @DrawableRes val helpCircle: Int = R.drawable.ic_help_circle
+    @DrawableRes val lightbulb: Int = R.drawable.ic_lightbulb
+    @DrawableRes val flag: Int = R.drawable.ic_flag
+    @DrawableRes val infoCircle: Int = R.drawable.ic_info_circle
+    @DrawableRes val logOut: Int = R.drawable.ic_log_out
+
+    /** The mark at the end of every row that opens something. */
+    @DrawableRes val chevronRight: Int = R.drawable.ic_chevron_right
+
     /** The feed card's stats row, as `post-card.tsx` draws it. */
     @DrawableRes val cardEye: Int = R.drawable.ic_card_eye
     @DrawableRes val cardLike: Int = R.drawable.ic_card_like

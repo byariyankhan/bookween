@@ -1,5 +1,6 @@
 package com.bookween.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -91,6 +92,7 @@ import com.bookween.feature.messages.ChatsRoute
 import com.bookween.feature.messages.DevicesRoute
 import com.bookween.feature.messages.NewChatSheet
 import com.bookween.feature.messages.ThreadRoute
+import com.bookween.feature.account.AccountMenu
 import com.bookween.feature.account.FriendsRoute
 import com.bookween.feature.account.NotificationsRoute
 import com.bookween.feature.account.SettingsRoute
@@ -303,17 +305,32 @@ fun BookweenApp(
     // picture is re-read after an upload so the header changes with it.
     var myCode by remember(userId) { mutableStateOf<String?>(null) }
     var myImage by remember(userId) { mutableStateOf<String?>(null) }
+    // The account menu draws the reader's own name and splits its Writer
+    // Tools section on a verification, so both are read with the code rather
+    // than fetched again when the menu opens — the menu must be instant.
+    var myName by remember(userId) { mutableStateOf("") }
+    var iAmWriter by remember(userId) { mutableStateOf(false) }
     var avatarReload by remember(userId) { mutableIntStateOf(0) }
     LaunchedEffect(userId, avatarReload) {
         if (userId == null) {
             myCode = null
             myImage = null
+            myName = ""
+            iAmWriter = false
             return@LaunchedEffect
         }
-        val code = (profiles.profileCode() as? ProfileCodeResult.Found)?.code ?: return@LaunchedEffect
+        val found = profiles.profileCode() as? ProfileCodeResult.Found ?: return@LaunchedEffect
+        iAmWriter = found.verifiedCategory != null
+        val code = found.code ?: return@LaunchedEffect
         myCode = code
-        myImage = (people.profile(code) as? ProfileReadResult.Found)?.profile?.image
+        val mine = (people.profile(code) as? ProfileReadResult.Found)?.profile
+        myImage = mine?.image
+        myName = mine?.name.orEmpty()
     }
+
+    // The account menu, and the sign-out it can start.
+    var accountMenu by remember { mutableStateOf(false) }
+    var signingOut by remember { mutableStateOf(false) }
 
     // The avatar picker. One launcher for the whole app, because there is one
     // avatar; the upload replaces `user.image` in the same request.
@@ -426,7 +443,10 @@ fun BookweenApp(
                     avatarUrl = myImage,
                     onLogo = { navController.switchTo(Tab.HOME) },
                     onNotifications = { navController.navigate(Destinations.NOTIFICATIONS) },
-                    onProfile = { navController.navigate(Destinations.PROFILE) },
+                    // The site's avatar opens the account menu; going
+                    // straight to the profile is one of the twelve rows in
+                    // it, not the whole thing.
+                    onProfile = { accountMenu = true },
                 )
             }
         },
@@ -767,8 +787,6 @@ fun BookweenApp(
                         profiles = profiles,
                         email = signedIn.user.email,
                         onBack = { navController.backOrHome() },
-                        onDrafts = { navController.navigate(Destinations.DRAFTS) },
-                        onFriends = { navController.navigate(Destinations.FRIENDS) },
                         onDevices = { navController.navigate(Destinations.DEVICES) },
                         onSignOut = {
                             scope.launch { session.signOut() }
@@ -1034,8 +1052,53 @@ fun BookweenApp(
         }
     }
 
-    // Over everything, including the bars — the site's sheet is z-220 and the
+    // Over everything, including the bars — the site's popup is z-220 and the
     // reader stays on the screen they were on.
+    if (accountMenu) {
+        // Back closes it, exactly as Escape does on the site, and before it
+        // reaches the navigation stack behind.
+        BackHandler { accountMenu = false }
+        AccountMenu(
+            name = myName,
+            image = myImage,
+            isWriter = iAmWriter,
+            signingOut = signingOut,
+            onDismiss = { accountMenu = false },
+            onProfile = { accountMenu = false; navController.navigate(Destinations.PROFILE) },
+            onFriends = { accountMenu = false; navController.navigate(Destinations.FRIENDS) },
+            onDrafts = { accountMenu = false; navController.navigate(Destinations.DRAFTS) },
+            onSettings = { accountMenu = false; navController.navigate(Destinations.SETTINGS) },
+            // The five rows below have no native screen to open, and each is
+            // a page rather than a control: Saved Articles, My Memberships,
+            // Earnings and the three support pages are all server components
+            // reading Postgres directly, with no JSON endpoint an app could
+            // build a screen from. They are DRAWN here because the site draws
+            // them; the tap goes to the real page. Same rule, and the same
+            // table in the README, as the profile's series and services.
+            onSaved = { accountMenu = false; openUrl(context, "$SITE/bookmarks") },
+            onMemberships = { accountMenu = false; openUrl(context, "$SITE/memberships") },
+            onSeries = { accountMenu = false; openUrl(context, "$SITE/series") },
+            onEarnings = { accountMenu = false; openUrl(context, "$SITE/monetization") },
+            onHelp = { accountMenu = false; openUrl(context, "$SITE/help") },
+            onRequestFeature = {
+                accountMenu = false
+                openUrl(context, "$SITE/help/request-feature")
+            },
+            onReportProblem = {
+                accountMenu = false
+                openUrl(context, "$SITE/help/report-problem")
+            },
+            onAbout = { accountMenu = false; openUrl(context, "$SITE/about") },
+            onSignOut = {
+                signingOut = true
+                scope.launch { session.signOut() }
+                accountMenu = false
+                signingOut = false
+                navController.navigate(Destinations.LOG_IN) { popUpTo(0) }
+            },
+        )
+    }
+
     if (newChatSheet) {
         NewChatSheet(
             discovery = discovery,

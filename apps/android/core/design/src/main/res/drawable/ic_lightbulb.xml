@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- LightbulbIcon, from components/ui/icons.tsx. Stroked, 1.75. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M8.2,15.8h7.6" />
+    <path
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M9.4,19h5.2" />
+    <path
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M8.1,12.8c-1.1,-1 -1.8,-2.3 -1.8,-4A5.7,5.7 0 0 1 12,3.2a5.7,5.7 0 0 1 5.7,5.6c0,1.7 -0.7,3 -1.8,4c-0.7,0.7 -1.1,1.4 -1.2,2.2H9.3c-0.1,-0.8 -0.5,-1.5 -1.2,-2.2Z" />
+</vector>

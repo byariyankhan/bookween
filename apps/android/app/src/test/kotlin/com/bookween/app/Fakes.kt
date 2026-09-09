@@ -87,6 +87,8 @@ open class FakeProfiles(
         bio = "", about = "", countryCode = "BD", regionCode = "A",
         interests = listOf("history"), languages = listOf("bengali"),
     ),
+    /** A staff-approved verification, which is what makes an account a writer. */
+    private val verifiedCategory: String? = null,
 ) : ProfileSource {
     override suspend fun profile() = ProfileResult.Found(profile)
     override suspend fun saveInterests(slugs: List<String>) = SaveResult.Saved
@@ -96,7 +98,8 @@ open class FakeProfiles(
     override suspend fun saveMembershipPrice(cents: Int?) = SaveResult.Saved
     // No code, which is a real state: the profile screen says so rather than
     // spinning, and these tests never open it.
-    override suspend fun profileCode() = ProfileCodeResult.Found(code = null, verifiedCategory = null)
+    override suspend fun profileCode() =
+        ProfileCodeResult.Found(code = null, verifiedCategory = verifiedCategory)
     override suspend fun setAvatar(url: String?) = SaveResult.Saved
     override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
         AvatarResult.Failed("not in this test")

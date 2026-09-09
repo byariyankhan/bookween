@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- InfoCircleIcon, from components/ui/icons.tsx. Stroked, 1.75. The dot is
+     a round cap on a segment of no length, which is how the web draws it
+     (`M12 7.6h.01`) — Android needs the segment written out. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M3.5,12a8.5,8.5 0 1 0 17,0a8.5,8.5 0 1 0 -17,0" />
+    <path
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M12,10.5V16" />
+    <path
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M12,7.6l0.01,0" />
+</vector>

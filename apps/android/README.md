@@ -82,12 +82,13 @@ and re-arranged and still be in the right; that is how the app came to have a
 Follow button in the wrong place, a badge drawn as a bare dot, a stats row
 with no icons and a send button that was the character `→`.
 
-### Four controls open the site, and each one says why
+### What opens on the site, and why each one does
 
-The rule is that every feature, button and option is where the mobile web puts
-it. Four of them are DRAWN here and hand the tap to the browser, because the
-screen behind them does not exist natively and inventing one would mean
-inventing its contents:
+The rule is that every feature, button and option is where the mobile web
+puts it. A handful of them are DRAWN here and hand the tap to the browser,
+because the screen behind them does not exist natively and inventing one
+would mean inventing its contents. Every row below is present in the app —
+none of them is missing, and none is silently dead.
 
 | Control | Opens | Why not native |
 | --- | --- | --- |
@@ -95,10 +96,19 @@ inventing its contents:
 | "Manage series" / "Create a series" | `/series` | Creating, renaming and reordering live on a screen this app has not ported. |
 | The add tile on Books/Portfolio/Services | `/id/{code}?tab=services` | Adding an item uploads a cover under that item's own storage key, which needs the add sheet's own flow. |
 | "Join $X/mo" and "Manage" on a visitor's membership card | `/memberships/{code}` | Checkout is Paddle's, and the site states the offer — price, what it buys, cancel terms — before any card field appears. |
+| Account menu → Saved Articles | `/bookmarks` | No GET endpoint exists for a reader's bookmarks; the page is a server component reading Postgres directly. |
+| Account menu → My Memberships | `/memberships` | Same: no GET endpoint for what a reader subscribes to. |
+| Account menu → My Series | `/series` | As above. |
+| Account menu → Earnings | `/monetization` | The ledger has no read endpoint either, and money is not a screen to half-port. |
+| Account menu → Help & Support, Request a Feature, Report a Problem, About Bookween | `/help`, `/help/request-feature`, `/help/report-problem`, `/about` | Four written pages with no JSON behind them. |
 
-The writer's OWN membership price is not on that list: it is a sheet in the
-app, saved through the same `PATCH /api/user/profile` the rest of the profile
-writes with. It used to open Settings, which does not carry the price at all.
+Everything else in the account menu is native: your profile, Friends, My
+Drafts, Settings, and Log out.
+
+The writer's OWN membership price is not on that list either: it is a sheet
+in the app, saved through the same `PATCH /api/user/profile` the rest of the
+profile writes with. It used to open Settings, which does not carry the
+price at all.
 
 ## Layout
 
