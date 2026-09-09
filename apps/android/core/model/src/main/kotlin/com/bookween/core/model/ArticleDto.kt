@@ -1,0 +1,90 @@
+package com.bookween.core.model
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+/**
+ * One article, exactly as `GET /api/v1/articles/{slugOrId}` sends it.
+ *
+ * Only the fields the reader draws. The response carries two dozen — comments,
+ * suggested articles, the viewer's own state — and taking all of them would
+ * mean this type changes every time any of them does.
+ *
+ * `publishedAt` is the ISO instant and `publishedDate` the server's own en-US
+ * formatting of it. Both are kept: the app formats from the instant in the
+ * device's locale, and the formatted one is the fallback while there is no
+ * locale-aware formatter yet.
+ */
+data class ArticleDto(
+    val id: String,
+    val slug: String?,
+    val title: String,
+    val subtitle: String?,
+    val authorName: String,
+    val authorImage: String?,
+    val authorBadgeSlug: String?,
+    val publishedAt: String?,
+    val publishedDate: String?,
+    val readMinutes: Int?,
+    val viewCount: Int?,
+    val likeCount: Int?,
+    val coverImageUrl: String?,
+    val coverImageAlt: String?,
+    val coverImageCredit: String?,
+    val isMembersOnly: Boolean,
+    /** Set when the reader is being shown a teaser rather than the whole piece. */
+    val paywalled: Boolean,
+    val content: TiptapDocument,
+)
+
+/**
+ * Reads that response.
+ *
+ * Total, like [TiptapParser] and for the same reason: a field the server stops
+ * sending, or sends as a different type, must not crash a reader mid-article.
+ * Only [ArticleDto.title] is required — an article with no title is not an
+ * article — and everything else has a defensible absence.
+ */
+object ArticleParser {
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    fun parse(raw: String?): ArticleDto? {
+        if (raw.isNullOrBlank()) return null
+        val root = runCatching { json.parseToJsonElement(raw) }.getOrNull() as? JsonObject ?: return null
+        val title = root.string("title") ?: return null
+        val author = root["author"] as? JsonObject
+        return ArticleDto(
+            id = root.string("id").orEmpty(),
+            slug = root.string("slug"),
+            title = title,
+            subtitle = root.string("subtitle"),
+            authorName = author?.string("name").orEmpty(),
+            authorImage = author?.string("image"),
+            authorBadgeSlug = author?.string("badgeSlug"),
+            publishedAt = root.string("publishedAt"),
+            publishedDate = root.string("publishedDate"),
+            readMinutes = root.int("readMinutes"),
+            viewCount = root.int("viewCount"),
+            likeCount = root.int("likeCount"),
+            coverImageUrl = root.string("coverImageUrl"),
+            coverImageAlt = root.string("coverImageAlt"),
+            coverImageCredit = root.string("coverImageCredit"),
+            isMembersOnly = root.bool("isMembersOnly") ?: false,
+            // `paywall` is an object when the reader is locked out and null
+            // otherwise, so its PRESENCE is the flag. Reading it as a boolean
+            // would silently be false forever.
+            paywalled = root["paywall"] is JsonObject,
+            content = TiptapParser.parse(root["content"]),
+        )
+    }
+
+    private fun JsonObject.string(key: String): String? =
+        (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+    private fun JsonObject.bool(key: String): Boolean? =
+        (this[key] as? JsonPrimitive)?.let { if (it.isString) null else it.content.toBooleanStrictOrNull() }
+}

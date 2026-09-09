@@ -39,6 +39,35 @@ Android follows Material 3 / Compose conventions; iOS follows Apple's HIG.
 - https://developer.apple.com/design/human-interface-guidelines/accessibility
 - https://developer.apple.com/design/human-interface-guidelines/toolbars
 
+### Where the line falls (founder-approved, 2026-09-09)
+
+The rule as stated leaves three things open, and guessing differently each time
+is how one product becomes three. These are settled:
+
+| Question | Decision |
+| --- | --- |
+| Prose spacing — the 26px paragraph gap, the 44/40/32 heading margins | **Identity. Unchanged.** It is the reading rhythm, and an article that reads differently on Android is a different article. |
+| Chrome spacing — nav, sheets, dialogs, lists | **Platform.** Material 3. |
+| Typography | **The VALUES are identity, not only the roles.** 18sp body at 31.5 line height stays. "Serif for reading, sans for interface" is the role; keeping only the role and re-picking the sizes would change the product for a reading app. |
+| A card's LOOK — colour, radius, flatness | **Bookween wins.** |
+| A card's BEHAVIOUR — ripple, press state, touch target | **Material wins.** |
+
+The cost this creates, stated so it is not discovered later:
+`packages/design-tokens` can no longer be the single source of truth for
+LAYOUT — only for colour and type. Every place Android deliberately departs
+from the web belongs in the table below, or the divergence stops being a
+decision and becomes drift.
+
+### The divergence list
+
+Every deliberate difference from the web, and why.
+
+| Where | Web | Android | Why |
+| --- | --- | --- | --- |
+| Touch targets | 32px drawn, grown to a 44x44 hit area on phones by `globals.css` | 48dp minimum | Android's platform minimum. The web already concedes the principle; the app uses Android's number. |
+| Article scrolling | the page scrolls | `verticalScroll` with the system bars as content padding | Edge-to-edge is the Android convention: an article passes under the status bar rather than stopping short of it. |
+| Window insets | n/a | `Scaffold` provides them; components take `PaddingValues` | There is no web equivalent. A component that decides its own insets cannot sit inside a Scaffold that already accounted for them. |
+
 What this means in practice, and where the line falls: `BookweenProse` and
 `BookweenPalette` — generated from the web's own compiled CSS — stay
 authoritative for type and colour, because those ARE the identity. A 26px gap
@@ -53,7 +82,11 @@ uses Android's number for it.
 
 ```
 apps/android/
-├── core/model/       plain JVM Kotlin — the Tiptap document model and parser
+├── core/model/       plain JVM — Tiptap, the script split, the API's shapes
+├── core/network/     plain JVM — HTTP, tested against a real local socket
+├── core/design/      the fonts and the generated design tokens
+├── feature/reader/   an article: its screen, its text, its images
+├── feature/feed/     the home feed
 └── app/              the Android application module
 ```
 
@@ -69,6 +102,96 @@ Its tests run on any JDK in seconds with no SDK, no emulator and no device,
 which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
+
+## Navigation
+
+One piece of state in `MainActivity`, not a navigation library — a decision to
+revisit rather than a shortcut. With two destinations a library buys a back
+stack this already has and costs a dependency, an argument-serialization format
+and a set of conventions.
+
+Deep links are what will turn that trade over: an intent arriving from outside
+has to open a destination directly, and reconstructing a stack by hand is where
+hand-rolled navigation stops being cheaper. The right moment is when the SECOND
+thing needs to navigate.
+
+The system back gesture is registered only while an article is open, so on the
+feed it still closes the app the way Android expects.
+
+## Reaching the real API
+
+`:core:network` is plain JVM — HTTP needs nothing from Android — so its tests
+run in milliseconds against a real local socket (MockWebServer), not a mocked
+client. That matters: the bugs at this layer are things like a Bengali slug
+never being percent-encoded, and a mock would accept that happily.
+
+One test does go to production, and it is opt-in:
+
+```
+./gradlew :core:network:test -Dbookween.live=1 --tests '*LiveApiTest*'
+```
+
+It reads one published article, unauthenticated, and writes nothing. Without
+the flag it prints `LIVE-SKIPPED` rather than passing quietly — the first
+version returned in silence, which made a run that never left the machine look
+identical to one that reached the internet.
+
+Note `-D` reaches the Gradle JVM, not the forked test worker; the root build
+file forwards it explicitly.
+
+## Size is a feature here
+
+The audience reads on Bangladeshi mobile data, so the APK is watched.
+
+| Change | APK |
+| --- | --- |
+| skeleton + parser | 8.9 MB |
+| the four font families, subset | 9.7 MB |
+| Coil, Material 3, the article screen | 10.6 MB |
+| the network layer (OkHttp, coroutines) | 10.6 MB |
+| the feed, and navigation to an article | 10.6 MB |
+
+One trap already caught: pulling `material-icons-extended` in for TWO icons
+took it to **17.0 MB**. `ArrowBack` and `Share` are both in the core set that
+`material3` already brings, so the extended artifact bought nothing and cost
+6.4 MB. Check the APK size when adding a dependency; do not add
+`material-icons-extended` without checking whether the icon is already there.
+
+## Testing without a device
+
+Three layers, cheapest first — and each is mutation-tested, meaning the code it
+guards was deliberately broken and the test was watched to fail.
+
+| Layer | Where | Cost |
+| --- | --- | --- |
+| Plain JVM | `:core:model` — the Tiptap parser, the script split | milliseconds |
+| Android unit | `:feature:reader` — what `ArticleText` builds | ~0.1s |
+| **Real composition** | `:feature:reader` — Robolectric, no emulator | ~20s |
+
+The third layer is the one worth knowing about: `ArticleReaderRenderTest` runs a
+genuine Compose composition on the JVM through Robolectric and asserts what
+reached the screen, not what the code assembled. Verified working on this exact
+toolchain — Robolectric 4.16.1, Compose BOM 2024.10.01, AGP 8.13.0, JDK 21 —
+rather than taken from a compatibility table, and mutation-tested by making
+headings render nothing and watching it fail.
+
+**Anything that measures TEXT needs `@GraphicsMode(NATIVE)`.** In Robolectric's
+default mode text is not really measured: a `BasicText` at 18.sp came back 35dp
+tall at fontScale 1, 2 AND 3. A whole font-scaling suite passed under it — not
+because the layout was right, but because nothing scaled. With NATIVE the same
+text measures 24 / 32 / 93 / 414dp at 1x / 1.5x / 2x / 3x, and the suite catches
+a rule sized in fixed dp beside text sized in sp. It costs roughly twice the
+wall clock, so it goes on the classes that need it rather than on the module.
+
+Unit tests run on the DEBUG variant only, set explicitly in
+`feature/reader/build.gradle.kts`. `ui-test-manifest` is a `debugImplementation`
+because it merges a test-only activity into the manifest; on release the same
+tests find no activity and fail with "Unable to resolve activity for Intent".
+
+`robolectric.properties` pins `sdk=35` rather than following `compileSdk`.
+Robolectric ships one android-all jar per API level and the newest it has is
+what a test can run on; pinning means a Robolectric upgrade cannot silently
+move which Android this is tested against.
 
 ## Building
 

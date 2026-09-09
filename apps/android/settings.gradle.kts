@@ -33,5 +33,7 @@ rootProject.name = "bookween-android"
 // scaffolding, it is a build-time cost with nothing in it.
 include(":core:model")
 include(":core:design")
+include(":core:network")
 include(":feature:reader")
+include(":feature:feed")
 include(":app")

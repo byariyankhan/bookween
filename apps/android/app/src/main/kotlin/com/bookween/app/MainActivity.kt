@@ -2,52 +2,82 @@ package com.bookween.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.ui.Modifier
-import com.bookween.core.model.TiptapDocument
-import com.bookween.feature.reader.ArticleReader
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.bookween.core.network.HttpArticleSource
+import com.bookween.core.network.HttpFeedSource
+import com.bookween.feature.feed.FeedRoute
+import com.bookween.feature.reader.ArticleRoute
 import com.bookween.tokens.BookweenPalette
 
 /**
- * The app's entry point.
+ * The app: a feed, and an article you reach from it.
  *
- * Edge-to-edge, and through a Material 3 [Scaffold], because that is Android's
- * convention and the founder's rule says the platform owns navigation, insets
- * and chrome even though it does not own Bookween's type and colour. The
- * Scaffold is what knows the height of the status and navigation bars; the
- * reader is handed them as content padding so an article scrolls UNDER the
- * system bars rather than stopping short of them.
+ * Navigation is one piece of state rather than a navigation library, and that
+ * is a decision to revisit rather than a shortcut. With two destinations, a
+ * library buys a back stack this already has and costs a dependency, a
+ * serialization format for arguments and a set of conventions. When there are
+ * profiles, categories, search and deep links — Phase 1's remaining screens —
+ * that trade turns over, and the right moment to add one is when the SECOND
+ * thing needs to navigate, not the first.
  *
- * The reader's own screen — a top bar, the article's header, the writer, the
- * actions — is not built yet. This is the wiring that will hold it.
+ * Deep links are what will force it: an intent arriving from outside has to
+ * open a destination directly, and reconstructing a stack by hand is where
+ * hand-rolled navigation stops being cheaper.
  */
 class MainActivity : ComponentActivity() {
+
+    private val articles by lazy { HttpArticleSource(baseUrl = SITE) }
+    private val feed by lazy { HttpFeedSource(baseUrl = SITE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets
-        // are then measured from.
+        // are measured from.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            // Bookween's ground, not Material's default surface — the palette
-            // is identity and does not adapt.
             MaterialTheme(
+                // Bookween's ground, not Material's default surface — the
+                // palette is identity and does not adapt.
                 colorScheme = MaterialTheme.colorScheme.copy(
                     background = BookweenPalette.canvas,
                     surface = BookweenPalette.canvas,
                 ),
             ) {
-                Scaffold(modifier = Modifier.fillMaxSize()) { insets ->
-                    ArticleReader(
-                        document = TiptapDocument.EMPTY,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = insets,
+                var open by remember { mutableStateOf<String?>(null) }
+                val reading = open
+
+                if (reading == null) {
+                    FeedRoute(
+                        source = feed,
+                        // A card opens by SLUG where it has one: /article/{slug}
+                        // is the canonical URL and the id is the fallback the
+                        // API also accepts.
+                        onOpen = { post -> open = post.slug ?: post.id },
+                    )
+                } else {
+                    // The system back gesture must leave the article, not the
+                    // app. Registered only while an article is open, so on the
+                    // feed the gesture still closes Bookween the way Android
+                    // expects.
+                    BackHandler { open = null }
+                    ArticleRoute(
+                        slugOrId = reading,
+                        source = articles,
+                        onBack = { open = null },
                     )
                 }
             }
         }
+    }
+
+    private companion object {
+        const val SITE = "https://bookween.com"
     }
 }
