@@ -48,6 +48,11 @@ import com.bookween.core.network.PeopleSource
 import com.bookween.core.network.ProfileSource
 import com.bookween.core.network.WriteSource
 import com.bookween.core.network.VerificationSource
+import com.bookween.core.network.MessageSource
+import com.bookween.core.model.MessageIdentity
+import com.bookween.core.session.MessageIdentities
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.bookween.core.model.OnboardingStep
 import com.bookween.core.session.BookweenSession
 import com.bookween.core.session.SessionState
@@ -71,6 +76,10 @@ import com.bookween.feature.write.WritePreviewRoute
 import com.bookween.feature.write.ApplicationSubmittedScreen
 import com.bookween.feature.write.WriteEntry
 import com.bookween.feature.write.decideWrite
+import com.bookween.feature.messages.ChatsRoute
+import com.bookween.feature.messages.DevicesRoute
+import com.bookween.feature.messages.NewChatSheet
+import com.bookween.feature.messages.ThreadRoute
 import com.bookween.feature.people.ProfileRoute
 import com.bookween.feature.discover.HubRoute
 import com.bookween.feature.discover.SearchRoute
@@ -142,6 +151,22 @@ object Destinations {
     /** The writer's unpublished articles. Session-gated on the site, not writer-gated. */
     const val DRAFTS = "drafts"
 
+    /** One conversation, at the site's own path. */
+    const val THREAD = "messages/{id}"
+
+    fun thread(id: String) = "messages/$id"
+
+    /**
+     * The reader's own message devices.
+     *
+     * No deep link, and that absence is the honest signal: the SITE has no
+     * device screen yet — `GET /api/v1/me/devices` and its DELETE exist and
+     * nothing calls them. A `bookween.com/settings/devices` link would open a
+     * 404 in a browser, so this route is reachable only from inside the app
+     * until the web page exists.
+     */
+    const val DEVICES = "settings/devices"
+
     /** The application form, its waiting room and its receipt. */
     const val VERIFY_AUTHOR = "verify-author"
     const val VERIFY_AUTHOR_PENDING = "verify-author/pending"
@@ -193,6 +218,8 @@ fun BookweenApp(
     profiles: ProfileSource,
     write: WriteSource,
     verification: VerificationSource,
+    messages: MessageSource,
+    identities: MessageIdentities,
     navController: NavHostController = rememberNavController(),
 ) {
     val current by navController.currentBackStackEntryAsState()
@@ -224,6 +251,18 @@ fun BookweenApp(
     // move a reader makes, on a route with no rate limit to catch it.
     var verifySheet by remember { mutableStateOf(false) }
     var checkingWrite by remember { mutableStateOf(false) }
+    var newChatSheet by remember { mutableStateOf(false) }
+
+    // The message identity, made once per USER and never per install. Resolved
+    // off the main thread because minting a P-256 key in the Keystore is not
+    // instant, and re-read when the signed-in user changes so two accounts on
+    // one phone never inherit each other's key.
+    val userId = signedIn?.user?.userId
+    var identity by remember(userId) { mutableStateOf<MessageIdentity?>(null) }
+    LaunchedEffect(userId) {
+        val id = userId ?: return@LaunchedEffect
+        identity = withContext(Dispatchers.IO) { identities.identity(id) }
+    }
 
     fun openWrite() {
         // A second tap while a check is running does nothing at all, silently
@@ -466,8 +505,59 @@ fun BookweenApp(
                 )
             }
 
+            composable(Destinations.MESSAGES) {
+                if (signedIn == null) {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(Destinations.LOG_IN) {
+                            popUpTo(Destinations.MESSAGES) { inclusive = true }
+                        }
+                    }
+                } else {
+                    ChatsRoute(
+                        source = messages,
+                        identity = identity,
+                        onOpen = { navController.navigate(Destinations.thread(it.id)) },
+                        onNewChat = { newChatSheet = true },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.THREAD,
+                arguments = listOf(navArgument("id") { type = NavType.StringType }),
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/messages/{id}" }),
+            ) { entry ->
+                ThreadRoute(
+                    conversationId = entry.arguments?.getString("id").orEmpty(),
+                    source = messages,
+                    identity = identity,
+                    onBack = { navController.backOrHome() },
+                    onProfile = { code -> navController.navigate(Destinations.profileOf(code)) },
+                    onSignedOut = { navController.toSignIn(session) },
+                    // Blocked, deleted, or never ours. Back to the list rather
+                    // than a screen that keeps asking for it.
+                    onGone = {
+                        navController.navigate(Destinations.MESSAGES) {
+                            popUpTo(Destinations.MESSAGES) { inclusive = true }
+                        }
+                    },
+                )
+            }
+
+            composable(Destinations.DEVICES) {
+                DevicesRoute(
+                    source = messages,
+                    identity = identity,
+                    onBack = { navController.backOrHome() },
+                    onSignedOut = { navController.toSignIn(session) },
+                )
+            }
+
             for ((route, title) in listOf(
-                Destinations.MESSAGES to "Messages",
                 Destinations.NOTIFICATIONS to "Notifications",
             )) {
                 composable(route) {
@@ -500,6 +590,7 @@ fun BookweenApp(
                     // that it is not here yet rather than showing dead rows.
                     ProfileMenuPlaceholder(
                         onDrafts = { navController.navigate(Destinations.DRAFTS) },
+                        onDevices = { navController.navigate(Destinations.DEVICES) },
                     )
                 }
             }
@@ -663,6 +754,18 @@ fun BookweenApp(
 
     // Over everything, including the bars — the site's sheet is z-220 and the
     // reader stays on the screen they were on.
+    if (newChatSheet) {
+        NewChatSheet(
+            discovery = discovery,
+            messages = messages,
+            onDismiss = { newChatSheet = false },
+            onStarted = { id ->
+                newChatSheet = false
+                navController.navigate(Destinations.thread(id))
+            },
+        )
+    }
+
     if (verifySheet) {
         VerifyAuthorSheet(
             onDismiss = { verifySheet = false },
@@ -688,7 +791,7 @@ fun BookweenApp(
  * an unreachable screen is the bug it was written to fix.
  */
 @Composable
-private fun ProfileMenuPlaceholder(onDrafts: () -> Unit) {
+private fun ProfileMenuPlaceholder(onDrafts: () -> Unit, onDevices: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -705,26 +808,12 @@ private fun ProfileMenuPlaceholder(onDrafts: () -> Unit) {
                 color = BookweenPalette.textFaint,
             ),
         )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onDrafts)
-                .padding(vertical = 12.dp)
-                .testTag(DRAFTS_LINK_TAG),
-        ) {
-            BasicText(
-                text = ArticleText.build(
-                    listOf(Inline("My Drafts")),
-                    pairing = BookweenFonts.Interface,
-                    baseWeight = FontWeight.W600,
-                ),
-                style = TextStyle(
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.W600,
-                    color = BookweenPalette.text,
-                ),
-            )
-        }
+        MenuRow("My Drafts", DRAFTS_LINK_TAG, onDrafts)
+        // Ahead of the website on purpose: the app is the first client that
+        // can make the ten-device cap bite — a browser is one device forever,
+        // while an install, a reinstall and a clear-data are three — so it is
+        // also the first that owes a reader a way to see and retire them.
+        MenuRow("Your devices", DEVICES_LINK_TAG, onDevices)
         BasicText(
             text = ArticleText.build(
                 listOf(Inline("The rest of your profile is not in this build of the app yet.")),
@@ -739,7 +828,32 @@ private fun ProfileMenuPlaceholder(onDrafts: () -> Unit) {
     }
 }
 
+@Composable
+private fun MenuRow(label: String, tag: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp)
+            .testTag(tag),
+    ) {
+        BasicText(
+            text = ArticleText.build(
+                listOf(Inline(label)),
+                pairing = BookweenFonts.Interface,
+                baseWeight = FontWeight.W600,
+            ),
+            style = TextStyle(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.W600,
+                color = BookweenPalette.text,
+            ),
+        )
+    }
+}
+
 const val DRAFTS_LINK_TAG = "profile:drafts"
+const val DEVICES_LINK_TAG = "profile:devices"
 
 /**
  * Switches to a tab the way Android expects a tab to behave.

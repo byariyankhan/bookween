@@ -65,7 +65,8 @@ class LaunchGateTest {
             BookweenApp(
                 feed = sources, articles = sources, discovery = sources, people = FakePeople(),
                 session = session, profiles = profiles,
-                write = write, verification = verification, navController = nav,
+                write = write, verification = verification,
+                messages = FakeMessages(), identities = FakeIdentities(), navController = nav,
             )
         }
         compose.waitForIdle()

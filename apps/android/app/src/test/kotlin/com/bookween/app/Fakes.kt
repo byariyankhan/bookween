@@ -4,7 +4,18 @@ import com.bookween.core.model.ProfileDto
 import com.bookween.core.model.EditorBlock
 import com.bookween.core.model.TaxonomyEntryDto
 import com.bookween.core.network.ApplyResult
+import com.bookween.core.model.MessageIdentity
+import com.bookween.core.model.PublicKeyJwk
+import com.bookween.core.model.SealedMessage
 import com.bookween.core.network.AuthResult
+import com.bookween.core.network.ConversationKeysResult
+import com.bookween.core.network.ConversationsResult
+import com.bookween.core.network.DevicesResult
+import com.bookween.core.network.MessageSource
+import com.bookween.core.network.PeerDevicesResult
+import com.bookween.core.network.SendResult
+import com.bookween.core.network.ThreadResult
+import com.bookween.core.session.MessageIdentities
 import com.bookween.core.network.CategoriesResult
 import com.bookween.core.network.DeleteDraftResult
 import com.bookween.core.network.DocumentResult
@@ -139,4 +150,40 @@ open class FakeVerification : VerificationSource {
         DocumentResult.Failed("not in this test")
     override suspend fun apply(category: String, notes: String, documentIds: List<String>) =
         ApplyResult.Failed("not in this test")
+}
+
+/** A message source that answers nothing. The navigation tests never open a thread. */
+open class FakeMessages : MessageSource {
+    override suspend fun conversations(deviceId: String?) = ConversationsResult.Found(emptyList())
+    override suspend fun thread(conversationId: String, deviceId: String?, after: String?, before: String?) =
+        ThreadResult.NotFound
+    override suspend fun send(
+        conversationId: String,
+        senderDeviceId: String?,
+        sealed: SealedMessage?,
+        plain: String?,
+    ) = SendResult.Failed("not in this test")
+    override suspend fun conversationKeys(conversationId: String, deviceId: String) =
+        ConversationKeysResult.NotFound
+    override suspend fun allConversationDevices() = PeerDevicesResult.Found(emptyMap())
+    override suspend fun publishKey(deviceId: String, jwk: PublicKeyJwk, label: String?) = false
+    override suspend fun markRead(conversationId: String) = false
+    override suspend fun setMuted(conversationId: String, muted: Boolean) = false
+    override suspend fun respondToRequest(conversationId: String, accept: Boolean) = false
+    override suspend fun deleteConversation(conversationId: String) = false
+    override suspend fun block(userId: String) = false
+    override suspend fun startConversation(userId: String): String? = null
+    override suspend fun devices() = DevicesResult.Found(emptyList())
+    override suspend fun revokeDevice(deviceId: String) = false
+}
+
+/**
+ * No message identity.
+ *
+ * Which is the honest answer in a Robolectric test: there is no
+ * AndroidKeyStore off a device, so a real [KeystoreMessageIdentities] would
+ * return null here too.
+ */
+open class FakeIdentities : MessageIdentities {
+    override fun identity(userId: String): MessageIdentity? = null
 }

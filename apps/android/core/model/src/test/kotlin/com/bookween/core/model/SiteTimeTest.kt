@@ -58,6 +58,20 @@ class SiteTimeTest {
     }
 
     @Test
+    fun `the compact form drops the ago, and nothing else`() {
+        fun short(seconds: Long) = SiteTime.shortRelative(now.minusSeconds(seconds), now, utc)
+        assertEquals("now", short(0))
+        assertEquals("1m", short(60))
+        assertEquals("1h", short(3600))
+        assertEquals("1d", short(24 * 3600))
+        assertEquals("1w", short(7 * 24 * 3600))
+        assertEquals("4w", short(4 * 7 * 24 * 3600))
+        // Same cutoff as the long form: at five weeks it prints a date.
+        assertEquals("5 Aug 2026", short(5 * 7 * 24 * 3600))
+        assertEquals("", SiteTime.shortRelative(null, now, utc))
+    }
+
+    @Test
     fun `an absent time is an empty string, never the epoch`() {
         assertEquals("", SiteTime.relative(null, now, utc))
         assertEquals("", SiteTime.shortDate(null, utc))

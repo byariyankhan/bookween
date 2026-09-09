@@ -81,7 +81,8 @@ class DeepLinkTest {
             BookweenApp(
                 feed = asked, articles = asked, discovery = asked, people = people,
                 session = session, profiles = profiles,
-                write = write, verification = verification, navController = nav,
+                write = write, verification = verification,
+                messages = FakeMessages(), identities = FakeIdentities(), navController = nav,
             )
         }
         compose.waitForIdle()

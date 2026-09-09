@@ -71,7 +71,8 @@ class BottomBarTest {
             BookweenApp(
                 feed = stub, articles = stub, discovery = stub, people = people,
                 session = session, profiles = profiles,
-                write = writer, verification = verification, navController = nav,
+                write = writer, verification = verification,
+                messages = FakeMessages(), identities = FakeIdentities(), navController = nav,
             )
         }
         compose.waitForIdle()

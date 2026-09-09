@@ -13,10 +13,12 @@ import com.bookween.core.network.HttpAuthSource
 import com.bookween.core.network.HttpDiscoverySource
 import com.bookween.core.network.HttpPeopleSource
 import com.bookween.core.network.HttpProfileSource
+import com.bookween.core.network.HttpMessageSource
 import com.bookween.core.network.HttpVerificationSource
 import com.bookween.core.network.HttpWriteSource
 import com.bookween.core.session.BookweenSession
 import com.bookween.core.session.KeystoreCipher
+import com.bookween.core.session.KeystoreMessageIdentities
 import com.bookween.core.session.SecureSessionStore
 import com.bookween.tokens.BookweenPalette
 
@@ -68,6 +70,19 @@ class MainActivity : ComponentActivity() {
     // about to publish.
     private val write by lazy { HttpWriteSource(baseUrl = SITE, token = session::token) }
     private val verification by lazy { HttpVerificationSource(baseUrl = SITE, token = session::token) }
+    private val messages by lazy { HttpMessageSource(baseUrl = SITE, token = session::token) }
+
+    /**
+     * This device's message identity, in its own preference file.
+     *
+     * Separate from the session's, because they have different lifetimes: a
+     * sign-out clears the session and must NOT clear this — the same person
+     * signing back in on the same phone has to find the same key, or every
+     * message ever sealed to it stops opening.
+     */
+    private val identities by lazy {
+        KeystoreMessageIdentities(getSharedPreferences(MESSAGE_PREFS, Context.MODE_PRIVATE))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets
@@ -92,6 +107,8 @@ class MainActivity : ComponentActivity() {
                     profiles = profiles,
                     write = write,
                     verification = verification,
+                    messages = messages,
+                    identities = identities,
                 )
             }
         }
@@ -105,5 +122,8 @@ class MainActivity : ComponentActivity() {
          * session. Named rather than defaulted so it is obvious what is in it.
          */
         const val SESSION_PREFS = "bookween.session"
+
+        /** The message key and device id, which outlive any one session. */
+        const val MESSAGE_PREFS = "bookween.messages"
     }
 }
