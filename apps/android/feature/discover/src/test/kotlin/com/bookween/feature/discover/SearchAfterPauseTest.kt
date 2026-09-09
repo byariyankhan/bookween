@@ -114,4 +114,24 @@ class SearchAfterPauseTest {
         assertEquals(listOf("নদীর কথা"), state?.articles?.map { it.title })
         assertTrue(state?.searched == true)
     }
+
+    /**
+     * Both halves of the answer. The writers were parsed and carried the whole
+     * way to the screen and then dropped on the floor — for months the search
+     * box offered to find writers and could not.
+     */
+    @Test
+    fun `the writers the server found are carried too, not only the articles`() = runTest {
+        val found = SearchResultsDto(
+            articles = listOf(preview("nodi", "নদীর কথা")),
+            writers = listOf(writer("u1", "আরিয়ান খান")),
+        )
+        val source = Recorder { SearchResult.Found(found) }
+        var state: SearchState? = null
+        launch { state = searchAfterPause(source, "নদী") }
+        advanceTimeBy(SEARCH_DEBOUNCE_MILLIS + 1)
+        runCurrent()
+
+        assertEquals(listOf("আরিয়ান খান"), state?.writers?.map { it.name })
+    }
 }

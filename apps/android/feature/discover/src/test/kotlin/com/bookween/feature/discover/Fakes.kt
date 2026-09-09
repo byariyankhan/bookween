@@ -2,6 +2,7 @@ package com.bookween.feature.discover
 
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.model.TaxonomyEntryDto
+import com.bookween.core.model.WriterResultDto
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.HubResult
 import com.bookween.core.network.SearchResult
@@ -41,3 +42,19 @@ fun preview(id: String, title: String) = PostPreviewDto(
 )
 
 fun entry(slug: String, label: String) = TaxonomyEntryDto(slug = slug, label = label)
+
+fun writer(
+    id: String,
+    name: String,
+    code: String? = id,
+    articles: Int = 3,
+    followers: Int = 12,
+) = WriterResultDto(
+    id = id,
+    name = name,
+    code = code,
+    image = null,
+    badgeSlug = "author",
+    followers = followers,
+    articles = articles,
+)

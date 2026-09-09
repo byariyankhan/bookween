@@ -8,10 +8,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.bookween.core.model.PostPreviewDto
+import com.bookween.core.model.TaxonomyDto
 import com.bookween.core.model.TaxonomyHubDto
+import com.bookween.core.model.WriterResultDto
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.HubResult
 import com.bookween.core.network.SearchResult
+import com.bookween.core.network.TaxonomyResult
 import kotlinx.coroutines.delay
 
 /** How long a reader stops typing before the query is sent. */
@@ -27,6 +30,7 @@ const val SEARCH_DEBOUNCE_MILLIS: Long = 300
  */
 data class SearchState(
     val articles: List<PostPreviewDto> = emptyList(),
+    val writers: List<WriterResultDto> = emptyList(),
     val searched: Boolean = false,
 )
 
@@ -53,7 +57,8 @@ internal suspend fun searchAfterPause(
     // results for "ন" because they came back last.
     delay(debounceMillis)
     return when (val result = source.search(trimmed)) {
-        is SearchResult.Found -> SearchState(result.results.articles, searched = true)
+        is SearchResult.Found ->
+            SearchState(result.results.articles, result.results.writers, searched = true)
         // A failed search shows no results rather than stale ones from a
         // previous query, which would be worse than an empty screen.
         else -> SearchState(searched = true)
@@ -65,21 +70,44 @@ fun SearchRoute(
     source: DiscoverySource,
     modifier: Modifier = Modifier,
     onOpen: (PostPreviewDto) -> Unit = {},
+    onWriter: (String) -> Unit = {},
+    onHub: (String, String) -> Unit = { _, _ -> },
 ) {
     var query by remember { mutableStateOf("") }
     var state by remember { mutableStateOf(SearchState()) }
+    var tab by remember { mutableStateOf(SearchTab.ARTICLES) }
+    var taxonomy by remember { mutableStateOf<TaxonomyDto?>(null) }
 
     // Keyed on the query: a new keystroke cancels the coroutine still waiting
     // out the pause for the previous one.
-    LaunchedEffect(query) { state = searchAfterPause(source, query) }
+    LaunchedEffect(query) {
+        state = searchAfterPause(source, query)
+        // A new query means new counts. Staying on Writers while the new
+        // search found only articles shows an empty screen for a search that
+        // worked, so the tab resets with the results it describes.
+        tab = SearchTab.ARTICLES
+    }
+
+    // Once, and not with the query: the taxonomy is the same list whatever
+    // anyone types, and it is only ever shown before they type.
+    LaunchedEffect(Unit) {
+        (source.taxonomy() as? TaxonomyResult.Found)?.let { taxonomy = it.taxonomy }
+    }
 
     SearchScreen(
         query = query,
         articles = state.articles,
         modifier = modifier,
+        writers = state.writers,
+        categories = taxonomy?.categories.orEmpty(),
+        topics = taxonomy?.topics.orEmpty(),
         searched = state.searched,
+        tab = tab,
+        onTab = { tab = it },
         onQueryChange = { query = it },
         onOpen = onOpen,
+        onWriter = onWriter,
+        onHub = onHub,
     )
 }
 

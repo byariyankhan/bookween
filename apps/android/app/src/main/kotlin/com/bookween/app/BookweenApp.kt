@@ -221,6 +221,13 @@ object Destinations {
     const val TOPIC = "hub/topic/{slug}"
 
     fun article(slugOrId: String) = "article/$slugOrId"
+
+    /**
+     * One hub, by kind and slug. The kind is a literal in the route for the
+     * reason spelled out above CATEGORY, so this builds the same two strings
+     * those constants declare and cannot invent a third.
+     */
+    fun hub(kind: String, slug: String) = "hub/$kind/$slug"
 }
 
 private const val SITE = "https://bookween.com"
@@ -461,6 +468,8 @@ fun BookweenApp(
                 SearchRoute(
                     source = discovery,
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
+                    onWriter = { code -> navController.navigate(Destinations.profileOf(code)) },
+                    onHub = { kind, slug -> navController.navigate(Destinations.hub(kind, slug)) },
                 )
             }
 
