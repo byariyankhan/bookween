@@ -117,6 +117,19 @@ toolchain — Robolectric 4.16.1, Compose BOM 2024.10.01, AGP 8.13.0, JDK 21 —
 rather than taken from a compatibility table, and mutation-tested by making
 headings render nothing and watching it fail.
 
+**Anything that measures TEXT needs `@GraphicsMode(NATIVE)`.** In Robolectric's
+default mode text is not really measured: a `BasicText` at 18.sp came back 35dp
+tall at fontScale 1, 2 AND 3. A whole font-scaling suite passed under it — not
+because the layout was right, but because nothing scaled. With NATIVE the same
+text measures 24 / 32 / 93 / 414dp at 1x / 1.5x / 2x / 3x, and the suite catches
+a rule sized in fixed dp beside text sized in sp. It costs roughly twice the
+wall clock, so it goes on the classes that need it rather than on the module.
+
+Unit tests run on the DEBUG variant only, set explicitly in
+`feature/reader/build.gradle.kts`. `ui-test-manifest` is a `debugImplementation`
+because it merges a test-only activity into the manifest; on release the same
+tests find no activity and fail with "Unable to resolve activity for Intent".
+
 `robolectric.properties` pins `sdk=35` rather than following `compileSdk`.
 Robolectric ships one android-all jar per API level and the newest it has is
 what a test can run on; pinning means a Robolectric upgrade cannot silently

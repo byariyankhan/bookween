@@ -23,6 +23,24 @@ android {
     }
 }
 
+// Unit tests run on the DEBUG variant only, and this is a decision rather than
+// an omission.
+//
+// A Compose UI test needs an activity to compose into, and it comes from
+// androidx.compose.ui:ui-test-manifest — which is a debugImplementation on
+// purpose: it merges a test-only activity into the manifest, and that has no
+// business in a release build. Left enabled, testReleaseUnitTest runs the same
+// Robolectric tests with no activity to launch and fails every one of them with
+// "Unable to resolve activity for Intent" — a red suite that says nothing about
+// the code.
+//
+// Nothing in this module differs between variants, so debug covers it.
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.enableUnitTest = false
+    }
+}
+
 kotlin { jvmToolchain(21) }
 
 dependencies {

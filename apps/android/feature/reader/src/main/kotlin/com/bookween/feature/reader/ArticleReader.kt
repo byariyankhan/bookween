@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -168,25 +170,37 @@ private fun Blockquote(node: TiptapNode.Blockquote) {
     // margin 32px 0; colour stays --color-text, NOT muted and NOT italic —
     // a pulled quote is meant to be read.
     Column(modifier = Modifier.padding(vertical = 32.dp)) {
-        androidx.compose.foundation.layout.Row {
+        // IntrinsicSize.Min is what makes the rule as tall as the text beside
+        // it: the Row measures its tallest child first, and fillMaxHeight then
+        // stretches the rule to that.
+        //
+        // The first version of this computed a height from the NUMBER OF BLOCKS
+        // in the quote — `content.size * 32.dp` — and carried a comment
+        // claiming it was measured from the content and grew with font scale.
+        // It was neither. It ignored how much text each block held, and it was
+        // fixed dp beside text in sp, so a reader with the system font turned up
+        // got a quote running on past the rule that marks it. The test at 2x is
+        // what caught it.
+        androidx.compose.foundation.layout.Row(
+            modifier = Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        ) {
             Box(
                 Modifier
                     .width(3.dp)
-                    .height(quoteHeight(node))
+                    .fillMaxHeight()
+                    .testTag(ReaderTags.QUOTE_RULE)
                     .background(BookweenPalette.accentBright),
             )
-            Column(modifier = Modifier.padding(start = 20.dp)) {
+            Column(
+                modifier = Modifier
+                    .padding(start = 20.dp)
+                    .testTag(ReaderTags.QUOTE_BODY),
+            ) {
                 node.content.forEach { Block(it, isFirst = true) }
             }
         }
     }
 }
-
-// The rule is drawn as tall as the quote it marks. Measured from the content
-// rather than fixed, so it grows with the text at any font scale.
-@Composable
-private fun quoteHeight(node: TiptapNode.Blockquote): Dp =
-    (node.content.size * 32).dp
 
 @Composable
 private fun ListRow(marker: String, item: TiptapNode.ListItem, isLast: Boolean) {
