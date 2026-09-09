@@ -44,6 +44,7 @@ const PUBLIC_API_PATHS = new Set([
   // The apply form's dropdown; every field is public explainer copy.
   "/api/verification/categories",
   // Country/region options for the onboarding location step.
+  "/api/geo/countries",
   "/api/geo/regions",
   // Liveness, polled from outside the VPS. Exempt for a stronger reason
   // than the others: the gate reads a session, and a health check that

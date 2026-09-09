@@ -37,6 +37,7 @@ const PUBLIC_API_ROUTES = new Set([
   "app/api/admin/auth/setup/route.ts",
   "app/api/admin/auth/setup/confirm/route.ts",
   "app/api/taxonomy/route.ts", // public category/topic list
+  "app/api/geo/countries/route.ts", // public ISO country list
   "app/api/geo/regions/route.ts", // public ISO region list
   // Liveness, polled from outside the VPS on a schedule. A session check
   // would defeat the point: the caller is a workflow, not a browser, and
