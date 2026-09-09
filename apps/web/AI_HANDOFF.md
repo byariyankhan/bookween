@@ -475,7 +475,10 @@ node packages/api-contract/bin/inventory.mjs --check
 The token check compares the generated Kotlin, Swift and JSON against the
 web app as it now is, and the census inside `tokens.json` counts where each
 value is used — so *adding a className that reuses an existing value* makes
-it stale too, not only introducing a new value. Run the generator without
+it stale too, not only introducing a new value. Tailwind scans PROSE as well
+as code: the word "ring" inside a comment compiled the `ring` utility and
+made the check stale with no class anywhere in the diff. If the census grows
+a utility you did not write, search your own comments before your markup. Run the generator without
 `--check` and commit the result. Deploy 303 died on exactly this: a Tailwind
 class added to `message-thread.tsx` with no regeneration, and the whole
 deploy skipped.
