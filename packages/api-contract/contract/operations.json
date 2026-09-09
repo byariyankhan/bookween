@@ -3455,6 +3455,34 @@
         "reuse": "as-is",
         "reason": "Stops future messages reaching that device. It deliberately does NOT delete envelopes already addressed to it — they are unreadable by anyone else anyway, and removing them would rewrite what the other participant sees in a thread. It also does not end that device's session: signing a device out and taking away its ability to read are different acts, and the screen must say so rather than quietly doing one and calling it the other."
       }
+    },
+    "GET /api/v1/taxonomy/[kind]/[slug]": {
+      "file": "apps/web/src/app/api/v1/taxonomy/[kind]/[slug]/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "optional",
+        "reachableSignedOut": true,
+        "emailVerificationGate": true,
+        "readerClassified": "public"
+      },
+      "rateLimited": true,
+      "pathParams": [
+        "kind",
+        "slug"
+      ],
+      "query": [
+        "page:number:optional (1-based; anything that is not a positive integer is page 1 rather than a 404, so a stale link still lands)"
+      ],
+      "request": [],
+      "response": "{ kind: \"category\" | \"topic\"; slug: string; label: string; topics?: { slug: string; label: string }[] /* category only — the topics inside it, so a client can offer the same narrowing the web page does without a second request */; parentSlug?: string; parentLabel?: string | null /* topic only — where it sits, so a reader can go up a level */; posts: PostPreview[]; total: number; page: number; pageCount: number }",
+      "statuses": [
+        "200",
+        "404 TAXONOMY_KIND_UNKNOWN — `kind` was neither \"category\" nor \"topic\"",
+        "404 TAXONOMY_NOT_FOUND — no such category or topic, or it is not active",
+        "429 — browse rate limit"
+      ],
+      "nativeClient": "Yes. This is the endpoint a phone browses a category or topic with. Before it existed, /category/[slug] and /topic/[slug] were server components calling getCategoryPage and getPublishedPostsInCategory directly, so a hub was listable through /api/taxonomy but not openable — an app could show the categories and then had nowhere to go. It calls the same two server functions the pages do, so the app and the site cannot show different articles for the same category."
     }
   }
 }
