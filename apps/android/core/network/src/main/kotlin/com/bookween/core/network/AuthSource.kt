@@ -36,6 +36,20 @@ sealed interface AuthResult {
     data class SignedIn(val session: SessionDto) : AuthResult
 
     /**
+     * The password was right and the account is suspended.
+     *
+     * Its own case, not a [Rejected], because it is the only refusal a reader
+     * cannot act on by trying again — and because it is the ONLY way an app
+     * can learn this at all. Suspending deletes every session row, so the
+     * stored token is already dead and there is nothing left to ask with; the
+     * sign-in refusal is the one moment the reason can be delivered.
+     *
+     * [reason] is what staff recorded, and it is null when they recorded
+     * nothing — the screen has to read without it.
+     */
+    data class Suspended(val message: String, val reason: String?) : AuthResult
+
+    /**
      * The server said no, with a reason a reader can act on — wrong password,
      * email already registered. Shown as-is: the server's wording is the
      * product's wording, and inventing a friendlier one here means two
@@ -233,6 +247,12 @@ class HttpAuthSource(
                         }
                         response.code == 429 ->
                             AuthResult.RateLimited(response.header("Retry-After")?.toIntOrNull())
+                        // Before the general 4xx branch: a suspension is a 403
+                        // and would otherwise read as an ordinary refusal.
+                        root(raw)?.string("code") == SUSPENDED -> AuthResult.Suspended(
+                            message = message(raw) ?: "Your account is suspended.",
+                            reason = root(raw)?.string("reason"),
+                        )
                         // 4xx from Better-Auth carries a message written for a
                         // reader. 5xx does not, and must not be shown as one.
                         response.code in 400..499 ->
@@ -323,6 +343,9 @@ class HttpAuthSource(
 
     private companion object {
         val JSON_MEDIA = "application/json".toMediaType()
+
+        /** The server's own name for it — see `databaseHooks.session.create.before`. */
+        const val SUSPENDED = "ACCOUNT_SUSPENDED"
 
         /** Better-Auth's own names for a code that cannot be retyped. */
         val DEAD_CODES = setOf("TOO_MANY_ATTEMPTS", "OTP_EXPIRED")

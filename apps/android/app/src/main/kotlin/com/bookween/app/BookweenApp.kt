@@ -46,6 +46,7 @@ import com.bookween.core.session.SessionState
 import com.bookween.feature.auth.LogInRoute
 import com.bookween.feature.auth.PasswordResetRoute
 import com.bookween.feature.auth.SignUpRoute
+import com.bookween.feature.auth.SuspendedScreen
 import com.bookween.feature.auth.VerifyEmailRoute
 import com.bookween.feature.auth.VerifyOrigin
 import com.bookween.feature.onboarding.InterestsRoute
@@ -85,6 +86,19 @@ object Destinations {
     const val LOG_IN = "login"
     const val VERIFY_EMAIL = "verify-email"
     const val FORGOT_PASSWORD = "forgot-password"
+
+    /**
+     * Where a suspended reader lands, carrying the reason staff recorded.
+     *
+     * The reason travels in the route because it cannot be fetched: suspending
+     * deletes every session, so by the time this screen is shown there is no
+     * credential left to ask with. The sign-in refusal is the only moment it
+     * exists.
+     */
+    const val SUSPENDED = "suspended?reason={reason}"
+
+    fun suspended(reason: String?): String =
+        "suspended?reason=" + java.net.URLEncoder.encode(reason.orEmpty(), "UTF-8")
 
     /** The three onboarding steps, in the order the gate asks them. */
     const val ONBOARDING_INTERESTS = "onboarding/interests"
@@ -232,6 +246,9 @@ fun BookweenApp(
                     session = session,
                     onSignUp = { navController.navigate(Destinations.SIGN_UP) { popUpTo(Destinations.LOG_IN) { inclusive = true } } },
                     onForgotPassword = { navController.navigate(Destinations.FORGOT_PASSWORD) },
+                    onSuspended = { reason ->
+                        navController.navigate(Destinations.suspended(reason)) { popUpTo(0) }
+                    },
                     onSignedIn = { scope.launch { navController.afterSignIn(profiles) } },
                 )
             }
@@ -245,6 +262,22 @@ fun BookweenApp(
                     origin = VerifyOrigin.STANDALONE,
                     onVerified = { scope.launch { navController.afterSignIn(profiles) } },
                     onEscape = {
+                        scope.launch { session.signOut() }
+                        navController.navigate(Destinations.LOG_IN) { popUpTo(0) }
+                    },
+                )
+            }
+
+            composable(
+                route = Destinations.SUSPENDED,
+                arguments = listOf(
+                    navArgument("reason") { type = NavType.StringType; defaultValue = "" },
+                ),
+            ) { entry ->
+                SuspendedScreen(
+                    reason = entry.arguments?.getString("reason")?.takeIf { it.isNotBlank() },
+                    onHelp = { /* /help is a web page; opening it is Phase 2 work. */ },
+                    onSignOut = {
                         scope.launch { session.signOut() }
                         navController.navigate(Destinations.LOG_IN) { popUpTo(0) }
                     },

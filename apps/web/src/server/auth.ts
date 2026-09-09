@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { bearer, emailOTP } from "better-auth/plugins";
 import { uuidv7 } from "uuidv7";
 import { db } from "./db/client";
@@ -143,10 +144,15 @@ export const auth = betterAuth({
         async before(session) {
           const user = await db
             .selectFrom("user")
-            .select("status")
+            .select(["status", "statusReason"])
             .where("id", "=", session.userId)
             .executeTakeFirst();
-          if (user?.status === "suspended") return false;
+          if (user?.status !== "suspended") return;
+          throw new APIError("FORBIDDEN", {
+            code: "ACCOUNT_SUSPENDED",
+            message: "Your account is suspended.",
+            reason: user.statusReason ?? null,
+          });
         },
       },
     },

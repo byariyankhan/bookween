@@ -116,6 +116,11 @@ fun SignUpRoute(
                         }
                     is AuthResult.RateLimited -> serverError =
                         "Too many requests — please slow down and try again shortly."
+                    // Sign-up creates a session too, so the same refusal can
+                    // arrive here. It should not be possible — a new account
+                    // is never suspended — but reading it as a generic failure
+                    // would hide the one explanation that matters.
+                    is AuthResult.Suspended -> serverError = result.message
                     is AuthResult.Offline -> serverError = GENERIC_FAILURE
                     is AuthResult.Failed -> serverError = GENERIC_FAILURE
                 }
@@ -131,6 +136,7 @@ fun LogInRoute(
     onSignedIn: () -> Unit = {},
     onSignUp: () -> Unit = {},
     onForgotPassword: () -> Unit = {},
+    onSuspended: (reason: String?) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var values by remember { mutableStateOf(AuthFormValues()) }
@@ -166,6 +172,9 @@ fun LogInRoute(
                 when (result) {
                     is AuthResult.SignedIn -> onSignedIn()
                     is AuthResult.Rejected -> serverError = result.message
+                    // The one refusal that is not a message on this screen.
+                    // There is nothing to correct and nothing to try again.
+                    is AuthResult.Suspended -> onSuspended(result.reason)
                     is AuthResult.RateLimited -> serverError =
                         "Too many requests — please slow down and try again shortly."
                     is AuthResult.Offline -> serverError = GENERIC_FAILURE

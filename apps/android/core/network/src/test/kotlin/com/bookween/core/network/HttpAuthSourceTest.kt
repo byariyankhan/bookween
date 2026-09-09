@@ -112,6 +112,51 @@ class HttpAuthSourceTest {
         assertIs<AuthResult.Failed>(auth.signIn("a@b.com", "x"))
     }
 
+    /**
+     * A suspension, told apart from every other refusal.
+     *
+     * The body is copied from a real run of
+     * `apps/web/scripts/verify-suspension-contract.mjs`. It is a 403, which
+     * would otherwise read as an ordinary refusal and put "Your account is
+     * suspended." in a red line above a button the reader can keep pressing.
+     */
+    @Test
+    fun `a suspension is its own answer, and carries the reason`() = runTest {
+        server.enqueue(
+            json(
+                403,
+                """{"code":"ACCOUNT_SUSPENDED","message":"Your account is suspended.",
+                    "reason":"Repeated plagiarism after a warning."}""",
+            ),
+        )
+
+        val result = auth.signIn("a@b.com", "correct")
+
+        val suspended = assertIs<AuthResult.Suspended>(result)
+        assertEquals("Your account is suspended.", suspended.message)
+        assertEquals("Repeated plagiarism after a warning.", suspended.reason)
+    }
+
+    /** Staff record a reason or they do not, and the screen must read either way. */
+    @Test
+    fun `a suspension with no recorded reason is still a suspension`() = runTest {
+        server.enqueue(json(403, """{"code":"ACCOUNT_SUSPENDED","message":"Your account is suspended."}"""))
+
+        assertEquals(null, assertIs<AuthResult.Suspended>(auth.signIn("a@b.com", "x")).reason)
+    }
+
+    /**
+     * The wrong password on a suspended account is the ORDINARY refusal — the
+     * server checks suspension only after the password, so this must not be
+     * read as a suspension. Measured against the real server.
+     */
+    @Test
+    fun `an ordinary refusal is not a suspension`() = runTest {
+        server.enqueue(json(401, """{"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"}"""))
+
+        assertIs<AuthResult.Rejected>(auth.signIn("a@b.com", "wrong"))
+    }
+
     @Test
     fun `rate limiting is its own answer, with the server's hint`() = runTest {
         server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "300"))
