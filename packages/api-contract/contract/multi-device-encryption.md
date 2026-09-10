@@ -133,10 +133,16 @@ position than the one this scheme takes.
 
 **So it is not tracked as a gap and must not be "fixed".**
 
-What the device screen must say when it is built: authorizing a device opens a
-window from now on. Stated as what the reader has turned on, not as an apology
-for an empty thread. The routes exist (`GET /api/v1/me/devices`,
-`DELETE /api/v1/me/devices/{deviceId}`); the screen does not yet.
+What the device screen says: authorizing a device opens a window from now on.
+Stated as what the reader has turned on, not as an apology for an empty thread.
+
+**Built, 2026-09-10.** The routes are `GET /api/v1/me/devices` and
+`DELETE /api/v1/me/devices/{deviceId}`. The screen is
+`apps/android/.../MessagePanels.kt#DevicesScreen` in the app (Settings → Data &
+Privacy → Your devices) and `/settings/devices` on the site, reached from the
+same row. Both carry the same two sentences — the forward-only window and the
+ten-device cap — because what a reader is told about a security property must
+not depend on which client they are holding.
 
 Migrating existing readers is not affected: everyone with a key today has one
 device's worth of it, it becomes their first authorized device, and nothing they

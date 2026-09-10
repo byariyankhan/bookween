@@ -51,6 +51,14 @@ export default async function DataPrivacyPage() {
               title="Your saved reading"
               body="Private to you — nobody sees what you've bookmarked."
             />
+            {/* A device is a thing that can read your messages, which is a
+                data control. The app put this row here first, for that
+                reason; the site had the routes and no page at all. */}
+            <ControlRow
+              href="/settings/devices"
+              title="Your devices"
+              body="Where your messages can be read."
+            />
           </div>
         </section>
 

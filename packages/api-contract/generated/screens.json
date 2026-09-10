@@ -1,16 +1,16 @@
 {
   "note": "Generated. How each page gets its data, by following its imports. Facts only — whether a screen belongs in v1 is a product judgement and is not recorded here.",
   "totals": {
-    "pages": 89,
-    "site": 72,
+    "pages": 90,
+    "site": 73,
     "dashboard": 17,
     "siteByDataSource": {
       "server-component-direct-db": 6,
-      "mixed": 44,
+      "mixed": 45,
       "json-api": 15,
       "static": 7
     },
-    "siteReachingTheDatabaseDirectly": 50
+    "siteReachingTheDatabaseDirectly": 51
   },
   "screens": [
     {
@@ -2163,6 +2163,24 @@
       "endpoints": [],
       "clientComponents": 2,
       "modulesRead": 14
+    },
+    {
+      "route": "/settings/devices",
+      "file": "apps/web/src/app/(public)/settings/devices/page.tsx",
+      "area": "site",
+      "isDynamic": true,
+      "dataSource": "mixed",
+      "serverModules": [
+        "@/server/auth",
+        "@/server/db/client"
+      ],
+      "endpoints": [
+        "/api/messages/keys",
+        "/api/v1/me/devices",
+        "/api/v1/me/devices/${encodeURIComponent(device.deviceId)}"
+      ],
+      "clientComponents": 3,
+      "modulesRead": 16
     },
     {
       "route": "/settings/interests",
