@@ -37,6 +37,7 @@ import com.bookween.core.model.Languages
 import com.bookween.core.model.PublishIssue
 import com.bookween.core.model.PublishRules
 import com.bookween.core.model.TaxonomyEntryDto
+import com.bookween.core.network.SeriesOptionDto
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -44,9 +45,11 @@ import com.bookween.tokens.BookweenPalette
  *
  * On the site these are `?step=` values on one route rather than routes of
  * their own; here they are one screen's state, which is the same thing said
- * in Android. SERIES is missing from this list on purpose — see [EditorDoc].
+ * in Android.
  */
-enum class PublishStep { SETTINGS, VISIBILITY, CATEGORY, TOPICS, LANGUAGE, COVER, CONFIRM, ISSUES, DONE }
+enum class PublishStep {
+    SETTINGS, VISIBILITY, CATEGORY, TOPICS, LANGUAGE, SERIES, COVER, CONFIRM, ISSUES, DONE
+}
 
 /**
  * Publish Settings, and everything behind it.
@@ -66,6 +69,7 @@ fun PublishScreen(
     modifier: Modifier = Modifier,
     categories: List<TaxonomyEntryDto> = emptyList(),
     topics: List<TaxonomyEntryDto> = emptyList(),
+    seriesOptions: List<SeriesOptionDto> = emptyList(),
     saving: Boolean = false,
     publishing: Boolean = false,
     serverError: String? = null,
@@ -117,13 +121,15 @@ fun PublishScreen(
             subtitleOf(step)?.let { BookweenLabel(it, 14, BookweenPalette.textMuted, lineHeight = 21) }
 
             when (step) {
-                PublishStep.SETTINGS -> SettingsRows(doc, issues, categories, topics, onStep)
+                PublishStep.SETTINGS ->
+                    SettingsRows(doc, issues, categories, topics, seriesOptions, onStep)
                 PublishStep.VISIBILITY -> VisibilityStep(doc, onChange)
                 PublishStep.CATEGORY -> CategoryStep(doc, categories, topics, onChange)
                 PublishStep.TOPICS -> TopicsStep(doc, topics, onChange)
                 PublishStep.LANGUAGE -> LanguageStep(doc, onChange)
+                PublishStep.SERIES -> SeriesStep(doc, seriesOptions, onChange)
                 PublishStep.COVER -> CoverStep(doc, onChange)
-                PublishStep.CONFIRM -> ConfirmStep(doc, categories, topics)
+                PublishStep.CONFIRM -> ConfirmStep(doc, categories, topics, seriesOptions)
                 PublishStep.ISSUES -> IssuesStep(issues, serverError)
                 PublishStep.DONE -> DoneStep(publishedSlug, siteUrl)
             }
@@ -198,6 +204,7 @@ private fun SettingsRows(
     issues: List<PublishIssue>,
     categories: List<TaxonomyEntryDto>,
     topics: List<TaxonomyEntryDto>,
+    seriesOptions: List<SeriesOptionDto>,
     onStep: (PublishStep) -> Unit,
 ) {
     SettingRow(
@@ -226,6 +233,11 @@ private fun SettingsRows(
         Languages.label(doc.language) ?: "Not chosen",
         step = "language",
     ) { onStep(PublishStep.LANGUAGE) }
+    SettingRow(
+        "Series",
+        seriesOptions.firstOrNull { it.id == doc.seriesId }?.title ?: "Not in a series",
+        step = "series",
+    ) { onStep(PublishStep.SERIES) }
     SettingRow(
         "Cover & alt text",
         when {
@@ -398,6 +410,43 @@ private fun LanguageStep(doc: EditorDoc, onChange: (EditorDoc) -> Unit) {
     }
 }
 
+/**
+ * The series step.
+ *
+ * There is no "New series" here and there is none on the site either: the
+ * empty state sends the writer to the editor's field, which is where one is
+ * made. Two places to create the same thing is two places to get it wrong.
+ */
+@Composable
+private fun SeriesStep(
+    doc: EditorDoc,
+    options: List<SeriesOptionDto>,
+    onChange: (EditorDoc) -> Unit,
+) {
+    OptionRow(
+        label = "No series",
+        selected = doc.seriesId == null,
+        onClick = { onChange(doc.copy(seriesId = null)) },
+        tag = WriteTags.option("no-series"),
+    )
+    for (option in options) {
+        OptionRow(
+            label = option.title,
+            selected = option.id == doc.seriesId,
+            onClick = { onChange(doc.copy(seriesId = option.id)) },
+            tag = WriteTags.option(option.id),
+        )
+    }
+    if (options.isEmpty()) {
+        BookweenLabel(
+            "You have no series yet. Create one from the editor's Series field.",
+            12,
+            BookweenPalette.textMuted,
+            lineHeight = 18,
+        )
+    }
+}
+
 @Composable
 private fun CoverStep(doc: EditorDoc, onChange: (EditorDoc) -> Unit) {
     val url = doc.coverImageUrl
@@ -444,6 +493,7 @@ private fun ConfirmStep(
     doc: EditorDoc,
     categories: List<TaxonomyEntryDto>,
     topics: List<TaxonomyEntryDto>,
+    seriesOptions: List<SeriesOptionDto>,
 ) {
     NoteCard {
         BookweenLabel(
@@ -464,6 +514,10 @@ private fun ConfirmStep(
                 .ifEmpty { "—" },
         )
         DefinitionRow("Language", Languages.label(doc.language) ?: "—")
+        DefinitionRow(
+            "Series",
+            seriesOptions.firstOrNull { it.id == doc.seriesId }?.title ?: "—",
+        )
     }
     NoteCard(
         fill = BookweenPalette.accent.copy(alpha = 0.12f),
@@ -589,6 +643,7 @@ private fun headingOf(step: PublishStep) = when (step) {
     PublishStep.CATEGORY -> "Category"
     PublishStep.TOPICS -> "Topics"
     PublishStep.LANGUAGE -> "Article Language"
+    PublishStep.SERIES -> "Series"
     PublishStep.COVER -> "Cover & Alt Text"
     PublishStep.CONFIRM -> "Ready to Publish"
     PublishStep.ISSUES -> "Publish Issues"
@@ -603,6 +658,7 @@ private fun subtitleOf(step: PublishStep) = when (step) {
     PublishStep.LANGUAGE ->
         "The language the article is written in. Readers only see articles in the languages " +
             "they read."
+    PublishStep.SERIES -> "Optional. A series reads in publish order, like a playlist."
     PublishStep.COVER -> "Alt text is what a reader who cannot see the picture is told instead."
     PublishStep.ISSUES -> "Fix the required items below before this article can be published."
     PublishStep.CONFIRM, PublishStep.DONE -> null
@@ -613,6 +669,7 @@ private fun saveLabelOf(step: PublishStep) = when (step) {
     PublishStep.CATEGORY -> "Save Category"
     PublishStep.TOPICS -> "Save Topics"
     PublishStep.LANGUAGE -> "Save Language"
+    PublishStep.SERIES -> "Save Series"
     PublishStep.COVER -> "Save Cover"
     else -> "Save"
 }

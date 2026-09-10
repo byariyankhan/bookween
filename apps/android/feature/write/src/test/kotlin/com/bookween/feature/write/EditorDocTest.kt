@@ -78,7 +78,8 @@ class EditorDocTest {
                 id = "d1", title = "", subtitle = null, blocks = emptyList(),
                 primaryCategory = null, topicTags = emptyList(), coverImageUrl = null,
                 coverImageCredit = null, coverImageAlt = null, language = null,
-                visibility = "public", updatedAt = "2026-09-09T12:00:00Z",
+                visibility = "public", seriesId = null, keywords = emptyList(),
+                updatedAt = "2026-09-09T12:00:00Z",
             ),
         )
         assertEquals(1, doc.blocks.size)
@@ -100,6 +101,8 @@ class EditorDocTest {
                 coverImageAlt = "The Padma",
                 language = "bengali",
                 visibility = "members",
+                seriesId = "s-1",
+                keywords = listOf("padma", "delta"),
                 updatedAt = "2026-09-09T12:00:00Z",
             ),
         )
@@ -108,6 +111,8 @@ class EditorDocTest {
         assertEquals("science", doc.primaryCategory)
         assertEquals(listOf("rivers"), doc.topicTags)
         assertEquals("members", doc.visibility)
+        assertEquals("s-1", doc.seriesId)
+        assertEquals(listOf("padma", "delta"), doc.keywords)
         assertEquals("bengali", doc.language)
         assertEquals("The Padma", doc.coverImageAlt)
     }

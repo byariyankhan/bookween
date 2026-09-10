@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.bookween.core.design.AnimatedBookLogo
 import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenForms
 import com.bookween.core.design.BookweenLabel
@@ -65,6 +66,7 @@ import com.bookween.core.model.MarkRange
 import com.bookween.core.model.Marks
 import com.bookween.core.model.TaxonomyEntryDto
 import com.bookween.core.model.TextDiff
+import com.bookween.core.network.SeriesOptionDto
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -79,6 +81,10 @@ import com.bookween.tokens.BookweenPalette
  *
  * The SAVE STATUS tells the truth. The web's autosave swallows every failure
  * and flips to "Saved" regardless; see [SaveStatus.Failed].
+ *
+ * Everything else is the site's phone editor in its own order: the brand
+ * header, the draft bar, the title, the metadata block, the cover, the body,
+ * and the formatting bar along the bottom.
  */
 @Composable
 fun EditorScreen(
@@ -88,12 +94,17 @@ fun EditorScreen(
     publishing: Boolean = false,
     categories: List<TaxonomyEntryDto> = emptyList(),
     topics: List<TaxonomyEntryDto> = emptyList(),
+    seriesOptions: List<SeriesOptionDto> = emptyList(),
+    canPublishMembersOnly: Boolean = true,
+    creatingSeries: Boolean = false,
+    seriesError: String? = null,
     toast: String? = null,
     onChange: (EditorDoc) -> Unit = {},
     onBack: () -> Unit = {},
     onPublish: () -> Unit = {},
     onInsertImage: (afterIndex: Int) -> Unit = {},
     onPickCover: () -> Unit = {},
+    onCreateSeries: (String) -> Unit = {},
 ) {
     val values = remember { SnapshotStateMap<Long, TextFieldValue>() }
     var focusedId by remember { mutableStateOf(doc.blocks.firstOrNull()?.id ?: 0L) }
@@ -116,6 +127,8 @@ fun EditorScreen(
             .background(BookweenPalette.canvas)
             .testTag(WriteTags.EDITOR),
     ) {
+        BrandHeader()
+
         EditorBar(
             status = status,
             publishing = publishing,
@@ -190,6 +203,11 @@ fun EditorScreen(
                 onMenu = { menu = if (menu == it) null else it },
                 onChange = onChange,
                 onPickCover = onPickCover,
+                seriesOptions = seriesOptions,
+                canPublishMembersOnly = canPublishMembersOnly,
+                creatingSeries = creatingSeries,
+                seriesError = seriesError,
+                onCreateSeries = onCreateSeries,
             )
 
             HorizontalDivider(
@@ -198,10 +216,16 @@ fun EditorScreen(
                 color = BookweenPalette.border,
             )
 
+            // The site draws "Write your article here..." over an empty body —
+            // empty meaning no text AND no images, so re-opening a draft that
+            // is only a photograph does not put the hint on top of it.
+            val bodyEmpty = doc.blocks.all { it.kind.isText && it.text.isBlank() }
+
             doc.blocks.forEachIndexed { index, block ->
                 BlockRow(
                     block = block,
                     index = index,
+                    placeholder = "Write your article here...".takeIf { bodyEmpty && index == 0 },
                     ordinal = orderedOrdinal(doc.blocks, index),
                     focused = block.id == focusedId,
                     value = values[block.id],
@@ -348,6 +372,42 @@ fun EditorScreen(
 }
 
 /**
+ * The 56dp brand strip above the draft bar.
+ *
+ * The site's phone editor opens with it — the mark drawing itself beside a
+ * LOWERCASE "bookween" at 18px — and the app opened straight onto the draft
+ * bar instead, which made the editor the one screen with no brand on it.
+ *
+ * Lowercase is not a slip: the header sets `lowercase` there, while the
+ * desktop bar right beside it in the same file writes "Bookween". Both are
+ * copied as they are written.
+ */
+@Composable
+private fun BrandHeader() {
+    Column(modifier = Modifier.fillMaxWidth().background(BookweenPalette.chrome)) {
+        Row(
+            modifier = Modifier
+                .statusBarsPadding()
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(horizontal = 16.dp)
+                .testTag(WriteTags.EDITOR_BRAND),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimatedBookLogo(modifier = Modifier.size(32.dp))
+            BookweenLabel(
+                "bookween",
+                18,
+                BookweenPalette.text,
+                FontWeight.W600,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        HorizontalDivider(thickness = 1.dp, color = BookweenPalette.border)
+    }
+}
+
+/**
  * The 48dp bar: back, "Draft", the dot, the word, and Publish.
  *
  * The mobile Publish button says "Publishing..." with three periods while the
@@ -376,7 +436,6 @@ private fun EditorBar(
     Column(modifier = Modifier.fillMaxWidth().background(BookweenPalette.chrome)) {
         Row(
             modifier = Modifier
-                .statusBarsPadding()
                 .fillMaxWidth()
                 .height(48.dp)
                 .padding(horizontal = 4.dp),
@@ -467,6 +526,7 @@ private fun BlockRow(
     block: EditorBlock,
     index: Int,
     ordinal: Int,
+    placeholder: String? = null,
     focused: Boolean,
     value: TextFieldValue?,
     firstFocus: FocusRequester?,
@@ -525,6 +585,10 @@ private fun BlockRow(
             else -> Unit
         }
 
+        Box(modifier = Modifier.weight(1f)) {
+        if (placeholder != null) {
+            BookweenLabel(placeholder, 16, BookweenPalette.textMuted, lineHeight = 29)
+        }
         BasicTextField(
             value = current,
             onValueChange = { next ->
@@ -555,7 +619,7 @@ private fun BlockRow(
                 )
             },
             modifier = Modifier
-                .weight(1f)
+                .fillMaxWidth()
                 .focusRequester(firstFocus ?: requester)
                 .onFocusChanged { if (it.isFocused) onFocus() }
                 .onPreviewKeyEvent { event ->
@@ -576,6 +640,7 @@ private fun BlockRow(
                 }
                 .testTag(WriteTags.block(index)),
         )
+        }
     }
 }
 

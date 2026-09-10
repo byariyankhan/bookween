@@ -94,4 +94,14 @@ object PublishRules {
 
     /** `MAX_TOPIC_TAGS`. A sixth chip is dropped by the server, silently. */
     const val MAX_TOPIC_TAGS = 5
+
+    /**
+     * `MAX_KEYWORDS` on the site's field, `MAX_TAGS` in the draft route — the
+     * same five. A sixth is trimmed off server-side without a word, so the
+     * "+" simply stops being offered at five.
+     */
+    const val MAX_KEYWORDS = 5
+
+    /** `MAX_SERIES_TITLE_LENGTH`, the cap the inline "New series" input takes. */
+    const val MAX_SERIES_TITLE_LENGTH = 100
 }

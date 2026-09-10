@@ -41,7 +41,10 @@ import com.bookween.core.network.DraftResult
 import com.bookween.core.network.DraftSummaryDto
 import com.bookween.core.network.ImageUploadResult
 import com.bookween.core.network.PublishResult
+import com.bookween.core.network.CreateSeriesResult
 import com.bookween.core.network.SaveDraftResult
+import com.bookween.core.network.SeriesListResult
+import com.bookween.core.network.SeriesOptionDto
 import com.bookween.core.network.VerificationSource
 import com.bookween.core.network.WriteSource
 import com.bookween.core.network.WriterGate
@@ -168,8 +171,14 @@ open class FakeWrite(private val gate: WriterGate = WriterGate.NotAllowed(null))
         coverImageUrl: String?,
         coverImageCredit: String?,
         coverImageAlt: String?,
+        seriesId: String?,
+        keywords: List<String>?,
         clearCover: Boolean,
+        clearSeries: Boolean,
     ) = SaveDraftResult.Failed("not in this test")
+    override suspend fun series() = SeriesListResult.Found(emptyList<SeriesOptionDto>())
+    override suspend fun createSeries(title: String) =
+        CreateSeriesResult.Failed("not in this test")
     override suspend fun publish(id: String, visibility: String?) =
         PublishResult.Failed("not in this test")
     override suspend fun deleteDraft(id: String) = DeleteDraftResult.Failed("not in this test")

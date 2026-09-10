@@ -7,6 +7,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -322,6 +323,192 @@ class WriteScreensTest {
         }
         compose.onNodeWithText("Publishing...").assertIsDisplayed()
         compose.onNodeWithTag(WriteTags.EDITOR_PUBLISH).assertIsNotEnabled()
+    }
+
+    // ---- what the site's phone editor has, and this one now has too --------
+
+    @Test
+    fun `the editor opens with the brand, as the site's phone editor does`() {
+        compose.setContent { EditorScreen(doc = EditorDoc(), status = SaveStatus.Saved) }
+        compose.onNodeWithTag(WriteTags.EDITOR_BRAND).assertIsDisplayed()
+        // Lowercase. The header sets `lowercase` there; the desktop bar in the
+        // same file writes "Bookween". Both are copied as they are written.
+        compose.onNodeWithText("bookween").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the metadata block is in the site's own reading order`() {
+        compose.setContent { EditorScreen(doc = EditorDoc(), status = SaveStatus.Saved) }
+        // The site's grid puts Visibility and Language on the first line and
+        // Category and Topics on the second, then Series and Keywords across
+        // the width. Read down one column, that is this order.
+        val order = listOf("Visibility", "Language", "Category", "Topics (0/5)", "Series (optional)")
+        val tops = order.map { label ->
+            compose.onNodeWithText(label).performScrollTo()
+                .fetchSemanticsNode().positionInRoot.y
+        }
+        assertEquals(tops.sorted(), tops, "the fields are not in the site's order: $order")
+    }
+
+    @Test
+    fun `the series picker lists the writer's series, and a way to add one`() {
+        val options = listOf(
+            com.bookween.core.network.SeriesOptionDto("s-1", "Rivers of Bengal"),
+            com.bookween.core.network.SeriesOptionDto("s-2", "Partition, in letters"),
+        )
+        var chosen: String? = "unset"
+        compose.setContent {
+            EditorScreen(
+                doc = EditorDoc(),
+                status = SaveStatus.Saved,
+                seriesOptions = options,
+                onChange = { chosen = it.seriesId },
+            )
+        }
+        compose.onNodeWithText("No series").performScrollTo().performClick()
+        compose.onNodeWithText("Rivers of Bengal").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Partition, in letters").performScrollTo().performClick()
+        assertEquals("s-2", chosen)
+    }
+
+    @Test
+    fun `creating a series asks the caller rather than inventing an id`() {
+        var asked: String? = null
+        compose.setContent {
+            EditorScreen(
+                doc = EditorDoc(),
+                status = SaveStatus.Saved,
+                onCreateSeries = { asked = it },
+            )
+        }
+        compose.onNodeWithText("No series").performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NAME).performScrollTo()
+            .performTextInput("Rivers of Bengal")
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_CREATE).performScrollTo().performClick()
+        // The draft route refuses a series id that is not the caller's, so the
+        // id has to come from the server before it can be saved.
+        assertEquals("Rivers of Bengal", asked)
+    }
+
+    @Test
+    fun `a refused series says why, in the server's own words`() {
+        compose.setContent {
+            EditorScreen(
+                doc = EditorDoc(),
+                status = SaveStatus.Saved,
+                seriesError = "You can have up to 50 series.",
+            )
+        }
+        compose.onNodeWithText("No series").performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_ERROR).performScrollTo()
+            .assertTextEquals("You can have up to 50 series.")
+    }
+
+    @Test
+    fun `keywords are optional, and the field says who fills them in`() {
+        var keywords = emptyList<String>()
+        compose.setContent {
+            EditorScreen(
+                doc = EditorDoc(keywords = keywords),
+                status = SaveStatus.Saved,
+                onChange = { keywords = it.keywords },
+            )
+        }
+        compose.onNodeWithText(
+            "Optional — left empty, we read the article and fill these in on publish.",
+        ).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(WriteTags.EDITOR_KEYWORD_ADD).performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_KEYWORD_INPUT).performScrollTo()
+            .performTextInput("padma")
+        compose.onNodeWithTag(WriteTags.EDITOR_KEYWORD_ADD).performScrollTo().performClick()
+        assertEquals(listOf("padma"), keywords)
+    }
+
+    @Test
+    fun `a sixth keyword is not offered, because the server drops it`() {
+        compose.setContent {
+            EditorScreen(
+                doc = EditorDoc(keywords = listOf("a", "b", "c", "d", "e")),
+                status = SaveStatus.Saved,
+            )
+        }
+        compose.onNodeWithTag(WriteTags.EDITOR_KEYWORDS).performScrollTo().assertIsDisplayed()
+        assertTrue(
+            compose.onAllNodesWithTag(WriteTags.EDITOR_KEYWORD_ADD).fetchSemanticsNodes().isEmpty(),
+            "the sixth keyword would be trimmed off server-side without a word",
+        )
+    }
+
+    @Test
+    fun `member-only is refused with the reason when membership is closed`() {
+        compose.setContent {
+            EditorScreen(
+                doc = EditorDoc(),
+                status = SaveStatus.Saved,
+                canPublishMembersOnly = false,
+            )
+        }
+        compose.onNodeWithText("Public").performScrollTo().performClick()
+        // Offered and disabled WITH the reason, which is the site's choice: a
+        // writer who can pick it and only learns at publish that it was never
+        // possible is being told too late.
+        compose.onNodeWithText("Set a monthly membership price on your profile first.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `an empty body says where to write, as the site does`() {
+        compose.setContent { EditorScreen(doc = EditorDoc(), status = SaveStatus.Saved) }
+        compose.onNodeWithText("Write your article here...").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the hint goes the moment there is an article under it`() {
+        compose.setContent {
+            EditorScreen(
+                doc = EditorDoc(
+                    blocks = listOf(
+                        com.bookween.core.model.EditorBlock(
+                            1L,
+                            com.bookween.core.model.BlockKind.PARAGRAPH,
+                            "The Padma moves.",
+                        ),
+                    ),
+                ),
+                status = SaveStatus.Saved,
+            )
+        }
+        assertTrue(
+            compose.onAllNodesWithText("Write your article here...").fetchSemanticsNodes().isEmpty(),
+        )
+    }
+
+    @Test
+    fun `the publish flow has a series row, and names the series`() {
+        compose.setContent {
+            PublishScreen(
+                step = PublishStep.SETTINGS,
+                doc = EditorDoc(seriesId = "s-1"),
+                issues = emptyList(),
+                seriesOptions = listOf(
+                    com.bookween.core.network.SeriesOptionDto("s-1", "Rivers of Bengal"),
+                ),
+            )
+        }
+        compose.onNodeWithTag(WriteTags.row("series")).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Rivers of Bengal").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `the series step sends a writer with none to the editor's field`() {
+        compose.setContent {
+            PublishScreen(step = PublishStep.SERIES, doc = EditorDoc(), issues = emptyList())
+        }
+        compose.onNodeWithText("You have no series yet. Create one from the editor's Series field.")
+            .performScrollTo().assertIsDisplayed()
     }
 
     @Test

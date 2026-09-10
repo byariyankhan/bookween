@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.JsonNull
@@ -183,6 +184,7 @@ class HttpProfileSource(
                                 regionCode = root.string("regionCode"),
                                 interests = root.strings("interests"),
                                 languages = root.strings("languages"),
+                                membershipPriceUsdCents = root.int("membershipPriceUsdCents"),
                             ),
                         )
                     }
@@ -454,6 +456,8 @@ class HttpProfileSource(
 
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
 
     private fun JsonObject.strings(key: String): List<String> =
         (this[key] as? JsonArray).orEmpty().mapNotNull {

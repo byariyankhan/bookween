@@ -7,19 +7,16 @@ import com.bookween.core.network.DraftDto
 /**
  * The article as the editor holds it.
  *
- * Twelve columns exist on the row; nine are here. The three that are not are
- * absent for reasons, not by oversight:
+ * Twelve columns exist on the row; eleven are here. The one that is not is
+ * absent for a reason, not by oversight: `subtitle` is no longer editable
+ * anywhere on the site — only older posts carry one — so the app never sends
+ * the key and never blanks it.
  *
- * - `subtitle` is no longer editable anywhere on the site — only older posts
- *   carry one — so the app never sends the key and never blanks it.
- * - `keywords` are derived from the article on publish when empty, and the
- *   field's own helper line says so. Left empty, the server fills them in.
- * - `seriesId` has NO read endpoint. `/api/series` is POST-only and
- *   `/api/series/[id]` is PATCH/DELETE, so a client cannot list the writer's
- *   series to choose from. Drawing "Not in a series" for a draft that IS in
- *   one would be a fabrication, and offering an empty picker would be worse.
- *   The key is never sent, so a series set on the web survives every save
- *   made here — which is exactly what a partial update is for.
+ * `keywords` and `seriesId` used to be missing too, and the reason was true
+ * when it was written: `/api/series` is POST-only, so nothing could list the
+ * writer's series to choose from. `/api/v1/me/series` — built for My Series —
+ * is that list, so the picker the site has always drawn on a phone is drawn
+ * here as well.
  *
  * There is no `isPublished` either, and that is not an omission: the draft
  * read answers 404 for a row with a `publishedAt`, with a comment saying that
@@ -37,6 +34,8 @@ data class EditorDoc(
     val coverImageUrl: String? = null,
     val coverImageCredit: String? = null,
     val coverImageAlt: String? = null,
+    val seriesId: String? = null,
+    val keywords: List<String> = emptyList(),
 ) {
     /** The next block id. Ids are local and only have to be unique in this list. */
     fun nextBlockId(): Long = (blocks.maxOfOrNull { it.id } ?: 0L) + 1L
@@ -54,6 +53,8 @@ data class EditorDoc(
             coverImageUrl = draft.coverImageUrl,
             coverImageCredit = draft.coverImageCredit,
             coverImageAlt = draft.coverImageAlt,
+            seriesId = draft.seriesId,
+            keywords = draft.keywords,
         )
     }
 }
@@ -68,6 +69,11 @@ data class EditorDoc(
  */
 internal fun patchBetween(before: EditorDoc, after: EditorDoc): DraftPatch {
     val clearingCover = before.coverImageUrl != null && after.coverImageUrl == null
+    // "No series" is a choice a writer makes, so it has to reach the server as
+    // a present-and-null key — the same thing clearing a cover does. Without
+    // it, taking an article OUT of a series would send nothing at all and the
+    // article would stay in it.
+    val clearingSeries = before.seriesId != null && after.seriesId == null
     return DraftPatch(
         title = after.title.takeIf { it != before.title },
         blocks = after.blocks.takeIf { it != before.blocks },
@@ -82,6 +88,12 @@ internal fun patchBetween(before: EditorDoc, after: EditorDoc): DraftPatch {
         else after.coverImageCredit?.takeIf { it != before.coverImageCredit },
         coverImageAlt = if (clearingCover) null
         else after.coverImageAlt?.takeIf { it != before.coverImageAlt },
+        seriesId = after.seriesId?.takeIf { it != before.seriesId },
+        // A list, unlike a string, is sent whenever it differs — including
+        // when it becomes empty, which is how a writer removes their last
+        // keyword and gets the publish-time fill-in back.
+        keywords = after.keywords.takeIf { it != before.keywords },
         clearCover = clearingCover,
+        clearSeries = clearingSeries,
     )
 }
