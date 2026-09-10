@@ -10,7 +10,9 @@ import { useTaxonomy } from "@/lib/use-taxonomy";
 // Figma 02.01. The chips are the LIVE taxonomy (contentCategory, 0055), not
 // a fixed list in this file — a category the founder renames or deactivates
 // in the dashboard changes here on the next load, with no deploy.
-export function InterestsForm() {
+// `returnTo` is the Settings entrance — see the note above LanguageForm for
+// why the row cannot simply link at the onboarding step.
+export function InterestsForm({ returnTo }: { returnTo?: string } = {}) {
   const { categories } = useTaxonomy();
   const router = useRouter();
   // Nothing pre-selected. A default here is an answer the reader never
@@ -70,20 +72,11 @@ export function InterestsForm() {
       setError(body?.error ?? "Could not save your interests. Try again.");
       return;
     }
-    router.push("/onboarding/language");
+    router.push(returnTo ?? "/onboarding/language");
   }
 
-  return (
-    <OnboardingShell
-      step="interests"
-      heading="What are you interested in?"
-      subtitle="Choose topics you enjoy reading and writing about. You can change these later."
-      action={
-        <FormButton type="button" disabled={isSaving || selected.size === 0} onClick={() => void save()}>
-          {isSaving ? "Saving…" : "Pick & Proceed"}
-        </FormButton>
-      }
-    >
+  const chips = (
+    <>
       <div className="flex flex-wrap gap-2">
         {categories.map((category) => {
           const isOn = selected.has(category.slug);
@@ -112,6 +105,35 @@ export function InterestsForm() {
         {selected.size} of {MAX_PROFILE_INTERESTS} chosen
       </p>
       {error ? <p className="mt-2 text-xs text-error">{error}</p> : null}
+    </>
+  );
+
+  const button = (
+    <FormButton type="button" disabled={isSaving || selected.size === 0} onClick={() => void save()}>
+      {isSaving ? "Saving…" : returnTo ? "Save" : "Pick & Proceed"}
+    </FormButton>
+  );
+
+  if (returnTo) {
+    return (
+      <div className="flex flex-col gap-6">
+        <p className="text-[13px] leading-5 text-text-muted">
+          Your interests shape the feed. Between one and {MAX_PROFILE_INTERESTS}.
+        </p>
+        {chips}
+        {button}
+      </div>
+    );
+  }
+
+  return (
+    <OnboardingShell
+      step="interests"
+      heading="What are you interested in?"
+      subtitle="Choose topics you enjoy reading and writing about. You can change these later."
+      action={button}
+    >
+      {chips}
     </OnboardingShell>
   );
 }

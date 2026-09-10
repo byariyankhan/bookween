@@ -55,7 +55,16 @@ internal val LANGUAGES: List<Pair<String, String>> = Languages.ALL
 fun InterestsRoute(
     profiles: ProfileSource,
     modifier: Modifier = Modifier,
+    /**
+     * True when this is Settings › Interests rather than the sign-up gate.
+     *
+     * The site's row used to link at the onboarding step itself, and
+     * `proxy.ts` bounces a reader who has already answered to "/" — so the
+     * row landed them on the home page. Same picker, its own door.
+     */
+    inSettings: Boolean = false,
     onNext: () -> Unit = {},
+    onBack: () -> Unit = {},
     onSignedOut: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
@@ -74,11 +83,17 @@ fun InterestsRoute(
     OnboardingShell(
         step = OnboardingStep.INTERESTS,
         heading = "What are you interested in?",
-        subtitle = "Choose topics you enjoy reading and writing about. You can change these later.",
+        subtitle = if (inSettings) {
+            "Your interests shape the feed. Between one and ${OnboardingGate.MAX_INTERESTS}."
+        } else {
+            "Choose topics you enjoy reading and writing about. You can change these later."
+        },
         modifier = modifier,
+        settingsTitle = if (inSettings) "Interests" else null,
+        onBack = if (inSettings) onBack else null,
         action = {
             PrimaryButton(
-                label = "Pick & Proceed",
+                label = if (inSettings) "Save" else "Pick & Proceed",
                 enabled = chosen.isNotEmpty(),
                 busy = saving,
                 busyLabel = "Saving…",
@@ -138,6 +153,8 @@ fun InterestsRoute(
 fun LanguageRoute(
     profiles: ProfileSource,
     modifier: Modifier = Modifier,
+    /** True when this is Settings › Language — see [InterestsRoute]. */
+    inSettings: Boolean = false,
     onNext: () -> Unit = {},
     onBack: () -> Unit = {},
     onSignedOut: () -> Unit = {},
@@ -154,12 +171,19 @@ fun LanguageRoute(
     OnboardingShell(
         step = OnboardingStep.LANGUAGE,
         heading = "Choose your language",
-        subtitle = "Select the languages you read and write in. You can change these later.",
+        subtitle = if (inSettings) {
+            // Said plainly because it is a hard filter, not a preference: an
+            // article in a language nobody ticked never reaches the feed.
+            "The feed only shows articles in the languages you pick."
+        } else {
+            "Select the languages you read and write in. You can change these later."
+        },
         modifier = modifier,
+        settingsTitle = if (inSettings) "Language" else null,
         onBack = onBack,
         action = {
             PrimaryButton(
-                label = "Save & Continue",
+                label = if (inSettings) "Save" else "Save & Continue",
                 enabled = chosen.isNotEmpty(),
                 busy = saving,
                 busyLabel = "Saving…",

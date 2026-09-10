@@ -56,6 +56,8 @@
                 <data android:path="/settings/profile" />
                 <data android:path="/settings/account" />
                 <data android:path="/settings/notifications" />
+                <data android:path="/settings/language" />
+                <data android:path="/settings/interests" />
                 <data android:path="/settings/blocked" />
                 <data android:path="/settings/data-privacy" />
                 <!-- The twelve written policies, at the site's own four
