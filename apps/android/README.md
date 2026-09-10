@@ -168,6 +168,27 @@ which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
 
+## The launcher icon, and the mask that cuts it
+
+An adaptive icon is 108 wide and the launcher keeps as little as a **66-wide
+circle** of it: the outer 18 on each side is bleed, and a round mask takes the
+corners of the 72 square inside that. The mark was generated 60 wide, which
+put its furthest painted pixel 37.85 from the centre — past the 36 of the mask
+itself — so on a round-icon launcher the book's outer edges were cut off flat.
+
+It is 48 now, which is the size the mark has on the brand asset: in
+`asset/Logo.png` the book spans 66.5% of the tile, and 66.5% of the 72 a mask
+is guaranteed to show is 47.9. `LauncherIconTest` renders the drawable and
+measures PAINTED PIXELS — nothing may reach past 33 from the centre, the mark
+must be centred within half a unit, and it must stay near the asset's own
+proportion.
+
+Painted pixels rather than path data, because that distinction is half the
+bug: the top of the book is a curve that never reaches its own control points,
+so the generator's bounds were 7 units taller than the drawing and left the
+mark sitting 0.6 below the centre of its own icon. `MARK` in
+`scripts/lottie-to-vector.py` carries the measured bounds now.
+
 ## Waiting looks like the thing that is coming
 
 No spinners. `Bone` in `:core:design` is the site's `.skeleton-bone` — a

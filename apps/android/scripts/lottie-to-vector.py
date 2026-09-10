@@ -22,14 +22,30 @@ TARGET = ROOT / "apps/android/core/design/src/main/res/drawable/ic_bookween_logo
 # would be one file too many the first time the logo changes.
 LAUNCHER = ROOT / "apps/android/app/src/main/res/drawable/ic_launcher_foreground.xml"
 
-# The mark's own bounds in the artwork's 500x500 space, stroke included
-# (half of 34.824 on each side). Measured from the output, not guessed.
-MARK = {"left": 75.88, "right": 424.12, "top": 101.68, "bottom": 391.49}
-# An adaptive icon is 108x108 and only the middle 72x72 is guaranteed to
-# survive the launcher's mask; the safe zone inside that circle is about 66.
-# Sizing the mark to 60 leaves it clear of every mask shape, round included.
+# The mark's PAINTED bounds in the artwork's 500x500 space — rendered and
+# measured, not taken from the path data.
+#
+# The two are not the same and the difference showed on a phone: the top of
+# the book is a curve that never reaches its own control points, so bounds
+# read off the path data put the mark 7 units taller than it draws and left
+# it sitting 0.6dp below the centre of the icon.
+MARK = {"left": 75.86, "right": 424.10, "top": 108.77, "bottom": 391.72}
+
+# An adaptive icon is 108x108, of which the launcher may keep as little as a
+# 66-wide circle: the outer 18 on each side is bleed, and a round mask cuts
+# the corners of the 72 square inside that.
+#
+# The mark was sized to 60 wide, and 60 wide is CLIPPED: its furthest painted
+# pixel sat 37.85 from the centre, past the 36 of a circular mask, so the
+# book's outer edges were cut off on a round-icon launcher — the founder
+# photographed it on 2026-09-10.
+#
+# 48 is the size the mark has on the brand asset itself: in asset/Logo.png the
+# book spans 66.5% of the tile, and 66.5% of the 72 a mask is guaranteed to
+# show is 47.9. It puts the furthest painted pixel at about 30 — inside the 33
+# of the safe circle, with the generous green margin the logo is drawn with.
 CANVAS = 108.0
-MARK_SIZE = 60.0
+MARK_SIZE = 48.0
 
 HEADER = """<?xml version="1.0" encoding="utf-8"?>
 <!--
