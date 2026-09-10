@@ -3741,6 +3741,38 @@
         "reuse": "needs-change",
         "reason": "The verb itself is native-friendly (one JSON array, one atomic write, drafts allowed alongside published posts), but it is DESTRUCTIVE-BY-OMISSION and there is no read endpoint to build the payload from: anything not in the array leaves the series. On web that is safe because /series/[id]/manage is server-rendered with the current ordered list already in hand; a native client has no GET for a series' articles (server/series.ts getSeriesArticles) or for the addable-article picker (getAddableArticles), so it cannot construct a correct postIds array without first shipping a read endpoint. Until that exists, a native Manage-Series screen calling this risks silently emptying a series."
       }
+    },
+    "POST /api/admin/users/[id]/writing": {
+      "file": "apps/web/src/app/api/admin/users/[id]/writing/route.ts",
+      "auth": {
+        "gate": "admin",
+        "marker": "requireAdminSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": false,
+        "readerClassified": "admin"
+      },
+      "rateLimited": false,
+      "pathParams": [
+        "id"
+      ],
+      "query": [],
+      "request": [
+        "action:\"revoke\" | \"restore\":required",
+        "reason:string:required when action is \"revoke\" (trimmed, non-empty, max 1000); optional on restore, recorded when present"
+      ],
+      "response": "{ verifiedCategory: string | null }",
+      "statusCodes": [
+        "200:revoke clears profile.verifiedCategory (the writing permission itself, re-read per request by server/writer-gate.ts, so the editor, draft saves and publishing all refuse from the next request on); restore writes back the category of the caller's most recent APPROVED verificationApplication. Either way one row in verificationAuditLog with action writing_revoked/writing_restored, no applicationId, and the category plus the reason in detail. Published articles are never touched.",
+        "400:action is neither \"revoke\" nor \"restore\"; revoke with an empty reason ({error:\"A reason is required to remove writing access.\"}); reason longer than 1000",
+        "401:no admin session ({error:\"Not authorized\"})",
+        "404:no profile row for that user id ({error:\"User not found.\"})",
+        "409:revoking an account that already has none ({error:\"This account has no writing access to remove.\"}), restoring one that already has it, or restoring one with no approved application to put back"
+      ],
+      "mobile": {
+        "reuse": "web-only",
+        "reason": "Removing a writer's permission to publish, from the dashboard Users screen. Admin-session only. Native clients see the EFFECT instead: the writer gate they already call answers not-a-writer, so the editor closes and the verification wall appears."
+      }
     }
   }
 }

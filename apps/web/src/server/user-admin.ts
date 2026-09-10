@@ -13,6 +13,12 @@ export type AdminUserRow = {
   code: string | null;
   verifiedCategory: string | null;
   verifiedCategoryName: string | null;
+  // The category their most recent APPROVED application was for. Only
+  // interesting once `verifiedCategory` is null: it is what the dashboard
+  // puts back when writing access is restored, so restoring returns the
+  // permission they were actually approved for rather than one an admin
+  // picked from a menu.
+  restorableCategory: string | null;
   monetized: boolean;
   articleCount: number;
   followerCount: number;
@@ -89,6 +95,14 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
           .select((inner) => inner.fn.countAll<string>().as("c"))
           .whereRef("follow.followingId", "=", "user.id")
           .as("followerCount"),
+        eb
+          .selectFrom("verificationApplication")
+          .select("verificationApplication.category")
+          .whereRef("verificationApplication.userId", "=", "user.id")
+          .where("verificationApplication.status", "=", "approved")
+          .orderBy("verificationApplication.reviewedAt", "desc")
+          .limit(1)
+          .as("restorableCategory"),
       ])
       .where(matches)
       .orderBy("user.createdAt", "desc")
@@ -115,6 +129,7 @@ export async function listAdminUsers(filters: AdminUserFilters): Promise<{
       code: row.code,
       verifiedCategory: row.verifiedCategory,
       verifiedCategoryName: row.verifiedCategoryName,
+      restorableCategory: row.restorableCategory ?? null,
       monetized: row.verifiedCategory != null,
       articleCount: Number(row.articleCount ?? 0),
       followerCount: Number(row.followerCount ?? 0),

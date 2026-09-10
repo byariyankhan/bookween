@@ -4,6 +4,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { AdminPagination } from "@/components/admin/admin-pagination";
 import { UsersFilters } from "@/components/admin/users-filters";
 import { UserStatusActions } from "@/components/admin/user-status-actions";
+import { UserWritingActions } from "@/components/admin/user-writing-actions";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { colorForId, formatShortDate } from "@/lib/feed-format";
 import { publicProfileUrl } from "@/lib/public-site";
@@ -75,7 +76,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                 <th scope="col" className="w-[80px] py-3.5 pr-4 font-semibold">Articles</th>
                 <th scope="col" className="w-[90px] py-3.5 pr-4 font-semibold">Followers</th>
                 <th scope="col" className="w-[240px] py-3.5 pr-4 font-semibold">Tags</th>
-                <th scope="col" className="w-[110px] py-3.5 pr-5 text-right font-semibold">Actions</th>
+                <th scope="col" className="w-[150px] py-3.5 pr-5 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -147,8 +148,18 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/admin
                     )}
                   </td>
                   <td className="py-3.5 pr-5">
-                    <div className="flex justify-end">
+                    {/* Two separate decisions, stacked: whether the account
+                        may sign in at all, and whether it may publish.
+                        Removing writing access leaves the account and its
+                        published work exactly where they are. */}
+                    <div className="flex flex-col items-end gap-2">
                       <UserStatusActions userId={user.id} userName={user.name} status={user.status} />
+                      <UserWritingActions
+                        userId={user.id}
+                        userName={user.name}
+                        verifiedCategory={user.verifiedCategory}
+                        restorableCategory={user.restorableCategory}
+                      />
                     </div>
                   </td>
                 </tr>
