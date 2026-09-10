@@ -39,6 +39,8 @@ fun FriendsScreen(
     incoming: List<FriendRequestDto>,
     modifier: Modifier = Modifier,
     busyId: String? = null,
+    /** True until both lists answer — "No friends yet" is otherwise a guess. */
+    loading: Boolean = false,
     onBack: () -> Unit = {},
     onOpen: (code: String) -> Unit = {},
     onAccept: (FriendRequestDto) -> Unit = {},
@@ -51,6 +53,16 @@ fun FriendsScreen(
             .testTag(AccountTags.FRIENDS),
     ) {
         AccountHeader("Friends", onBack)
+
+        if (loading && friends.isEmpty() && incoming.isEmpty()) {
+            PersonRowsSkeleton(
+                count = 5,
+                modifier = Modifier.padding(top = 16.dp),
+                horizontalPadding = 20.dp,
+                label = "Loading friends",
+            )
+            return@Column
+        }
 
         if (friends.isEmpty() && incoming.isEmpty()) {
             BookweenLabel(

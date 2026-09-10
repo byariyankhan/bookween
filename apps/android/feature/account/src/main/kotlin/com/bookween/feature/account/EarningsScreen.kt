@@ -36,6 +36,7 @@ object EarningsTags {
     const val WITHDRAW = "earnings:withdraw"
     const val LEDGER_EMPTY = "earnings:ledger-empty"
     const val NOT_A_PUBLISHER = "earnings:not-a-publisher"
+    const val SKELETON = "earnings:skeleton"
     fun entry(id: String) = "earnings:entry:$id"
 }
 
@@ -56,6 +57,16 @@ object EarningsTags {
 fun EarningsScreen(
     data: EarningsDto,
     modifier: Modifier = Modifier,
+    /**
+     * True until `/api/monetization/summary` answers.
+     *
+     * This screen is seeded with a VERIFIED publisher holding nothing, so
+     * until this existed a writer with money in the ledger was shown a
+     * balance of $0 — the one number on the screen they came for, invented.
+     * The gate below is held back for the same reason: whether this account
+     * is a publisher is not known yet either.
+     */
+    loading: Boolean = false,
     onBack: () -> Unit = {},
     onWithdraw: () -> Unit = {},
     onMembers: () -> Unit = {},
@@ -68,6 +79,13 @@ fun EarningsScreen(
             .testTag(EarningsTags.SCREEN),
     ) {
         AccountHeader("Earnings", onBack)
+
+        if (loading) {
+            EarningsSkeleton(
+                Modifier.padding(horizontal = 16.dp).padding(top = 16.dp),
+            )
+            return@Column
+        }
 
         if (!data.isVerifiedPublisher) {
             // The site's own gate: monetization is a verified publisher's

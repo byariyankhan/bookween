@@ -29,6 +29,8 @@ fun BlockedUsersScreen(
     blocked: List<BlockedUserDto>,
     modifier: Modifier = Modifier,
     busyId: String? = null,
+    /** True until the list answers — the empty state is otherwise a guess. */
+    loading: Boolean = false,
     error: String? = null,
     onBack: () -> Unit = {},
     onOpen: (BlockedUserDto) -> Unit = {},
@@ -41,6 +43,14 @@ fun BlockedUsersScreen(
             .testTag(AccountTags.BLOCKED),
     ) {
         AccountHeader("Blocked Users", onBack)
+        if (loading && blocked.isEmpty()) {
+            PersonRowsSkeleton(
+                count = 3,
+                modifier = Modifier.padding(top = 16.dp),
+                label = "Loading blocked users",
+            )
+            return@Column
+        }
         if (blocked.isEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(24.dp).testTag(AccountTags.BLOCKED_EMPTY),
