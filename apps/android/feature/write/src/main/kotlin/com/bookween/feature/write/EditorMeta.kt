@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -39,9 +41,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import coil3.compose.AsyncImage
@@ -619,11 +623,10 @@ private fun SeriesField(
 }
 
 /**
- * Up to five keywords, and the promise that leaving them empty is fine.
+ * Up to five keywords.
  *
- * The helper line is the site's, word for word, and it is not decoration: the
- * publish endpoint reads the article and fills these in when the writer left
- * them empty, so a writer who does nothing here loses nothing.
+ * Leaving them empty is still fine — the publish endpoint reads the article
+ * and fills them in — but the screen no longer says so in a paragraph.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -647,13 +650,10 @@ private fun KeywordsField(doc: EditorDoc, onChange: (EditorDoc) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.testTag(WriteTags.EDITOR_KEYWORDS),
     ) {
+        // The label and the chips, with nothing between them. The line that
+        // used to sit here went at the founder's word on 2026-09-10, on the
+        // site as well as here, and 06.02 in Figma never had one.
         MetaLabel("Keywords")
-        BookweenLabel(
-            "Optional — left empty, we read the article and fill these in on publish.",
-            12,
-            BookweenPalette.textMuted,
-            lineHeight = 18,
-        )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -815,26 +815,39 @@ private fun CoverImageField(doc: EditorDoc, onChange: (EditorDoc) -> Unit, onPic
             }
         }
 
-        // "© " and then the credit, on one line at 11px — the site's own row,
-        // drawn with or without a cover exactly as it is there.
+        // "© " and then the credit, on ONE 11px line with no box around it —
+        // the site draws a bare input inside a label, and a bordered field
+        // here made the app's cover look like a form where the site's looks
+        // like a caption. The founder photographed the two side by side.
         Row(verticalAlignment = Alignment.CenterVertically) {
             BookweenLabel("©", 11, BookweenPalette.textMuted, modifier = Modifier.padding(end = 6.dp))
-            BookweenField(
-                label = "",
-                value = doc.coverImageCredit.orEmpty(),
-                onValueChange = {
-                    onChange(
-                        doc.copy(
-                            coverImageCredit = it
-                                .take(PublishRules.MAX_COVER_CREDIT_LENGTH)
-                                .ifBlank { null },
-                        ),
-                    )
-                },
-                placeholder = "Image credit (optional)",
-                modifier = Modifier.weight(1f),
-                tag = WriteTags.EDITOR_COVER_CREDIT,
-            )
+            Box(modifier = Modifier.weight(1f)) {
+                if (doc.coverImageCredit.isNullOrEmpty()) {
+                    BookweenLabel("Image credit (optional)", 11, BookweenPalette.textMuted)
+                }
+                BasicTextField(
+                    value = doc.coverImageCredit.orEmpty(),
+                    onValueChange = {
+                        onChange(
+                            doc.copy(
+                                coverImageCredit = it
+                                    .take(PublishRules.MAX_COVER_CREDIT_LENGTH)
+                                    .ifBlank { null },
+                            ),
+                        )
+                    },
+                    singleLine = true,
+                    textStyle = TextStyle(
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        color = BookweenPalette.body,
+                    ),
+                    cursorBrush = SolidColor(BookweenPalette.accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(WriteTags.EDITOR_COVER_CREDIT),
+                )
+            }
         }
 
         // Alt text lives with the picture it describes, and only when there IS

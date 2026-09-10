@@ -413,9 +413,14 @@ class WriteScreensTest {
                 onChange = { keywords = it.keywords },
             )
         }
-        compose.onNodeWithText(
-            "Optional — left empty, we read the article and fill these in on publish.",
-        ).performScrollTo().assertIsDisplayed()
+        // No paragraph under the label: it went at the founder's word, on the
+        // site as well as here.
+        assertTrue(
+            compose.onAllNodesWithText(
+                "Optional — left empty, we read the article and fill these in on publish.",
+            ).fetchSemanticsNodes().isEmpty(),
+        )
+        compose.onNodeWithTag(WriteTags.EDITOR_KEYWORDS).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(WriteTags.EDITOR_KEYWORD_ADD).performScrollTo().performClick()
         compose.onNodeWithTag(WriteTags.EDITOR_KEYWORD_INPUT).performScrollTo()
             .performTextInput("padma")

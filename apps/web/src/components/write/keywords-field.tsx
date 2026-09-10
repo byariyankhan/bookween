@@ -34,10 +34,12 @@ export function KeywordsField({
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Keywords</p>
-      <p className="mb-2 mt-1 text-xs text-text-muted">
-        Optional — left empty, we read the article and fill these in on publish.
-      </p>
+      {/* The label and the chips, and nothing between them. The line that
+          used to sit here — "Optional — left empty, we read the article and
+          fill these in on publish." — is gone at the founder's word
+          (2026-09-10); 06.02 in Figma has no such line either. What it said
+          is still true: publish fills these in when they are left empty. */}
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Keywords</p>
       <div className="flex flex-wrap items-center gap-2">
         {keywords.map((keyword) => (
           <span
