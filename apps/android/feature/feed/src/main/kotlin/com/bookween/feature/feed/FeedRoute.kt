@@ -102,12 +102,13 @@ fun FeedRoute(
     }
 
     when {
-        posts.isEmpty() && loading -> Centered(modifier) {
-            CircularProgressIndicator(
-                color = BookweenPalette.accentBright,
-                modifier = Modifier.testTag(FeedTags.LOADING_MORE),
-            )
-        }
+        // The feed's own shape, shimmering, rather than a spinner in the
+        // middle of an empty screen — Figma 14.01, and what the site has
+        // served since the skeletons landed there.
+        posts.isEmpty() && loading -> FeedSkeleton(
+            modifier = modifier,
+            contentPadding = PaddingValues(bottom = bottomInset),
+        )
 
         posts.isEmpty() && error != null -> Centered(modifier) {
             Message(error!!)

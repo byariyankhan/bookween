@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +44,8 @@ import com.bookween.core.design.WriterBadge
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.model.WriterResultDto
 import com.bookween.feature.feed.FeedScreen
+import com.bookween.feature.feed.FeedSkeleton
+import com.bookween.core.design.Bone
 import com.bookween.tokens.BookweenPalette
 
 /** Which half of the results is showing. The site's own two tabs. */
@@ -129,7 +132,13 @@ fun SearchScreen(
         }
 
         when {
-            !hasQuery || !searched -> Empty(query = "")
+            // A query typed and no answer yet: the shape of what is coming,
+            // per tab. It said "Search for articles and writers" here — the
+            // screen's resting copy — through every search, so the one moment
+            // a reader wants to know something is happening said nothing.
+            hasQuery && !searched ->
+                if (tab == SearchTab.ARTICLES) FeedSkeleton(count = 4) else WriterListSkeleton()
+            !hasQuery -> Empty(query = "")
             tab == SearchTab.ARTICLES && articles.isNotEmpty() -> FeedScreen(
                 posts = articles,
                 modifier = Modifier.testTag(DiscoverTags.RESULTS),
@@ -268,6 +277,33 @@ private fun Pill(text: String, selected: Boolean, tag: String, onClick: () -> Un
             if (selected) BookweenPalette.text else BookweenPalette.textMuted,
             weight = FontWeight.W600,
         )
+    }
+}
+
+/**
+ * Four rows of bones, on the writer row's own measurements — what the
+ * Writers tab shows while a search is in flight.
+ */
+@Composable
+private fun WriterListSkeleton() {
+    Column(modifier = Modifier.fillMaxSize().testTag(DiscoverTags.WRITERS_SKELETON)) {
+        repeat(4) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Bone(Modifier.size(44.dp), strong = true, shape = CircleShape)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Bone(Modifier.width(140.dp).height(14.dp), strong = true)
+                    Bone(Modifier.width(90.dp).height(10.dp))
+                }
+                Bone(Modifier.width(76.dp).height(32.dp), shape = RoundedCornerShape(percent = 50))
+            }
+        }
     }
 }
 

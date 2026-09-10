@@ -152,6 +152,7 @@ fun HubRoute(
         modifier = modifier,
         parentLabel = hub?.parentLabel,
         topics = hub?.topics.orEmpty(),
+        loading = hub == null && !missing,
         onBack = onBack,
         onOpen = onOpen,
         onTopic = onTopic,

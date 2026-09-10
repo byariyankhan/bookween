@@ -7,6 +7,7 @@ object MessageTags {
     const val CHATS_NEW = "messages:chats:new"
     const val CHATS_SEARCH = "messages:chats:search"
     const val CHATS_EMPTY = "messages:chats:empty"
+    const val CHATS_SKELETON = "messages:chats:skeleton"
     fun tab(name: String) = "messages:tab:$name"
     fun row(id: String) = "messages:row:$id"
     fun time(id: String) = "messages:time:$id"

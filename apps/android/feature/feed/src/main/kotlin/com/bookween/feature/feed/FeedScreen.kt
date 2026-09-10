@@ -51,6 +51,9 @@ object FeedTags {
     const val LIST = "feed:list"
     const val CARD = "feed:card"
     const val LOADING_MORE = "feed:loading-more"
+
+    /** The card-shaped stand-in a surface draws while its posts are in flight. */
+    const val SKELETON = "feed:skeleton"
     const val RETRY = "feed:retry"
 
     /** The bookmarks screen's remove affordance, drawn on the card itself. */
@@ -100,13 +103,10 @@ fun FeedScreen(
             PostCard(post, onOpen = { onOpen(post) })
         }
         if (loadingMore) {
+            // One more card's worth of bones, not a spinner: the next page is
+            // more of the same shape, and saying so is what a skeleton is for.
             item {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = BookweenPalette.accentBright,
-                        modifier = Modifier.testTag(FeedTags.LOADING_MORE),
-                    )
-                }
+                FeedCardSkeleton(modifier = Modifier.testTag(FeedTags.LOADING_MORE))
             }
         }
         // Asking for the next page when the last card composes, rather than on
@@ -150,7 +150,7 @@ fun PostCard(
             .fillMaxWidth()
             .clickable(onClick = onOpen)
             .testTag(FeedTags.CARD)
-            .padding(bottom = 20.dp),
+            .padding(bottom = FeedCardMetrics.CARD_GAP),
     ) {
         if (onRemoveBookmark == null) {
             Thumbnail(post)
@@ -179,9 +179,15 @@ fun PostCard(
         }
         // px-4 pt-3 — the text keeps its own gutter on a phone because the row
         // around it does not have one.
-        Row(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
+        Row(
+            modifier = Modifier.padding(
+                start = FeedCardMetrics.GUTTER,
+                end = FeedCardMetrics.GUTTER,
+                top = FeedCardMetrics.META_TOP,
+            ),
+        ) {
             Avatar(post)
-            Column(modifier = Modifier.padding(start = 10.dp)) {
+            Column(modifier = Modifier.padding(start = FeedCardMetrics.TEXT_START)) {
                 BasicText(
                     text = ArticleText.build(
                         listOf(Inline(post.title)),
@@ -199,7 +205,7 @@ fun PostCard(
                     ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.heightIn(min = 44.dp),
+                    modifier = Modifier.heightIn(min = FeedCardMetrics.TITLE_HEIGHT),
                 )
                 Row(
                     modifier = Modifier.padding(top = 2.dp),
@@ -236,7 +242,7 @@ private fun Thumbnail(post: PostPreviewDto) {
                 // aspect-video, and NO corner radius on a phone: the web's
                 // `sm:rounded-card` starts at the small breakpoint, so a card
                 // that spans the screen has square corners.
-                .aspectRatio(16f / 9f)
+                .aspectRatio(FeedCardMetrics.THUMB_RATIO)
                 .background(BookweenPalette.surface),
         )
         // bg-black/70, bottom-right, 11px medium — the read time.
@@ -261,11 +267,13 @@ private fun Avatar(post: PostPreviewDto) {
             model = post.authorImage,
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.size(36.dp).clip(CircleShape).background(BookweenPalette.surface),
+            modifier = Modifier.size(FeedCardMetrics.AVATAR).clip(CircleShape)
+                .background(BookweenPalette.surface),
         )
     } else {
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(BookweenPalette.surface),
+            Modifier.size(FeedCardMetrics.AVATAR).clip(CircleShape)
+                .background(BookweenPalette.surface),
             contentAlignment = Alignment.Center,
         ) {
             Label(post.authorName.take(1).uppercase(), size = 14, colour = BookweenPalette.text, weight = FontWeight.W600)

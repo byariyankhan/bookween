@@ -168,6 +168,42 @@ which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
 
+## Waiting looks like the thing that is coming
+
+No spinners. `Bone` in `:core:design` is the site's `.skeleton-bone` — a
+200%-wide gradient of base → sheen → base swept over 1500ms, ease-in-out,
+forever — and every surface that waits draws its own shape out of them.
+
+The three the site and Figma both have are ported frame for frame: the home
+feed (14.01, 341:12), the article (14.02, 341:69) and a profile (14.03,
+341:105), from `mobile-page-skeleton.tsx` rather than from the frames —
+the web's own comments record where the frames had drifted from the real
+components, and the corrections are what a reader actually sees.
+
+Four more surfaces got one because they were saying something untrue while
+they waited: a hub and the Saved Articles screen both claimed "nothing here
+yet" during the fetch, the chats list claimed "No conversations yet.", and a
+profile drew NOTHING at all. Search shows the shape of the tab it is
+searching. What still shows its empty state during a load, and is honest
+about it here rather than in a claim that this is finished: Friends,
+Notifications, My Memberships, My Series, Earnings and Blocked Users.
+
+A skeleton has to be built from the real component's own measurements or the
+page jumps when the data lands — `FeedCardMetrics` exists for exactly that,
+and PostCard and its skeleton both read it. The site learned this the hard
+way: its skeleton copied the card's numbers, drifted 30px, and every card
+jumped on arrival.
+
+Two mechanics worth keeping:
+
+- The shimmer is one `rememberInfiniteTransition` per screen, read inside
+  `drawBehind`. Reading it there keeps the frames in the DRAW phase —
+  nothing recomposes sixty times a second.
+- An infinite animation never lets Compose go idle, so **`waitForIdle()` and
+  `captureToImage()` hang** on any screen with a skeleton on it. Tests drive
+  `mainClock` by hand (`autoAdvance = false`, then `advanceTimeBy`), and a
+  screenshot comes from `decorView.draw(Canvas(bitmap))` instead.
+
 ## Offline is the feature, not an optimisation
 
 The audience reads on Bangladeshi mobile data, so every read goes through the

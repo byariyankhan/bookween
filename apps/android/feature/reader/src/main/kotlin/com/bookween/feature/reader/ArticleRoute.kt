@@ -256,12 +256,9 @@ fun ArticleRoute(
             ),
         )
 
-        ArticleUiState.Loading -> Centered(modifier) {
-            CircularProgressIndicator(
-                color = BookweenPalette.accentBright,
-                modifier = Modifier.testTag(ReaderTags.LOADING),
-            )
-        }
+        // The article's own shape rather than a spinner — Figma 14.02, and
+        // what `MobileArticleSkeleton` has served on the site.
+        ArticleUiState.Loading -> ArticleSkeleton(modifier)
 
         is ArticleUiState.Error -> Centered(modifier) {
             Message(current.message)

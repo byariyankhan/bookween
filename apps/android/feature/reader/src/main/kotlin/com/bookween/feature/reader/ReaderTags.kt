@@ -9,6 +9,9 @@ package com.bookween.feature.reader
  * marks when a reader turns the system font up.
  */
 object ReaderTags {
+    /** The article's own shape, shimmering, while it is fetched. */
+    const val SKELETON = "reader:skeleton"
+
     const val QUOTE_RULE = "reader:quote-rule"
     const val QUOTE_BODY = "reader:quote-body"
     const val ARTICLE_IMAGE = "reader:article-image"
@@ -23,7 +26,6 @@ object ReaderTags {
      */
     const val HEADER_BOOKMARK = "reader:header-bookmark"
     const val TITLE = "reader:title"
-    const val LOADING = "reader:loading"
     const val RETRY = "reader:retry"
 
     // The engagement row and the thread under it.
