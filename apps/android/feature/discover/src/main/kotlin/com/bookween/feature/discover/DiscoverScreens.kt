@@ -47,6 +47,7 @@ import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.model.TaxonomyEntryDto
 import com.bookween.core.model.WriterResultDto
 import com.bookween.feature.feed.FeedScreen
+import com.bookween.feature.feed.FeedSkeleton
 import com.bookween.core.design.ArticleText
 import com.bookween.tokens.BookweenPalette
 
@@ -55,6 +56,9 @@ object DiscoverTags {
     const val TAB_ARTICLES = "discover:tab-articles"
     const val TAB_WRITERS = "discover:tab-writers"
     const val WRITERS = "discover:writers"
+
+    /** The writer rows' own stand-in while a search is in flight. */
+    const val WRITERS_SKELETON = "discover:writers-skeleton"
     const val CLEAR = "discover:clear"
     const val FOLLOW = "discover:follow"
     const val TOPICS = "discover:topics"
@@ -74,6 +78,14 @@ fun HubScreen(
     parentLabel: String? = null,
     /** Category only: the topics inside it, which the web page draws as chips. */
     topics: List<TaxonomyEntryDto> = emptyList(),
+    /**
+     * True while the hub is still being fetched.
+     *
+     * Without it this screen said "Nothing published here yet." during the
+     * wait — a statement about the category that nothing had established, and
+     * the one thing the standing rule about never fabricating data forbids.
+     */
+    loading: Boolean = false,
     onBack: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
     onTopic: (String) -> Unit = {},
@@ -128,10 +140,11 @@ fun HubScreen(
                 }
             }
 
-            if (posts.isEmpty()) {
-                Centered { Label("Nothing published here yet.", 15, BookweenPalette.textMuted, DiscoverTags.EMPTY) }
-            } else {
-                FeedScreen(posts = posts, onOpen = onOpen)
+            when {
+                loading -> FeedSkeleton()
+                posts.isEmpty() ->
+                    Centered { Label("Nothing published here yet.", 15, BookweenPalette.textMuted, DiscoverTags.EMPTY) }
+                else -> FeedScreen(posts = posts, onOpen = onOpen)
             }
         }
     }

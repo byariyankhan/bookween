@@ -667,6 +667,7 @@ fun SavedArticlesRoute(
     var posts by remember { mutableStateOf(emptyList<SavedPostDto>()) }
     var folders by remember { mutableStateOf(emptyList<BookmarkFolderDto>()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         when (val result = account.bookmarks()) {
@@ -680,6 +681,7 @@ fun SavedArticlesRoute(
                 error = "You appear to be offline. Saved articles could not be loaded."
             else -> error = "Saved articles could not be loaded."
         }
+        loading = false
     }
 
     SavedArticlesScreen(
@@ -687,6 +689,7 @@ fun SavedArticlesRoute(
         folders = folders,
         modifier = modifier,
         error = error,
+        loading = loading,
         onBack = onBack,
         onOpen = onOpen,
         onExplore = onExplore,

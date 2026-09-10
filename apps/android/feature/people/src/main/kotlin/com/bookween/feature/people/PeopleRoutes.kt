@@ -185,7 +185,10 @@ fun ProfileRoute(
     val loaded = profile
     when {
         missing -> ProfileMissingScreen(modifier, onBack)
-        loaded == null -> Unit
+        // Not `Unit`. This screen used to render NOTHING while the profile was
+        // in flight — a blank canvas, which reads as a broken app rather than
+        // as a wait. Figma 14.03.
+        loaded == null -> ProfileSkeleton(modifier)
         else -> ProfileScreen(
             profile = loaded,
             modifier = modifier,

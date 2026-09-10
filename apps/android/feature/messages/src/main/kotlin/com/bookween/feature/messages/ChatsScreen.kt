@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -37,6 +38,7 @@ import coil3.compose.AsyncImage
 import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.design.BookweenForms
+import com.bookween.core.design.Bone
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.FieldBox
 import com.bookween.core.design.TapTarget
@@ -73,6 +75,13 @@ fun ChatsScreen(
     previews: Map<String, String> = emptyMap(),
     /** Room under the last row for the bottom bar, which is drawn over it. */
     bottomInset: Dp = 0.dp,
+    /**
+     * True until the conversations have answered.
+     *
+     * Without it this screen said "No conversations yet." during every load —
+     * a statement about the account that nothing had established.
+     */
+    loading: Boolean = false,
     onTab: (ChatsTab) -> Unit = {},
     onQuery: (String) -> Unit = {},
     onOpen: (ConversationDto) -> Unit = {},
@@ -147,7 +156,9 @@ fun ChatsScreen(
             }
         }
 
-        if (shown.isEmpty()) {
+        if (loading && conversations.isEmpty()) {
+            ChatsSkeleton(bottomInset)
+        } else if (shown.isEmpty()) {
             BookweenLabel(
                 when (tab) {
                     ChatsTab.REQUESTS -> "No message requests."
@@ -271,6 +282,34 @@ private fun ConversationRow(
             }
         }
         HorizontalDivider(thickness = 1.dp, color = BookweenPalette.border)
+    }
+}
+
+/** Six rows of bones, on the conversation row's own 72dp measure. */
+@Composable
+private fun ChatsSkeleton(bottomInset: Dp) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = bottomInset)
+            .testTag(MessageTags.CHATS_SKELETON),
+    ) {
+        repeat(6) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Bone(Modifier.size(44.dp), strong = true, shape = CircleShape)
+                Column(
+                    modifier = Modifier.weight(1f).padding(start = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Bone(Modifier.width(150.dp).height(14.dp), strong = true)
+                    Bone(Modifier.width(210.dp).height(11.dp))
+                }
+            }
+            HorizontalDivider(thickness = 1.dp, color = BookweenPalette.border)
+        }
     }
 }
 

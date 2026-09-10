@@ -62,6 +62,9 @@ import com.bookween.tokens.BookweenPalette
 
 object ProfileTags {
     const val SCREEN = "profile:screen"
+
+    /** The profile's own shape, shimmering, while it is fetched. */
+    const val SKELETON = "profile:skeleton"
     const val BACK = "profile:back"
     const val NAME = "profile:name"
     const val BADGE = "profile:badge"

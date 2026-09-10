@@ -53,6 +53,7 @@ fun ChatsRoute(
     onNeedsVerification: () -> Unit = {},
 ) {
     var conversations by remember { mutableStateOf(emptyList<ConversationDto>()) }
+    var loading by remember { mutableStateOf(true) }
     var previews by remember { mutableStateOf(emptyMap<String, String>()) }
     var tab by remember { mutableStateOf(ChatsTab.ALL) }
     var query by remember { mutableStateOf("") }
@@ -70,6 +71,11 @@ fun ChatsRoute(
             ConversationsResult.NotVerified -> onNeedsVerification()
             else -> Unit
         }
+        // The list has answered, whatever it said. The previews below are a
+        // second round trip and the rows are already worth showing without
+        // them — waiting for those too would hold the skeleton on a screen
+        // that is ready.
+        loading = false
 
         // The previews, decrypted here because the server could not write
         // them. One call for every conversation, then one open each.
@@ -92,6 +98,7 @@ fun ChatsRoute(
     ChatsScreen(
         conversations = conversations,
         bottomInset = bottomInset,
+        loading = loading,
         modifier = modifier,
         tab = tab,
         query = query,

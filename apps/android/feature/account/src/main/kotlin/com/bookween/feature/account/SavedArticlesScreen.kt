@@ -45,6 +45,7 @@ import com.bookween.core.design.TapTarget
 import com.bookween.core.network.BookmarkFolderDto
 import com.bookween.core.network.SavedPostDto
 import com.bookween.core.model.PostPreviewDto
+import com.bookween.feature.feed.FeedCardSkeleton
 import com.bookween.feature.feed.PostCard
 import com.bookween.tokens.BookweenPalette
 
@@ -58,6 +59,7 @@ object SavedArticlesTags {
     const val FOLDER_SHEET = "saved:folder-sheet"
     const val FOLDER_NAME = "saved:folder-name"
     const val EMPTY = "saved:empty"
+    const val SKELETON = "saved:skeleton"
     const val NONE_FOUND = "saved:none-found"
     const val ERROR = "saved:error"
     fun folder(id: String) = "saved:folder:$id"
@@ -88,6 +90,8 @@ fun SavedArticlesScreen(
     folders: List<BookmarkFolderDto>,
     modifier: Modifier = Modifier,
     error: String? = null,
+    /** True until the bookmarks have answered — see [SavedArticlesTags.SKELETON]. */
+    loading: Boolean = false,
     onBack: () -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
     onRemove: (PostPreviewDto) -> Unit = {},
@@ -242,7 +246,14 @@ fun SavedArticlesScreen(
                     }
                 }
 
-                if (posts.isEmpty()) {
+                if (loading && posts.isEmpty()) {
+                    // "You haven't saved anything yet" is a claim about the
+                    // account; until the list answers, the honest thing on the
+                    // screen is the shape of what is coming.
+                    items(3) {
+                        FeedCardSkeleton(modifier = Modifier.testTag(SavedArticlesTags.SKELETON))
+                    }
+                } else if (posts.isEmpty()) {
                     item { EmptyBookmarks(onExplore) }
                 } else if (visible.isEmpty()) {
                     item {
