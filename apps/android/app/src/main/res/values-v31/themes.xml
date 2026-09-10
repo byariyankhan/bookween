@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Android 12 replaced the plain launch window with a splash screen it
+        composes itself: the app icon, centred on a colour of its choosing.
+        `windowBackground` alone no longer reaches it, which is why the icon
+        still flashed on a phone new enough to have this API.
+
+        The background is the icon's own green, so the splash is the same
+        ground the opening screen draws on and the seam between them is
+        invisible. The icon is transparent, so nothing is drawn on that
+        ground: the mark's entrance belongs to the animation, which starts a
+        frame later and draws itself the way the web's does. A static copy
+        appearing first and then jumping into an animation is the thing being
+        fixed here, not something to keep.
+    -->
+    <style name="Theme.Bookween" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>
