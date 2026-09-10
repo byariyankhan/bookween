@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   lastSeenMessageId,
+  ownEnvelopeKey,
   sentBeforeThisDeviceWasAuthorized,
   type ChatMessage,
 } from "./messages";
@@ -96,5 +97,43 @@ describe("sentBeforeThisDeviceWasAuthorized", () => {
     expect(sentBeforeThisDeviceWasAuthorized(
       message({ encrypted: false, senderDeviceId: "laptop-1", wrappedKey: null }),
     )).toBe(false);
+  });
+});
+
+describe("ownEnvelopeKey", () => {
+  const envelopes = [
+    { deviceId: "peer-phone", wrappedKey: "cGVlcg" },
+    { deviceId: "my-laptop", wrappedKey: "bGFwdG9w" },
+    { deviceId: "my-phone", wrappedKey: "cGhvbmU" },
+  ];
+
+  it("hands the sender back the envelope it wrapped for itself", () => {
+    expect(ownEnvelopeKey("my-phone", envelopes)).toBe("cGhvbmU");
+  });
+
+  it("never hands back another device's envelope", () => {
+    // The peer's envelope would not open here, and a bubble drawn from it
+    // reads "can't be opened on this device" — worse than the truth.
+    expect(ownEnvelopeKey("unlisted-phone", envelopes)).toBeNull();
+  });
+
+  it("is null for a client that predates per-device keys", () => {
+    expect(ownEnvelopeKey(null, envelopes)).toBeNull();
+  });
+
+  it("closes the loop: a sent message never reads as before-this-device", () => {
+    // The bug this pair exists to prevent. The send reply is the one row a
+    // client draws without fetching it, so build that row exactly as the
+    // server now does and ask the thread's own question of it.
+    const sent: ChatMessage = {
+      id: "01932f00-0000-7000-8000-000000000001",
+      from: "me",
+      text: "Y2lwaGVy",
+      encrypted: true,
+      senderDeviceId: "my-phone",
+      wrappedKey: ownEnvelopeKey("my-phone", envelopes),
+      createdAt: new Date().toISOString(),
+    };
+    expect(sentBeforeThisDeviceWasAuthorized(sent)).toBe(false);
   });
 });

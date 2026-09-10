@@ -2,7 +2,7 @@ import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
 import { isUuidLike } from "@/lib/uuid";
 import { publishConversationEvent } from "@/server/message-events";
-import type { ChatMessage } from "@/lib/messages";
+import { ownEnvelopeKey, type ChatMessage } from "@/lib/messages";
 import { avatarHexForId, formatShortRelativeTime } from "@/lib/feed-format";
 import { getInitials } from "@/lib/user-display";
 import { isOnline } from "@/lib/presence";
@@ -429,9 +429,23 @@ export async function sendMessageToConversation(
     text: body,
     encrypted,
     senderDeviceId: sealed.senderDeviceId,
-    // The sending device needs no envelope of its own — it can open any it
-    // wrapped — so there is nothing to hand back here.
-    wrappedKey: null,
+    // The sender's OWN envelope, handed straight back.
+    //
+    // It was tempting to return null here on the grounds that a sender can
+    // open anything it wrapped. It cannot, not from this reply alone: a
+    // client that renders the returned row rather than the text it just
+    // typed asks the same question of it as of any other message —
+    // encrypted, sealed by a known device, no envelope for me? — and that is
+    // exactly the shape of "sent before this device was authorized". The
+    // Android thread drew that sentence on the sender's own message, one
+    // second after sending it.
+    //
+    // So the row goes back complete, the way GET returns it. The device
+    // already wrapped a key for itself (that is what lets it re-read its own
+    // history after a restart); this just stops the reply from being the one
+    // place that withholds it. Null only when a client sent no envelope for
+    // itself, which is the honest answer for a client that cannot read it.
+    wrappedKey: ownEnvelopeKey(sealed.senderDeviceId, sealed.envelopes),
     createdAt: createdAt.toISOString(),
   };
 }
