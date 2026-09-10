@@ -28,6 +28,7 @@ import com.bookween.tokens.BookweenPalette
 object SeriesLibraryTags {
     const val SCREEN = "series:screen"
     const val EMPTY = "series:empty"
+    const val SKELETON = "series:skeleton"
     fun card(id: String) = "series:card:$id"
 }
 
@@ -47,6 +48,8 @@ object SeriesLibraryTags {
 fun SeriesLibraryScreen(
     series: List<SeriesLibraryItemDto>,
     modifier: Modifier = Modifier,
+    /** True until the shelf answers — "No series yet" is otherwise a guess. */
+    loading: Boolean = false,
     onBack: () -> Unit = {},
     onOpen: (SeriesLibraryItemDto) -> Unit = {},
 ) {
@@ -69,6 +72,11 @@ fun SeriesLibraryScreen(
                 "Organize related articles into reading collections.",
                 13, BookweenPalette.textMuted, lineHeight = 19,
             )
+
+            if (loading) {
+                SeriesSkeleton()
+                return@Column
+            }
 
             if (series.isEmpty()) {
                 Column(

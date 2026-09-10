@@ -42,6 +42,8 @@ fun NotificationsScreen(
     notifications: List<NotificationDto>,
     modifier: Modifier = Modifier,
     busyId: String? = null,
+    /** True until the notifications answer — "Nothing yet." is otherwise a guess. */
+    loading: Boolean = false,
     onBack: () -> Unit = {},
     onOpen: (NotificationDto) -> Unit = {},
     onReadAll: () -> Unit = {},
@@ -68,6 +70,15 @@ fun NotificationsScreen(
                 }
             },
         )
+
+        if (loading && notifications.isEmpty()) {
+            PersonRowsSkeleton(
+                count = 6,
+                modifier = Modifier.padding(top = 8.dp),
+                label = "Loading notifications",
+            )
+            return@Column
+        }
 
         if (notifications.isEmpty()) {
             BookweenLabel(

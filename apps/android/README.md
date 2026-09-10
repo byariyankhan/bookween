@@ -180,13 +180,21 @@ feed (14.01, 341:12), the article (14.02, 341:69) and a profile (14.03,
 the web's own comments record where the frames had drifted from the real
 components, and the corrections are what a reader actually sees.
 
-Four more surfaces got one because they were saying something untrue while
-they waited: a hub and the Saved Articles screen both claimed "nothing here
-yet" during the fetch, the chats list claimed "No conversations yet.", and a
-profile drew NOTHING at all. Search shows the shape of the tab it is
-searching. What still shows its empty state during a load, and is honest
-about it here rather than in a claim that this is finished: Friends,
-Notifications, My Memberships, My Series, Earnings and Blocked Users.
+Every other waiting surface got one too, and most of them because they were
+saying something UNTRUE while they waited rather than because they spun: a
+hub and Saved Articles both claimed "nothing here yet" during the fetch, the
+chats list claimed "No conversations yet.", Friends said "No friends yet",
+Notifications said "Nothing yet.", My Memberships drew ACTIVE 0 and MONTHLY
+TOTAL $0 over "you aren't supporting any writers", My Series said "No series
+yet", Blocked Users said "You haven't blocked anyone", and a profile drew
+nothing at all. Earnings was the worst of them: the screen is seeded with a
+VERIFIED publisher holding zero, so a writer with money in the ledger was
+shown a balance of $0 — the one number they came for — until the summary
+answered. Search shows the shape of the tab it is searching.
+
+That is the standing rule about never fabricating data, in the place it is
+easiest to break by accident: an empty state is an ANSWER, and a screen that
+has not asked yet does not have one.
 
 A skeleton has to be built from the real component's own measurements or the
 page jumps when the data lands — `FeedCardMetrics` exists for exactly that,

@@ -45,6 +45,7 @@ import com.bookween.tokens.BookweenPalette
 object MembershipsTags {
     const val SCREEN = "memberships:screen"
     const val EMPTY = "memberships:empty"
+    const val SKELETON = "memberships:skeleton"
     const val ACTIVE = "memberships:active"
     const val TOTAL = "memberships:total"
     const val RENEWAL = "memberships:renewal"
@@ -69,6 +70,15 @@ object MembershipsTags {
 fun MembershipsScreen(
     data: MembershipsDto,
     modifier: Modifier = Modifier,
+    /**
+     * True until the summary answers.
+     *
+     * Without it this screen drew three real-looking figures — ACTIVE 0,
+     * MONTHLY TOTAL $0, NEXT RENEWAL — over an empty state saying nobody is
+     * supported, for as long as the request took. All four were claims about
+     * the account that nothing had established.
+     */
+    loading: Boolean = false,
     onBack: () -> Unit = {},
     onOpen: (MembershipDto) -> Unit = {},
     onExplore: () -> Unit = {},
@@ -91,6 +101,11 @@ fun MembershipsScreen(
                 .padding(top = 20.dp, bottom = 40.dp),
         ) {
             BookweenLabel("Writers you currently support", 13, BookweenPalette.textMuted)
+
+            if (loading) {
+                MembershipsSkeleton(Modifier.padding(top = 16.dp))
+                return@Column
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp),

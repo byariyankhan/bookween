@@ -350,6 +350,7 @@ fun BlockedUsersRoute(
     var blocked by remember { mutableStateOf(emptyList<BlockedUserDto>()) }
     var busyId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         when (val result = account.blocks()) {
@@ -360,12 +361,14 @@ fun BlockedUsersRoute(
                 error = "You appear to be offline. The list could not be loaded."
             else -> error = "The list could not be loaded."
         }
+        loading = false
     }
 
     BlockedUsersScreen(
         blocked = blocked,
         modifier = modifier,
         busyId = busyId,
+        loading = loading,
         error = error,
         onBack = onBack,
         onOpen = { user -> user.code?.let(onProfile) },
@@ -496,6 +499,7 @@ fun NotificationsRoute(
     val scope = rememberCoroutineScope()
     var notifications by remember { mutableStateOf(emptyList<NotificationDto>()) }
     var busyId by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         when (val result = source.notifications()) {
@@ -504,6 +508,7 @@ fun NotificationsRoute(
             NotificationsResult.NotVerified -> onNeedsVerification()
             else -> Unit
         }
+        loading = false
     }
 
     fun settle(notification: NotificationDto) {
@@ -518,6 +523,7 @@ fun NotificationsRoute(
         notifications = notifications,
         modifier = modifier,
         busyId = busyId,
+        loading = loading,
         onBack = onBack,
         onReadAll = {
             scope.launch {
@@ -585,6 +591,7 @@ fun FriendsRoute(
     var friends by remember { mutableStateOf(emptyList<FriendDto>()) }
     var incoming by remember { mutableStateOf(emptyList<FriendRequestDto>()) }
     var busyId by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         when (val result = people.friends()) {
@@ -596,6 +603,7 @@ fun FriendsRoute(
             FriendsResult.NotVerified -> onNeedsVerification()
             else -> Unit
         }
+        loading = false
     }
 
     FriendsScreen(
@@ -603,6 +611,7 @@ fun FriendsRoute(
         incoming = incoming,
         modifier = modifier,
         busyId = busyId,
+        loading = loading,
         onBack = onBack,
         onOpen = onProfile,
         onAccept = { request ->
@@ -745,6 +754,7 @@ fun MembershipsRoute(
     var data by remember {
         mutableStateOf(MembershipsDto(0, 0, null, emptyList()))
     }
+    var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         when (val result = account.memberships()) {
@@ -753,11 +763,13 @@ fun MembershipsRoute(
             AccountReadResult.NotVerified -> onNeedsVerification()
             else -> Unit
         }
+        loading = false
     }
 
     MembershipsScreen(
         data = data,
         modifier = modifier,
+        loading = loading,
         onBack = onBack,
         onExplore = onExplore,
         onOpen = { membership -> membership.writerCode?.let(onWriter) },
@@ -776,6 +788,7 @@ fun SeriesRoute(
     onNotAWriter: () -> Unit = {},
 ) {
     var series by remember { mutableStateOf(emptyList<SeriesLibraryItemDto>()) }
+    var loading by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
         when (val result = account.series()) {
@@ -787,9 +800,16 @@ fun SeriesRoute(
             AccountReadResult.NotAWriter -> onNotAWriter()
             else -> Unit
         }
+        loading = false
     }
 
-    SeriesLibraryScreen(series = series, modifier = modifier, onBack = onBack, onOpen = { onOpen(it.id) })
+    SeriesLibraryScreen(
+        series = series,
+        modifier = modifier,
+        loading = loading,
+        onBack = onBack,
+        onOpen = { onOpen(it.id) },
+    )
 }
 
 /** Earnings — the writer's balance, month and ledger. */
@@ -816,6 +836,8 @@ fun EarningsRoute(
         )
     }
 
+    var loading by remember { mutableStateOf(true) }
+
     LaunchedEffect(Unit) {
         when (val result = account.earnings()) {
             is AccountReadResult.Found -> data = result.value
@@ -824,11 +846,13 @@ fun EarningsRoute(
             AccountReadResult.NotAWriter -> data = data.copy(isVerifiedPublisher = false)
             else -> Unit
         }
+        loading = false
     }
 
     EarningsScreen(
         data = data,
         modifier = modifier,
+        loading = loading,
         onBack = onBack,
         onWithdraw = onWithdraw,
         onMembers = onMembers,
