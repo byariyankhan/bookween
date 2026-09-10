@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -70,6 +71,8 @@ fun SearchScreen(
     searched: Boolean = false,
     tab: SearchTab = SearchTab.ARTICLES,
     following: Set<String> = emptySet(),
+    /** Room under the last result for the bottom bar, which is drawn over it. */
+    bottomInset: Dp = 0.dp,
     onTab: (SearchTab) -> Unit = {},
     onQueryChange: (String) -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
@@ -130,10 +133,11 @@ fun SearchScreen(
             tab == SearchTab.ARTICLES && articles.isNotEmpty() -> FeedScreen(
                 posts = articles,
                 modifier = Modifier.testTag(DiscoverTags.RESULTS),
+                contentPadding = PaddingValues(bottom = bottomInset),
                 onOpen = onOpen,
             )
             tab == SearchTab.WRITERS && writers.isNotEmpty() ->
-                WriterList(writers, following, onWriter, onFollow)
+                WriterList(writers, following, bottomInset, onWriter, onFollow)
             else -> Empty(query = query)
         }
     }
@@ -280,10 +284,14 @@ private fun Pill(text: String, selected: Boolean, tag: String, onClick: () -> Un
 private fun WriterList(
     writers: List<WriterResultDto>,
     following: Set<String>,
+    bottomInset: Dp,
     onWriter: (String) -> Unit,
     onFollow: (WriterResultDto) -> Unit,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize().testTag(DiscoverTags.WRITERS)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag(DiscoverTags.WRITERS),
+        contentPadding = PaddingValues(bottom = bottomInset),
+    ) {
         items(writers, key = { it.id }) { writer ->
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),

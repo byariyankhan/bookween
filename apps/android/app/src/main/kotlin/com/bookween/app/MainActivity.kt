@@ -1,9 +1,11 @@
 package com.bookween.app
 
 import android.content.Context
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import com.bookween.core.database.BookweenCache
@@ -103,7 +105,20 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before setContent: it installs the window flags the Scaffold's insets
         // are measured from.
-        enableEdgeToEdge()
+        //
+        // DARK for both bars, explicitly, rather than the default `auto`.
+        // `auto` follows the PHONE's light/dark setting and paints the status
+        // bar's clock, battery and signal dark when the phone is in light
+        // mode — dark icons on this app's #161616 chrome, which is invisible.
+        // That is what the founder saw on 2026-09-10 as an empty strip above
+        // the header: not padding, the status bar's own contents, unreadable.
+        //
+        // Bookween has one palette and it is dark; the app does not adapt to
+        // the phone's theme, so neither may the icons drawn on top of it.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(

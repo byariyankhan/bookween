@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.bookween.core.design.BookweenLabel
@@ -61,6 +62,8 @@ fun FollowingScreen(
     writers: List<FollowedWriterDto>,
     posts: List<PostPreviewDto>,
     modifier: Modifier = Modifier,
+    /** Room under the last card for the bottom bar, which is drawn over it. */
+    bottomInset: Dp = 0.dp,
     onWriter: (FollowedWriterDto) -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
     onFindWriters: () -> Unit = {},
@@ -71,6 +74,7 @@ fun FollowingScreen(
     FeedScreen(
         posts = posts,
         modifier = modifier.fillMaxSize().background(BookweenPalette.canvas),
+        contentPadding = PaddingValues(bottom = bottomInset),
         onOpen = onOpen,
         header = {
             Column(modifier = Modifier.fillMaxWidth()) {

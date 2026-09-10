@@ -3,6 +3,7 @@ package com.bookween.feature.feed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.CircularProgressIndicator
@@ -22,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bookween.core.design.BookweenFonts
@@ -48,6 +50,14 @@ fun FeedRoute(
     source: FeedSource,
     modifier: Modifier = Modifier,
     signedIn: Boolean = false,
+    /**
+     * Room under the last card for the bottom bar to sit over.
+     *
+     * Inside the scroll, not around it — the bar is drawn OVER the feed the
+     * way the site's `fixed` one is, so the list has to run the full height of
+     * the screen or a hidden bar would leave a band of empty canvas behind it.
+     */
+    bottomInset: Dp = 0.dp,
     onOpen: (PostPreviewDto) -> Unit = {},
 ) {
     val posts: SnapshotStateList<PostPreviewDto> = remember { mutableListOf<PostPreviewDto>().toMutableStateList() }
@@ -109,7 +119,10 @@ fun FeedRoute(
         else -> Scaffold(modifier = modifier.fillMaxSize(), containerColor = BookweenPalette.canvas) { insets ->
             FeedScreen(
                 posts = posts,
-                contentPadding = insets,
+                contentPadding = PaddingValues(
+                    top = insets.calculateTopPadding(),
+                    bottom = insets.calculateBottomPadding() + bottomInset,
+                ),
                 loadingMore = loading,
                 onOpen = onOpen,
                 // Only ask when there IS more; otherwise the last card

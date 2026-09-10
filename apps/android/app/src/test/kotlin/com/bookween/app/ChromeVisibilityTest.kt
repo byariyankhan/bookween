@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import com.bookween.feature.feed.FeedTags
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
 import com.bookween.core.model.FeedPageDto
@@ -28,6 +29,7 @@ import com.bookween.core.network.SearchResult
 import com.bookween.core.network.TaxonomyResult
 import org.junit.Rule
 import org.junit.Test
+import kotlin.test.assertEquals
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -220,8 +222,7 @@ class ChromeScrollTest {
         up()
     }
 
-    @Test
-    fun `the bar leaves on the way down and comes back on the way up`() {
+    private fun launch() {
         val feed = LongFeed()
         compose.setContent {
             BookweenApp(
@@ -237,6 +238,11 @@ class ChromeScrollTest {
             )
         }
         compose.waitForIdle()
+    }
+
+    @Test
+    fun `the bar leaves on the way down and comes back on the way up`() {
+        launch()
         compose.onNodeWithTag(BOTTOM_BAR_TAG).assertIsDisplayed()
 
         compose.onRoot().drag(-300f)
@@ -248,5 +254,28 @@ class ChromeScrollTest {
         compose.waitForIdle()
 
         compose.onNodeWithTag(BOTTOM_BAR_TAG).assertIsDisplayed()
+    }
+
+    /**
+     * The feed runs UNDER the bar, all the way to the bottom of the window.
+     *
+     * This is what makes hiding the bar worth anything. While the bar was the
+     * Scaffold's `bottomBar` it reserved its own height, so sliding it away
+     * uncovered 94dp of empty canvas rather than more of the article — which
+     * is what the founder photographed. The site's bar is `fixed` and its
+     * pages run underneath it; so does this.
+     */
+    @Test
+    fun `the tab's list runs the full height, so a hidden bar uncovers reading`() {
+        launch()
+
+        val list = compose.onNodeWithTag(FeedTags.LIST).fetchSemanticsNode().boundsInRoot
+        val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
+
+        assertEquals(
+            window.bottom,
+            list.bottom,
+            "the feed stops short of the window, so hiding the bar leaves a gap",
+        )
     }
 }

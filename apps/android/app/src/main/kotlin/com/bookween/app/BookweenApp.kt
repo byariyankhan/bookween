@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -328,6 +330,15 @@ fun BookweenApp(
     // The bar gets out of the way while the reader is going down a list, and
     // comes back the moment they go up — what `mobile-bottom-nav.tsx` does.
     val barVisibility = rememberChromeVisibility()
+
+    // What a tab's list leaves under its last item so the bar has something to
+    // sit over rather than something to hide. The site's own `pb` on the page,
+    // plus the phone's gesture inset, which the site has no equivalent of.
+    val tabBottomInset = if (chrome) {
+        BOTTOM_BAR_HEIGHT + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
+    }
     LaunchedEffect(route) {
         // A tab that has just been switched to starts at the top, and the
         // site's bar is shown at the top. Without this, leaving a tab
@@ -528,21 +539,15 @@ fun BookweenApp(
                 )
             }
         },
-        bottomBar = {
-            if (chrome) {
-                BookweenBottomBar(
-                    current = route,
-                    hidden = barVisibility.hidden,
-                    onSelect = { tab ->
-                        // Write is not a tab you land on. It asks the server
-                        // and then decides, which is why it is the only one
-                        // that does not switch.
-                        if (tab == Tab.WRITE) openWrite() else navController.switchTo(tab)
-                    },
-                )
-            }
-        },
     ) { bars ->
+        // The bar is NOT the Scaffold's `bottomBar`, and that is the whole
+        // point: a slot reserves its space in the layout, so a bar that slides
+        // away leaves a band of empty canvas where it was — 94dp of it, which
+        // is what the founder photographed on 2026-09-10. The site's bar is
+        // `fixed`; the page runs the full height underneath it and carries its
+        // own padding-bottom so the last card can still be read. This is that,
+        // and `tabBottomInset` is that padding.
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
         avatarError?.let { message ->
             // The picker is app-wide, so its refusal is too — "Image is too
@@ -587,6 +592,7 @@ fun BookweenApp(
                     // duplicate, nothing appended, the feed stuck on page one
                     // with no error to see. Left at the default, this was that.
                     signedIn = signedIn != null,
+                    bottomInset = tabBottomInset,
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
                 )
             }
@@ -595,6 +601,7 @@ fun BookweenApp(
                 SearchRoute(
                     source = discovery,
                     people = people,
+                    bottomInset = tabBottomInset,
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
                     onWriter = { code -> navController.navigate(Destinations.profileOf(code)) },
                     onBack = { navController.backOrHome() },
@@ -712,6 +719,7 @@ fun BookweenApp(
                 } else {
                     FollowingRoute(
                         source = people,
+                        bottomInset = tabBottomInset,
                         onWriter = { code -> navController.navigate(Destinations.profileOf(code)) },
                         onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
                         onFindWriters = { navController.switchTo(Tab.SEARCH) },
@@ -793,6 +801,7 @@ fun BookweenApp(
                 } else {
                     ChatsRoute(
                         source = messages,
+                        bottomInset = tabBottomInset,
                         identity = identity,
                         onOpen = { navController.navigate(Destinations.thread(it.id)) },
                         onNewChat = { newChatSheet = true },
@@ -1417,6 +1426,20 @@ fun BookweenApp(
                     )
                 }
             }
+        }
+        }
+        if (chrome) {
+            BookweenBottomBar(
+                current = route,
+                hidden = barVisibility.hidden,
+                modifier = Modifier.align(Alignment.BottomCenter),
+                onSelect = { tab ->
+                    // Write is not a tab you land on. It asks the server
+                    // and then decides, which is why it is the only one
+                    // that does not switch.
+                    if (tab == Tab.WRITE) openWrite() else navController.switchTo(tab)
+                },
+            )
         }
         }
     }
