@@ -8,6 +8,16 @@ data class ProfileDto(
     val regionCode: String?,
     val interests: List<String>,
     val languages: List<String>,
+    /**
+     * The writer's own monthly price in US cents, or null when membership is
+     * off — which is the whole of "may this article be members-only?". The
+     * site reads the same column for the editor's visibility field, and
+     * publishing re-checks it whatever a client believed.
+     *
+     * Defaulted so the readers' screens, which have no use for it, are not
+     * made to carry it.
+     */
+    val membershipPriceUsdCents: Int? = null,
 )
 
 /** One step of onboarding, in the order the site asks them. */

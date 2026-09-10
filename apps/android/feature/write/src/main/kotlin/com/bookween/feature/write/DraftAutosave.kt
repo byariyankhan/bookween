@@ -28,12 +28,16 @@ data class DraftPatch(
     val coverImageUrl: String? = null,
     val coverImageCredit: String? = null,
     val coverImageAlt: String? = null,
+    val seriesId: String? = null,
+    val keywords: List<String>? = null,
     val clearCover: Boolean = false,
+    val clearSeries: Boolean = false,
 ) {
     val isEmpty: Boolean
         get() = title == null && blocks == null && primaryCategory == null && topicTags == null &&
             language == null && visibility == null && coverImageUrl == null &&
-            coverImageCredit == null && coverImageAlt == null && !clearCover
+            coverImageCredit == null && coverImageAlt == null && seriesId == null &&
+            keywords == null && !clearCover && !clearSeries
 
     /** [later] wins field by field, so three keystrokes coalesce into one body. */
     fun merge(later: DraftPatch) = DraftPatch(
@@ -50,6 +54,12 @@ data class DraftPatch(
         coverImageCredit = if (later.clearCover) null else later.coverImageCredit ?: coverImageCredit,
         coverImageAlt = if (later.clearCover) null else later.coverImageAlt ?: coverImageAlt,
         clearCover = if (later.coverImageUrl != null) false else later.clearCover || clearCover,
+        // Series merges the same way a cover does, for the same reason: a
+        // picked series after a "No series" cancels the clear, and the other
+        // way round drops the pick.
+        seriesId = if (later.clearSeries) null else later.seriesId ?: seriesId,
+        clearSeries = if (later.seriesId != null) false else later.clearSeries || clearSeries,
+        keywords = later.keywords ?: keywords,
     )
 }
 
@@ -155,7 +165,10 @@ class DraftAutosave(
                 coverImageUrl = body.coverImageUrl,
                 coverImageCredit = body.coverImageCredit,
                 coverImageAlt = body.coverImageAlt,
+                seriesId = body.seriesId,
+                keywords = body.keywords,
                 clearCover = body.clearCover,
+                clearSeries = body.clearSeries,
             )
             when (result) {
                 is SaveDraftResult.Saved -> {
@@ -223,7 +236,10 @@ class DraftAutosave(
         coverImageUrl = pending.coverImageUrl.takeIf { it != sent.coverImageUrl },
         coverImageCredit = pending.coverImageCredit.takeIf { it != sent.coverImageCredit },
         coverImageAlt = pending.coverImageAlt.takeIf { it != sent.coverImageAlt },
+        seriesId = pending.seriesId.takeIf { it != sent.seriesId },
+        keywords = pending.keywords.takeIf { it != sent.keywords },
         clearCover = pending.clearCover && !sent.clearCover,
+        clearSeries = pending.clearSeries && !sent.clearSeries,
     )
 
     companion object {

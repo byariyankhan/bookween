@@ -11,7 +11,9 @@ import com.bookween.core.network.DraftSummaryDto
 import com.bookween.core.network.HubResult
 import com.bookween.core.network.ImageUploadResult
 import com.bookween.core.network.PublishResult
+import com.bookween.core.network.CreateSeriesResult
 import com.bookween.core.network.SaveDraftResult
+import com.bookween.core.network.SeriesListResult
 import com.bookween.core.network.SearchResult
 import com.bookween.core.network.TaxonomyResult
 import com.bookween.core.network.VerificationSource
@@ -28,6 +30,8 @@ class FakeWriteSource(
     var publish: PublishResult = PublishResult.Published("a-slug"),
     var delete: DeleteDraftResult = DeleteDraftResult.Deleted,
     var upload: ImageUploadResult = ImageUploadResult.Uploaded("https://cdn/x.webp"),
+    var series: SeriesListResult = SeriesListResult.Found(emptyList()),
+    var createSeries: CreateSeriesResult = CreateSeriesResult.Failed("no test asked"),
 ) : WriteSource {
 
     val saves = mutableListOf<SavedBody>()
@@ -43,8 +47,13 @@ class FakeWriteSource(
         val coverImageUrl: String?,
         val coverImageCredit: String?,
         val coverImageAlt: String?,
+        val seriesId: String?,
+        val keywords: List<String>?,
         val clearCover: Boolean,
+        val clearSeries: Boolean,
     )
+
+    val seriesCreated = mutableListOf<String>()
 
     override suspend fun gate(): WriterGate {
         gateCalls++
@@ -67,13 +76,24 @@ class FakeWriteSource(
         coverImageUrl: String?,
         coverImageCredit: String?,
         coverImageAlt: String?,
+        seriesId: String?,
+        keywords: List<String>?,
         clearCover: Boolean,
+        clearSeries: Boolean,
     ): SaveDraftResult {
         saves += SavedBody(
             title, blocks, primaryCategory, topicTags, language, visibility,
-            coverImageUrl, coverImageCredit, coverImageAlt, clearCover,
+            coverImageUrl, coverImageCredit, coverImageAlt, seriesId, keywords,
+            clearCover, clearSeries,
         )
         return save
+    }
+
+    override suspend fun series(): SeriesListResult = series
+
+    override suspend fun createSeries(title: String): CreateSeriesResult {
+        seriesCreated += title
+        return createSeries
     }
 
     override suspend fun publish(id: String, visibility: String?): PublishResult = publish

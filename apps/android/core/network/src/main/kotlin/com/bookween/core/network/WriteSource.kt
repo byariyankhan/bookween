@@ -59,8 +59,41 @@ data class DraftDto(
     val coverImageAlt: String?,
     val language: String?,
     val visibility: String,
+    /** The series this article belongs to, or null for "No series". */
+    val seriesId: String?,
+    /**
+     * The writer's own keywords.
+     *
+     * Empty is a real answer and not a missing one: the publish endpoint reads
+     * the article and fills them in when the writer left them empty, which is
+     * what the field's helper line on the site promises.
+     */
+    val keywords: List<String>,
     val updatedAt: String,
 )
+
+/** One of the writer's series, as the editor's picker lists it. */
+data class SeriesOptionDto(val id: String, val title: String)
+
+sealed interface SeriesListResult {
+    data class Found(val series: List<SeriesOptionDto>) : SeriesListResult
+    data object NotAuthenticated : SeriesListResult
+
+    /** Not a verified writer. The site never draws the picker for one either. */
+    data class NotAllowed(val message: String) : SeriesListResult
+    data class Offline(val cause: String) : SeriesListResult
+    data class Failed(val reason: String) : SeriesListResult
+}
+
+sealed interface CreateSeriesResult {
+    data class Created(val series: SeriesOptionDto) : CreateSeriesResult
+
+    /** The server's own sentence: no title, too long, or the per-writer cap. */
+    data class Refused(val message: String) : CreateSeriesResult
+    data object NotAuthenticated : CreateSeriesResult
+    data class Offline(val cause: String) : CreateSeriesResult
+    data class Failed(val reason: String) : CreateSeriesResult
+}
 
 sealed interface DraftResult {
     data class Found(val draft: DraftDto) : DraftResult
@@ -152,6 +185,19 @@ interface WriteSource {
     suspend fun draft(id: String): DraftResult
 
     /**
+     * The writer's own series, for the editor's picker.
+     *
+     * `/api/series` is POST-only, so for a while there was nothing to read and
+     * the app drew no picker at all. `/api/v1/me/series` — the same endpoint My
+     * Series reads — is the list, and it is the writer's whole shelf including
+     * the private ones, which is what the site's picker offers too.
+     */
+    suspend fun series(): SeriesListResult
+
+    /** The picker's "+ New series", through the endpoint the site's uses. */
+    suspend fun createSeries(title: String): CreateSeriesResult
+
+    /**
      * Saves only the keys the caller names.
      *
      * The endpoint is a partial update and its own comment says that is
@@ -171,6 +217,8 @@ interface WriteSource {
         coverImageUrl: String? = null,
         coverImageCredit: String? = null,
         coverImageAlt: String? = null,
+        seriesId: String? = null,
+        keywords: List<String>? = null,
         /**
          * The one thing `null` cannot say.
          *
@@ -182,6 +230,9 @@ interface WriteSource {
          * Optional wrapper on every parameter for the sake of one of them.
          */
         clearCover: Boolean = false,
+
+        /** The same trick for "No series", which is a present-and-null key. */
+        clearSeries: Boolean = false,
     ): SaveDraftResult
 
     suspend fun publish(id: String, visibility: String?): PublishResult
@@ -292,6 +343,8 @@ class HttpWriteSource(
                                 coverImageAlt = root.string("coverImageAlt"),
                                 language = root.string("language"),
                                 visibility = root.string("visibility") ?: "public",
+                                seriesId = root.string("seriesId"),
+                                keywords = root.strings("keywords"),
                                 updatedAt = root.string("updatedAt").orEmpty(),
                             ),
                         )
@@ -307,6 +360,68 @@ class HttpWriteSource(
         }
     }
 
+    override suspend fun series(): SeriesListResult = withContext(Dispatchers.IO) {
+        try {
+            client.newCall(get("/api/v1/me/series")).execute().use { response ->
+                val raw = response.body?.string()
+                when (response.code) {
+                    in 200..299 -> {
+                        val root = root(raw) ?: return@use SeriesListResult.Failed("not a list")
+                        SeriesListResult.Found(
+                            (root["series"] as? JsonArray).orEmpty().mapNotNull { element ->
+                                val node = element as? JsonObject ?: return@mapNotNull null
+                                val id = node.string("id") ?: return@mapNotNull null
+                                SeriesOptionDto(id, node.string("title").orEmpty())
+                            },
+                        )
+                    }
+                    401 -> SeriesListResult.NotAuthenticated
+                    403 -> SeriesListResult.NotAllowed(root(raw)?.string("error") ?: WRITER_ONLY)
+                    else -> SeriesListResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            SeriesListResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
+    override suspend fun createSeries(title: String): CreateSeriesResult =
+        withContext(Dispatchers.IO) {
+            val body = buildJsonObject { put("title", title) }
+            val request = Request.Builder()
+                .url("${baseUrl.trimEnd('/')}/api/series")
+                .post(body.toString().toRequestBody(JSON_MEDIA))
+                .header("Accept", "application/json")
+                .apply { token()?.let { header("Authorization", "Bearer $it") } }
+                .build()
+            try {
+                client.newCall(request).execute().use { response ->
+                    val raw = response.body?.string()
+                    val root = root(raw)
+                    when (response.code) {
+                        in 200..299 -> {
+                            val node = root?.get("series") as? JsonObject
+                            val id = node?.string("id")
+                            if (id == null) CreateSeriesResult.Failed("no series in the answer")
+                            else CreateSeriesResult.Created(
+                                SeriesOptionDto(id, node.string("title") ?: title),
+                            )
+                        }
+                        401 -> CreateSeriesResult.NotAuthenticated
+                        // 400 is the cap and the title rules; 403 is the writer
+                        // gate. Both answer with a sentence written for a
+                        // reader, so both are shown rather than replaced.
+                        400, 403, 429 -> CreateSeriesResult.Refused(
+                            root?.string("error") ?: "Couldn't create the series — try again.",
+                        )
+                        else -> CreateSeriesResult.Failed("HTTP ${response.code}")
+                    }
+                }
+            } catch (e: IOException) {
+                CreateSeriesResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+            }
+        }
+
     override suspend fun saveDraft(
         id: String,
         title: String?,
@@ -319,7 +434,10 @@ class HttpWriteSource(
         coverImageUrl: String?,
         coverImageCredit: String?,
         coverImageAlt: String?,
+        seriesId: String?,
+        keywords: List<String>?,
         clearCover: Boolean,
+        clearSeries: Boolean,
     ): SaveDraftResult = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             title?.let { put("title", it) }
@@ -329,6 +447,8 @@ class HttpWriteSource(
             topicTags?.let { tags -> put("topicTags", buildJsonArray { tags.forEach { add(it) } }) }
             language?.let { put("language", it) }
             visibility?.let { put("visibility", it) }
+            if (clearSeries) put("seriesId", JsonNull) else seriesId?.let { put("seriesId", it) }
+            keywords?.let { words -> put("keywords", buildJsonArray { words.forEach { add(it) } }) }
             if (clearCover) {
                 put("coverImageUrl", JsonNull)
                 put("coverImageCredit", JsonNull)

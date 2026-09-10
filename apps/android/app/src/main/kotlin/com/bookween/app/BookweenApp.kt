@@ -1337,6 +1337,9 @@ fun BookweenApp(
                     draftId = entry.arguments?.getString("id").orEmpty(),
                     write = write,
                     discovery = discovery,
+                    // For one answer only: whether this writer's membership is
+                    // open, which is what decides if member-only may be picked.
+                    profiles = profiles,
                     onBack = { navController.backOrHome() },
                     onPublish = { id -> navController.navigate(Destinations.writePublish(id)) },
                     onSignedOut = { navController.toSignIn(session) },

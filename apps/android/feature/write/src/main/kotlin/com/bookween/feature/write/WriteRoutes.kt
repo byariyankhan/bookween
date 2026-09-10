@@ -27,9 +27,14 @@ import com.bookween.core.network.DeleteDraftResult
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.DocumentResult
 import com.bookween.core.network.DraftResult
+import com.bookween.core.network.CreateSeriesResult
 import com.bookween.core.network.DraftSummaryDto
 import com.bookween.core.network.ImageUploadResult
+import com.bookween.core.network.ProfileResult
+import com.bookween.core.network.ProfileSource
 import com.bookween.core.network.PublishResult
+import com.bookween.core.network.SeriesListResult
+import com.bookween.core.network.SeriesOptionDto
 import com.bookween.core.network.TaxonomyResult
 import com.bookween.core.network.Uploads
 import com.bookween.core.network.VerificationDocuments
@@ -52,6 +57,7 @@ fun WriteEditorRoute(
     draftId: String,
     write: WriteSource,
     discovery: DiscoverySource,
+    profiles: ProfileSource,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onPublish: (String) -> Unit = {},
@@ -66,6 +72,14 @@ fun WriteEditorRoute(
     var categories by remember { mutableStateOf(emptyList<TaxonomyEntryDto>()) }
     var topics by remember { mutableStateOf(emptyList<TaxonomyEntryDto>()) }
     var insertAt by remember { mutableStateOf<Int?>(null) }
+    var seriesOptions by remember { mutableStateOf(emptyList<SeriesOptionDto>()) }
+    var creatingSeries by remember { mutableStateOf(false) }
+    var seriesError by remember { mutableStateOf<String?>(null) }
+    // Whether member-only may be offered at all — the site reads the writer's
+    // own membership price for exactly this and disables the option WITH the
+    // reason when it is off. Assumed off until the profile answers: offering
+    // a visibility publishing will refuse is the mistake worth avoiding.
+    var canPublishMembersOnly by remember { mutableStateOf(false) }
 
     val autosave = remember(draftId) {
         DraftAutosave(
@@ -99,6 +113,13 @@ fun WriteEditorRoute(
         (discovery.taxonomy() as? TaxonomyResult.Found)?.let {
             categories = it.taxonomy.categories
             topics = it.taxonomy.topics
+        }
+        // An empty shelf is a real answer and draws a picker with "No series"
+        // and "+ New series" in it, which is what the site draws for a writer
+        // with none. A refusal leaves the list empty rather than inventing one.
+        (write.series() as? SeriesListResult.Found)?.let { seriesOptions = it.series }
+        (profiles.profile() as? ProfileResult.Found)?.let {
+            canPublishMembersOnly = it.profile.membershipPriceUsdCents != null
         }
     }
 
@@ -145,6 +166,10 @@ fun WriteEditorRoute(
         modifier = modifier,
         categories = categories,
         topics = topics,
+        seriesOptions = seriesOptions,
+        canPublishMembersOnly = canPublishMembersOnly,
+        creatingSeries = creatingSeries,
+        seriesError = seriesError,
         toast = toast,
         onChange = { next ->
             autosave.schedule(patchBetween(doc, next))
@@ -173,6 +198,31 @@ fun WriteEditorRoute(
         onPickCover = {
             insertAt = null
             picker.launch("image/*")
+        },
+        onCreateSeries = { title ->
+            if (!creatingSeries) {
+                creatingSeries = true
+                seriesError = null
+                scope.launch {
+                    when (val result = write.createSeries(title)) {
+                        is CreateSeriesResult.Created -> {
+                            // Newest first, the order the site's picker lists
+                            // them in, and selected — creating a series from
+                            // inside an article is how you say the article
+                            // belongs to it.
+                            seriesOptions = listOf(result.series) + seriesOptions
+                            val next = doc.copy(seriesId = result.series.id)
+                            autosave.schedule(patchBetween(doc, next))
+                            doc = next
+                        }
+                        is CreateSeriesResult.Refused -> seriesError = result.message
+                        CreateSeriesResult.NotAuthenticated -> onSignedOut()
+                        is CreateSeriesResult.Offline -> seriesError = SERIES_OFFLINE
+                        is CreateSeriesResult.Failed -> seriesError = SERIES_FAILED
+                    }
+                    creatingSeries = false
+                }
+            }
         },
     )
 }
@@ -264,6 +314,7 @@ fun PublishRoute(
     var step by remember(draftId) { mutableStateOf(PublishStep.SETTINGS) }
     var categories by remember { mutableStateOf(emptyList<TaxonomyEntryDto>()) }
     var topics by remember { mutableStateOf(emptyList<TaxonomyEntryDto>()) }
+    var seriesOptions by remember { mutableStateOf(emptyList<SeriesOptionDto>()) }
     var saving by remember { mutableStateOf(false) }
     var publishing by remember { mutableStateOf(false) }
     var serverIssues by remember { mutableStateOf<List<PublishIssue>?>(null) }
@@ -299,6 +350,9 @@ fun PublishRoute(
             categories = it.taxonomy.categories
             topics = it.taxonomy.topics
         }
+        // Named here as well as in the editor: the row has to say WHICH series
+        // the article is in, and an id is not a name.
+        (write.series() as? SeriesListResult.Found)?.let { seriesOptions = it.series }
     }
 
     val issues = serverIssues ?: PublishRules.issues(
@@ -317,6 +371,7 @@ fun PublishRoute(
         modifier = modifier,
         categories = categories,
         topics = topics,
+        seriesOptions = seriesOptions,
         saving = saving,
         publishing = publishing,
         serverError = serverError,
@@ -573,3 +628,13 @@ internal const val DELETE_FAILED = "Couldn't delete the draft — try again."
 internal const val PUBLISH_OFFLINE =
     "Couldn't publish — you appear to be offline. Your draft is still saved."
 internal const val PUBLISH_FAILED = "Couldn't publish right now. Your draft is still saved."
+
+/**
+ * What the inline "New series" says when it could not create one.
+ *
+ * The site prints the server's own sentence and, having none, falls back to
+ * "Couldn't create the series — try again." — which says nothing about being
+ * offline. On a phone that is the likeliest reason of the two, so it is named.
+ */
+internal const val SERIES_OFFLINE = "Couldn't create the series — you appear to be offline."
+internal const val SERIES_FAILED = "Couldn't create the series — try again."
