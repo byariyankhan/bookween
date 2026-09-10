@@ -359,10 +359,11 @@
         "@/server/user-admin"
       ],
       "endpoints": [
-        "/api/admin/users/${userId}/status"
+        "/api/admin/users/${userId}/status",
+        "/api/admin/users/${userId}/writing"
       ],
-      "clientComponents": 2,
-      "modulesRead": 22
+      "clientComponents": 3,
+      "modulesRead": 23
     },
     {
       "route": "/admin/verification",

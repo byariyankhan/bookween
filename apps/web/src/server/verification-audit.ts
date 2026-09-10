@@ -7,6 +7,11 @@ export type VerificationAuditAction =
   | "document_viewed"
   | "approved"
   | "rejected"
+  // Writing access taken away from, or given back to, someone who already
+  // had it — a decision about a writer that is not a decision about an
+  // application, which is why these rows carry no applicationId.
+  | "writing_revoked"
+  | "writing_restored"
   | "access_denied";
 
 // Append-only — nothing in this codebase ever updates or deletes a row
