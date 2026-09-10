@@ -273,20 +273,17 @@ class WriteScreensTest {
     // ---- the editor -------------------------------------------------------
 
     @Test
-    fun `the counter is on a phone, and it says forty`() {
-        // The site hides this below 768px. Bookween is written on phones.
+    fun `no counter under the title, because the site's phone editor has none`() {
+        // It is `md:block` there — desktop only — and this screen drew it on a
+        // phone. The founder photographed the difference on 2026-09-10.
         compose.setContent { EditorScreen(doc = EditorDoc(), status = SaveStatus.Saved) }
-        compose.onNodeWithTag(WriteTags.EDITOR_COUNTER)
-            .assertTextEquals("0/100 characters (minimum 40)")
-    }
-
-    @Test
-    fun `the counter counts the trimmed title, as the server does`() {
-        compose.setContent {
-            EditorScreen(doc = EditorDoc(title = "  a river  "), status = SaveStatus.Saved)
-        }
-        compose.onNodeWithTag(WriteTags.EDITOR_COUNTER)
-            .assertTextEquals("7/100 characters (minimum 40)")
+        assertTrue(
+            compose.onAllNodesWithTag(WriteTags.EDITOR_COUNTER).fetchSemanticsNodes().isEmpty(),
+        )
+        assertTrue(
+            compose.onAllNodesWithText("0/100 characters (minimum 40)")
+                .fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     @Test
@@ -342,7 +339,7 @@ class WriteScreensTest {
         // The site's grid puts Visibility and Language on the first line and
         // Category and Topics on the second, then Series and Keywords across
         // the width. Read down one column, that is this order.
-        val order = listOf("Visibility", "Language", "Category", "Topics (0/5)", "Series (optional)")
+        val order = listOf("VISIBILITY", "LANGUAGE", "CATEGORY", "TOPICS", "SERIES")
         val tops = order.map { label ->
             compose.onNodeWithText(label).performScrollTo()
                 .fetchSemanticsNode().positionInRoot.y
@@ -365,10 +362,10 @@ class WriteScreensTest {
                 onChange = { chosen = it.seriesId },
             )
         }
-        compose.onNodeWithText("No series").performScrollTo().performClick()
-        compose.onNodeWithText("Rivers of Bengal").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Partition, in letters").performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_PILL).performScrollTo().performClick()
+        compose.onNodeWithText("Rivers of Bengal").assertIsDisplayed()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).assertIsDisplayed()
+        compose.onNodeWithText("Partition, in letters").performClick()
         assertEquals("s-2", chosen)
     }
 
@@ -382,11 +379,10 @@ class WriteScreensTest {
                 onCreateSeries = { asked = it },
             )
         }
-        compose.onNodeWithText("No series").performScrollTo().performClick()
-        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performScrollTo().performClick()
-        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NAME).performScrollTo()
-            .performTextInput("Rivers of Bengal")
-        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_CREATE).performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_PILL).performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NAME).performTextInput("Rivers of Bengal")
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_CREATE).performClick()
         // The draft route refuses a series id that is not the caller's, so the
         // id has to come from the server before it can be saved.
         assertEquals("Rivers of Bengal", asked)
@@ -401,9 +397,9 @@ class WriteScreensTest {
                 seriesError = "You can have up to 50 series.",
             )
         }
-        compose.onNodeWithText("No series").performScrollTo().performClick()
-        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performScrollTo().performClick()
-        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_ERROR).performScrollTo()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_PILL).performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_NEW).performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_SERIES_ERROR)
             .assertTextEquals("You can have up to 50 series.")
     }
 
@@ -451,12 +447,12 @@ class WriteScreensTest {
                 canPublishMembersOnly = false,
             )
         }
-        compose.onNodeWithText("Public").performScrollTo().performClick()
+        compose.onNodeWithTag(WriteTags.EDITOR_VISIBILITY).performScrollTo().performClick()
         // Offered and disabled WITH the reason, which is the site's choice: a
         // writer who can pick it and only learns at publish that it was never
         // possible is being told too late.
         compose.onNodeWithText("Set a monthly membership price on your profile first.")
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
     }
 
     @Test
@@ -545,8 +541,11 @@ class WriteScreensTest {
                 topics = listOf(TaxonomyEntryDto("rivers", "Rivers", "science")),
             )
         }
+        // The sentence lives in the "+ Add topic" menu, where the site puts
+        // it — the field itself shows the pill until there is a category.
+        compose.onNodeWithTag(WriteTags.EDITOR_TOPICS).performScrollTo().performClick()
         compose.onNodeWithText("Choose a category first — topics belong to the category.")
-            .performScrollTo().assertIsDisplayed()
+            .assertIsDisplayed()
     }
 
     // ---- publish ----------------------------------------------------------

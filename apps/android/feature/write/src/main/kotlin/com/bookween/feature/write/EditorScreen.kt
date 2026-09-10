@@ -168,8 +168,9 @@ fun EditorScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 12.dp, bottom = 32.dp),
+                // px-5 pt-6 pb-20 — the site's own writing column on a phone.
+                .padding(horizontal = 20.dp)
+                .padding(top = 24.dp, bottom = 80.dp),
         ) {
             TitleField(
                 title = doc.title,
@@ -177,23 +178,14 @@ fun EditorScreen(
                 onEnter = { runCatching { bodyFocus.requestFocus() } },
             )
 
-            BookweenLabel(
-                ArticleTitle.counter(ArticleTitle.measure(doc.title)),
-                12,
-                if (ArticleTitle.isPublishable(doc.title)) BookweenPalette.textFaint
-                else BookweenPalette.textMuted,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-                    .testTag(WriteTags.EDITOR_COUNTER),
-                align = androidx.compose.ui.text.style.TextAlign.End,
-            )
+            // mt-3 between the title and the metadata grid.
+            Box(modifier = Modifier.height(12.dp))
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 16.dp),
-                thickness = 1.dp,
-                color = BookweenPalette.border,
-            )
+            // No counter, and no rule under the title. Both are `md:block` on
+            // the site — desktop only — and this screen drew them on a phone,
+            // which the founder photographed on 2026-09-10. The 40-character
+            // minimum is still enforced, by the publish screen's issue list
+            // and by the endpoint, which is where the site puts it.
 
             PublishSettingsBlock(
                 doc = doc,
@@ -210,16 +202,13 @@ fun EditorScreen(
                 onCreateSeries = onCreateSeries,
             )
 
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 16.dp),
-                thickness = 1.dp,
-                color = BookweenPalette.border,
-            )
-
             // The site draws "Write your article here..." over an empty body —
             // empty meaning no text AND no images, so re-opening a draft that
             // is only a photograph does not put the hint on top of it.
             val bodyEmpty = doc.blocks.all { it.kind.isText && it.text.isBlank() }
+
+            // mt-6 before the body.
+            Box(modifier = Modifier.height(24.dp))
 
             doc.blocks.forEachIndexed { index, block ->
                 BlockRow(
