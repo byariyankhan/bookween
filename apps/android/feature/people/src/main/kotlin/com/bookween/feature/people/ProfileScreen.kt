@@ -49,6 +49,7 @@ import com.bookween.core.design.BookweenIcons
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.TapTarget
 import com.bookween.core.design.WriterBadge
+import com.bookween.core.model.Money
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.model.SiteTime
 import com.bookween.core.network.BadgeDto
@@ -507,10 +508,10 @@ private fun MembershipCard(
         Column(horizontalAlignment = Alignment.End) {
             Pill(
                 label = when {
-                    isSelf && price != null -> dollars(price) + "/mo"
+                    isSelf && price != null -> Money.usd(price) + "/mo"
                     isSelf -> "Set up"
                     member -> "Manage"
-                    else -> "Join " + dollars(price ?: 0) + "/mo"
+                    else -> "Join " + Money.usd(price ?: 0) + "/mo"
                 },
                 filled = !member,
                 enabled = actionable && !busy,
@@ -527,10 +528,6 @@ private fun MembershipCard(
         }
     }
 }
-
-/** Cents to the site's own "$4.99" — never rounded to something tidier. */
-internal fun dollars(cents: Int): String =
-    "$" + java.math.BigDecimal(cents).movePointLeft(2).setScale(2).toPlainString()
 
 /**
  * The five tabs, then the line under them.

@@ -3,6 +3,13 @@ package com.bookween.app
 import com.bookween.core.model.ProfileDto
 import com.bookween.core.model.EditorBlock
 import com.bookween.core.model.TaxonomyEntryDto
+import com.bookween.core.network.AccountReadResult
+import com.bookween.core.network.AccountSource
+import com.bookween.core.network.BookmarkFolderDto
+import com.bookween.core.network.BookmarksDto
+import com.bookween.core.network.EarningsDto
+import com.bookween.core.network.MembershipsDto
+import com.bookween.core.network.SeriesLibraryItemDto
 import com.bookween.core.network.ApplyResult
 import com.bookween.core.model.MessageIdentity
 import com.bookween.core.model.PublicKeyJwk
@@ -238,4 +245,34 @@ open class FakeNotifications : NotificationSource {
     override suspend fun notifications() = NotificationsResult.Found(emptyList())
     override suspend fun markRead(id: String) = false
     override suspend fun markAllRead() = false
+}
+
+/**
+ * The account menu's screens, answered with nothing.
+ *
+ * Empty is a real state for every one of them — no bookmarks, no
+ * memberships, no series, no ledger — so these tests get the empty screens
+ * rather than invented rows, and a screen that started calling one of these
+ * without meaning to is visible rather than silently fed data.
+ */
+open class FakeAccount : AccountSource {
+    override suspend fun bookmarks() =
+        AccountReadResult.Found(BookmarksDto(emptyList(), emptyList()))
+    override suspend fun memberships() =
+        AccountReadResult.Found(MembershipsDto(0, 0, null, emptyList()))
+    override suspend fun series() =
+        AccountReadResult.Found(emptyList<SeriesLibraryItemDto>())
+    override suspend fun earnings() = AccountReadResult.Found(
+        EarningsDto(
+            isVerifiedPublisher = false, hasSeenIntro = true,
+            availableUsdCents = 0, pendingUsdCents = 0, paidOutUsdCents = 0,
+            monthMembershipsUsdCents = 0, monthRewardsUsdCents = 0,
+            monthAdjustmentsUsdCents = 0, minWithdrawalUsdCents = 0,
+            payoutWindowLabel = "", ledger = emptyList(),
+        ),
+    )
+    override suspend fun createBookmarkFolder(name: String) =
+        AccountReadResult.Found(BookmarkFolderDto("f1", name, isSystem = false))
+    override suspend fun setBookmarkFolders(postId: String, folderIds: List<String>) = SaveResult.Saved
+    override suspend fun submitSupportTicket(type: String, message: String) = SaveResult.Saved
 }

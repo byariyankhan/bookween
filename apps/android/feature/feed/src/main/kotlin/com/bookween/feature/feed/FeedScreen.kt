@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -50,6 +52,9 @@ object FeedTags {
     const val CARD = "feed:card"
     const val LOADING_MORE = "feed:loading-more"
     const val RETRY = "feed:retry"
+
+    /** The bookmarks screen's remove affordance, drawn on the card itself. */
+    const val REMOVE_BOOKMARK = "feed:remove-bookmark"
 }
 
 /**
@@ -125,7 +130,21 @@ private fun LaunchedOnce(action: () -> Unit) {
  * everywhere on the site. Do not fork it per screen."
  */
 @Composable
-fun PostCard(post: PostPreviewDto, onOpen: () -> Unit) {
+fun PostCard(
+    post: PostPreviewDto,
+    /**
+     * The bookmarks screen's own affordance, and a PROP rather than a second
+     * card: `post-card.tsx` takes `showBookmarkAction` for exactly this, and
+     * the standing rule is that this card is what a post looks like
+     * everywhere. Null on every other surface, which draws nothing.
+     *
+     * Declared BEFORE `onOpen` on purpose: a trailing lambda binds to the
+     * LAST parameter, so putting this last would have silently rebound every
+     * existing `PostCard(post) { open it }` to the bookmark action.
+     */
+    onRemoveBookmark: (() -> Unit)? = null,
+    onOpen: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -133,7 +152,31 @@ fun PostCard(post: PostPreviewDto, onOpen: () -> Unit) {
             .testTag(FeedTags.CARD)
             .padding(bottom = 20.dp),
     ) {
-        Thumbnail(post)
+        if (onRemoveBookmark == null) {
+            Thumbnail(post)
+        } else {
+            Box {
+                Thumbnail(post)
+                // right-3 top-3 on the site, a filled accent bookmark.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .size(28.dp)
+                        .clickable(onClick = onRemoveBookmark)
+                        .semantics { contentDescription = "Remove ${post.title} from bookmarks" }
+                        .testTag(FeedTags.REMOVE_BOOKMARK),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(BookweenIcons.bookmarkFilled),
+                        contentDescription = null,
+                        tint = BookweenPalette.accent,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+        }
         // px-4 pt-3 — the text keeps its own gutter on a phone because the row
         // around it does not have one.
         Row(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {

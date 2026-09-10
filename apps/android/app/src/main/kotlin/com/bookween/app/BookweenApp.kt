@@ -45,6 +45,7 @@ import com.bookween.core.model.Inline
 import com.bookween.core.model.OnboardingGate
 import com.bookween.core.network.ProfileResult
 import kotlinx.coroutines.launch
+import com.bookween.core.network.AccountSource
 import com.bookween.core.network.ArticleSource
 import com.bookween.core.network.DiscoverySource
 import com.bookween.core.network.FeedSource
@@ -93,6 +94,14 @@ import com.bookween.feature.messages.DevicesRoute
 import com.bookween.feature.messages.NewChatSheet
 import com.bookween.feature.messages.ThreadRoute
 import com.bookween.feature.account.AccountMenu
+import com.bookween.feature.account.AboutScreen
+import com.bookween.feature.account.EarningsRoute
+import com.bookween.feature.account.FeedbackKind
+import com.bookween.feature.account.FeedbackRoute
+import com.bookween.feature.account.HelpScreen
+import com.bookween.feature.account.MembershipsRoute
+import com.bookween.feature.account.SavedArticlesRoute
+import com.bookween.feature.account.SeriesRoute
 import com.bookween.feature.account.FriendsRoute
 import com.bookween.feature.account.NotificationsRoute
 import com.bookween.feature.account.SettingsRoute
@@ -190,6 +199,17 @@ object Destinations {
     /** The reader's friends and the requests waiting on them. */
     const val FRIENDS = "friends"
 
+    // The account menu's own screens. Each one is a page on the site, and
+    // each one used to open a browser from the app.
+    const val BOOKMARKS = "bookmarks"
+    const val MEMBERSHIPS = "memberships"
+    const val SERIES = "series"
+    const val EARNINGS = "monetization"
+    const val HELP = "help"
+    const val REQUEST_FEATURE = "help/request-feature"
+    const val REPORT_PROBLEM = "help/report-problem"
+    const val ABOUT = "about"
+
     /** The application form, its waiting room and its receipt. */
     const val VERIFY_AUTHOR = "verify-author"
     const val VERIFY_AUTHOR_PENDING = "verify-author/pending"
@@ -252,6 +272,8 @@ fun BookweenApp(
     identities: MessageIdentities,
     engagement: EngagementSource,
     notifications: NotificationSource,
+    /** The account menu's screens — saved articles, memberships, series, earnings. */
+    account: AccountSource,
     navController: NavHostController = rememberNavController(),
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -820,6 +842,137 @@ fun BookweenApp(
                 }
             }
 
+            // ---- the account menu's screens --------------------------------
+            //
+            // Deep links to match: every one of these is a real page on the
+            // site, so a shared link opens the app's screen rather than the
+            // browser. DeepLinkTest holds the manifest to this list.
+
+            composable(
+                route = Destinations.BOOKMARKS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/bookmarks" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.BOOKMARKS) {
+                    SavedArticlesRoute(
+                        account = account,
+                        engagement = engagement,
+                        onBack = { navController.backOrHome() },
+                        onOpen = { post ->
+                            navController.navigate(Destinations.article(post.slug ?: post.id))
+                        },
+                        onExplore = { navController.switchTo(Tab.HOME) },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.MEMBERSHIPS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/memberships" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.MEMBERSHIPS) {
+                    MembershipsRoute(
+                        account = account,
+                        onBack = { navController.backOrHome() },
+                        onWriter = { code -> navController.navigate(Destinations.profileOf(code)) },
+                        onExplore = { navController.switchTo(Tab.HOME) },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SERIES,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/series" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SERIES) {
+                    SeriesRoute(
+                        account = account,
+                        onBack = { navController.backOrHome() },
+                        // Renaming, reordering and deleting a series are four
+                        // screens this app has not ported, so opening one is
+                        // still the site's page rather than a half-built one.
+                        onOpen = { id -> openUrl(context, "$SITE/series/$id/manage") },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                        onNotAWriter = { navController.navigate(Destinations.VERIFY_AUTHOR) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.EARNINGS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/monetization" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.EARNINGS) {
+                    EarningsRoute(
+                        account = account,
+                        onBack = { navController.backOrHome() },
+                        // Withdrawing is a payout account, an amount and a
+                        // confirmation — three screens, and no payout provider
+                        // is connected to any of them yet.
+                        onWithdraw = { openUrl(context, "$SITE/monetization/withdraw") },
+                        onMembers = { openUrl(context, "$SITE/monetization/members") },
+                        onVerify = { navController.navigate(Destinations.VERIFY_AUTHOR) },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.HELP,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/help" }),
+            ) {
+                HelpScreen(
+                    onBack = { navController.backOrHome() },
+                    onEmailSupport = { openUrl(context, "mailto:support@bookween.com") },
+                )
+            }
+
+            composable(
+                route = Destinations.REQUEST_FEATURE,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/help/request-feature" }),
+            ) {
+                FeedbackRoute(
+                    kind = FeedbackKind.FEATURE,
+                    account = account,
+                    onBack = { navController.backOrHome() },
+                    onHome = { navController.switchTo(Tab.HOME) },
+                    onSignedOut = { navController.toSignIn(session) },
+                )
+            }
+
+            composable(
+                route = Destinations.REPORT_PROBLEM,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/help/report-problem" }),
+            ) {
+                FeedbackRoute(
+                    kind = FeedbackKind.PROBLEM,
+                    account = account,
+                    onBack = { navController.backOrHome() },
+                    onHome = { navController.switchTo(Tab.HOME) },
+                    onSignedOut = { navController.toSignIn(session) },
+                )
+            }
+
+            composable(
+                route = Destinations.ABOUT,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/about" }),
+            ) {
+                AboutScreen(onBack = { navController.backOrHome() })
+            }
+
             composable(Destinations.PROFILE) {
                 if (signedIn == null) {
                     LaunchedEffect(Unit) {
@@ -1068,27 +1221,23 @@ fun BookweenApp(
             onFriends = { accountMenu = false; navController.navigate(Destinations.FRIENDS) },
             onDrafts = { accountMenu = false; navController.navigate(Destinations.DRAFTS) },
             onSettings = { accountMenu = false; navController.navigate(Destinations.SETTINGS) },
-            // The five rows below have no native screen to open, and each is
-            // a page rather than a control: Saved Articles, My Memberships,
-            // Earnings and the three support pages are all server components
-            // reading Postgres directly, with no JSON endpoint an app could
-            // build a screen from. They are DRAWN here because the site draws
-            // them; the tap goes to the real page. Same rule, and the same
-            // table in the README, as the profile's series and services.
-            onSaved = { accountMenu = false; openUrl(context, "$SITE/bookmarks") },
-            onMemberships = { accountMenu = false; openUrl(context, "$SITE/memberships") },
-            onSeries = { accountMenu = false; openUrl(context, "$SITE/series") },
-            onEarnings = { accountMenu = false; openUrl(context, "$SITE/monetization") },
-            onHelp = { accountMenu = false; openUrl(context, "$SITE/help") },
+            // Every row opens a screen in the app. They opened a BROWSER for
+            // one day, which is what the founder saw on 2026-09-09: leaving
+            // the app is not "the same as the mobile web", it is leaving.
+            onSaved = { accountMenu = false; navController.navigate(Destinations.BOOKMARKS) },
+            onMemberships = { accountMenu = false; navController.navigate(Destinations.MEMBERSHIPS) },
+            onSeries = { accountMenu = false; navController.navigate(Destinations.SERIES) },
+            onEarnings = { accountMenu = false; navController.navigate(Destinations.EARNINGS) },
+            onHelp = { accountMenu = false; navController.navigate(Destinations.HELP) },
             onRequestFeature = {
                 accountMenu = false
-                openUrl(context, "$SITE/help/request-feature")
+                navController.navigate(Destinations.REQUEST_FEATURE)
             },
             onReportProblem = {
                 accountMenu = false
-                openUrl(context, "$SITE/help/report-problem")
+                navController.navigate(Destinations.REPORT_PROBLEM)
             },
-            onAbout = { accountMenu = false; openUrl(context, "$SITE/about") },
+            onAbout = { accountMenu = false; navController.navigate(Destinations.ABOUT) },
             onSignOut = {
                 signingOut = true
                 scope.launch { session.signOut() }
@@ -1315,4 +1464,27 @@ private fun share(context: android.content.Context, url: String, title: String) 
     runCatching {
         context.startActivity(android.content.Intent.createChooser(intent, null))
     }
+}
+
+/**
+ * A screen only a signed-in reader has.
+ *
+ * The redirect is a LaunchedEffect rather than a call during composition,
+ * which is the same shape every other gated destination here uses: navigating
+ * while composing runs the graph inside a composition and Compose refuses it.
+ */
+@Composable
+private fun SignedInOnly(
+    signedIn: Any?,
+    navController: NavHostController,
+    route: String,
+    content: @Composable () -> Unit,
+) {
+    if (signedIn == null) {
+        LaunchedEffect(route) {
+            navController.navigate(Destinations.LOG_IN) { popUpTo(route) { inclusive = true } }
+        }
+        return
+    }
+    content()
 }

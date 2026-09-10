@@ -67,7 +67,7 @@ class LaunchGateTest {
                 session = session, profiles = profiles,
                 write = write, verification = verification,
                 messages = FakeMessages(), identities = FakeIdentities(),
-                engagement = FakeEngagement(), notifications = FakeNotifications(), navController = nav,
+                engagement = FakeEngagement(), notifications = FakeNotifications(), account = FakeAccount(), navController = nav,
             )
         }
         compose.waitForIdle()

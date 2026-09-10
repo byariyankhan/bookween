@@ -71,6 +71,19 @@ object SiteTime {
     }
 
     /**
+     * `formatMembershipDay` — "4 Oct", the day a membership renews.
+     *
+     * The membership screens' own format and not `shortDate`'s: en-GB with a
+     * day and a month and no year, because a renewal is always within twelve
+     * months and the year would be the longest part of the shortest column
+     * on that screen.
+     */
+    fun dayMonth(instant: Instant?, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (instant == null) return ""
+        return DAY_MONTH.withZone(zone).format(instant)
+    }
+
+    /**
      * The divider above the first message of a day.
      *
      * "Today" and "Yesterday" are the site's own words; anything older is the
@@ -147,6 +160,9 @@ object SiteTime {
         DateTimeFormatter.ofPattern("d MMM uuuu", Locale.UK)
 
     private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.UK)
+
+    private val DAY_MONTH: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("d MMM", Locale.UK)
 
     /** `toLocaleDateString("en-US", { month: "short", day: "numeric" })`. */
     private val US_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)

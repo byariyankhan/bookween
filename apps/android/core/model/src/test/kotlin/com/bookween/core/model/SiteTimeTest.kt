@@ -115,6 +115,15 @@ class SiteTimeTest {
         assertEquals(false, never.online)
     }
 
+    /** The membership screens' own format: a day and a month, no year. */
+    @Test
+    fun `a renewal is a day and a month`() {
+        // "Sept", not "Sep": en-GB abbreviates September with four letters,
+        // and `toLocaleDateString("en-GB", …)` on the site does the same.
+        assertEquals("9 Sept", SiteTime.dayMonth(now, utc))
+        assertEquals("", SiteTime.dayMonth(null, utc))
+    }
+
     @Test
     fun `both wire shapes parse, and rubbish does not`() {
         assertEquals(now, SiteTime.parse("2026-09-09T12:00:00Z"))

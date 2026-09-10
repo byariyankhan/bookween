@@ -83,7 +83,7 @@ class BottomBarTest {
                 session = session, profiles = profiles,
                 write = writer, verification = verification,
                 messages = FakeMessages(), identities = FakeIdentities(),
-                engagement = FakeEngagement(), notifications = FakeNotifications(), navController = nav,
+                engagement = FakeEngagement(), notifications = FakeNotifications(), account = FakeAccount(), navController = nav,
             )
         }
         compose.waitForIdle()
@@ -311,6 +311,46 @@ class BottomBarTest {
         compose.onNodeWithText("My Drafts").assertDoesNotExist()
         compose.onNodeWithText("My Series").assertDoesNotExist()
         compose.onNodeWithText("Earnings").assertDoesNotExist()
+    }
+
+    /**
+     * Every row opens a SCREEN, not a browser.
+     *
+     * This is the founder's report of 2026-09-09: eight of the twelve rows
+     * handed the tap to Chrome, because /bookmarks, /memberships, /series,
+     * /monetization and the four support pages are server components and the
+     * app had no endpoint to build a screen from. Leaving the app is not "the
+     * same as the mobile web" — it is leaving. An `openUrl` here would fire an
+     * intent and leave `route()` on the feed, so this fails on exactly that.
+     */
+    @Test
+    fun `every row in the account menu opens a screen in the app`() {
+        session = signedInSession()
+        profiles = FakeProfiles(verifiedCategory = "author")
+        launch()
+
+        for ((row, destination) in listOf(
+            "Saved Articles" to Destinations.BOOKMARKS,
+            "Friends" to Destinations.FRIENDS,
+            "My Memberships" to Destinations.MEMBERSHIPS,
+            "My Drafts" to Destinations.DRAFTS,
+            "My Series" to Destinations.SERIES,
+            "Earnings" to Destinations.EARNINGS,
+            "Settings" to Destinations.SETTINGS,
+            "Help & Support" to Destinations.HELP,
+            "Request a Feature" to Destinations.REQUEST_FEATURE,
+            "Report a Problem" to Destinations.REPORT_PROBLEM,
+            "About Bookween" to Destinations.ABOUT,
+        )) {
+            compose.onNodeWithTag(AVATAR_TAG).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(row).performScrollTo().performClick()
+            compose.waitForIdle()
+
+            assertEquals(destination, route(), "the $row row")
+            compose.runOnIdle { nav.popBackStack() }
+            compose.waitForIdle()
+        }
     }
 
     /** A verification is what opens the writer's half of the menu. */

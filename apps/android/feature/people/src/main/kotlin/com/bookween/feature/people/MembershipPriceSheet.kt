@@ -27,6 +27,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.bookween.core.design.BookweenBottomSheet
+import com.bookween.core.model.Money
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.PrimaryButton
 import com.bookween.core.design.ToggleRow
@@ -70,7 +71,7 @@ fun MembershipPriceSheet(
     onSave: (Int?) -> Unit,
 ) {
     var price by remember(priceUsdCents) {
-        mutableStateOf(priceUsdCents?.let { dollars(it).removePrefix("$") } ?: "")
+        mutableStateOf(priceUsdCents?.let { Money.usd(it).removePrefix("$") } ?: "")
     }
     var on by remember(priceUsdCents) { mutableStateOf(priceUsdCents != null) }
     var refusal by remember { mutableStateOf<String?>(null) }
@@ -173,7 +174,7 @@ fun MembershipPriceSheet(
                 busy = busy,
                 busyLabel = "Saving…",
                 onClick = {
-                    val cents = parseUsdToCents(price)
+                    val cents = Money.parseUsd(price)
                     if (on && (cents == null || cents < MEMBERSHIP_MIN_USD_CENTS)) {
                         refusal = "Set a monthly price of at least $1, or switch membership off."
                         return@PrimaryButton
@@ -186,16 +187,3 @@ fun MembershipPriceSheet(
     }
 }
 
-/**
- * "4.99" to 499 — `lib/currency.ts`'s own `parseUsdToCents`.
- *
- * Rounds rather than truncates, so "0.999" is a cent's worth of typing and
- * not a silent loss, and answers null for anything that is not a number.
- */
-internal fun parseUsdToCents(raw: String): Int? {
-    val trimmed = raw.trim().removePrefix("$")
-    if (trimmed.isEmpty()) return null
-    val value = trimmed.toDoubleOrNull() ?: return null
-    if (value < 0) return null
-    return Math.round(value * 100).toInt()
-}

@@ -85,30 +85,33 @@ with no icons and a send button that was the character `→`.
 ### What opens on the site, and why each one does
 
 The rule is that every feature, button and option is where the mobile web
-puts it. A handful of them are DRAWN here and hand the tap to the browser,
-because the screen behind them does not exist natively and inventing one
-would mean inventing its contents. Every row below is present in the app —
-none of them is missing, and none is silently dead.
+puts it. The account menu's twelve rows and the profile's shelves are all
+SCREENS in the app; four controls hand the tap to the browser, and each is
+a screen this app has not ported rather than a row that leads nowhere.
 
 | Control | Opens | Why not native |
 | --- | --- | --- |
-| A series card | `/series/{id}` | There is no public endpoint for someone else's series. `/api/series/*` is the writer's own management API, scoped to their session. |
-| "Manage series" / "Create a series" | `/series` | Creating, renaming and reordering live on a screen this app has not ported. |
+| A series card, on the profile or the shelf | `/series/{id}/manage` | Renaming, reordering, adding articles and deleting are four screens (06.15-06.18) this app has not ported. Listing them is the shelf's job and that IS native. |
+| "Create a series" | `/series` | Same four screens. |
 | The add tile on Books/Portfolio/Services | `/id/{code}?tab=services` | Adding an item uploads a cover under that item's own storage key, which needs the add sheet's own flow. |
+| Withdraw funds, and "See members" | `/monetization/withdraw`, `/monetization/members` | Withdrawing is a payout account, an amount and a confirmation — three screens, and no payout provider is connected to any of them. |
 | "Join $X/mo" and "Manage" on a visitor's membership card | `/memberships/{code}` | Checkout is Paddle's, and the site states the offer — price, what it buys, cancel terms — before any card field appears. |
-| Account menu → Saved Articles | `/bookmarks` | No GET endpoint exists for a reader's bookmarks; the page is a server component reading Postgres directly. |
-| Account menu → My Memberships | `/memberships` | Same: no GET endpoint for what a reader subscribes to. |
-| Account menu → My Series | `/series` | As above. |
-| Account menu → Earnings | `/monetization` | The ledger has no read endpoint either, and money is not a screen to half-port. |
-| Account menu → Help & Support, Request a Feature, Report a Problem, About Bookween | `/help`, `/help/request-feature`, `/help/report-problem`, `/about` | Four written pages with no JSON behind them. |
 
-Everything else in the account menu is native: your profile, Friends, My
-Drafts, Settings, and Log out.
+Everything else in the account menu is a screen in the app: your profile,
+Saved Articles, Friends, My Memberships, My Drafts, My Series, Earnings,
+Settings, Help & Support, Request a Feature, Report a Problem, About
+Bookween, and Log out.
 
-The writer's OWN membership price is not on that list either: it is a sheet
-in the app, saved through the same `PATCH /api/user/profile` the rest of the
-profile writes with. It used to open Settings, which does not carry the
-price at all.
+Three of those screens needed an endpoint that did not exist, because
+`/bookmarks`, `/memberships` and `/series` are server components reading
+Postgres directly: `GET /api/v1/me/bookmarks`, `GET /api/v1/me/memberships`
+and `GET /api/v1/me/series` were added for them. Earnings needed none —
+`GET /api/monetization/summary` already answered the whole dashboard, and a
+balance is a SUM over the ledger that exactly one place computes.
+
+The writer's OWN membership price is a sheet in the app too, saved through
+the same `PATCH /api/user/profile` the rest of the profile writes with. It
+used to open Settings, which does not carry the price at all.
 
 ## Layout
 

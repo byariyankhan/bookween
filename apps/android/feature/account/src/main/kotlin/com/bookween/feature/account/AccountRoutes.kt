@@ -11,6 +11,16 @@ import androidx.compose.ui.Modifier
 import com.bookween.core.model.NotificationDto
 import com.bookween.core.network.FriendDto
 import com.bookween.core.network.FriendRequestDto
+import com.bookween.core.model.PostPreviewDto
+import com.bookween.core.network.AccountReadResult
+import com.bookween.core.network.AccountSource
+import com.bookween.core.network.BookmarkFolderDto
+import com.bookween.core.network.BookmarkResult
+import com.bookween.core.network.EarningsDto
+import com.bookween.core.network.EngagementSource
+import com.bookween.core.network.MembershipsDto
+import com.bookween.core.network.SavedPostDto
+import com.bookween.core.network.SeriesLibraryItemDto
 import com.bookween.core.network.FriendsResult
 import com.bookween.core.network.NotificationSource
 import com.bookween.core.network.NotificationsResult
@@ -282,6 +292,241 @@ fun FriendsRoute(
                     incoming = incoming.filterNot { it.requesterId == request.requesterId }
                 }
                 busyId = null
+            }
+        },
+    )
+}
+
+// ---------------------------------------------------------------------------
+// The account menu's own screens.
+//
+// Every one of these opened a BROWSER until now — /bookmarks, /memberships and
+// /series are server components reading Postgres directly, and the app had no
+// endpoint to build a screen from. The founder's report of 2026-09-09 is what
+// these answer: a row that leaves the app is not the mobile web the rule is
+// about.
+// ---------------------------------------------------------------------------
+
+/** Saved Articles — the reader's bookmarks, their folders and their filing. */
+@Composable
+fun SavedArticlesRoute(
+    account: AccountSource,
+    engagement: EngagementSource,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
+    onOpen: (PostPreviewDto) -> Unit = {},
+    onExplore: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
+    onNeedsVerification: () -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    var posts by remember { mutableStateOf(emptyList<SavedPostDto>()) }
+    var folders by remember { mutableStateOf(emptyList<BookmarkFolderDto>()) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        when (val result = account.bookmarks()) {
+            is AccountReadResult.Found -> {
+                posts = result.value.posts
+                folders = result.value.folders
+            }
+            AccountReadResult.NotAuthenticated -> onSignedOut()
+            AccountReadResult.NotVerified -> onNeedsVerification()
+            is AccountReadResult.Offline ->
+                error = "You appear to be offline. Saved articles could not be loaded."
+            else -> error = "Saved articles could not be loaded."
+        }
+    }
+
+    SavedArticlesScreen(
+        posts = posts,
+        folders = folders,
+        modifier = modifier,
+        error = error,
+        onBack = onBack,
+        onOpen = onOpen,
+        onExplore = onExplore,
+        onRemove = { post ->
+            scope.launch {
+                // Pessimistic, like every other engagement in this app: the
+                // card leaves the list once the server agreed, so a failed
+                // call does not silently un-save an article.
+                if (engagement.setBookmarked(post.id, false) is BookmarkResult.Set) {
+                    posts = posts.filterNot { it.post.id == post.id }
+                } else {
+                    error = "That could not be removed — try again."
+                }
+            }
+        },
+        onToggleFolder = { postId, folderId ->
+            val saved = posts.firstOrNull { it.post.id == postId } ?: return@SavedArticlesScreen
+            val next =
+                if (saved.folderIds.contains(folderId)) saved.folderIds - folderId
+                else saved.folderIds + folderId
+            scope.launch {
+                when (account.setBookmarkFolders(postId, next)) {
+                    is SaveResult.Saved ->
+                        posts = posts.map {
+                            if (it.post.id == postId) it.copy(folderIds = next) else it
+                        }
+                    else -> error = "That could not be filed — try again."
+                }
+            }
+        },
+        onCreateFolder = { name ->
+            scope.launch {
+                when (val result = account.createBookmarkFolder(name)) {
+                    is AccountReadResult.Found -> folders = folders + result.value
+                    else -> error = "That folder could not be created — try again."
+                }
+            }
+        },
+    )
+}
+
+/** My Memberships — the writers this reader supports. */
+@Composable
+fun MembershipsRoute(
+    account: AccountSource,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
+    onWriter: (code: String) -> Unit = {},
+    onExplore: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
+    onNeedsVerification: () -> Unit = {},
+) {
+    var data by remember {
+        mutableStateOf(MembershipsDto(0, 0, null, emptyList()))
+    }
+
+    LaunchedEffect(Unit) {
+        when (val result = account.memberships()) {
+            is AccountReadResult.Found -> data = result.value
+            AccountReadResult.NotAuthenticated -> onSignedOut()
+            AccountReadResult.NotVerified -> onNeedsVerification()
+            else -> Unit
+        }
+    }
+
+    MembershipsScreen(
+        data = data,
+        modifier = modifier,
+        onBack = onBack,
+        onExplore = onExplore,
+        onOpen = { membership -> membership.writerCode?.let(onWriter) },
+    )
+}
+
+/** My Series — the writer's own shelf. */
+@Composable
+fun SeriesRoute(
+    account: AccountSource,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
+    onOpen: (seriesId: String) -> Unit = {},
+    onSignedOut: () -> Unit = {},
+    onNeedsVerification: () -> Unit = {},
+    onNotAWriter: () -> Unit = {},
+) {
+    var series by remember { mutableStateOf(emptyList<SeriesLibraryItemDto>()) }
+
+    LaunchedEffect(Unit) {
+        when (val result = account.series()) {
+            is AccountReadResult.Found -> series = result.value
+            AccountReadResult.NotAuthenticated -> onSignedOut()
+            AccountReadResult.NotVerified -> onNeedsVerification()
+            // The site sends a reader who reaches /series to the verification
+            // application rather than to an empty shelf. So does this.
+            AccountReadResult.NotAWriter -> onNotAWriter()
+            else -> Unit
+        }
+    }
+
+    SeriesLibraryScreen(series = series, modifier = modifier, onBack = onBack, onOpen = { onOpen(it.id) })
+}
+
+/** Earnings — the writer's balance, month and ledger. */
+@Composable
+fun EarningsRoute(
+    account: AccountSource,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
+    onWithdraw: () -> Unit = {},
+    onMembers: () -> Unit = {},
+    onVerify: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
+    onNeedsVerification: () -> Unit = {},
+) {
+    var data by remember {
+        mutableStateOf(
+            EarningsDto(
+                isVerifiedPublisher = true, hasSeenIntro = true,
+                availableUsdCents = 0, pendingUsdCents = 0, paidOutUsdCents = 0,
+                monthMembershipsUsdCents = 0, monthRewardsUsdCents = 0,
+                monthAdjustmentsUsdCents = 0, minWithdrawalUsdCents = 0,
+                payoutWindowLabel = "", ledger = emptyList(),
+            ),
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        when (val result = account.earnings()) {
+            is AccountReadResult.Found -> data = result.value
+            AccountReadResult.NotAuthenticated -> onSignedOut()
+            AccountReadResult.NotVerified -> onNeedsVerification()
+            AccountReadResult.NotAWriter -> data = data.copy(isVerifiedPublisher = false)
+            else -> Unit
+        }
+    }
+
+    EarningsScreen(
+        data = data,
+        modifier = modifier,
+        onBack = onBack,
+        onWithdraw = onWithdraw,
+        onMembers = onMembers,
+        onVerify = onVerify,
+    )
+}
+
+/** Request a Feature / Report a Problem, posting the ticket the site posts. */
+@Composable
+fun FeedbackRoute(
+    kind: FeedbackKind,
+    account: AccountSource,
+    modifier: Modifier = Modifier,
+    onBack: () -> Unit = {},
+    onHome: () -> Unit = {},
+    onSignedOut: () -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    FeedbackScreen(
+        kind = kind,
+        modifier = modifier,
+        busy = busy,
+        done = done,
+        error = error,
+        onBack = onBack,
+        onHome = onHome,
+        onSubmit = { message ->
+            busy = true
+            error = null
+            scope.launch {
+                when (val result = account.submitSupportTicket(kind.type, message)) {
+                    // The success screen only ever shows once the server
+                    // actually accepted the ticket.
+                    SaveResult.Saved -> done = true
+                    SaveResult.NotAuthenticated -> onSignedOut()
+                    is SaveResult.Rejected -> error = result.message
+                    is SaveResult.Offline ->
+                        error = "You appear to be offline. Nothing was sent."
+                    else -> error = "Couldn't submit — try again."
+                }
+                busy = false
             }
         },
     )

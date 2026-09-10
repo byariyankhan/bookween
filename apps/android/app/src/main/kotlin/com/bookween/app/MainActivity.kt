@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import com.bookween.core.database.BookweenCache
 import com.bookween.core.network.HttpArticleSource
+import com.bookween.core.network.HttpAccountSource
 import com.bookween.core.network.HttpEngagementSource
 import com.bookween.core.network.HttpFeedSource
 import com.bookween.core.network.HttpAuthSource
@@ -84,6 +85,9 @@ class MainActivity : ComponentActivity() {
     private val engagement by lazy { HttpEngagementSource(baseUrl = SITE, token = session::token) }
     private val notifications by lazy { HttpNotificationSource(baseUrl = SITE, token = session::token) }
 
+    /** The screens behind the account menu: bookmarks, memberships, series, earnings. */
+    private val account by lazy { HttpAccountSource(baseUrl = SITE, token = session::token) }
+
     /**
      * This device's message identity, in its own preference file.
      *
@@ -123,6 +127,7 @@ class MainActivity : ComponentActivity() {
                     identities = identities,
                     engagement = engagement,
                     notifications = notifications,
+                    account = account,
                 )
             }
         }
