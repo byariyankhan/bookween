@@ -13,11 +13,14 @@ import androidx.compose.ui.unit.dp
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.FollowedWriterDto
 import com.bookween.core.network.FollowingResult
+import com.bookween.core.network.DeleteDraftResult
 import com.bookween.core.network.PeopleSource
+import com.bookween.core.network.WriteSource
 import com.bookween.core.network.SaveResult
 import com.bookween.core.network.ProfileReadResult
 import com.bookween.core.network.PublicProfileDto
 import com.bookween.core.network.WritersResult
+import com.bookween.feature.feed.PostOwnerActions
 import kotlinx.coroutines.launch
 
 /**
@@ -129,6 +132,15 @@ fun ProfileRoute(
      */
     signedIn: Boolean = true,
     onSignIn: () -> Unit = {},
+    /**
+     * Deleting your own article, and opening it in the editor.
+     *
+     * Handed in rather than reached for: this screen knows a profile, not the
+     * write surface. `write` is null on every profile but your own, which is
+     * also the only place the kebab is drawn.
+     */
+    write: WriteSource? = null,
+    onEditArticle: (String) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var profile by remember(code) { mutableStateOf<PublicProfileDto?>(null) }
@@ -147,6 +159,11 @@ fun ProfileRoute(
     // "Unfriend {first name}?" — the site asks before it removes, and asks
     // nothing before it cancels a request you sent or declines one you got.
     var unfriending by remember(code) { mutableStateOf(false) }
+    // "Delete Article?" — the site asks before it takes an article and every
+    // comment on it, and so does this.
+    var pendingDelete by remember(code) { mutableStateOf<PostPreviewDto?>(null) }
+    var deleting by remember(code) { mutableStateOf(false) }
+    var deleteError by remember(code) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(code) {
         when (val result = source.profile(code)) {
@@ -215,6 +232,17 @@ fun ProfileRoute(
                 else onMembership(loaded.code, loaded.viewerMembership == "none")
             },
             onMessage = { if (!signedIn) onSignIn() else onMessage(loaded.id) },
+            // Your own articles carry the author's menu; nobody else's do.
+            owner = if (myCode != null && myCode == loaded.code && write != null) {
+                { post ->
+                    PostOwnerActions(
+                        onEdit = { onEditArticle(post.id) },
+                        onDelete = { deleteError = null; pendingDelete = post },
+                    )
+                }
+            } else {
+                null
+            },
             onFollow = {
                 if (!signedIn) return@ProfileScreen onSignIn()
                 val wanted = !following
@@ -323,4 +351,40 @@ fun ProfileRoute(
             )
         }
     }
+
+    pendingDelete?.let { target ->
+        DeleteArticleSheet(
+            deleting = deleting,
+            error = deleteError,
+            onCancel = { if (!deleting) pendingDelete = null },
+            onConfirm = {
+                val source = write ?: return@DeleteArticleSheet
+                deleting = true
+                deleteError = null
+                scope.launch {
+                    when (val result = source.deleteArticle(target.id)) {
+                        DeleteDraftResult.Deleted -> {
+                            // The card goes without a reload: the row is gone
+                            // and a list that still shows it is lying.
+                            profile = profile?.let { p ->
+                                p.copy(posts = p.posts.filterNot { it.id == target.id })
+                            }
+                            pendingDelete = null
+                        }
+                        // The sheet stays open and says what the server said.
+                        is DeleteDraftResult.Refused -> deleteError = result.message
+                        DeleteDraftResult.NotAuthenticated -> deleteError = SIGNED_OUT
+                        is DeleteDraftResult.Offline -> deleteError = DELETE_OFFLINE
+                        is DeleteDraftResult.Failed -> deleteError = DELETE_FAILED
+                    }
+                    deleting = false
+                }
+            },
+        )
+    }
 }
+
+/** What a failed article delete says, in the site's own words where it has them. */
+private const val SIGNED_OUT = "Not deleted — you are signed out."
+private const val DELETE_OFFLINE = "Couldn't delete the article. Try again."
+private const val DELETE_FAILED = "Couldn't delete the article. Try again."

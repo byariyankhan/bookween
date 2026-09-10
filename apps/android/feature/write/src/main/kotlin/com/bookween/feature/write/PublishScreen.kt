@@ -157,10 +157,10 @@ fun PublishScreen(
                 }
                 PublishStep.CONFIRM -> {
                     PrimaryButton(
-                        // Never "Update Article": the draft read refuses a
-                        // published row, so this screen only ever holds a
-                        // draft. See EditorDoc.
-                        label = "Publish Article",
+                        // "Update Article" when the article is already live,
+                        // which this screen CAN hold now that the draft read
+                        // no longer refuses a published row. See EditorDoc.
+                        label = if (doc.isPublished) "Update Article" else "Publish Article",
                         busyLabel = "Publishing…",
                         busy = publishing,
                         onClick = onPublish,

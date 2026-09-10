@@ -79,7 +79,7 @@ class EditorDocTest {
                 primaryCategory = null, topicTags = emptyList(), coverImageUrl = null,
                 coverImageCredit = null, coverImageAlt = null, language = null,
                 visibility = "public", seriesId = null, keywords = emptyList(),
-                updatedAt = "2026-09-09T12:00:00Z",
+                isPublished = false, updatedAt = "2026-09-09T12:00:00Z",
             ),
         )
         assertEquals(1, doc.blocks.size)
@@ -103,6 +103,8 @@ class EditorDocTest {
                 visibility = "members",
                 seriesId = "s-1",
                 keywords = listOf("padma", "delta"),
+                // Already live: the editor's button says "Update".
+                isPublished = true,
                 updatedAt = "2026-09-09T12:00:00Z",
             ),
         )
@@ -113,6 +115,7 @@ class EditorDocTest {
         assertEquals("members", doc.visibility)
         assertEquals("s-1", doc.seriesId)
         assertEquals(listOf("padma", "delta"), doc.keywords)
+        assertTrue(doc.isPublished)
         assertEquals("bengali", doc.language)
         assertEquals("The Padma", doc.coverImageAlt)
     }

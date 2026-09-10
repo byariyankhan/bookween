@@ -18,11 +18,11 @@ import com.bookween.core.network.DraftDto
  * is that list, so the picker the site has always drawn on a phone is drawn
  * here as well.
  *
- * There is no `isPublished` either, and that is not an omission: the draft
- * read answers 404 for a row with a `publishedAt`, with a comment saying that
- * letting it through "would give a native client an editing surface the web
- * does not offer for live articles". So a document here is always unpublished,
- * and an "Update Article" state would be a branch nothing can reach.
+ * `isPublished` is here now. It could not be before: the draft read answered
+ * 404 for a row with a `publishedAt`, on a reason that was simply wrong — the
+ * site's editor DOES open a live article, and its button says "Update". An
+ * app that could delete a published article but never open one is what the
+ * founder reported on 2026-09-10.
  */
 data class EditorDoc(
     val title: String = "",
@@ -36,6 +36,8 @@ data class EditorDoc(
     val coverImageAlt: String? = null,
     val seriesId: String? = null,
     val keywords: List<String> = emptyList(),
+    /** Already live: the buttons say "Update", and publishing keeps the slug. */
+    val isPublished: Boolean = false,
 ) {
     /** The next block id. Ids are local and only have to be unique in this list. */
     fun nextBlockId(): Long = (blocks.maxOfOrNull { it.id } ?: 0L) + 1L
@@ -55,6 +57,7 @@ data class EditorDoc(
             coverImageAlt = draft.coverImageAlt,
             seriesId = draft.seriesId,
             keywords = draft.keywords,
+            isPublished = draft.isPublished,
         )
     }
 }

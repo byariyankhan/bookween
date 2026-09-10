@@ -58,6 +58,7 @@ import com.bookween.core.network.ReadingStatsDto
 import com.bookween.core.network.SeriesSummaryDto
 import com.bookween.core.network.ServiceItemDto
 import com.bookween.feature.feed.FeedScreen
+import com.bookween.feature.feed.PostOwnerActions
 import com.bookween.tokens.BookweenPalette
 
 object ProfileTags {
@@ -176,6 +177,12 @@ fun ProfileScreen(
     onService: (ServiceItemDto) -> Unit = {},
     onAddService: () -> Unit = {},
     onMembership: () -> Unit = {},
+    /**
+     * The author's own kebab on their own article cards — Edit and Delete, as
+     * `post-manage-menu.tsx` draws them. Null for a visitor, which is every
+     * profile but your own.
+     */
+    owner: ((PostPreviewDto) -> PostOwnerActions)? = null,
 ) {
     var explaining by remember { mutableStateOf(false) }
     // Local, like the site's: tapping a tab does not change where you are.
@@ -214,6 +221,7 @@ fun ProfileScreen(
             FeedScreen(
                 posts = shelf,
                 onOpen = onOpen,
+                owner = owner,
                 header = {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         if (profile.isWriter) {
