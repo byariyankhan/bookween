@@ -3,5 +3,18 @@
     <!-- Compose draws everything; this exists only so the activity has a theme
          to start under. The real colours come from the generated design tokens
          (packages/design-tokens), which are the web's own values. -->
-    <style name="Theme.Bookween" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.Bookween" parent="android:Theme.Material.NoActionBar">
+        <!--
+            The window the SYSTEM paints before this process has drawn a single
+            Compose frame. Left unset it was Material's dark grey, so opening
+            the app showed a dark card with the launcher icon on it for the
+            first few frames and only then the green opening screen. The
+            founder reported exactly that on 2026-09-10.
+
+            It points at the icon's own background colour, not at a second copy
+            of the green: launcher tile, launch window and OpeningScreen then
+            cannot drift apart, and LaunchWindowTest fails if they do.
+        -->
+        <item name="android:windowBackground">@color/ic_launcher_background</item>
+    </style>
 </resources>
