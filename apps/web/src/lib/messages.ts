@@ -106,3 +106,24 @@ export function formatMessageDay(iso: string): string {
 export function sentBeforeThisDeviceWasAuthorized(message: ChatMessage): boolean {
   return Boolean(message.encrypted && message.senderDeviceId && !message.wrappedKey);
 }
+
+/**
+ * The envelope a sending device wrapped for ITSELF, if it sent one.
+ *
+ * The exact complement of the question above, and here for that reason: the
+ * send reply is the one row a client renders without having fetched it, so
+ * whatever it withholds becomes a bubble that answers "yes" to
+ * `sentBeforeThisDeviceWasAuthorized` one second after the message was
+ * typed. That is what the Android thread drew.
+ *
+ * Null is still a real answer — a client that wrapped nothing for itself
+ * genuinely cannot open its own message back, and saying so is better than
+ * implying it can.
+ */
+export function ownEnvelopeKey(
+  senderDeviceId: string | null,
+  envelopes: ReadonlyArray<{ deviceId: string; wrappedKey: string }>,
+): string | null {
+  if (!senderDeviceId) return null;
+  return envelopes.find((envelope) => envelope.deviceId === senderDeviceId)?.wrappedKey ?? null;
+}
