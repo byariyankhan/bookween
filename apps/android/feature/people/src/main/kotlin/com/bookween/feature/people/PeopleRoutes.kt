@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.network.FollowedWriterDto
 import com.bookween.core.network.FollowingResult
@@ -35,6 +37,7 @@ import kotlinx.coroutines.launch
 fun FollowingRoute(
     source: PeopleSource,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
     onWriter: (code: String) -> Unit = {},
     onOpen: (PostPreviewDto) -> Unit = {},
     onFindWriters: () -> Unit = {},
@@ -62,6 +65,7 @@ fun FollowingRoute(
     FollowingScreen(
         writers = writers,
         posts = posts,
+        bottomInset = bottomInset,
         modifier = modifier,
         // A writer with no profile code has nowhere to go, so tapping does
         // nothing rather than opening a screen that would 404.

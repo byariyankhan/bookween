@@ -247,11 +247,26 @@ on the NavHost, so no screen has to know the bar exists. It translates rather
 than leaving the layout, because the site's bar is `fixed` and the page under
 it never reflows.
 
-Two things that cost time here and are worth keeping: a cooldown measured from
-`0` swallows the first hide, since the clock counts from boot rather than from
-the screen appearing; and `performTouchInput { swipeUp() }` does not scroll a
-list under Robolectric at all — a manual `down`/`moveTo`/`up` does, and a test
-written on the former passes while proving nothing.
+**The bar is NOT the Scaffold's `bottomBar` slot**, and that is the point: a
+slot reserves its height in the layout, so a bar that slides away uncovers a
+band of empty canvas — 94dp of it — instead of more of the article. The site's
+bar is `fixed` and its pages run the full height underneath it, carrying their
+own `pb` so the last card can still be read. So the five tab screens take a
+`bottomInset` and spend it as CONTENT padding inside their own list, and the
+bar is drawn over them.
+
+Three things that cost time here and are worth keeping:
+
+- a cooldown measured from `0` swallows the first hide, since the clock counts
+  from boot rather than from the screen appearing;
+- `performTouchInput { swipeUp() }` does not scroll a list under Robolectric at
+  all — a manual `down`/`moveTo`/`up` does, and a test written on the former
+  passes while proving nothing;
+- `enableEdgeToEdge()` with no arguments follows the PHONE's light/dark
+  setting, so a phone in light mode draws the status bar's clock and battery
+  DARK — invisible on this app's chrome, and indistinguishable from a strip of
+  wasted padding. Both bars are declared `SystemBarStyle.dark` explicitly, and
+  `SystemBarsTest` fails if that is ever simplified away.
 
 The icons are the site's own paths, converted to vector drawables, not the
 nearest thing in `material-icons` — and that is also the cheaper answer, since

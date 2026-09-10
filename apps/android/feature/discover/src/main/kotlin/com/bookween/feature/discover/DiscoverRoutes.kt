@@ -9,6 +9,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.bookween.core.model.PostPreviewDto
 import com.bookween.core.model.TaxonomyHubDto
 import com.bookween.core.model.WriterResultDto
@@ -73,6 +75,7 @@ fun SearchRoute(
     modifier: Modifier = Modifier,
     /** Only for the writer rows' Follow button. Null leaves the taps inert. */
     people: PeopleSource? = null,
+    bottomInset: Dp = 0.dp,
     onOpen: (PostPreviewDto) -> Unit = {},
     onWriter: (String) -> Unit = {},
     onBack: () -> Unit = {},
@@ -91,6 +94,7 @@ fun SearchRoute(
     LaunchedEffect(query) { state = searchAfterPause(source, query) }
 
     SearchScreen(
+        bottomInset = bottomInset,
         query = query,
         articles = state.articles,
         modifier = modifier,

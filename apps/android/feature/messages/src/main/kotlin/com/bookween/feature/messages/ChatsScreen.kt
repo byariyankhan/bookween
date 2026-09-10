@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -70,6 +71,8 @@ fun ChatsScreen(
     tab: ChatsTab = ChatsTab.ALL,
     query: String = "",
     previews: Map<String, String> = emptyMap(),
+    /** Room under the last row for the bottom bar, which is drawn over it. */
+    bottomInset: Dp = 0.dp,
     onTab: (ChatsTab) -> Unit = {},
     onQuery: (String) -> Unit = {},
     onOpen: (ConversationDto) -> Unit = {},
@@ -160,7 +163,10 @@ fun ChatsScreen(
                 align = androidx.compose.ui.text.style.TextAlign.Center,
             )
         } else {
-            LazyColumn(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = bottomInset),
+            ) {
                 items(shown, key = { it.id }) { conversation ->
                     ConversationRow(
                         conversation = conversation,

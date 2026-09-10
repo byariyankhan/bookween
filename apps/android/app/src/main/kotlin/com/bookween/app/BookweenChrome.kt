@@ -184,6 +184,9 @@ fun rememberChromeVisibility(): ChromeVisibility {
     return remember(threshold) { ChromeVisibility(threshold) }
 }
 
+/** The site's own bar height — `h-16` of tabs, above the gesture strip. */
+val BOTTOM_BAR_HEIGHT = 64.dp
+
 const val BOTTOM_BAR_TAG = "bottom-bar"
 const val TOP_BAR_TAG = "top-bar"
 const val BELL_TAG = "chrome:notifications"
@@ -273,7 +276,7 @@ fun BookweenBottomBar(
     ) {
         HorizontalDivider(thickness = 1.dp, color = BookweenPalette.border)
         Row(
-            modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 12.dp),
+            modifier = Modifier.fillMaxWidth().height(BOTTOM_BAR_HEIGHT).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             for (tab in Tab.entries) {

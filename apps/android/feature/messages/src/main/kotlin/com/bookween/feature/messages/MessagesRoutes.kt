@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -44,6 +46,7 @@ fun ChatsRoute(
     source: MessageSource,
     identity: MessageIdentity?,
     modifier: Modifier = Modifier,
+    bottomInset: Dp = 0.dp,
     onOpen: (ConversationDto) -> Unit = {},
     onNewChat: () -> Unit = {},
     onSignedOut: () -> Unit = {},
@@ -88,6 +91,7 @@ fun ChatsRoute(
 
     ChatsScreen(
         conversations = conversations,
+        bottomInset = bottomInset,
         modifier = modifier,
         tab = tab,
         query = query,
