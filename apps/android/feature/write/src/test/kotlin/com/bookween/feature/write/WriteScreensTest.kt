@@ -7,6 +7,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -225,7 +226,12 @@ class WriteScreensTest {
         }
         compose.onNodeWithText("Continue writing").assertIsDisplayed()
         compose.onNodeWithText("Delete draft").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Close menu").assertIsDisplayed()
+        // No "Close menu" catcher any more, and its absence is the fix: it was
+        // a full-screen tap target drawn OVER the menu, so every row in here
+        // was unreachable. A Popup dismisses itself on an outside tap.
+        assertTrue(
+            compose.onAllNodesWithContentDescription("Close menu").fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     @Test
@@ -242,6 +248,29 @@ class WriteScreensTest {
         // "Cancel article deletion", not "draft" — the shared sheet hard-codes
         // it and the drafts list only overrides what is visible.
         compose.onNodeWithContentDescription("Cancel article deletion").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the menu's own rows can actually be pressed`() {
+        // The founder reported on 2026-09-10 that nothing in this menu did
+        // anything. Every test before this one HANDED the screen its state —
+        // `pendingDelete = target` — so the tap that opens the sheet was the
+        // one path never exercised.
+        val target = draft("a", "One", "2026-09-09T11:00:00Z")
+        var asked: DraftSummaryDto? = null
+        var opened: DraftSummaryDto? = null
+        compose.setContent {
+            DraftsScreen(
+                drafts = listOf(target),
+                now = now,
+                openMenuFor = "a",
+                onAskDelete = { asked = it },
+                onOpen = { opened = it },
+            )
+        }
+        compose.onNodeWithText("Delete draft").performClick()
+        assertEquals(target, asked, "Delete draft reached nothing")
+        assertEquals(null, opened, "the tap fell through to the card behind the menu")
     }
 
     @Test

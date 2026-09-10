@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,8 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.sp
 import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenFonts
@@ -114,6 +117,7 @@ fun DraftsScreen(
                             menuOpen = openMenuFor == draft.id,
                             onOpen = { onOpen(draft) },
                             onMenu = { onMenu(if (openMenuFor == draft.id) null else draft.id) },
+                            onDismissMenu = { onMenu(null) },
                             onDelete = { onAskDelete(draft) },
                         )
                     }
@@ -131,17 +135,17 @@ fun DraftsScreen(
             }
         }
 
-        // The invisible catcher behind an open menu: a tap anywhere else
-        // closes it, and it has a name so it is not an unannounced rectangle
-        // covering the screen for a screen-reader user.
-        if (openMenuFor != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .semantics { contentDescription = "Close menu" }
-                    .clickable { onMenu(null) },
-            )
-        }
+        // There was an invisible full-screen catcher here to close an open
+        // menu, and it covered the MENU as well: it is drawn after the list,
+        // so every tap on "Continue writing" or "Delete draft" hit the catcher
+        // instead and the menu simply shut. Nothing in this menu worked, and
+        // the founder reported exactly that on 2026-09-10. The site has the
+        // same catcher, but its menu carries a higher z-index and sits above
+        // it; Compose has no z-index here, only order.
+        //
+        // The menu is a Popup now — its own window, above everything, with
+        // outside taps dismissing it — so the catcher is gone rather than
+        // fixed. See DraftCard.
 
         if (pendingDelete != null) {
             DeleteDraftSheet(
@@ -161,6 +165,7 @@ private fun DraftCard(
     menuOpen: Boolean,
     onOpen: () -> Unit,
     onMenu: () -> Unit,
+    onDismissMenu: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val title = draft.title.trim()
@@ -216,16 +221,25 @@ private fun DraftCard(
         }
 
         if (menuOpen) {
-            Column(
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(BookweenForms.ControlRadius))
-                    .background(BookweenPalette.popup)
-                    .border(1.dp, BookweenPalette.border, RoundedCornerShape(BookweenForms.ControlRadius)),
+            Popup(
+                alignment = Alignment.TopEnd,
+                onDismissRequest = onDismissMenu,
+                properties = PopupProperties(focusable = true),
             ) {
-                MenuRow("Continue writing", BookweenPalette.text, onOpen)
-                MenuRow("Delete draft", BookweenPalette.error, onDelete)
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 200.dp)
+                        .clip(RoundedCornerShape(BookweenForms.ControlRadius))
+                        .background(BookweenPalette.popup)
+                        .border(
+                            1.dp,
+                            BookweenPalette.border,
+                            RoundedCornerShape(BookweenForms.ControlRadius),
+                        ),
+                ) {
+                    MenuRow("Continue writing", BookweenPalette.text, onOpen)
+                    MenuRow("Delete draft", BookweenPalette.error, onDelete)
+                }
             }
         }
     }

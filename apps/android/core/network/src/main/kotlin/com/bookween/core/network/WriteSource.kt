@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -69,6 +70,14 @@ data class DraftDto(
      * what the field's helper line on the site promises.
      */
     val keywords: List<String>,
+    /**
+     * Already live.
+     *
+     * The draft read used to 404 for a published row, so this could only ever
+     * have been false; the site's own editor opens a live article and says
+     * "Update", and now so does this.
+     */
+    val isPublished: Boolean,
     val updatedAt: String,
 )
 
@@ -239,6 +248,17 @@ interface WriteSource {
     suspend fun deleteDraft(id: String): DeleteDraftResult
 
     /**
+     * The same call, named for what it also does.
+     *
+     * `DELETE /api/articles/{id}` does not care whether the row was ever
+     * published — it is one definition of "this post is gone", shared with
+     * moderation's remove — so an author deleting a live article from their
+     * own profile takes this path too. A second method rather than a rename
+     * so the drafts list keeps reading as drafts.
+     */
+    suspend fun deleteArticle(id: String): DeleteDraftResult = deleteDraft(id)
+
+    /**
      * A cover or a body image.
      *
      * The same endpoint the web editor uses, with the same four form parts —
@@ -345,6 +365,7 @@ class HttpWriteSource(
                                 visibility = root.string("visibility") ?: "public",
                                 seriesId = root.string("seriesId"),
                                 keywords = root.strings("keywords"),
+                                isPublished = root.bool("isPublished") == true,
                                 updatedAt = root.string("updatedAt").orEmpty(),
                             ),
                         )
@@ -616,6 +637,9 @@ class HttpWriteSource(
 
     private fun JsonObject.string(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun JsonObject.bool(key: String): Boolean? =
+        (this[key] as? JsonPrimitive)?.booleanOrNull
 
     private fun JsonObject.strings(key: String): List<String> =
         (this[key] as? JsonArray).orEmpty().mapNotNull {

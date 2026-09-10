@@ -788,6 +788,11 @@ fun BookweenApp(
                     // price all failed with "try again" and no request sent.
                     profiles = profiles,
                     myCode = myCode,
+                    // Your own articles carry the author's kebab — Edit and
+                    // Delete, as the site's cards do. `write` is what deletes;
+                    // the route only draws the menu on your own profile.
+                    write = write,
+                    onEditArticle = { id -> navController.navigate(Destinations.writeEditor(id)) },
                     onBack = { navController.backOrHome() },
                     onOpen = { post -> navController.navigate(Destinations.article(post.slug ?: post.id)) },
                     // Tap-to-edit: the photo opens the picker, the bio saves
@@ -1289,6 +1294,8 @@ fun BookweenApp(
                         source = people,
                         profiles = profiles,
                         myCode = myCode,
+                        write = write,
+                        onEditArticle = { id -> navController.navigate(Destinations.writeEditor(id)) },
                         onBack = { navController.backOrHome() },
                         onOpen = { post ->
                             navController.navigate(Destinations.article(post.slug ?: post.id))

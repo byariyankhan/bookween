@@ -139,6 +139,7 @@ fun EditorScreen(
         EditorBar(
             status = status,
             publishing = publishing,
+            published = doc.isPublished,
             onBack = onBack,
             onPublish = onPublish,
         )
@@ -427,6 +428,7 @@ private fun BrandHeader() {
 private fun EditorBar(
     status: SaveStatus,
     publishing: Boolean,
+    published: Boolean,
     onBack: () -> Unit,
     onPublish: () -> Unit,
 ) {
@@ -495,9 +497,12 @@ private fun EditorBar(
                 contentAlignment = Alignment.Center,
             ) {
                 BookweenLabel(
-                    // "Publishing..." with three periods. The DESKTOP button
-                    // uses an ellipsis; this is the phone's string.
-                    if (publishing) "Publishing..." else "Publish",
+                    // The site's own three strings, in the site's own order:
+                    // "Publishing..." with three periods while it works — the
+                    // DESKTOP button uses an ellipsis — then "Update" for an
+                    // article that is already live, "Publish" for one that is
+                    // not.
+                    if (publishing) "Publishing..." else if (published) "Update" else "Publish",
                     12,
                     BookweenPalette.accentContrast,
                     FontWeight.W600,

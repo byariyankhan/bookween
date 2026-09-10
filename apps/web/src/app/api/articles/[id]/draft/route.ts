@@ -66,12 +66,17 @@ export async function GET(request: Request, { params }: RouteContext<"/api/artic
     return NextResponse.json({ error: "Draft not found" }, { status: 404 });
   }
 
-  // A published post is not a draft. The editor route itself notFound()s on
-  // one, and letting this answer would give a native client an editing
-  // surface the web does not offer for live articles.
-  if (row.publishedAt !== null) {
-    return NextResponse.json({ error: "Draft not found" }, { status: 404 });
-  }
+  // A published post answers here TOO, and the comment this replaces had the
+  // reason backwards: it said letting it through "would give a native client
+  // an editing surface the web does not offer for live articles". The web
+  // does offer it. /write/[id] loads a published post, its button says
+  // "Update", and the kebab on an author's own article card links straight to
+  // it. The guard meant an app could delete a live article but never open
+  // one, which the founder reported on 2026-09-10.
+  //
+  // Publishing again is already the same endpoint and already knows: it keeps
+  // the slug, keeps publishedAt, and re-derives the keywords. `isPublished`
+  // below is what lets a client say "Update" instead of "Publish".
 
   return NextResponse.json({
     id: row.id,
@@ -92,6 +97,9 @@ export async function GET(request: Request, { params }: RouteContext<"/api/artic
     language: row.language,
     seriesId: row.seriesId,
     visibility: row.visibility ?? "public",
+    // Already live? The editor's button reads "Update", and the publish
+    // screen's confirmation says "Update Article".
+    isPublished: row.publishedAt !== null,
     updatedAt: new Date(row.updatedAt).toISOString(),
   });
 }
