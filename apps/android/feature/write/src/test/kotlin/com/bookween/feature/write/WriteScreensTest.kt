@@ -521,7 +521,10 @@ class WriteScreensTest {
             "the extras were showing before the + was pressed",
         )
         compose.onNodeWithTag(WriteTags.EDITOR_MORE).performClick()
-        compose.onNodeWithContentDescription("Subheading").performScrollTo().assertIsDisplayed()
+        // No performScrollTo: the bar WRAPS now, as the site's does. There is
+        // no sideways scroll to reach, and a control that needed one was half
+        // the reason the extras went behind the "+".
+        compose.onNodeWithContentDescription("Subheading").assertIsDisplayed()
         // U+2212 MINUS SIGN, not a hyphen.
         compose.onNodeWithText("−").assertIsDisplayed()
     }
