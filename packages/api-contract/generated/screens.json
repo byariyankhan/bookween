@@ -1,16 +1,16 @@
 {
   "note": "Generated. How each page gets its data, by following its imports. Facts only — whether a screen belongs in v1 is a product judgement and is not recorded here.",
   "totals": {
-    "pages": 87,
-    "site": 70,
+    "pages": 89,
+    "site": 72,
     "dashboard": 17,
     "siteByDataSource": {
       "server-component-direct-db": 6,
-      "mixed": 42,
+      "mixed": 44,
       "json-api": 15,
       "static": 7
     },
-    "siteReachingTheDatabaseDirectly": 48
+    "siteReachingTheDatabaseDirectly": 50
   },
   "screens": [
     {
@@ -2162,6 +2162,39 @@
       "endpoints": [],
       "clientComponents": 2,
       "modulesRead": 14
+    },
+    {
+      "route": "/settings/interests",
+      "file": "apps/web/src/app/(public)/settings/interests/page.tsx",
+      "area": "site",
+      "isDynamic": true,
+      "dataSource": "mixed",
+      "serverModules": [
+        "@/server/auth",
+        "@/server/db/client"
+      ],
+      "endpoints": [
+        "/api/taxonomy",
+        "/api/user/profile"
+      ],
+      "clientComponents": 4,
+      "modulesRead": 20
+    },
+    {
+      "route": "/settings/language",
+      "file": "apps/web/src/app/(public)/settings/language/page.tsx",
+      "area": "site",
+      "isDynamic": true,
+      "dataSource": "mixed",
+      "serverModules": [
+        "@/server/auth",
+        "@/server/db/client"
+      ],
+      "endpoints": [
+        "/api/user/profile"
+      ],
+      "clientComponents": 3,
+      "modulesRead": 18
     },
     {
       "route": "/settings/notifications",

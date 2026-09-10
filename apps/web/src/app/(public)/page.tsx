@@ -49,8 +49,10 @@ async function HomeFeed() {
             No articles have been published in the languages you read. You can
             add more languages any time.
           </p>
+          {/* Not /onboarding/language: this reader HAS languages, which is
+              precisely the state the gate bounces off that page to "/". */}
           <Link
-            href="/onboarding/language"
+            href="/settings/language"
             className="btn-primary inline-flex h-10 items-center rounded-pill px-4 text-[15px] font-semibold text-accent-contrast"
           >
             Update my languages

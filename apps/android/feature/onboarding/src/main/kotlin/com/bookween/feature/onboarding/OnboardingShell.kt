@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -62,9 +66,25 @@ fun OnboardingShell(
     subtitle: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    /**
+     * Non-null draws the SETTINGS chrome instead of the gate's: a titled bar
+     * with a back arrow, no step indicator, no heading.
+     *
+     * Two entrances, one picker. Settings › Language and Settings › Interests
+     * are the same chips a reader answered during sign-up, and a second copy
+     * of them under a settings screen is how a seventeenth language ends up
+     * in one of the two. What must not carry over is the gate's own
+     * furniture — a three-step indicator on a settings screen is describing a
+     * gate nobody is standing in.
+     */
+    settingsTitle: String? = null,
     action: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    if (settingsTitle != null) {
+        SettingsShell(settingsTitle, subtitle, modifier, onBack, action, content)
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -118,6 +138,58 @@ fun OnboardingShell(
         Column(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         ) { action() }
+    }
+}
+
+/** The same picker under a settings header: a bar, a line, the chips, Save. */
+@Composable
+private fun SettingsShell(
+    title: String,
+    subtitle: String,
+    modifier: Modifier,
+    onBack: (() -> Unit)?,
+    action: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Column(modifier = modifier.fillMaxSize().background(BookweenPalette.canvas)) {
+        Column(modifier = Modifier.fillMaxWidth().background(BookweenPalette.chrome)) {
+            Row(
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TapTarget(onBack ?: {}, tag = OnboardingTags.BACK) {
+                    BookweenLabel(
+                        "←", 18, BookweenPalette.text, FontWeight.W600,
+                        modifier = Modifier.semantics { contentDescription = "Go back" },
+                    )
+                }
+                BookweenLabel(title, 17, BookweenPalette.text, FontWeight.W700, Modifier.weight(1f))
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(BookweenPalette.border))
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 16.dp, bottom = 24.dp)
+                .navigationBarsPadding(),
+        ) {
+            BookweenLabel(
+                subtitle, 13, BookweenPalette.textMuted, lineHeight = 20,
+                modifier = Modifier.testTag(OnboardingTags.SUBTITLE),
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            ) { content() }
+            Spacer(modifier = Modifier.height(16.dp))
+            action()
+        }
     }
 }
 

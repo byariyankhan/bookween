@@ -1,6 +1,9 @@
 package com.bookween.feature.onboarding
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -179,6 +182,64 @@ class OnboardingTest {
     }
 
     // ---- languages ----
+
+    // ---- the same pickers, entered from Settings -------------------------
+
+    /**
+     * Settings › Language and Settings › Interests are these very chips.
+     *
+     * The rows used to open the ONBOARDING step, and the site's gate closes
+     * that step once all three answers exist — so the row landed the reader
+     * on the home page instead of the picker (founder, 2026-09-10). What the
+     * settings entrance must not carry over is the gate's furniture: a
+     * three-step indicator on a settings screen describes a gate nobody is
+     * standing in, and "Pick & Proceed" is a sentence about a flow that is
+     * over.
+     */
+    @Test
+    fun `the settings entrance is titled, has no step indicator, and saves`() {
+        compose.setContent { InterestsRoute(Fake(cats = categories), inSettings = true) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Interests").assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsDisplayed()
+        compose.onAllNodesWithTag(OnboardingTags.INDICATOR).assertCountEquals(0)
+        compose.onAllNodesWithText("What are you interested in?").assertCountEquals(0)
+    }
+
+    @Test
+    fun `saving from settings goes back, not on to the next step`() {
+        var next = 0
+        compose.setContent {
+            InterestsRoute(
+                Fake(cats = categories, profile = ProfileDto("", "", null, null, listOf("history"), emptyList())),
+                inSettings = true,
+                onNext = { next += 1 },
+            )
+        }
+        compose.waitForIdle()
+
+        // No performScrollTo: in the settings shell the button is pinned
+        // under the chips rather than inside their scroll, so there is no
+        // scrollable ancestor to scroll.
+        compose.onNodeWithTag(OnboardingTags.SUBMIT).performClick()
+        compose.waitForIdle()
+
+        // `onNext` is what the caller wires to popBackStack() from Settings;
+        // what matters here is that saving still reports success exactly once.
+        assertEquals(1, next)
+    }
+
+    @Test
+    fun `the language row's own entrance says what the filter does`() {
+        compose.setContent { LanguageRoute(Fake(), inSettings = true) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Language").assertIsDisplayed()
+        compose.onNodeWithText("The feed only shows articles in the languages you pick.")
+            .assertIsDisplayed()
+        compose.onAllNodesWithTag(OnboardingTags.INDICATOR).assertCountEquals(0)
+    }
 
     @Test
     fun `the language step offers the site's sixteen, in its order`() {

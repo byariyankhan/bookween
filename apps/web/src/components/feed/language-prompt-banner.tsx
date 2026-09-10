@@ -15,7 +15,7 @@ export function LanguagePromptBanner() {
         </p>
       </div>
       <Link
-        href="/onboarding/language"
+        href="/settings/language"
         className="btn-primary inline-flex h-9 shrink-0 items-center justify-center rounded-pill px-4 text-[13px] font-semibold text-accent-contrast"
       >
         Choose languages

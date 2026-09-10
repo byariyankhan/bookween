@@ -6,8 +6,16 @@ import { FormButton } from "@/components/ui/form-button";
 import { OnboardingShell } from "@/components/onboarding/onboarding-shell";
 import { LANGUAGES } from "@/lib/languages";
 
-// Figma 02.02.
-export function LanguageForm() {
+// Figma 02.02, and — with `returnTo` — the Language row in Settings.
+//
+// ONE picker, two entrances. The Settings row used to link straight at
+// `/onboarding/language`, which `proxy.ts` bounces to "/" the moment all
+// three answers exist: "the steps are done, so they are no longer a place to
+// be", says the gate, and it is right. That made Settings › Language a row
+// that dumped a reader on the home page (founder, 2026-09-10). A second copy
+// of the chips under a settings URL would have been the other way to fix it,
+// and then the two lists would drift the first time a language is added.
+export function LanguageForm({ returnTo }: { returnTo?: string } = {}) {
   const router = useRouter();
   // Nothing pre-selected, same reason as interests: Bengali and English
   // used to arrive ticked, so most accounts stored two languages nobody
@@ -64,21 +72,13 @@ export function LanguageForm() {
       setError(body?.error ?? "Could not save your languages. Try again.");
       return;
     }
-    router.push("/onboarding/location");
+    // Back where they came from, when they came from Settings. Onward
+    // through the gate, when this is the gate.
+    router.push(returnTo ?? "/onboarding/location");
   }
 
-  return (
-    <OnboardingShell
-      step="language"
-      heading="Choose your language"
-      subtitle="Select the languages you read and write in. You can change these later."
-      backHref="/onboarding/interests"
-      action={
-        <FormButton type="button" disabled={isSaving || selected.size === 0} onClick={() => void save()}>
-          {isSaving ? "Saving…" : "Save & Continue"}
-        </FormButton>
-      }
-    >
+  const chips = (
+    <>
       <div className="flex flex-wrap gap-2">
         {LANGUAGES.map((language) => {
           const isOn = selected.has(language.id);
@@ -101,6 +101,38 @@ export function LanguageForm() {
       </div>
 
       {error ? <p className="mt-4 text-xs text-error">{error}</p> : null}
+    </>
+  );
+
+  const button = (
+    <FormButton type="button" disabled={isSaving || selected.size === 0} onClick={() => void save()}>
+      {isSaving ? "Saving…" : returnTo ? "Save" : "Save & Continue"}
+    </FormButton>
+  );
+
+  // Inside Settings the page already has its own header and back arrow, and
+  // a three-step indicator would be describing a gate nobody is standing in.
+  if (returnTo) {
+    return (
+      <div className="flex flex-col gap-6">
+        <p className="text-[13px] leading-5 text-text-muted">
+          The feed only shows articles in the languages you pick.
+        </p>
+        {chips}
+        {button}
+      </div>
+    );
+  }
+
+  return (
+    <OnboardingShell
+      step="language"
+      heading="Choose your language"
+      subtitle="Select the languages you read and write in. You can change these later."
+      backHref="/onboarding/interests"
+      action={button}
+    >
+      {chips}
     </OnboardingShell>
   );
 }

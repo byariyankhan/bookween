@@ -77,8 +77,8 @@ export function SettingsHub({
             <SettingsLink href="/settings/account" label="Password" value="********" />
           </SettingsGroup>
           <SettingsGroup title="Preferences">
-            <SettingsLink href="/onboarding/language" label="Language" value={languageLabel} />
-            <SettingsLink href="/onboarding/interests" label="Interests" value={interestsLabel} />
+            <SettingsLink href="/settings/language" label="Language" value={languageLabel} />
+            <SettingsLink href="/settings/interests" label="Interests" value={interestsLabel} />
             <SettingsLink href="/settings/notifications" label="Notifications" />
           </SettingsGroup>
           {/* The frame's two rows first — the ones that DO something —

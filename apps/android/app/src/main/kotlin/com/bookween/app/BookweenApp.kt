@@ -207,6 +207,18 @@ object Destinations {
     const val SETTINGS_PROFILE = "settings/profile"
     const val SETTINGS_ACCOUNT = "settings/account"
     const val SETTINGS_NOTIFICATIONS = "settings/notifications"
+
+    /**
+     * Settings › Language and Settings › Interests.
+     *
+     * Their own routes rather than the onboarding steps, because the SITE's
+     * rows are their own pages for a reason a link cannot get around:
+     * `proxy.ts` closes the onboarding steps the moment all three answers
+     * exist, so a row pointing at one dumped the reader on the home page.
+     * The picker is the same one either way.
+     */
+    const val SETTINGS_LANGUAGE = "settings/language"
+    const val SETTINGS_INTERESTS = "settings/interests"
     const val SETTINGS_BLOCKED = "settings/blocked"
     const val SETTINGS_DATA_PRIVACY = "settings/data-privacy"
 
@@ -885,11 +897,11 @@ fun BookweenApp(
                         onBack = { navController.backOrHome() },
                         onEditProfile = { navController.navigate(Destinations.SETTINGS_PROFILE) },
                         onAccount = { navController.navigate(Destinations.SETTINGS_ACCOUNT) },
-                        // The site's Language and Interests rows open the
-                        // onboarding steps themselves, and so do these: one
-                        // picker, not a second copy of it inside Settings.
-                        onLanguage = { navController.navigate(Destinations.ONBOARDING_LANGUAGE) },
-                        onInterests = { navController.navigate(Destinations.ONBOARDING_INTERESTS) },
+                        // One picker, its own door: the same chips as the
+                        // onboarding step, at the settings path, because the
+                        // gate closes the step itself once it is answered.
+                        onLanguage = { navController.navigate(Destinations.SETTINGS_LANGUAGE) },
+                        onInterests = { navController.navigate(Destinations.SETTINGS_INTERESTS) },
                         onNotifications = {
                             navController.navigate(Destinations.SETTINGS_NOTIFICATIONS)
                         },
@@ -920,6 +932,38 @@ fun BookweenApp(
                         // this name, so a rename that only reached the server
                         // would leave the app showing the old one until relaunch.
                         onNameChanged = { myName = it },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS_LANGUAGE,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings/language" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_LANGUAGE) {
+                    LanguageRoute(
+                        profiles = profiles,
+                        inSettings = true,
+                        // Back to Settings, not on to the location step: this
+                        // is the picker being reused, not onboarding.
+                        onNext = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS_INTERESTS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings/interests" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_INTERESTS) {
+                    InterestsRoute(
+                        profiles = profiles,
+                        inSettings = true,
+                        onNext = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
                         onSignedOut = { navController.toSignIn(session) },
                     )
                 }
