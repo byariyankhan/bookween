@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.design.BookweenIcons
+import com.bookween.core.design.AnimatedBookLogo
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.model.Inline
 import com.bookween.tokens.BookweenPalette
@@ -112,12 +113,7 @@ fun AuthShell(
 @Composable
 private fun Lockup() {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Image(
-            painter = painterResource(BookweenIcons.logo),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(BookweenPalette.text),
-            modifier = Modifier.size(36.dp),
-        )
+        AnimatedBookLogo(modifier = Modifier.size(36.dp))
         BookweenLabel("Bookween", 20, BookweenPalette.text, FontWeight.W700, lineHeight = 20)
     }
 }
@@ -131,16 +127,15 @@ private fun Lockup() {
 @Composable
 private fun Decoration() {
     Box(modifier = Modifier.fillMaxSize()) {
-        Image(
-            painter = painterResource(BookweenIcons.logo),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(BookweenPalette.text.copy(alpha = 0.06f)),
-            modifier = Modifier.align(Alignment.TopStart).padding(top = 48.dp).size(width = 208.dp, height = 128.dp),
+        // The site animates these two as well — they are the same component
+        // at a few percent opacity, and it draws itself behind the form.
+        AnimatedBookLogo(
+            colour = BookweenPalette.text.copy(alpha = 0.06f),
+            modifier = Modifier.align(Alignment.TopStart).padding(top = 48.dp)
+                .size(width = 208.dp, height = 128.dp),
         )
-        Image(
-            painter = painterResource(BookweenIcons.logo),
-            contentDescription = null,
-            colorFilter = ColorFilter.tint(BookweenPalette.text.copy(alpha = 0.05f)),
+        AnimatedBookLogo(
+            colour = BookweenPalette.text.copy(alpha = 0.05f),
             modifier = Modifier.align(Alignment.BottomEnd).size(width = 208.dp, height = 160.dp),
         )
     }

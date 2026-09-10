@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.bookween.core.design.AnimatedBookLogo
 import com.bookween.core.design.BookweenFonts
 import com.bookween.core.design.BookweenIcons
 import com.bookween.core.model.Inline
@@ -224,12 +226,8 @@ fun BookweenTopBar(
                 modifier = Modifier.clickable(onClick = onLogo),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Image(
-                    painter = painterResource(BookweenIcons.logo),
-                    contentDescription = "Bookween home",
-                    colorFilter = ColorFilter.tint(BookweenPalette.text),
-                    modifier = Modifier.size(32.dp),
-                )
+                // The mark draws itself here, as it does in the site's navbar.
+                AnimatedBookLogo(modifier = Modifier.size(32.dp))
                 // "Bookween" at 21px with a 23px B, exactly as the site's
                 // mobile brand link sets it.
                 Wordmark()
@@ -403,6 +401,74 @@ private fun Avatar(url: String?, onClick: () -> Unit) {
                     .background(BookweenPalette.surface),
                 contentAlignment = Alignment.Center,
             ) { Glyph(BookweenIcons.person, "Your profile", BookweenPalette.textMuted, 20.dp) }
+        }
+    }
+}
+
+/**
+ * How long the opening screen holds, at minimum.
+ *
+ * One pass of the mark — 73 frames at 30fps — and not a millisecond of
+ * invented delay beyond it. The app is doing real work behind this screen
+ * (restoring the session, asking who the reader is); this only stops that
+ * work from finishing so fast that the animation is never seen.
+ */
+const val OPENING_MILLIS = 2_433L
+
+/**
+ * How long the app will wait for the session before opening anyway.
+ *
+ * `restore()` can reach the network, and a request that hangs must not be
+ * able to hold a reader on a splash screen. Past this the app opens on what
+ * it knows and corrects itself when the answer lands — which is exactly what
+ * it did before there was an opening screen at all.
+ */
+const val OPENING_CAP_MILLIS = 5_000L
+
+const val OPENING_TAG = "opening"
+
+/**
+ * What the app opens on: the mark, drawing itself, on the brand green.
+ *
+ * The site has no equivalent — a web page has no launch — so this is the one
+ * screen in the app with no counterpart to copy, and it is built out of the
+ * pieces that do have one: the same animation the navbar plays, the same
+ * green the launcher icon sits on, the same wordmark the auth screens set.
+ */
+@Composable
+fun OpeningScreen(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BookweenPalette.accent)
+            .testTag(OPENING_TAG),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        AnimatedBookLogo(
+            colour = BookweenPalette.accentContrast,
+            // No rest between passes here: the screen is gone before a second
+            // pass could start, and a logo that pauses on a splash reads as a
+            // stall.
+            restMillis = 0,
+            modifier = Modifier.size(120.dp),
+        )
+        Row(
+            modifier = Modifier.padding(top = 8.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            BasicText(
+                text = ArticleText.build(
+                    listOf(Inline("Bookween")),
+                    pairing = BookweenFonts.Interface,
+                    baseWeight = FontWeight.W700,
+                ),
+                style = TextStyle(
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.W700,
+                    color = BookweenPalette.accentContrast,
+                ),
+            )
         }
     }
 }
