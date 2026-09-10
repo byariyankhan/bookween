@@ -878,15 +878,18 @@ class PeopleTest {
             .assertIsDisplayed()
     }
 
+    /**
+     * A whole-dollar price loses its decimals, as `formatUsdCents` does.
+     *
+     * This screen printed "$100.00/mo" against a page that said "$100/mo"
+     * until both went through `Money`, which is where the round-trip cases
+     * now live (MoneyTest). What is asserted here is what this SCREEN shows.
+     */
     @Test
-    fun `dollars and cents survive the round trip`() {
-        assertEquals(499, parseUsdToCents("4.99"))
-        assertEquals(499, parseUsdToCents("$4.99"))
-        assertEquals(100, parseUsdToCents("1"))
-        assertEquals(null, parseUsdToCents(""))
-        assertEquals(null, parseUsdToCents("free"))
-        // The site prints every price to the cent — 5 is "$5.00", not "$5".
-        assertEquals("$5.00", dollars(500))
+    fun `a whole-dollar price is written the way the page writes it`() {
+        show(writerWith(price = 10000, checkoutAvailable = true))
+
+        compose.onNodeWithText("Join $100/mo").performScrollTo().assertIsDisplayed()
     }
 
     /** 1200 followers is "1.2K" on the site, and 1000 is "1K", not "1.0K". */

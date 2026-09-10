@@ -39,6 +39,9 @@ dependencies {
     api(project(":core:model"))
     api(project(":core:design"))
     api(project(":core:network"))
+    // The ONE card, for the saved-articles shelf — not a second card: the
+    // site's bookmarks page renders the same ArticleCard with one extra prop.
+    implementation(project(":feature:feed"))
     // The avatar picker is an Activity Result contract.
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))

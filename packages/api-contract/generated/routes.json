@@ -2,13 +2,13 @@
   "note": "Generated from the route files. Facts only — paths, methods, auth gates, status codes. Shapes live in contract/operations.json, which a person writes after reading the handler.",
   "generatedFrom": {
     "app": "apps/web/src/app/api",
-    "routeFiles": 103
+    "routeFiles": 106
   },
   "totals": {
-    "files": 103,
-    "operations": 122,
+    "files": 106,
+    "operations": 125,
     "byMethod": {
-      "GET": 36,
+      "GET": 39,
       "POST": 59,
       "PUT": 5,
       "PATCH": 7,
@@ -17,8 +17,8 @@
     "byAuth": {
       "admin": 22,
       "public": 10,
-      "session": 66,
-      "writer-gate": 4,
+      "session": 68,
+      "writer-gate": 5,
       "webhook-hmac": 1
     }
   },
@@ -3533,6 +3533,39 @@
       "exportedDynamic": null
     },
     {
+      "path": "/api/v1/me/bookmarks",
+      "file": "apps/web/src/app/api/v1/me/bookmarks/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
       "path": "/api/v1/me/devices",
       "file": "apps/web/src/app/api/v1/me/devices/route.ts",
       "methods": [
@@ -3599,6 +3632,68 @@
         401,
         404
       ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/v1/me/memberships",
+      "file": "apps/web/src/app/api/v1/me/memberships/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": [
+            401
+          ]
+        }
+      },
+      "emailVerificationGate": true,
+      "pathParams": [],
+      "auth": "session",
+      "authMarker": "auth.api.getSession",
+      "authNote": "Better-Auth session cookie",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [
+        401
+      ],
+      "exportedRuntime": null,
+      "exportedDynamic": null
+    },
+    {
+      "path": "/api/v1/me/series",
+      "file": "apps/web/src/app/api/v1/me/series/route.ts",
+      "methods": [
+        "GET"
+      ],
+      "perMethod": {
+        "GET": {
+          "session": "required",
+          "reachableSignedOut": false,
+          "statusCodes": []
+        }
+      },
+      "emailVerificationGate": true,
+      "pathParams": [],
+      "auth": "writer-gate",
+      "authMarker": "requireWriterSession",
+      "authNote": "verified writer, re-read per request from profile.verifiedCategory",
+      "onRuntimeAllowlist": false,
+      "onArchitectureAllowlist": false,
+      "rateLimited": true,
+      "readsSearchParams": false,
+      "readsBody": false,
+      "streams": false,
+      "usesRedis": false,
+      "statusCodes": [],
       "exportedRuntime": null,
       "exportedDynamic": null
     },

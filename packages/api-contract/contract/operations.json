@@ -1258,6 +1258,32 @@
         "reason": "Written for a native client. Accepts a slug or a uuid, so a deep link or a push notification can carry either. Returns the Tiptap document rather than HTML so the app renders it natively with the article styles the design-token package generates; ?include=html is there for a caller that wants the web's exact markup. Carries publishedAt as an ISO string beside the web's pre-formatted publishedDate, so a Bengali UI formats the date itself. The member-only body is truncated server-side by the same teaserFromContent the page uses — verified against a throwaway database: of a ten-paragraph locked article, an anonymous caller receives three paragraphs and 487 characters, and the remaining seven never serialise, in the JSON and in ?include=html alike."
       }
     },
+    "GET /api/v1/me/bookmarks": {
+      "file": "apps/web/src/app/api/v1/me/bookmarks/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ folders: { id, name, isSystem: boolean }[], posts: (PostPreview & { bookmarkedAt: ISO, folderIds: string[] })[] }",
+      "statusCodes": [
+        "200:the caller's own saved articles, most recently saved first",
+        "401:no session (NOT_AUTHENTICATED)",
+        "429:browse limit",
+        "403:proxy.ts — email unverified"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR native clients. /bookmarks is a server component reading Postgres directly, so the app's account menu had a Saved Articles row that could only open a browser — which is the founder's report of 2026-09-09: a row that leaves the app is not the mobile web the rule is about. The shape is what that page RENDERS, not what the tables hold: the same PostPreview cards every other surface draws, each carrying the folders it is filed in, plus the folder list with the \"All\" tab the page prepends so a client does not have to know that tab is not a row. Bookmarks are PRIVATE by a standing decision (reading activity is public, bookmarks are not), so there is no id in the path: this is the caller's own list and cannot be asked for anyone else's."
+      }
+    },
     "GET /api/v1/me/devices": {
       "file": "apps/web/src/app/api/v1/me/devices/route.ts",
       "auth": {
@@ -1282,6 +1308,58 @@
       "mobile": {
         "reuse": "as-is",
         "reason": "The settings screen where a reader sees everywhere they can read their messages. A first-party route rather than Better-Auth's /list-sessions, which runs behind freshSessionMiddleware with a 24-hour freshAge and 403s SESSION_NOT_FRESH on every real device-list request — it works the day you build it and is broken the next morning. Returns the device id and never the public key."
+      }
+    },
+    "GET /api/v1/me/memberships": {
+      "file": "apps/web/src/app/api/v1/me/memberships/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ activeCount: number, monthlyTotalUsdCents: number, nextRenewalAt: ISO|null, memberships: { id, writerId, writerName, writerImage, writerCode: string|null, writerBadgeSlug: string|null, priceUsdCents: number, status: \"active\"|\"canceled\", meta: string }[] }",
+      "statusCodes": [
+        "200:the writers the caller supports, active first",
+        "401:no session (NOT_AUTHENTICATED)",
+        "429:browse limit",
+        "403:proxy.ts — email unverified"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR native clients, for the same reason as the bookmarks route: /memberships is a server component and the app's My Memberships row opened a browser. The three stats are computed HERE rather than left to the client — they are the page's own arithmetic (monthlyTotalUsdCents, nextRenewal), and two clients computing it separately is how the site and the app come to disagree about what someone pays. `meta` is the row's second line in the page's own words (\"Renews 4 Oct\", \"Canceled · access until 4 Oct\", \"Started October\"). nextRenewalAt is null when nothing renews and the page prints an em dash: with no billing periods yet a guessed date would be the one number on the screen nobody could check."
+      }
+    },
+    "GET /api/v1/me/series": {
+      "file": "apps/web/src/app/api/v1/me/series/route.ts",
+      "auth": {
+        "gate": "writer",
+        "marker": "requireWriterSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ series: { id, title, description: string|null, articleCount: number, visibility: \"public\"|\"private\", updatedAt: ISO }[] }",
+      "statusCodes": [
+        "200:the caller's own series, most recently updated first",
+        "401:no session",
+        "403:not a verified writer — { error: \"Only verified writers have series.\" }",
+        "429:browse limit"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "The writer's own shelf, which /series renders and no endpoint served: POST/PATCH/DELETE /api/series could create and rename series that nothing could list. Distinct from the `series` array on a public profile — that one is what a VISITOR may see, counts published articles only, and drops the private ones; this carries the description, includes private series and counts drafts too. Writer-gated through the shared requireWriterSession, which re-reads the verification fresh: the app's menu hides the row for a reader, and a hidden control is not a check."
       }
     },
     "GET /api/v1/taxonomy/[kind]/[slug]": {

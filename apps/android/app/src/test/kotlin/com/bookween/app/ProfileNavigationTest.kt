@@ -72,6 +72,7 @@ class ProfileNavigationTest {
                 write = FakeWrite(), verification = FakeVerification(),
                 messages = FakeMessages(), identities = FakeIdentities(),
                 engagement = FakeEngagement(), notifications = FakeNotifications(),
+                account = FakeAccount(),
                 navController = nav,
             )
         }

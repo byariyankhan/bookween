@@ -54,6 +54,15 @@
                 <data android:path="/settings" />
                 <data android:path="/friends" />
                 <data android:path="/drafts" />
+                <!-- The account menu's screens, all of them native now. -->
+                <data android:path="/bookmarks" />
+                <data android:path="/memberships" />
+                <data android:path="/series" />
+                <data android:path="/monetization" />
+                <data android:path="/help" />
+                <data android:path="/help/request-feature" />
+                <data android:path="/help/report-problem" />
+                <data android:path="/about" />
             </intent-filter>
         </activity>
     </application>
