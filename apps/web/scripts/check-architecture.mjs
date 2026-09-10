@@ -44,6 +44,10 @@ const PUBLIC_API_ROUTES = new Set([
   // the answer must survive the app being too broken to issue sessions.
   "app/api/health/route.ts",
   "app/api/verification/categories/route.ts", // public category roster
+  // The twelve written policies, which are public pages: a reader can open
+  // the Terms before they have an account, and this serves the same text a
+  // crawler already gets from /terms.
+  "app/api/v1/policies/[key]/route.ts",
   // Paddle calling us, not a browser — gated by the HMAC signature over
   // the raw body (verifyPaddleSignature), not by a session.
   "app/api/webhooks/paddle/route.ts",

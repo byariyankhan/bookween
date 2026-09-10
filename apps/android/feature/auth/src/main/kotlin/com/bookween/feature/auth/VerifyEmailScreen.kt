@@ -34,6 +34,7 @@ import com.bookween.core.design.AccentAction
 import com.bookween.core.design.BookweenForms
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.ErrorCard
+import com.bookween.core.design.OtpField
 import com.bookween.core.design.PrimaryButton
 import com.bookween.core.model.Otp
 import com.bookween.tokens.BookweenPalette
@@ -94,7 +95,14 @@ fun VerifyEmailScreen(
         footer = { AccentAction(origin.escapeLabel, onEscape, tag = VerifyTags.ESCAPE) },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OtpBoxes(code, error != null, verifying, onCode)
+            OtpField(
+                code = code,
+                onCode = onCode,
+                invalid = error != null,
+                disabled = verifying,
+                tag = VerifyTags.CODE,
+                boxTag = { "${VerifyTags.BOX}:$it" },
+            )
 
             if (error != null) {
                 BookweenLabel(
@@ -182,79 +190,6 @@ fun CodeDeadScreen(
                 busyLabel = "Sending…",
                 tag = AuthTags.SUBMIT,
             )
-        }
-    }
-}
-
-/**
- * Seven boxes, one field.
- *
- * The site gives each box its own input and pays for it: a filled box hands
- * back two characters on the next keystroke, so it carries a helper to work
- * out which one was typed, and an autofill has to land in the first box to
- * work at all.
- *
- * Android has a better mechanic for the same picture. One invisible field
- * holds the code and the boxes are drawn from it, so the platform's own
- * one-time-code autofill fills it in a single write, backspace behaves, and
- * there is no focus to move between boxes. What a reader sees — seven boxes,
- * 48dp tall, `--radius-card`, filling left to right — is the site's.
- */
-@Composable
-private fun OtpBoxes(code: String, invalid: Boolean, disabled: Boolean, onCode: (String) -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth()) {
-        BasicTextField(
-            value = code,
-            onValueChange = { if (!disabled) onCode(Otp.normalize(it)) },
-            singleLine = true,
-            enabled = !disabled,
-            textStyle = TextStyle(color = Color.Transparent, fontSize = 1.sp),
-            cursorBrush = SolidColor(Color.Transparent),
-            keyboardOptions = KeyboardOptions(
-                keyboardType = KeyboardType.NumberPassword,
-                imeAction = ImeAction.Done,
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(BookweenForms.FieldHeight)
-                // Present to the platform and to the test tree, invisible to
-                // the reader — the boxes below are what is seen.
-                .alpha(0.01f)
-                // And named, because it is the only thing here a screen reader
-                // can focus: the boxes are drawings. The site puts this string
-                // on the group that wraps them.
-                .semantics { contentDescription = "Email verification code" }
-                .testTag(VerifyTags.CODE),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
-        ) {
-            for (index in 0 until Otp.LENGTH) {
-                OtpBox(code.getOrNull(index), invalid, index)
-            }
-        }
-    }
-}
-
-@Composable
-private fun OtpBox(digit: Char?, invalid: Boolean, index: Int) {
-    Box(
-        modifier = Modifier
-            .width(39.dp)
-            .height(BookweenForms.FieldHeight)
-            .clip(RoundedCornerShape(BookweenForms.CardRadius))
-            .background(BookweenPalette.input)
-            .border(
-                1.dp,
-                if (invalid) BookweenPalette.error else BookweenPalette.border,
-                RoundedCornerShape(BookweenForms.CardRadius),
-            )
-            .testTag("${VerifyTags.BOX}:$index"),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (digit != null) {
-            BookweenLabel(digit.toString(), 18, BookweenPalette.text, FontWeight.W600)
         }
     }
 }

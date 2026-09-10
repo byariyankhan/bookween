@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.bookween.core.model.Inline
 import com.bookween.tokens.BookweenPalette
@@ -332,6 +333,8 @@ fun BookweenLabel(
     italic: Boolean = false,
     /** `truncate` and `line-clamp-2`: the ellipsis is the site's, not a cut. */
     maxLines: Int = Int.MAX_VALUE,
+    /** The site's `tracking-[…em]`, in em. Small caps headings are the only users. */
+    letterSpacing: Float = 0f,
 ) {
     BasicText(
         text = ArticleText.build(listOf(Inline(text)), pairing = BookweenFonts.Interface, baseWeight = weight),
@@ -342,6 +345,7 @@ fun BookweenLabel(
             fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
             color = colour,
             textAlign = align,
+            letterSpacing = letterSpacing.em,
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,

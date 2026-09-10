@@ -94,6 +94,12 @@ import com.bookween.feature.messages.DevicesRoute
 import com.bookween.feature.messages.NewChatSheet
 import com.bookween.feature.messages.ThreadRoute
 import com.bookween.feature.account.AccountMenu
+import com.bookween.feature.account.AccountSecurityRoute
+import com.bookween.feature.account.BlockedUsersRoute
+import com.bookween.feature.account.DataPrivacyRoute
+import com.bookween.feature.account.EditProfileRoute
+import com.bookween.feature.account.NotificationPreferencesRoute
+import com.bookween.feature.account.PolicyRoute
 import com.bookween.feature.account.AboutScreen
 import com.bookween.feature.account.EarningsRoute
 import com.bookween.feature.account.FeedbackKind
@@ -193,8 +199,44 @@ object Destinations {
      */
     const val DEVICES = "settings/devices"
 
-    /** Everything a reader may change about themselves, at the site's path. */
+    /** The settings hub, and every screen its rows land on. All at the site's paths. */
     const val SETTINGS = "settings"
+    const val SETTINGS_PROFILE = "settings/profile"
+    const val SETTINGS_ACCOUNT = "settings/account"
+    const val SETTINGS_NOTIFICATIONS = "settings/notifications"
+    const val SETTINGS_BLOCKED = "settings/blocked"
+    const val SETTINGS_DATA_PRIVACY = "settings/data-privacy"
+
+    /**
+     * The country and region picker, reached from Edit Profile.
+     *
+     * The site draws the picker inline in its profile form; the app already
+     * has it as a screen — onboarding's third step — and reaching it from a
+     * row costs one tap and no second copy of a picker with a search field, a
+     * bottom sheet and diacritic folding in it. No deep link: the SITE has no
+     * such page, so a bookween.com/settings/location link would open a 404.
+     */
+    const val SETTINGS_LOCATION = "settings/location"
+
+    /**
+     * The twelve written policies.
+     *
+     * FIVE routes rather than one, for the reason spelled out above CATEGORY:
+     * a deep link can only fill an argument the URL actually carries.
+     * `/policies/{slug}` carries one; `/terms`, `/privacy`, `/data-controls`
+     * and `/security` carry nothing, so each is its own literal route asking
+     * the endpoint for its own key.
+     */
+    const val POLICY = "policies/{slug}"
+    const val TERMS = "terms"
+    const val PRIVACY = "privacy"
+    const val DATA_CONTROLS = "data-controls"
+    const val SECURITY = "security"
+
+    fun policy(slug: String) = when (slug) {
+        "terms", "privacy", "data-controls", "security" -> slug
+        else -> "policies/$slug"
+    }
 
     /** The reader's friends and the requests waiting on them. */
     const val FRIENDS = "friends"
@@ -357,6 +399,7 @@ fun BookweenApp(
     // The avatar picker. One launcher for the whole app, because there is one
     // avatar; the upload replaces `user.image` in the same request.
     var avatarError by remember { mutableStateOf<String?>(null) }
+    var uploadingAvatar by remember { mutableStateOf(false) }
     val avatarPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent(),
     ) { uri ->
@@ -367,6 +410,7 @@ fun BookweenApp(
                     context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                 }.getOrNull()
             } ?: return@launch
+            uploadingAvatar = true
             when (
                 val result = profiles.uploadAvatar(
                     bytes = bytes,
@@ -387,6 +431,7 @@ fun BookweenApp(
                 AvatarResult.NotAuthenticated -> navController.toSignIn(session)
                 is AvatarResult.Failed -> avatarError = "Couldn't change your picture."
             }
+            uploadingAvatar = false
         }
     }
 
@@ -807,14 +852,167 @@ fun BookweenApp(
                 } else {
                     SettingsRoute(
                         profiles = profiles,
+                        name = myName.ifBlank { signedIn.user.name },
                         email = signedIn.user.email,
+                        image = myImage,
                         onBack = { navController.backOrHome() },
+                        onEditProfile = { navController.navigate(Destinations.SETTINGS_PROFILE) },
+                        onAccount = { navController.navigate(Destinations.SETTINGS_ACCOUNT) },
+                        // The site's Language and Interests rows open the
+                        // onboarding steps themselves, and so do these: one
+                        // picker, not a second copy of it inside Settings.
+                        onLanguage = { navController.navigate(Destinations.ONBOARDING_LANGUAGE) },
+                        onInterests = { navController.navigate(Destinations.ONBOARDING_INTERESTS) },
+                        onNotifications = {
+                            navController.navigate(Destinations.SETTINGS_NOTIFICATIONS)
+                        },
+                        onBlocked = { navController.navigate(Destinations.SETTINGS_BLOCKED) },
+                        onDataPrivacy = {
+                            navController.navigate(Destinations.SETTINGS_DATA_PRIVACY)
+                        },
+                        onPolicy = { key -> navController.navigate(Destinations.policy(key)) },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS_PROFILE,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings/profile" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_PROFILE) {
+                    EditProfileRoute(
+                        profiles = profiles,
+                        name = myName.ifBlank { signedIn?.user?.name.orEmpty() },
+                        image = myImage,
+                        uploadingPhoto = uploadingAvatar,
+                        onBack = { navController.backOrHome() },
+                        onPhoto = { avatarPicker.launch("image/*") },
+                        onLocation = { navController.navigate(Destinations.SETTINGS_LOCATION) },
+                        // The header's avatar and the account menu both draw
+                        // this name, so a rename that only reached the server
+                        // would leave the app showing the old one until relaunch.
+                        onNameChanged = { myName = it },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(Destinations.SETTINGS_LOCATION) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_LOCATION) {
+                    LocationRoute(
+                        profiles = profiles,
+                        // Back to Edit Profile, not on to the feed: this is the
+                        // onboarding step being reused, not onboarding.
+                        onDone = { navController.popBackStack() },
+                        onBack = { navController.popBackStack() },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS_ACCOUNT,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings/account" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_ACCOUNT) {
+                    AccountSecurityRoute(
+                        account = account,
+                        email = signedIn?.user?.email.orEmpty(),
+                        onBack = { navController.backOrHome() },
+                        // The stored session still carries the old address
+                        // until it is re-read, and the hub shows that address.
+                        onEmailChanged = { scope.launch { session.refresh() } },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS_NOTIFICATIONS,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings/notifications" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_NOTIFICATIONS) {
+                    NotificationPreferencesRoute(
+                        profiles = profiles,
+                        onBack = { navController.backOrHome() },
+                        onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS_BLOCKED,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings/blocked" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_BLOCKED) {
+                    BlockedUsersRoute(
+                        account = account,
+                        onBack = { navController.backOrHome() },
+                        onProfile = { code -> navController.navigate(Destinations.profileOf(code)) },
+                        onSignedOut = { navController.toSignIn(session) },
+                        onNeedsVerification = {
+                            navController.navigate(Destinations.VERIFY_EMAIL) { popUpTo(0) }
+                        },
+                    )
+                }
+            }
+
+            composable(
+                route = Destinations.SETTINGS_DATA_PRIVACY,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/settings/data-privacy" }),
+            ) {
+                SignedInOnly(signedIn, navController, Destinations.SETTINGS_DATA_PRIVACY) {
+                    DataPrivacyRoute(
+                        account = account,
+                        onBack = { navController.backOrHome() },
+                        onProfile = { navController.navigate(Destinations.SETTINGS_PROFILE) },
+                        onNotifications = {
+                            navController.navigate(Destinations.SETTINGS_NOTIFICATIONS)
+                        },
+                        onBlocked = { navController.navigate(Destinations.SETTINGS_BLOCKED) },
+                        onBookmarks = { navController.navigate(Destinations.BOOKMARKS) },
                         onDevices = { navController.navigate(Destinations.DEVICES) },
-                        onSignOut = {
+                        onPolicy = { key -> navController.navigate(Destinations.policy(key)) },
+                        onDeleted = {
+                            // The account is gone. Whatever this device still
+                            // holds is a token for nothing, so it goes too.
                             scope.launch { session.signOut() }
-                            navController.navigate(Destinations.LOG_IN) { popUpTo(0) }
+                            navController.navigate(Destinations.FEED) { popUpTo(0) }
                         },
                         onSignedOut = { navController.toSignIn(session) },
+                    )
+                }
+            }
+
+            // The twelve written policies. Public, like the pages: a reader
+            // can open the Terms before they have an account.
+            composable(
+                route = Destinations.POLICY,
+                deepLinks = listOf(navDeepLink { uriPattern = "$SITE/policies/{slug}" }),
+            ) { entry ->
+                PolicyRoute(
+                    key = entry.arguments?.getString("slug").orEmpty(),
+                    account = account,
+                    onBack = { navController.backOrHome() },
+                    onRelated = { key -> navController.navigate(Destinations.policy(key)) },
+                )
+            }
+            for (standalone in listOf(
+                Destinations.TERMS,
+                Destinations.PRIVACY,
+                Destinations.DATA_CONTROLS,
+                Destinations.SECURITY,
+            )) {
+                composable(
+                    route = standalone,
+                    deepLinks = listOf(navDeepLink { uriPattern = "$SITE/$standalone" }),
+                ) {
+                    PolicyRoute(
+                        key = standalone,
+                        account = account,
+                        onBack = { navController.backOrHome() },
+                        onRelated = { key -> navController.navigate(Destinations.policy(key)) },
                     )
                 }
             }

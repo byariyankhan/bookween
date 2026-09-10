@@ -1258,6 +1258,32 @@
         "reason": "Written for a native client. Accepts a slug or a uuid, so a deep link or a push notification can carry either. Returns the Tiptap document rather than HTML so the app renders it natively with the article styles the design-token package generates; ?include=html is there for a caller that wants the web's exact markup. Carries publishedAt as an ISO string beside the web's pre-formatted publishedDate, so a Bengali UI formats the date itself. The member-only body is truncated server-side by the same teaserFromContent the page uses — verified against a throwaway database: of a ten-paragraph locked article, an anonymous caller receives three paragraphs and 487 characters, and the remaining seven never serialise, in the JSON and in ?include=html alike."
       }
     },
+    "GET /api/v1/me/blocks": {
+      "file": "apps/web/src/app/api/v1/me/blocks/route.ts",
+      "auth": {
+        "gate": "session",
+        "marker": "auth.api.getSession",
+        "sessionCheck": "required",
+        "reachableSignedOut": false,
+        "emailVerificationGate": true,
+        "readerClassified": "session+verified"
+      },
+      "rateLimited": true,
+      "pathParams": [],
+      "query": [],
+      "request": [],
+      "response": "{ blocked: { id, name, image, code: string|null, blockedAt: ISO }[] }",
+      "statusCodes": [
+        "200:who the caller has blocked, most recently blocked first",
+        "401:no session (NOT_AUTHENTICATED)",
+        "429:browse limit",
+        "403:proxy.ts — email unverified"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "What /settings/blocked lists. POST and DELETE /api/users/[id]/block have existed since blocking did, and the LIST never did — so an app could block someone and then had no way to show the reader who they had blocked, let alone undo it. `code` is null for an account that never got a profile code: the row still shows, it just has no profile to open."
+      }
+    },
     "GET /api/v1/me/bookmarks": {
       "file": "apps/web/src/app/api/v1/me/bookmarks/route.ts",
       "auth": {
@@ -1360,6 +1386,32 @@
       "mobile": {
         "reuse": "as-is",
         "reason": "The writer's own shelf, which /series renders and no endpoint served: POST/PATCH/DELETE /api/series could create and rename series that nothing could list. Distinct from the `series` array on a public profile — that one is what a VISITOR may see, counts published articles only, and drops the private ones; this carries the description, includes private series and counts drafts too. Writer-gated through the shared requireWriterSession, which re-reads the verification fresh: the app's menu hides the row for a reader, and a hidden control is not a check."
+      }
+    },
+    "GET /api/v1/policies/[key]": {
+      "file": "apps/web/src/app/api/v1/policies/[key]/route.ts",
+      "auth": {
+        "gate": "public",
+        "marker": "",
+        "sessionCheck": "none",
+        "reachableSignedOut": true,
+        "emailVerificationGate": false,
+        "readerClassified": "public"
+      },
+      "rateLimited": false,
+      "pathParams": [
+        "key: one of terms, privacy, dataControls, security, verification, communityGuidelines, publishingStandards, moderation, copyright, appeals, advertising, monetization"
+      ],
+      "query": [],
+      "request": [],
+      "response": "{ key, route, title, updated, description, intro: string[], sections: { heading, paragraphs: string[], bullets: string[] }[], closing: string|null, related: { key, route, title }[] }",
+      "statusCodes": [
+        "200:the document /terms, /privacy, /data-controls, /security or /policies/* renders",
+        "404:no policy under that key — { error: \"No such policy\" }"
+      ],
+      "mobile": {
+        "reuse": "as-is",
+        "reason": "Added FOR native clients, and deliberately NOT as a copy: components/legal/policy-content.ts is what the twelve written pages render, and this hands the app the same object. Porting the prose into Kotlin instead would be twelve documents in two places, and the first edit to either would leave the app quietly stating a policy the site does not. Public because the pages are — a reader opens the Terms before they have an account, and an unverified one must be able to read the rules they are held to while sitting behind the verification gate; it is the same text a crawler already gets. `updated` is per document and travels with it, because it is the fact a reader uses to decide whether they have already read the current terms; a client must never substitute one date for all twelve. `related` arrives resolved to titles so a client is not holding a thirteenth copy of the list."
       }
     },
     "GET /api/v1/taxonomy/[kind]/[slug]": {

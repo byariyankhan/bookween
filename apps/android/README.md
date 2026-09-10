@@ -109,6 +109,31 @@ and `GET /api/v1/me/series` were added for them. Earnings needed none —
 `GET /api/monetization/summary` already answered the whole dashboard, and a
 balance is a SUM over the ledger that exactly one place computes.
 
+### Settings
+
+`settings-hub.tsx` is the source of truth, and every one of its seventeen
+mobile rows is a screen here: Edit Profile, Email Address and Password
+(one Account screen, as on the site), Language and Interests (the
+onboarding steps themselves, which is where the site's rows go too),
+Notifications, Blocked Users, Data & Privacy, and the ten written
+policies. Two more endpoints were added for them — `GET /api/v1/me/blocks`
+(the site listed blocked users straight out of a server component) and
+`GET /api/v1/policies/{key}`, which serves the twelve documents from the
+same `policy-content.ts` the site renders, so the app cannot state a
+policy the site does not.
+
+Three differences from the web, all deliberate:
+
+| Here | On the site | Why |
+| --- | --- | --- |
+| Location is a row inside Edit Profile that opens the picker screen | Two selects inside the profile form | The picker — search field, bottom sheet, diacritic folding — already exists as onboarding's third step. One tap, or a second copy of it. |
+| "Your devices" sits in Data & Privacy | Nowhere | The site has no device screen yet. It is a data control, so it lives with the data controls rather than being invented into a hub row the site does not draw. |
+| A `[label](/path)` link inside a policy reads as its label | It is a link | Flattened rather than left as markdown: a reader must never see the brackets. Making it tappable needs an annotated string per paragraph, and the Related policies strip already reaches every document. |
+
+The hub carries no "Sign out" and no "Support" group, and that matches the
+site: log out lives in the account menu, and the site's Support group is
+`desktopOnly` because on mobile those three rows are in the menu too.
+
 The writer's OWN membership price is a sheet in the app too, saved through
 the same `PATCH /api/user/profile` the rest of the profile writes with. It
 used to open Settings, which does not carry the price at all.

@@ -24,6 +24,11 @@ const PUBLIC_API_PREFIXES = [
   // what gates it is the HMAC signature over the raw body, checked before
   // the payload is parsed (see api/webhooks/paddle/route.ts).
   "/api/webhooks/",
+  // The twelve written policies, as data. They are public PAGES — a reader
+  // can open the Terms before they have an account, and an unverified one
+  // must be able to read the rules they are being held to while they sit
+  // behind the verification gate. Same text a crawler gets from /terms.
+  "/api/v1/policies/",
   // The dashboard's API runs on its OWN auth system entirely
   // (adminUser/adminSession, server/admin-auth.ts) — a site session has no
   // standing there, verified or not, and every one of these routes calls

@@ -139,6 +139,7 @@ class PeopleTest {
         override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
             AvatarResult.Failed("not used in these tests")
         override suspend fun setAvatar(url: String?) = SaveResult.Saved
+        override suspend fun setName(name: String) = SaveResult.Saved
         override suspend fun mutedNotifications() = emptyList<String>()
         override suspend fun saveMutedNotifications(types: List<String>) = SaveResult.Saved
         override suspend fun categories() = emptyList<TaxonomyEntryDto>()

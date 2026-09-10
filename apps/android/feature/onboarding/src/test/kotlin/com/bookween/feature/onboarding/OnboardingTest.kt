@@ -62,6 +62,7 @@ class OnboardingTest {
         override suspend fun saveMembershipPrice(cents: Int?) = save
         override suspend fun profileCode() = ProfileCodeResult.Failed("not used in onboarding")
         override suspend fun setAvatar(url: String?) = SaveResult.Saved
+        override suspend fun setName(name: String) = SaveResult.Saved
     override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
             AvatarResult.Failed("not used in onboarding")
         override suspend fun mutedNotifications() = emptyList<String>()
