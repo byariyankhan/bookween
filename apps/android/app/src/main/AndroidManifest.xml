@@ -9,9 +9,21 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Bookween">
+        <!--
+            adjustResize, declared rather than left to the system's choice.
+
+            The app is edge-to-edge, so the window is NOT resized under the
+            keyboard: the IME arrives as an INSET, and every screen that has a
+            field pads itself with `WindowInsets.ime`. Left unspecified the
+            system picks between resizing and panning per device, and a screen
+            that both gets resized AND pays the inset itself pays twice —
+            which is the band of empty canvas the founder photographed between
+            the editor's formatting bar and the keyboard on 2026-09-10.
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

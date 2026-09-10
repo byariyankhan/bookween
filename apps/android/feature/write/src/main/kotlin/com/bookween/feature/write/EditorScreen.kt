@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -312,7 +315,21 @@ fun EditorScreen(
                     }
                 }
             },
-            modifier = Modifier.imePadding().navigationBarsPadding(),
+            // `union`, not `imePadding().navigationBarsPadding()`. The two
+            // insets OVERLAP — an open keyboard already covers the gesture bar
+            // — so chaining them adds that bar's height on top of a keyboard
+            // that has it, and the padding sits INSIDE this node, below the
+            // bar's own background: a band of bare canvas between the
+            // formatting bar and the keyboard, which is what the founder
+            // photographed while typing an article on 2026-09-10.
+            //
+            // The message composer had the same band for the same reason and
+            // ThreadScreen carries the same line. A union takes the larger of
+            // the two: the keyboard while it is open, the gesture bar when it
+            // is not.
+            modifier = Modifier.windowInsetsPadding(
+                WindowInsets.ime.union(WindowInsets.navigationBars),
+            ),
         )
     }
 
