@@ -2,17 +2,19 @@ package com.bookween.feature.write
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,8 +27,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bookween.core.design.BookweenForms
 import com.bookween.core.design.BookweenIcons
 import com.bookween.core.design.BookweenLabel
+import com.bookween.tokens.BookweenColorsUsed
 import com.bookween.tokens.BookweenPalette
 
 /**
@@ -66,10 +70,18 @@ internal enum class Tool(
  * fact that the collapsed label is a plain "+" and the expanded one is U+2212
  * MINUS SIGN rather than a hyphen. Normalising that changes a real string.
  *
- * The row scrolls sideways rather than wrapping: with the extras open there
- * are thirteen controls, and a bar that reflows to two rows moves every
- * button the moment one is pressed.
+ * The shape is the site's too, which it was not: `fixed inset-x-3 bottom-0
+ * min-h-11 rounded-t-card border border-b-0 bg-surface px-1.5` — a card with
+ * 12 of gutter either side and its top corners rounded, not the full-width
+ * flat strip in the app's own chrome colour that the founder photographed on
+ * 2026-09-10 beside the site.
+ *
+ * And it WRAPS rather than scrolling sideways. The site's `flex-wrap` is what
+ * a phone does with thirteen controls; a strip that scrolls hides half of
+ * them behind a gesture most people never find, which is the same reason the
+ * extras went behind the "+" in the first place.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EditorToolbar(
     expanded: Boolean,
@@ -79,18 +91,29 @@ internal fun EditorToolbar(
     onTool: (Tool) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val shape = RoundedCornerShape(
+        topStart = BookweenForms.CardRadius,
+        topEnd = BookweenForms.CardRadius,
+        bottomStart = 0.dp,
+        bottomEnd = 0.dp,
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(BookweenPalette.chrome)
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            // inset-x-3: the bar does not touch either edge.
+            .padding(horizontal = 12.dp)
+            .clip(shape)
+            .background(BookweenPalette.surface)
+            .border(1.dp, BookweenPalette.border, shape)
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
             .testTag(WriteTags.EDITOR_TOOLBAR),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
+            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             for (tool in Tool.entries) {
                 if (tool.extra && !expanded) continue
@@ -106,8 +129,9 @@ internal fun EditorToolbar(
         }
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .height(32.dp)
+                .width(40.dp)
+                .clip(RoundedCornerShape(BookweenForms.ControlRadius))
                 .clickable(onClick = onToggleExpanded)
                 .semantics {
                     contentDescription =
@@ -117,23 +141,34 @@ internal fun EditorToolbar(
             contentAlignment = Alignment.Center,
         ) {
             // "−" is U+2212, not "-". The site's own character.
-            BookweenLabel(if (expanded) "−" else "+", 16, BookweenPalette.text, FontWeight.W700)
+            BookweenLabel(if (expanded) "−" else "+", 18, BookweenPalette.textMuted, FontWeight.W400)
         }
     }
 }
 
+/**
+ * One control: `h-8 w-10 rounded-control text-sm font-medium`.
+ *
+ * Idle is MUTED, not the body colour — the bar is a set of tools beside the
+ * writing, not part of it — and an active one is `bg-accent/[0.15]
+ * text-accent` rather than a solid accent block with white on it.
+ */
 @Composable
 private fun ToolButton(tool: Tool, active: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val ink = when {
         !enabled -> BookweenPalette.textFaint
-        active -> BookweenPalette.accentContrast
-        else -> BookweenPalette.text
+        active -> BookweenPalette.accent
+        else -> BookweenPalette.textMuted
     }
     Box(
         modifier = Modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (active) BookweenPalette.accent else androidx.compose.ui.graphics.Color.Transparent)
+            .height(32.dp)
+            .width(40.dp)
+            .clip(RoundedCornerShape(BookweenForms.ControlRadius))
+            .background(
+                if (active) BookweenColorsUsed.c260F6B57
+                else androidx.compose.ui.graphics.Color.Transparent,
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = tool.description }
             .testTag(WriteTags.tool(tool.name)),
@@ -145,26 +180,27 @@ private fun ToolButton(tool: Tool, active: Boolean, enabled: Boolean, onClick: (
                 painter = painterResource(icon),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(ink),
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(16.dp),
             )
         } else {
             BookweenLabel(
                 tool.label,
                 if (tool == Tool.CODE) 12 else 14,
                 ink,
-                if (tool == Tool.BOLD) FontWeight.W700 else FontWeight.W600,
+                if (tool == Tool.BOLD) FontWeight.W700 else FontWeight.W500,
             )
         }
     }
 }
 
+/** `mx-1 h-6 w-px bg-border`. */
 @Composable
 private fun Divider() {
     Box(
         modifier = Modifier
             .padding(horizontal = 4.dp)
             .width(1.dp)
-            .height(20.dp)
+            .height(24.dp)
             .background(BookweenPalette.border),
     )
 }
