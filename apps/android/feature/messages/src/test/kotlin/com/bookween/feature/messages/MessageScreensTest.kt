@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -48,6 +49,36 @@ class MessageScreensTest {
         compose.onNodeWithText("Chats").assertIsDisplayed()
         compose.onNodeWithTag(MessageTags.CHATS_EMPTY).assertIsDisplayed()
         compose.onNodeWithText("No conversations yet.").assertIsDisplayed()
+    }
+
+    /**
+     * `conversation-row.tsx` draws `name · time` on one line. The app pushed
+     * the time to the far right edge of the row instead — the founder's report
+     * of 2026-09-10, with the two screens side by side.
+     */
+    @Test
+    fun `the time sits beside the name, after a dot`() {
+        compose.setContent {
+            ChatsScreen(conversations = listOf(conversation("c1")), now = now)
+        }
+
+        // The row is one clickable target, so its text merges into the row's
+        // semantics — the label is only its own node in the unmerged tree.
+        compose.onNodeWithTag(MessageTags.time("c1"), useUnmergedTree = true)
+            .assertTextEquals("· 1h")
+    }
+
+    @Test
+    fun `a conversation nobody has spoken in yet prints no time`() {
+        // The site's `time` is "" without a last message, and it still draws
+        // the dot. A time invented from the conversation's own age would be a
+        // statement about a message that does not exist.
+        compose.setContent {
+            ChatsScreen(conversations = listOf(conversation("c1", lastMessageAt = null)), now = now)
+        }
+
+        compose.onNodeWithTag(MessageTags.time("c1"), useUnmergedTree = true)
+            .assertTextEquals("· ")
     }
 
     @Test
