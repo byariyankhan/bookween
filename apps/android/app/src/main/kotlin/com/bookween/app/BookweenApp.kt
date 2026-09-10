@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle as collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -324,6 +325,16 @@ fun BookweenApp(
     val state by session.state.collectAsState()
     val chrome = isTopLevel(route)
 
+    // The bar gets out of the way while the reader is going down a list, and
+    // comes back the moment they go up — what `mobile-bottom-nav.tsx` does.
+    val barVisibility = rememberChromeVisibility()
+    LaunchedEffect(route) {
+        // A tab that has just been switched to starts at the top, and the
+        // site's bar is shown at the top. Without this, leaving a tab
+        // mid-scroll would arrive at the next one with the bar still gone.
+        barVisibility.show()
+    }
+
     // The chrome is for a reader who is reading. An auth or onboarding screen
     // owns the whole display, the way it does on the site.
     val signedIn = state as? SessionState.SignedIn
@@ -521,6 +532,7 @@ fun BookweenApp(
             if (chrome) {
                 BookweenBottomBar(
                     current = route,
+                    hidden = barVisibility.hidden,
                     onSelect = { tab ->
                         // Write is not a tab you land on. It asks the server
                         // and then decides, which is why it is the only one
@@ -556,7 +568,13 @@ fun BookweenApp(
             // screens inside that the system insets are already paid for.
             // Without the second, a Scaffold inside adds them again and every
             // list ends a gesture bar's height above the tabs.
-            modifier = Modifier.padding(bars).consumeWindowInsets(bars).weight(1f),
+            modifier = Modifier
+                .padding(bars)
+                .consumeWindowInsets(bars)
+                // Every scroll inside every tab reaches the chrome here, so no
+                // screen has to know the bar exists.
+                .nestedScroll(barVisibility.nestedScroll)
+                .weight(1f),
         ) {
             composable(Destinations.FEED) {
                 FeedRoute(

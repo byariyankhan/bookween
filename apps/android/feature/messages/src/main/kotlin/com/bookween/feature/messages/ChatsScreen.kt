@@ -221,6 +221,7 @@ private fun ConversationRow(
                         BookweenPalette.text,
                         if (conversation.unread) FontWeight.W700 else FontWeight.W500,
                         modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
                     )
                     // The shared badge, not a green circle. Two more of these
                     // dots were here — the chats list and this header — drawn
@@ -232,11 +233,23 @@ private fun ConversationRow(
                         size = 14.dp,
                         modifier = Modifier.padding(start = 4.dp),
                     )
-                    Box(modifier = Modifier.weight(1f))
+                    // Beside the name, after a middle dot — `conversation-row.tsx`
+                    // draws `name · time` on one baseline, and the app pushed the
+                    // time to the far right edge instead (founder, 2026-09-10).
+                    // The difference is not cosmetic: a name long enough to reach
+                    // the edge read as though the time belonged to the row rather
+                    // than to the last message, and a row with no message at all
+                    // still printed a time for the conversation itself.
                     BookweenLabel(
-                        SiteTime.shortRelative(SiteTime.parse(conversation.lastMessageAt), now),
-                        11,
-                        BookweenPalette.textFaint,
+                        "· " + SiteTime.shortRelative(SiteTime.parse(conversation.lastMessageAt), now),
+                        12,
+                        // The site turns it accent while unread, with the name:
+                        // the whole row is the thing asking to be read.
+                        if (conversation.unread) BookweenPalette.accent else BookweenPalette.textMuted,
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .testTag(MessageTags.time(conversation.id)),
+                        maxLines = 1,
                     )
                 }
                 PreviewLine(conversation, preview)

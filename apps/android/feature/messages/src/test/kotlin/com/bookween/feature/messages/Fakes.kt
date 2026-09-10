@@ -76,10 +76,12 @@ fun conversation(
     lastMessageFromMe: Boolean = false,
     profileHref: String? = "/id/ariyan70",
     muted: Boolean = false,
+    /** Null is a conversation nobody has said anything in yet. */
+    lastMessageAt: String? = "2026-09-09T11:00:00Z",
 ) = ConversationDto(
     id = id, name = name, initials = "আখ", color = "#1e7864", image = null,
     profileHref = profileHref, badgeSlug = "author", otherUserId = "u2", online = online,
-    lastSeenAt = null, lastMessageAt = "2026-09-09T11:00:00Z", preview = preview,
+    lastSeenAt = null, lastMessageAt = lastMessageAt, preview = preview,
     unread = unread, isRequest = isRequest, previewEncrypted = previewEncrypted,
     previewCiphertext = previewCiphertext, previewSenderDeviceId = previewSenderDeviceId,
     previewWrappedKey = previewWrappedKey, muted = muted, lastMessageFromMe = lastMessageFromMe,

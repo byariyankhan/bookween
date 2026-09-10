@@ -1,5 +1,9 @@
 package com.bookween.app
 
+import android.os.SystemClock
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,11 +23,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -62,6 +76,112 @@ enum class Tab(
     WRITE(Destinations.WRITE, "Write", BookweenIcons.pencil, "tab:write", isWrite = true),
     MESSAGES(Destinations.MESSAGES, "Messages", BookweenIcons.envelope, "tab:messages"),
     FOLLOWING(Destinations.FOLLOWING, "Following", BookweenIcons.users, "tab:following"),
+}
+
+/**
+ * Whether the bottom bar is showing, and the scrolling that decides it.
+ *
+ * `mobile-bottom-nav.tsx` hides the bar when the reader scrolls down and
+ * brings it back when they scroll up, and the app did not — the founder's
+ * report of 2026-09-10. On a phone the bar costs 64dp of a screen whose whole
+ * job is a column of text, and a reader going down an article wants the text.
+ *
+ * The rules are the site's own, number for number, because a bar that hid on a
+ * different trigger would feel like a different product:
+ *
+ * - 28 units of movement in ONE direction before it moves at all, so a thumb
+ *   resting on a list does not flap it.
+ * - a direction change resets that count, so the bar answers the gesture the
+ *   reader is making now rather than the sum of the last few.
+ * - 350ms between toggles, which is what stops a fast flick that wobbles from
+ *   toggling twice.
+ * - at the top of a list it is always shown.
+ *
+ * The clock is a parameter so a test can pin it. Nothing here reads the wall
+ * clock on its own.
+ */
+@Stable
+class ChromeVisibility(
+    private val thresholdPx: Float,
+    private val clock: () -> Long = { SystemClock.uptimeMillis() },
+) {
+    var hidden by mutableStateOf(false)
+        private set
+
+    private var lastDirection = 0
+    private var accumulated = 0f
+    /**
+     * Null until the bar has moved once.
+     *
+     * Not `0L`: a cooldown measured from zero is a cooldown against a toggle
+     * that never happened, and on a clock counting from process start — which
+     * is what `SystemClock.uptimeMillis()` is under a test — it swallows the
+     * FIRST hide of the session. The site's `lastToggleAt = 0` is safe only
+     * because `performance.now()` is milliseconds since the page loaded.
+     */
+    private var lastToggleAt: Long? = null
+
+    /** Shown again, and the count forgotten — a new screen starts at the top. */
+    fun show() {
+        hidden = false
+        accumulated = 0f
+        lastDirection = 0
+    }
+
+    /**
+     * One scroll step, in Compose's sign convention: a POSITIVE delta is the
+     * content moving down, which is the reader scrolling up.
+     */
+    fun onScroll(delta: Float) {
+        // The site's `scrollDelta`: positive when scrolling DOWN the page.
+        val scrolled = -delta
+        val direction = when {
+            scrolled > 0f -> 1
+            scrolled < 0f -> -1
+            else -> return
+        }
+        if (direction != lastDirection) accumulated = 0f
+        lastDirection = direction
+        accumulated += kotlin.math.abs(scrolled)
+        if (accumulated < thresholdPx) return
+        val now = clock()
+        val last = lastToggleAt
+        if (last != null && now - last < TOGGLE_COOLDOWN_MS) return
+        hidden = direction > 0
+        lastToggleAt = now
+        accumulated = 0f
+    }
+
+    /**
+     * Every scroll inside the tab, whichever list or column it came from.
+     *
+     * A nested-scroll connection rather than one screen's `LazyListState`: the
+     * bar belongs to the chrome, and five tabs each handing it their own
+     * scroll state would be five places to forget.
+     */
+    val nestedScroll: NestedScrollConnection = object : NestedScrollConnection {
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource,
+        ): Offset {
+            // Nothing left to consume upward means the list is at its top,
+            // which is the site's `scrollY <= 8`.
+            if (available.y > 0f) show() else onScroll(consumed.y)
+            return Offset.Zero
+        }
+    }
+
+    private companion object {
+        const val TOGGLE_COOLDOWN_MS = 350L
+    }
+}
+
+/** The site's 28 CSS pixels, in this display's own units. */
+@Composable
+fun rememberChromeVisibility(): ChromeVisibility {
+    val threshold = with(LocalDensity.current) { 28.dp.toPx() }
+    return remember(threshold) { ChromeVisibility(threshold) }
 }
 
 const val BOTTOM_BAR_TAG = "bottom-bar"
@@ -133,8 +253,24 @@ fun BookweenBottomBar(
     current: String?,
     onSelect: (Tab) -> Unit,
     modifier: Modifier = Modifier,
+    hidden: Boolean = false,
 ) {
-    Column(modifier = modifier.background(BookweenPalette.chrome).testTag(BOTTOM_BAR_TAG)) {
+    // Translated out of the way rather than removed: the site's bar is
+    // `fixed`, so the page under it never reflows as it goes. A bar that left
+    // the layout would move the last card of the feed on every scroll.
+    val progress by animateFloatAsState(
+        targetValue = if (hidden) 1f else 0f,
+        // `duration-400 ease-out`, and ease-out is cubic-bezier(0, 0, .58, 1)
+        // — not Compose's LinearOutSlowIn, which is a different curve.
+        animationSpec = tween(durationMillis = 400, easing = CubicBezierEasing(0f, 0f, 0.58f, 1f)),
+        label = "bottom-bar",
+    )
+    Column(
+        modifier = modifier
+            .graphicsLayer { translationY = progress * size.height }
+            .background(BookweenPalette.chrome)
+            .testTag(BOTTOM_BAR_TAG),
+    ) {
         HorizontalDivider(thickness = 1.dp, color = BookweenPalette.border)
         Row(
             modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 12.dp),

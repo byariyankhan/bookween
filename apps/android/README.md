@@ -238,6 +238,21 @@ active tab with weight and colour alone. What is taken from the platform is
 the part that is mechanical: 48dp+ targets, the real navigation-bar inset
 instead of the site's fixed `h-5`, and the ripple.
 
+**The bar hides on the way down and comes back on the way up**, with the
+site's own numbers rather than a feel invented here: 28 units of movement in
+one direction before it moves at all, a direction change forgetting what came
+before it, 350ms between toggles, and always shown at the top of a list. It is
+`ChromeVisibility` in `BookweenChrome.kt`, fed by ONE nested-scroll connection
+on the NavHost, so no screen has to know the bar exists. It translates rather
+than leaving the layout, because the site's bar is `fixed` and the page under
+it never reflows.
+
+Two things that cost time here and are worth keeping: a cooldown measured from
+`0` swallows the first hide, since the clock counts from boot rather than from
+the screen appearing; and `performTouchInput { swipeUp() }` does not scroll a
+list under Robolectric at all — a manual `down`/`moveTo`/`up` does, and a test
+written on the former passes while proving nothing.
+
 The icons are the site's own paths, converted to vector drawables, not the
 nearest thing in `material-icons` — and that is also the cheaper answer, since
 `material-icons-extended` costs 6.4 MB. The logo is the same artwork too:
