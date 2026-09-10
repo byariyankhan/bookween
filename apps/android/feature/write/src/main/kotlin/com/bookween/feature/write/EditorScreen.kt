@@ -55,10 +55,14 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.res.painterResource
 import coil3.compose.AsyncImage
 import com.bookween.core.design.AnimatedBookLogo
 import com.bookween.core.design.ArticleText
 import com.bookween.core.design.BookweenForms
+import com.bookween.core.design.BookweenIcons
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.TapTarget
 import com.bookween.core.model.ArticleTitle
@@ -448,15 +452,21 @@ private fun EditorBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TapTarget(onBack, tag = WriteTags.EDITOR_BACK) {
-                BookweenLabel(
-                    "←",
-                    18,
-                    BookweenPalette.text,
-                    FontWeight.W600,
-                    modifier = Modifier.semantics { contentDescription = "Back to previous page" },
+                // The site's own arrow, not a "←" glyph: the same drawable the
+                // rest of the app goes back with, at the 20px it uses there.
+                Image(
+                    painter = painterResource(BookweenIcons.arrowLeft),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(BookweenPalette.text),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .semantics { contentDescription = "Back to previous page" },
                 )
             }
-            BookweenLabel("Draft", 14, BookweenPalette.text, FontWeight.W600)
+            // 13px muted, the whole row — "Draft", the dot and the word are one
+            // line of secondary text on the site, not a heading with a status
+            // after it. This drew "Draft" in white at 14sp semibold.
+            BookweenLabel("Draft", 13, BookweenPalette.textMuted)
             Box(
                 modifier = Modifier
                     .padding(start = 10.dp, end = 6.dp)
@@ -466,7 +476,7 @@ private fun EditorBar(
             )
             BookweenLabel(
                 label,
-                12,
+                13,
                 BookweenPalette.textMuted,
                 modifier = Modifier.testTag(WriteTags.EDITOR_STATUS),
             )
@@ -474,11 +484,13 @@ private fun EditorBar(
             Box(
                 modifier = Modifier
                     .padding(end = 8.dp)
-                    .height(32.dp)
+                    // h-7 px-4 text-xs on the site: 28 tall with 16 of padding
+                    // either side, not the 32 and 14 this had.
+                    .height(28.dp)
                     .clip(RoundedCornerShape(percent = 50))
                     .background(BookweenPalette.accent.copy(alpha = if (publishing) 0.6f else 1f))
                     .clickable(enabled = !publishing, onClick = onPublish)
-                    .padding(horizontal = 14.dp)
+                    .padding(horizontal = 16.dp)
                     .testTag(WriteTags.EDITOR_PUBLISH),
                 contentAlignment = Alignment.Center,
             ) {
@@ -486,9 +498,9 @@ private fun EditorBar(
                     // "Publishing..." with three periods. The DESKTOP button
                     // uses an ellipsis; this is the phone's string.
                     if (publishing) "Publishing..." else "Publish",
-                    13,
+                    12,
                     BookweenPalette.accentContrast,
-                    FontWeight.W700,
+                    FontWeight.W600,
                 )
             }
         }
@@ -500,7 +512,15 @@ private fun EditorBar(
 private fun TitleField(title: String, onTitle: (String) -> Unit, onEnter: () -> Unit) {
     Box {
         if (title.isEmpty()) {
-            BookweenLabel("Title", 24, BookweenPalette.textMuted, FontWeight.W700, lineHeight = 28)
+            // `placeholder:text-text/30` on the site — the body colour at 30%,
+            // which is fainter than the muted grey this used.
+            BookweenLabel(
+                "Title",
+                24,
+                BookweenPalette.text.copy(alpha = 0.3f),
+                FontWeight.W700,
+                lineHeight = 28,
+            )
         }
         BasicTextField(
             value = title,
