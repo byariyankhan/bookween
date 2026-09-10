@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle as collectAsState
 import androidx.compose.ui.Alignment
@@ -47,7 +48,10 @@ import com.bookween.core.design.BookweenFonts
 import com.bookween.core.model.Inline
 import com.bookween.core.model.OnboardingGate
 import com.bookween.core.network.ProfileResult
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.bookween.core.network.AccountSource
 import com.bookween.core.network.ArticleSource
 import com.bookween.core.network.DiscoverySource
@@ -339,6 +343,14 @@ fun BookweenApp(
     val state by session.state.collectAsState()
     val chrome = isTopLevel(route)
 
+    // The opening screen: the mark drawing itself while the app finds out who
+    // is signed in. It leaves when BOTH are true — the session has answered,
+    // and the animation has had one full pass. The second half is deliberate:
+    // a session restore off a warm disk takes 30ms, and a logo that flashes
+    // for 30ms is worse than no logo at all.
+    var restored by remember { mutableStateOf(false) }
+    var opening by remember { mutableStateOf(true) }
+
     // The bar gets out of the way while the reader is going down a list, and
     // comes back the moment they go up — what `mobile-bottom-nav.tsx` does.
     val barVisibility = rememberChromeVisibility()
@@ -489,7 +501,9 @@ fun BookweenApp(
 
     LaunchedEffect(Unit) {
         session.restore()
-        val user = (session.state.value as? SessionState.SignedIn)?.user ?: return@LaunchedEffect
+        val user = (session.state.value as? SessionState.SignedIn)?.user
+        restored = true
+        user ?: return@LaunchedEffect
         // Verification before onboarding, in the site's order. An unverified
         // account is answered 403 by every profile write, so the interests
         // picker would be a screen whose only button cannot work.
@@ -499,6 +513,21 @@ fun BookweenApp(
         }
         val profile = (profiles.profile() as? ProfileResult.Found)?.profile
         OnboardingGate.firstMissingStep(profile)?.let { launchTarget = Destinations.onboarding(it) }
+    }
+
+    LaunchedEffect(Unit) {
+        // Both waits at once, not one after the other: one full pass of the
+        // mark, and the session's own answer — so a slow network costs nothing
+        // extra and a fast one still shows the animation.
+        //
+        // The session wait is CAPPED. `restore()` can be a network call, and a
+        // request that hangs must not be able to hold the app on its opening
+        // screen; past the cap the app opens on whatever it knows, which is
+        // what it would have done with no splash at all.
+        val pass = launch { delay(OPENING_MILLIS) }
+        withTimeoutOrNull(OPENING_CAP_MILLIS) { snapshotFlow { restored }.first { it } }
+        pass.join()
+        opening = false
     }
 
     // The only writer of user.lastSeenAt. Foreground-only and signed-in-only:
@@ -1486,6 +1515,12 @@ fun BookweenApp(
             )
         }
         }
+    }
+
+    // Over everything, including the account menu: nothing underneath is
+    // reachable yet, and the reader has not asked for anything.
+    if (opening) {
+        OpeningScreen()
     }
 
     // Over everything, including the bars — the site's popup is z-220 and the

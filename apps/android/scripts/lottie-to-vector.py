@@ -21,6 +21,10 @@ TARGET = ROOT / "apps/android/core/design/src/main/res/drawable/ic_bookween_logo
 # written from here rather than hand-copied: two files with the same path data
 # would be one file too many the first time the logo changes.
 LAUNCHER = ROOT / "apps/android/app/src/main/res/drawable/ic_launcher_foreground.xml"
+# The animation, as data. The web plays this Lottie in the navbar, on the auth
+# screens and behind onboarding; the app draws the same frames from the same
+# numbers rather than shipping a Lottie runtime to read them at 60fps.
+ART = ROOT / "apps/android/core/design/src/main/kotlin/com/bookween/core/design/BookweenLogoArt.kt"
 
 # The mark's PAINTED bounds in the artwork's 500x500 space — rendered and
 # measured, not taken from the path data.
@@ -83,6 +87,175 @@ def number(value):
     return ("%.5f" % value).rstrip("0").rstrip(".") if abs(value) < 1 else ("%.2f" % value).rstrip("0").rstrip(".")
 
 
+def animation(document):
+    """
+    The page-turn, pulled out of the Lottie as numbers.
+
+    Eight layers: two that are always on (the book's two halves) and six that
+    each turn one page from left to right, staggered. Nothing else moves — no
+    opacity, no position, no scale, no trim path — so the whole animation is
+    six copies of one four-vertex shape being interpolated through three
+    keyframes.
+
+    Every assumption above is CHECKED rather than trusted. If the logo is
+    redrawn with something this cannot express, regeneration stops here
+    instead of quietly emitting an animation that is not the web's.
+    """
+    turning = []
+    for layer in document["layers"]:
+        for key in ("o", "p", "s", "r", "a"):
+            prop = layer["ks"].get(key)
+            value = prop and prop["k"]
+            if isinstance(value, list) and value and isinstance(value[0], dict):
+                raise SystemExit("layer %s animates its %s; this generator cannot" % (layer["nm"], key))
+        offset = static(layer["ks"]["p"])[:2]
+        for group in layer["shapes"]:
+            for item in group["it"]:
+                if item["ty"] != "sh":
+                    continue
+                data = item["ks"]["k"]
+                if not (isinstance(data, list) and data and isinstance(data[0], dict)):
+                    continue  # one of the two static halves
+                turning.append((layer, offset, data))
+
+    if len(turning) != 6:
+        raise SystemExit("expected six turning pages, found %d" % len(turning))
+
+    starts = []
+    frames = None
+    easings = None
+    for layer, offset, keys in turning:
+        start = layer["ip"]
+        starts.append(start)
+        times = [key["t"] - start for key in keys]
+        shapes = [
+            {
+                "v": key["s"][0]["v"],
+                "i": key["s"][0]["i"],
+                "o": key["s"][0]["o"],
+            }
+            for key in keys
+        ]
+        curves = [
+            [key["o"]["x"], key["o"]["y"], key["i"]["x"], key["i"]["y"]]
+            for key in keys[:-1]
+        ]
+        if frames is None:
+            frames, easings, first_offset = (times, shapes), curves, offset
+        elif (times, shapes) != frames or curves != easings or offset != first_offset:
+            raise SystemExit("the six turning pages are no longer the same animation")
+
+    times, shapes = frames
+    return {
+        "starts": starts,
+        "times": times,
+        "shapes": shapes,
+        "easings": easings,
+        "offset": first_offset,
+        "duration": document["op"],
+        "fps": document["fr"],
+    }
+
+
+def art(document, paths):
+    """The animation as a Kotlin object — the same numbers, nothing rounded."""
+    a = animation(document)
+
+    def floats(values):
+        return ", ".join("%sf" % number(v) for v in values)
+
+    def points(shape, key):
+        return "listOf(%s)" % ", ".join(
+            "%sf, %sf" % (number(x), number(y)) for x, y in shape[key]
+        )
+
+    keyframes = "\n".join(
+        "        Keyframe(\n"
+        "            atFrame = %d,\n"
+        "            vertices = floatArrayOf(%s),\n"
+        "            inTangents = floatArrayOf(%s),\n"
+        "            outTangents = floatArrayOf(%s),\n"
+        "        )," % (
+            a["times"][index],
+            ", ".join("%sf, %sf" % (number(x), number(y)) for x, y in shape["v"]),
+            ", ".join("%sf, %sf" % (number(x), number(y)) for x, y in shape["i"]),
+            ", ".join("%sf, %sf" % (number(x), number(y)) for x, y in shape["o"]),
+        )
+        for index, shape in enumerate(a["shapes"])
+    )
+    easings = "\n".join(
+        "        floatArrayOf(%s)," % floats(curve) for curve in a["easings"]
+    )
+    pages = "\n".join('        "%s",' % path for path in dict.fromkeys(paths))
+
+    return (
+        "package com.bookween.core.design\n"
+        "\n"
+        "/**\n"
+        " * The Bookween mark, and the page-turn the web plays.\n"
+        " *\n"
+        " * GENERATED by apps/android/scripts/lottie-to-vector.py from\n"
+        " * apps/web/public/bookween-logo.json — the SAME file lottie-web reads in\n"
+        " * the navbar and on the auth screens. Do not hand-edit.\n"
+        " *\n"
+        " * Numbers rather than a Lottie runtime: this animation is six copies of one\n"
+        " * four-vertex shape interpolated through three keyframes, and a player that\n"
+        " * can read every Lottie feature is a megabyte on a phone bought for its\n"
+        " * data plan. The generator refuses to emit anything it cannot express, so\n"
+        " * the day the logo gains a feature this cannot draw, the build says so.\n"
+        " */\n"
+        "object BookweenLogoArt {\n"
+        "    /** The artwork's own square. Everything below is in this space. */\n"
+        "    const val VIEWPORT = 500f\n"
+        "    const val STROKE = 34.824f\n"
+        "\n"
+        "    /** 30fps, %d frames — the composition's own length. */\n"
+        "    const val FPS = %d\n"
+        "    const val FRAMES = %d\n"
+        "\n"
+        "    /** The book's two halves, always drawn. */\n"
+        "    val pages: List<String> = listOf(\n"
+        "%s\n"
+        "    )\n"
+        "\n"
+        "    /** Where each turning page starts, in frames. */\n"
+        "    val turnStarts: List<Int> = listOf(%s)\n"
+        "\n"
+        "    /** A turning page is drawn for this many frames from its start. */\n"
+        "    const val TURN_FRAMES = %d\n"
+        "\n"
+        "    /** The layer's own origin: every vertex below is relative to it. */\n"
+        "    const val ORIGIN_X = %sf\n"
+        "    const val ORIGIN_Y = %sf\n"
+        "\n"
+        "    /** One page's shape at one moment. Tangents are relative to their vertex. */\n"
+        "    class Keyframe(\n"
+        "        val atFrame: Int,\n"
+        "        val vertices: FloatArray,\n"
+        "        val inTangents: FloatArray,\n"
+        "        val outTangents: FloatArray,\n"
+        "    )\n"
+        "\n"
+        "    val turn: List<Keyframe> = listOf(\n"
+        "%s\n"
+        "    )\n"
+        "\n"
+        "    /** Between each pair of keyframes: the cubic bezier x1, y1, x2, y2. */\n"
+        "    val turnEasing: List<FloatArray> = listOf(\n"
+        "%s\n"
+        "    )\n"
+        "}\n"
+    ) % (
+        a["duration"], a["fps"], a["duration"],
+        pages,
+        ", ".join(str(v) for v in a["starts"]),
+        max(a["times"]) + 1,
+        number(a["offset"][0]), number(a["offset"][1]),
+        keyframes,
+        easings,
+    )
+
+
 def main():
     document = json.loads(SOURCE.read_text())
     lines = [HEADER]
@@ -134,6 +307,10 @@ def main():
     LAUNCHER.parent.mkdir(parents=True, exist_ok=True)
     LAUNCHER.write_text(launcher(paths))
     print("wrote %s" % LAUNCHER.relative_to(ROOT))
+
+    ART.parent.mkdir(parents=True, exist_ok=True)
+    ART.write_text(art(document, paths))
+    print("wrote %s" % ART.relative_to(ROOT))
 
 
 def launcher(paths):

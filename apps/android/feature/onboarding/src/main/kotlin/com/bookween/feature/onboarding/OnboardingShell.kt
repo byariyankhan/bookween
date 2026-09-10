@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bookween.core.design.AnimatedBookLogo
 import com.bookween.core.design.BookweenLabel
 import com.bookween.core.design.TapTarget
 import com.bookween.core.model.OnboardingStep
@@ -85,10 +86,24 @@ fun OnboardingShell(
         SettingsShell(settingsTitle, subtitle, modifier, onBack, action, content)
         return
     }
+    Box(modifier = modifier.fillMaxSize().background(BookweenPalette.canvas)) {
+    // The two background marks the site draws behind onboarding — the same
+    // component as the auth screens', at the same few percent of opacity, and
+    // drawing themselves as they do there. The app had neither, so the step
+    // straight after sign-up looked like a different product from the sign-up
+    // before it.
+    AnimatedBookLogo(
+        colour = BookweenPalette.text.copy(alpha = 0.06f),
+        modifier = Modifier.align(Alignment.TopStart).padding(top = 48.dp)
+            .size(width = 208.dp, height = 128.dp),
+    )
+    AnimatedBookLogo(
+        colour = BookweenPalette.text.copy(alpha = 0.05f),
+        modifier = Modifier.align(Alignment.BottomEnd).size(width = 208.dp, height = 160.dp),
+    )
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(BookweenPalette.canvas)
             .systemBarsPadding()
             .imePadding()
             // 16dp, and no width cap below — the same fix the auth shell
@@ -138,6 +153,7 @@ fun OnboardingShell(
         Column(
             modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
         ) { action() }
+    }
     }
 }
 

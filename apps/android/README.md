@@ -168,6 +168,33 @@ which is why the parser — the piece that decides whether reading an article
 feels native — lives there. The moment it imports `android.*` that stops being
 true.
 
+## The mark draws itself
+
+`animated-book-logo.tsx` has played a page-turn in the site's navbar, on the
+auth screens and behind onboarding since they were built; the app drew the
+finished book on every one of those surfaces. It animates now, from the same
+`bookween-logo.json` lottie-web reads — the generator emits
+`BookweenLogoArt.kt` beside the two vector drawables, and refuses to emit
+anything it cannot express, so the day the logo gains a feature this cannot
+draw the build says so rather than the phone quietly showing something else.
+
+Numbers rather than a Lottie runtime, and the numbers say why: the whole
+animation is six copies of one four-vertex shape interpolated through three
+keyframes, and it cost **16 KB** of APK. A player that can read every Lottie
+feature is about a megabyte, on phones bought for their data plan.
+
+The rhythm is the site's: one pass, four seconds of the finished book, then
+again. The phone's own "remove animations" setting
+(`ANIMATOR_DURATION_SCALE == 0`) draws the finished book and starts nothing,
+which is what `prefers-reduced-motion` does on the web.
+
+`OpeningScreen` is the one screen here with no counterpart on the site — a web
+page has no launch — so it is built from pieces that do have one: the navbar's
+animation, the launcher icon's green, the auth screens' wordmark. It holds for
+one pass of the mark AND until the session answers, whichever is longer, with
+the session wait capped at five seconds: a request that hangs must not be able
+to keep a reader on a splash.
+
 ## The launcher icon, and the mask that cuts it
 
 An adaptive icon is 108 wide and the launcher keeps as little as a **66-wide
@@ -228,10 +255,14 @@ Two mechanics worth keeping:
 - The shimmer is one `rememberInfiniteTransition` per screen, read inside
   `drawBehind`. Reading it there keeps the frames in the DRAW phase —
   nothing recomposes sixty times a second.
-- An infinite animation never lets Compose go idle, so **`waitForIdle()` and
-  `captureToImage()` hang** on any screen with a skeleton on it. Tests drive
-  `mainClock` by hand (`autoAdvance = false`, then `advanceTimeBy`), and a
-  screenshot comes from `decorView.draw(Canvas(bitmap))` instead.
+- **`waitForIdle()` does NOT hang on an infinite animation** — Compose's test
+  framework parks `rememberInfiniteTransition` and lets the test go idle, so
+  the animation simply never moves. (I asserted the opposite here first; it is
+  wrong, and it matters: it would have argued against animating anything in
+  the app's chrome.) `captureToImage()` DOES time out on these screens. To see
+  a frame that has actually moved, drive `mainClock` by hand
+  (`autoAdvance = false`, then `advanceTimeBy`) and take the picture with
+  `decorView.draw(Canvas(bitmap))`.
 
 ## Offline is the feature, not an optimisation
 
