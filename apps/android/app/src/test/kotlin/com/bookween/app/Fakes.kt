@@ -5,7 +5,9 @@ import com.bookween.core.model.EditorBlock
 import com.bookween.core.model.TaxonomyEntryDto
 import com.bookween.core.network.AccountReadResult
 import com.bookween.core.network.AccountSource
+import com.bookween.core.network.BlockedUserDto
 import com.bookween.core.network.BookmarkFolderDto
+import com.bookween.core.network.PolicyDto
 import com.bookween.core.network.BookmarksDto
 import com.bookween.core.network.EarningsDto
 import com.bookween.core.network.MembershipsDto
@@ -108,6 +110,7 @@ open class FakeProfiles(
     override suspend fun profileCode() =
         ProfileCodeResult.Found(code = null, verifiedCategory = verifiedCategory)
     override suspend fun setAvatar(url: String?) = SaveResult.Saved
+    override suspend fun setName(name: String) = SaveResult.Saved
     override suspend fun uploadAvatar(bytes: ByteArray, filename: String, mimeType: String) =
         AvatarResult.Failed("not in this test")
     override suspend fun mutedNotifications() = emptyList<String>()
@@ -275,4 +278,17 @@ open class FakeAccount : AccountSource {
         AccountReadResult.Found(BookmarkFolderDto("f1", name, isSystem = false))
     override suspend fun setBookmarkFolders(postId: String, folderIds: List<String>) = SaveResult.Saved
     override suspend fun submitSupportTicket(type: String, message: String) = SaveResult.Saved
+    override suspend fun policy(key: String): AccountReadResult<PolicyDto> = AccountReadResult.Found(
+        PolicyDto(
+            key = key, route = "/$key", title = "Terms of Service", updated = "24 August 2026",
+            description = "", intro = emptyList(), sections = emptyList(),
+            closing = null, related = emptyList(),
+        ),
+    )
+    override suspend fun blocks() = AccountReadResult.Found(emptyList<BlockedUserDto>())
+    override suspend fun unblock(userId: String) = SaveResult.Saved
+    override suspend fun startEmailChange(newEmail: String, password: String) = SaveResult.Saved
+    override suspend fun verifyEmailChange(code: String) = SaveResult.Saved
+    override suspend fun changePassword(currentPassword: String, newPassword: String) = SaveResult.Saved
+    override suspend fun deleteAccount(password: String) = SaveResult.Saved
 }

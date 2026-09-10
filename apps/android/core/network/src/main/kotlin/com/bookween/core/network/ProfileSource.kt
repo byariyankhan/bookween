@@ -120,6 +120,15 @@ interface ProfileSource {
      */
     suspend fun setAvatar(url: String?): SaveResult
 
+    /**
+     * The reader's display name.
+     *
+     * Better-Auth's column and Better-Auth's endpoint, for the same reason
+     * `setAvatar` uses it: `user.name` is not ours to write, and a second
+     * writer of it would be a second source of truth.
+     */
+    suspend fun setName(name: String): SaveResult
+
     /** Which notification types this reader has switched off. */
     suspend fun mutedNotifications(): List<String>
     suspend fun saveMutedNotifications(types: List<String>): SaveResult
@@ -285,6 +294,26 @@ class HttpProfileSource(
         val request = Request.Builder()
             .url("${baseUrl.trimEnd('/')}/api/auth/update-user")
             .post(body.toString().toRequestBody(JSON_MEDIA))
+            .header("Accept", "application/json")
+            .apply { token()?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                when (response.code) {
+                    in 200..299 -> SaveResult.Saved
+                    401 -> SaveResult.NotAuthenticated
+                    else -> SaveResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            SaveResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
+    override suspend fun setName(name: String): SaveResult = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}/api/auth/update-user")
+            .post(buildJsonObject { put("name", name) }.toString().toRequestBody(JSON_MEDIA))
             .header("Accept", "application/json")
             .apply { token()?.let { header("Authorization", "Bearer $it") } }
             .build()

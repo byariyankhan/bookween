@@ -52,6 +52,19 @@
                 <data android:pathPrefix="/write/" />
                 <data android:pathPrefix="/verify-author" />
                 <data android:path="/settings" />
+                <!-- The settings hub's own screens. -->
+                <data android:path="/settings/profile" />
+                <data android:path="/settings/account" />
+                <data android:path="/settings/notifications" />
+                <data android:path="/settings/blocked" />
+                <data android:path="/settings/data-privacy" />
+                <!-- The twelve written policies, at the site's own four
+                     standalone paths plus the eight under /policies. -->
+                <data android:path="/terms" />
+                <data android:path="/privacy" />
+                <data android:path="/data-controls" />
+                <data android:path="/security" />
+                <data android:pathPrefix="/policies/" />
                 <data android:path="/friends" />
                 <data android:path="/drafts" />
                 <!-- The account menu's screens, all of them native now. -->

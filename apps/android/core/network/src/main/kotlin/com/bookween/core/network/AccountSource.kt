@@ -94,6 +94,46 @@ data class EarningsDto(
     val ledger: List<LedgerEntryDto>,
 )
 
+/** Someone this reader has blocked, as `/settings/blocked` lists them. */
+data class BlockedUserDto(
+    val id: String,
+    val name: String,
+    val image: String?,
+    /** Null when that account never got a profile code — the row has nowhere to open. */
+    val code: String?,
+    val blockedAt: String,
+)
+
+/** One heading of a policy, with whichever of the two shapes it uses. */
+data class PolicySectionDto(
+    val heading: String,
+    val paragraphs: List<String>,
+    val bullets: List<String>,
+)
+
+/** A policy this one points at, already carrying its title. */
+data class PolicyLinkDto(val key: String, val route: String, val title: String)
+
+/**
+ * One of the twelve written documents.
+ *
+ * Fetched, never bundled. The prose lives in `policy-content.ts` and is what
+ * the site renders; an APK carrying its own copy would state a policy the
+ * site does not the first time either is edited.
+ */
+data class PolicyDto(
+    val key: String,
+    val route: String,
+    val title: String,
+    /** Per document. A client must never substitute one date for all twelve. */
+    val updated: String,
+    val description: String,
+    val intro: List<String>,
+    val sections: List<PolicySectionDto>,
+    val closing: String?,
+    val related: List<PolicyLinkDto>,
+)
+
 sealed interface AccountReadResult<out T> {
     data class Found<T>(val value: T) : AccountReadResult<T>
     data object NotAuthenticated : AccountReadResult<Nothing>
@@ -131,6 +171,42 @@ interface AccountSource {
      * the same endpoint the site's form posts to. "feature" or "problem".
      */
     suspend fun submitSupportTicket(type: String, message: String): SaveResult
+
+    /**
+     * One policy, by its key OR by the last segment of its own path.
+     *
+     * The app reaches a policy the way a reader does — from a route — so it
+     * asks with "data-controls", not "dataControls", and the endpoint resolves
+     * either. Public: the Terms can be read before there is an account.
+     */
+    suspend fun policy(key: String): AccountReadResult<PolicyDto>
+
+    /** Who this reader has blocked. Never who has blocked them. */
+    suspend fun blocks(): AccountReadResult<List<BlockedUserDto>>
+
+    /** Undoes one block — `DELETE /api/users/{id}/block`, as the site's button does. */
+    suspend fun unblock(userId: String): SaveResult
+
+    /**
+     * Step one of changing the address: the password, and where to send the code.
+     *
+     * The password is what a stolen session cannot supply; the code proves the
+     * new inbox is reachable. Two steps because it is one decision, and the
+     * site splits it the same way.
+     */
+    suspend fun startEmailChange(newEmail: String, password: String): SaveResult
+
+    /** Step two: the code that arrived at the new address. */
+    suspend fun verifyEmailChange(code: String): SaveResult
+
+    /**
+     * Better-Auth's own `change-password`, with `revokeOtherSessions` — anyone
+     * holding a stolen session should not survive a password change.
+     */
+    suspend fun changePassword(currentPassword: String, newPassword: String): SaveResult
+
+    /** Better-Auth's own `delete-user`. Real, immediate and unrecoverable. */
+    suspend fun deleteAccount(password: String): SaveResult
 }
 
 class HttpAccountSource(
@@ -236,6 +312,80 @@ class HttpAccountSource(
             )
         }
 
+    override suspend fun policy(key: String): AccountReadResult<PolicyDto> =
+        read("/api/v1/policies/$key") { root ->
+            PolicyDto(
+                key = root.string("key").orEmpty(),
+                route = root.string("route").orEmpty(),
+                title = root.string("title").orEmpty(),
+                updated = root.string("updated").orEmpty(),
+                description = root.string("description").orEmpty(),
+                intro = root.stringsAt("intro"),
+                sections = (root["sections"] as? JsonArray).orEmpty().mapNotNull { entry ->
+                    val node = entry as? JsonObject ?: return@mapNotNull null
+                    PolicySectionDto(
+                        heading = node.string("heading").orEmpty(),
+                        paragraphs = node.stringsAt("paragraphs"),
+                        bullets = node.stringsAt("bullets"),
+                    )
+                },
+                closing = root.string("closing"),
+                related = (root["related"] as? JsonArray).orEmpty().mapNotNull { entry ->
+                    val node = entry as? JsonObject ?: return@mapNotNull null
+                    PolicyLinkDto(
+                        key = node.string("key") ?: return@mapNotNull null,
+                        route = node.string("route").orEmpty(),
+                        title = node.string("title").orEmpty(),
+                    )
+                },
+            )
+        }
+
+    override suspend fun blocks(): AccountReadResult<List<BlockedUserDto>> =
+        read("/api/v1/me/blocks") { root ->
+            (root["blocked"] as? JsonArray).orEmpty().mapNotNull { entry ->
+                val node = entry as? JsonObject ?: return@mapNotNull null
+                BlockedUserDto(
+                    id = node.string("id") ?: return@mapNotNull null,
+                    name = node.string("name").orEmpty(),
+                    image = node.string("image"),
+                    code = node.string("code"),
+                    blockedAt = node.string("blockedAt").orEmpty(),
+                )
+            }
+        }
+
+    override suspend fun unblock(userId: String): SaveResult =
+        send("/api/users/$userId/block", body = null, method = "DELETE")
+
+    override suspend fun startEmailChange(newEmail: String, password: String): SaveResult =
+        send(
+            "/api/user/email-change",
+            buildJsonObject {
+                put("newEmail", newEmail)
+                put("password", password)
+            },
+        )
+
+    override suspend fun verifyEmailChange(code: String): SaveResult =
+        send("/api/user/email-change/verify", buildJsonObject { put("code", code) })
+
+    override suspend fun changePassword(currentPassword: String, newPassword: String): SaveResult =
+        send(
+            // Better-Auth's own endpoint, the same primitive the web calls: the
+            // password hash is Better-Auth's, and a route of ours writing it
+            // would be a second way in past the one that verifies the old one.
+            "/api/auth/change-password",
+            buildJsonObject {
+                put("currentPassword", currentPassword)
+                put("newPassword", newPassword)
+                put("revokeOtherSessions", true)
+            },
+        )
+
+    override suspend fun deleteAccount(password: String): SaveResult =
+        send("/api/auth/delete-user", buildJsonObject { put("password", password) })
+
     override suspend fun createBookmarkFolder(name: String): AccountReadResult<BookmarkFolderDto> =
         withContext(Dispatchers.IO) {
             val body = buildJsonObject { put("name", name) }
@@ -339,6 +489,45 @@ class HttpAccountSource(
         return AccountReadResult.Found(parse(root))
     }
 
+    /**
+     * One write, one set of refusals.
+     *
+     * A 4xx carries a sentence written for a reader — "That password is not
+     * right.", "Choose a different address." — and it is shown as-is rather
+     * than replaced, so one refusal has one explanation. Better-Auth spells
+     * its own under `message`; our routes use `error`.
+     */
+    private suspend fun send(
+        path: String,
+        body: JsonObject?,
+        method: String = "POST",
+    ): SaveResult = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url("${baseUrl.trimEnd('/')}$path")
+            .method(method, body?.toString()?.toRequestBody(JSON_MEDIA))
+            .header("Accept", "application/json")
+            .apply { token()?.let { header("Authorization", "Bearer $it") } }
+            .build()
+        try {
+            client.newCall(request).execute().use { response ->
+                val raw = response.body?.string()
+                when (response.code) {
+                    in 200..299 -> SaveResult.Saved
+                    401 -> SaveResult.NotAuthenticated
+                    429 -> SaveResult.RateLimited(response.header("Retry-After")?.toIntOrNull())
+                    in 400..499 -> SaveResult.Rejected(
+                        root(raw)?.string("error")
+                            ?: root(raw)?.string("message")
+                            ?: "That could not be done. Please try again.",
+                    )
+                    else -> SaveResult.Failed("HTTP ${response.code}")
+                }
+            }
+        } catch (e: IOException) {
+            SaveResult.Offline(e.message ?: e::class.simpleName.orEmpty())
+        }
+    }
+
     private suspend fun <T> read(
         path: String,
         parse: (JsonObject) -> T,
@@ -386,6 +575,10 @@ class HttpAccountSource(
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun JsonObject.int(key: String): Int? = (this[key] as? JsonPrimitive)?.intOrNull
+
+    private fun JsonObject.stringsAt(key: String): List<String> =
+        (this[key] as? JsonArray).orEmpty()
+            .mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }
 
     private companion object {
         val JSON_MEDIA = "application/json; charset=utf-8".toMediaType()

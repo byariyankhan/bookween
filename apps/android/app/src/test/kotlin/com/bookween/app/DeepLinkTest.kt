@@ -13,6 +13,7 @@ import com.bookween.core.model.FeedPageDto
 import com.bookween.core.model.SearchResultsDto
 import com.bookween.core.model.TaxonomyDto
 import com.bookween.core.model.TaxonomyHubDto
+import com.bookween.core.network.AccountReadResult
 import com.bookween.core.network.ArticleResult
 import com.bookween.core.network.ArticleSource
 import com.bookween.core.network.DiscoverySource
@@ -20,6 +21,7 @@ import com.bookween.core.network.FeedCursor
 import com.bookween.core.network.FeedResult
 import com.bookween.core.network.FeedSource
 import com.bookween.core.network.HubResult
+import com.bookween.core.network.PolicyDto
 import com.bookween.core.network.SearchResult
 import com.bookween.core.network.TaxonomyResult
 import com.bookween.feature.discover.DiscoverTags
@@ -67,7 +69,17 @@ class DeepLinkTest {
         override suspend fun page(cursor: FeedCursor) = FeedResult.Page(FeedPageDto(emptyList(), hasMore = false))
     }
 
+    /** Records which policy a legal route went and asked the server for. */
+    private class AskedPolicies : FakeAccount() {
+        val keys = mutableListOf<String>()
+        override suspend fun policy(key: String): AccountReadResult<PolicyDto> {
+            keys += key
+            return super.policy(key)
+        }
+    }
+
     private val asked = Asked()
+    private val policies = AskedPolicies()
     private val session = signedOutSession()
     private val profiles = FakeProfiles()
     private val write = FakeWrite()
@@ -86,7 +98,7 @@ class DeepLinkTest {
                 session = session, profiles = profiles,
                 write = write, verification = verification,
                 messages = FakeMessages(), identities = FakeIdentities(),
-                engagement = FakeEngagement(), notifications = FakeNotifications(), account = FakeAccount(), navController = nav,
+                engagement = FakeEngagement(), notifications = FakeNotifications(), account = policies, navController = nav,
             )
         }
         compose.waitForIdle()
@@ -157,6 +169,29 @@ class DeepLinkTest {
     }
 
     /**
+     * The eight pages under `/policies` share one route, and the four standalone
+     * legal pages have one each — because a deep link can only fill an
+     * argument the URL carries, and `/terms` carries none. What must hold
+     * either way is that the screen asks the server for the document the
+     * reader tapped, which is the mistake the hubs already made once.
+     */
+    @Test
+    fun `a policy link opens that policy, by the slug the URL carries`() {
+        open("https://bookween.com/policies/community-guidelines")
+
+        assertEquals(Destinations.POLICY, route())
+        assertEquals(listOf("community-guidelines"), policies.keys)
+    }
+
+    @Test
+    fun `a standalone legal page asks for its own key, not for the first one`() {
+        open("https://bookween.com/data-controls")
+
+        assertEquals(Destinations.DATA_CONTROLS, route())
+        assertEquals(listOf("data-controls"), policies.keys)
+    }
+
+    /**
      * A deep link IS the whole back stack. Back out of it and `popBackStack()`
      * has nothing to pop and returns false — without the fallback the app sits
      * there on a screen it cannot leave.
@@ -207,15 +242,25 @@ class DeepLinkTest {
 
     /**
      * The concrete URLs a pattern stands for: `\$SITE` is the site, an
-     * argument is any value, and the hubs' `\$sitePath` is both of the
-     * two paths that loop builds a route for.
+     * argument is any value, the hubs' `\$sitePath` is both of the two paths
+     * that loop builds a route for, and the legal pages' `\$standalone` is
+     * each of the four its loop builds.
+     *
+     * Both lists have to match the loop in the graph. That is a real cost of
+     * writing those routes as loops, and it is smaller than the four and two
+     * copies of a `composable` block the alternative is — but if a fifth
+     * standalone policy page is ever added, it is added here too or this test
+     * stops covering it.
      */
     private fun urlsFor(pattern: String): List<String> {
         val filled = pattern.replace("${'$'}SITE", "https://bookween.com")
-        val paths = if (filled.contains("${'$'}sitePath")) {
-            listOf(filled.replace("${'$'}sitePath", "category"), filled.replace("${'$'}sitePath", "topic"))
-        } else {
-            listOf(filled)
+        val paths = when {
+            filled.contains("${'$'}sitePath") ->
+                listOf("category", "topic").map { filled.replace("${'$'}sitePath", it) }
+            filled.contains("${'$'}standalone") ->
+                listOf("terms", "privacy", "data-controls", "security")
+                    .map { filled.replace("${'$'}standalone", it) }
+            else -> listOf(filled)
         }
         return paths.map { Regex("""\{[^}]+\}""").replace(it, "x") }
     }
