@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.bookween.core.model.DeviceKey
 import com.bookween.core.model.EcMessageIdentity
@@ -24,6 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -345,6 +347,22 @@ class MessageScreensTest {
         compose.onNodeWithText("Block আরিয়ান").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Delete conversation").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Close conversation actions").assertIsDisplayed()
+    }
+
+    @Test
+    fun `View profile actually reaches the caller`() {
+        // The founder reported on 2026-09-10 that this row went nowhere. No
+        // test had ever pressed it: the one below asserts the DISABLED case
+        // and nothing asserted the working one.
+        var pressed = 0
+        compose.setContent {
+            ConversationActionsSheet(
+                conversation = conversation(profileHref = "/id/ariyan70"),
+                onProfile = { pressed++ },
+            )
+        }
+        compose.onNodeWithTag(MessageTags.ACTIONS_PROFILE).performScrollTo().performClick()
+        assertEquals(1, pressed, "View profile reached nothing")
     }
 
     @Test

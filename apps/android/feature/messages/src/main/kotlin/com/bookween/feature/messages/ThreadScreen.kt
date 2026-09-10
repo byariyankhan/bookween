@@ -84,6 +84,8 @@ fun ThreadScreen(
     error: String? = null,
     onBack: () -> Unit = {},
     onActions: () -> Unit = {},
+    /** The header's own way to the person, beside the kebab's row. */
+    onProfile: () -> Unit = {},
     onDraft: (String) -> Unit = {},
     onSend: () -> Unit = {},
     onLoadEarlier: () -> Unit = {},
@@ -110,7 +112,7 @@ fun ThreadScreen(
             .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .testTag(MessageTags.THREAD),
     ) {
-        ThreadHeader(conversation, onBack, onActions)
+        ThreadHeader(conversation, onBack, onActions, onProfile)
 
         val listState = rememberLazyListState()
         LaunchedEffect(items.size) {
@@ -269,6 +271,7 @@ private fun ThreadHeader(
     conversation: ConversationDto,
     onBack: () -> Unit,
     onActions: () -> Unit,
+    onProfile: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(BookweenPalette.chrome)) {
         Row(
@@ -288,6 +291,30 @@ private fun ThreadHeader(
                     modifier = Modifier.semantics { contentDescription = "Back to chats" },
                 )
             }
+            // Tapping the person opens the person. The site keeps "View
+            // profile" in the kebab and this app kept only that, so the
+            // gesture every messenger has — press the name at the top —
+            // reached nothing, which is what the founder found on
+            // 2026-09-10. The kebab row stays: this is a second way in, not a
+            // replacement, and it is dead when there is no profile to open.
+            val toProfile = onProfile.takeIf { conversation.profileHref != null }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .then(
+                        if (toProfile != null) {
+                            Modifier
+                                .clickable(onClick = toProfile)
+                                .semantics {
+                                    contentDescription = "Open ${conversation.name}'s profile"
+                                }
+                                .testTag(MessageTags.THREAD_PROFILE)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             Avatar(conversation, size = 36.dp)
             Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,6 +341,7 @@ private fun ThreadHeader(
                     11,
                     if (conversation.online) BookweenPalette.online else BookweenPalette.textMuted,
                 )
+            }
             }
             // No kebab on a request: there is nothing to mute or delete until
             // the conversation exists for this reader.

@@ -106,11 +106,10 @@ fun DataPrivacyScreen(
                 AccountTags.row("control-bookmarks"),
                 onBookmarks,
             )
-            // The app's own row, and the site has none: there is no
-            // /settings/devices page yet. It sits HERE rather than on the hub
-            // because a device is a thing that can read your messages, which
-            // is a data control, and inventing a hub row the site does not
-            // draw is what the parity rule is about.
+            // The site has this row too now, in the same place and with the
+            // same words (/settings/devices, built 2026-09-10). It sits HERE
+            // rather than on the hub because a device is a thing that can
+            // read your messages, which is a data control.
             ControlRow(
                 "Your devices",
                 "Where your messages can be read.",

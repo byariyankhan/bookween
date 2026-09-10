@@ -18,6 +18,7 @@ object MessageTags {
 
     const val THREAD = "messages:thread"
     const val THREAD_BACK = "messages:thread:back"
+    const val THREAD_PROFILE = "messages:thread:profile"
     const val THREAD_KEBAB = "messages:thread:actions"
     const val THREAD_STATUS = "messages:thread:status"
     const val THREAD_NOTICE = "messages:thread:notice"

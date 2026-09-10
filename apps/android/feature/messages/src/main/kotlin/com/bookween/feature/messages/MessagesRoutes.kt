@@ -301,6 +301,9 @@ fun ThreadRoute(
         error = error,
         onBack = onBack,
         onActions = { actionsOpen = true },
+        // The header's own route to the person. Same href the kebab's row
+        // reads, so the two cannot disagree about whether there is one.
+        onProfile = { loaded.profileHref?.substringAfterLast('/')?.let(onProfile) },
         onDraft = { draft = it; error = null },
         onLoadEarlier = {
             val oldest = messages.firstOrNull()?.id ?: return@ThreadScreen
