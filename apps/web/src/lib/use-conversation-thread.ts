@@ -30,6 +30,16 @@ type ThreadState = {
   items: ChatMessage[];
   hasEarlier: boolean;
   loaded: boolean;
+  /**
+   * WHICH device the loaded rows carry envelopes for.
+   *
+   * A row is only openable by the device the server joined its envelope for,
+   * so "loaded" alone is not enough to decide the thread has what it needs:
+   * a page fetched before the key store had been read carries no envelopes at
+   * all, and every message in it draws as "sent before this device was
+   * authorized" — forever, because nothing refetched it.
+   */
+  envelopesFor: string | null;
   /** ISO time the other person last read this thread; drives "Seen". */
   otherLastReadAt: string | null;
 };
@@ -37,6 +47,7 @@ const EMPTY: ThreadState = {
   items: [],
   hasEarlier: false,
   loaded: false,
+  envelopesFor: null,
   otherLastReadAt: null,
 };
 
@@ -111,6 +122,28 @@ function withDevice(query: string, deviceId?: string | null): string {
   if (!deviceId) return query;
   const separator = query.includes("?") ? "&" : "?";
   return `${query}${separator}deviceId=${encodeURIComponent(deviceId)}`;
+}
+
+/**
+ * Does this thread still need its opening page fetched?
+ *
+ * Two conditions, and the second is the one that was missing. A page is only
+ * openable by the device whose envelopes the server joined into it, so a
+ * thread loaded before the key store had been read — which is every thread,
+ * since IndexedDB answers a beat after the thread mounts — holds rows
+ * addressed to nobody. Every one of them draws as "sent before this device
+ * was authorized", and nothing ever refetched them: the poll asks only for
+ * messages AFTER the newest one, so it can add to a broken page but never
+ * repair it.
+ *
+ * Exported for its test. The rule is small and the failure it prevents is
+ * silent, which is exactly the combination worth pinning down.
+ */
+export function needsOpeningPage(
+  state: { loaded: boolean; envelopesFor: string | null },
+  deviceId?: string | null,
+): boolean {
+  return !state.loaded || state.envelopesFor !== (deviceId ?? null);
 }
 
 export function useConversationThread(
@@ -196,14 +229,25 @@ export function useConversationThread(
 
     // Open: the newest page, unless this thread was already loaded once
     // (re-opening a minimized window) — then just catch up.
-    const alreadyLoaded = (threads[id] ?? EMPTY).loaded;
-    if (!alreadyLoaded) {
+    //
+    // "Already loaded" means loaded FOR THIS DEVICE. The device id is read out
+    // of IndexedDB and so arrives a beat after the thread does; the first fetch
+    // goes out without it and the server, asked by nobody in particular, joins
+    // no envelopes. Treating that page as loaded left every message in it
+    // reading "sent before this device was authorized" for as long as the tab
+    // stayed open — the poll only ever asks for messages AFTER the last one,
+    // so nothing came back to repair it.
+    if (needsOpeningPage(threads[id] ?? EMPTY, deviceId)) {
       void fetchPage("").then((data) => {
         if (!data) return;
+        // The fetched page REPLACES what was there — same rows, now with the
+        // envelopes this device can open — and keeps only the optimistic
+        // bubbles that have no server row yet.
         update(id, (current) => ({
           items: mergeAppend(data.messages, current.items.filter((m) => !isRealId(m.id))),
           hasEarlier: data.hasEarlier,
           loaded: true,
+          envelopesFor: deviceId ?? null,
           otherLastReadAt: data.otherLastReadAt,
         }));
       });
@@ -304,10 +348,15 @@ export function useConversationThread(
       document.removeEventListener("visibilitychange", onVisible);
       source.close();
     };
+    // deviceId IS a dependency: the poll's cursor fetches, the stream's
+    // envelope pick and the open fetch all close over it, so an effect that
+    // kept running with the pre-IndexedDB null would keep handing this device
+    // rows addressed to nobody. It changes once, from null to the stored id.
+    //
     // `threads` is read once at open for the already-loaded check; the
     // effect must not re-run on every message.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId, live, update]);
+  }, [conversationId, live, update, deviceId]);
 
   useEffect(() => {
     if (!decrypt) return;
