@@ -61,15 +61,21 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
   // The list's own previews: the server cannot write one for an encrypted
   // message, so the browser decrypts them itself.
   const previews = usePreviewDecryption(session?.user.id ?? null, conversations);
+  // Read straight from the key store, NOT from `encryption.deviceId`. They are
+  // the same id, but the encryption hook only publishes it after IndexedDB,
+  // a publish and a key fetch have all come back — and the thread's first
+  // page goes out long before that. Asked without a device, the server joins
+  // no envelopes, and every message in that page reads "sent before this
+  // device was authorized". This is the same id the list below already uses.
+  const deviceId = useDeviceId(session?.user.id ?? null);
   const thread = useConversationThread(
     conversationId ?? null,
     Boolean(session && conversationId),
     encryption.open,
-    encryption.deviceId,
+    deviceId,
   );
   const [actionsOpen, setActionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const deviceId = useDeviceId(session?.user.id ?? null);
 
   useEffect(() => {
     if (!session) return;

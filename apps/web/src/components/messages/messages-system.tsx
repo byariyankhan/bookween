@@ -95,11 +95,15 @@ export function MessagesSystem() {
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
   const [fetchedConversations, setFetchedConversations] = useState<ConversationSummary[]>([]);
   const encryption = useMessageEncryption(session?.user.id ?? null, activeConversationId);
+  // The key store's id, not `encryption.deviceId` — see the note on the full
+  // page. The encryption hook resolves a beat later, and the thread's first
+  // page would go out asking for nobody's envelopes.
+  const deviceId = useDeviceId(session?.user.id ?? null);
   const thread = useConversationThread(
     activeConversationId,
     Boolean(activeConversationId) && !isMinimized,
     encryption.open,
-    encryption.deviceId,
+    deviceId,
   );
   const [isComposing, setIsComposing] = useState(false);
 
@@ -111,7 +115,6 @@ export function MessagesSystem() {
   // The list's own previews: the server cannot write one for an encrypted
   // message, so the browser decrypts them itself.
   const previews = usePreviewDecryption(session?.user.id ?? null, conversations);
-  const deviceId = useDeviceId(session?.user.id ?? null);
 
   function loadConversations() {
     if (!session) return;
