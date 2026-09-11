@@ -33,7 +33,7 @@ function when(value: string) {
 // the forward-only window and the ten-device cap are both security properties
 // a reader has to know about before they decide what to remove.
 export function DevicesList({ userId }: { userId: string }) {
-  const thisDeviceId = useDeviceId(userId);
+  const { deviceId: thisDeviceId } = useDeviceId(userId);
   const [devices, setDevices] = useState<Device[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

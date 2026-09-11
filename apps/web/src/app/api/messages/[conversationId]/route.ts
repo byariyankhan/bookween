@@ -25,11 +25,16 @@ export async function GET(
   // ?deviceId: which device is asking (0075). Its own envelope is joined in, so
   // a thread arrives ready to open rather than needing a request per message.
   const deviceId = url.searchParams.get("deviceId");
+  // ?formerDeviceId: the name this browser used to answer to, for one just
+  // moved off the shared `legacy`. Envelopes written under the old name were
+  // sealed to the same key and still open, so they are asked for too.
+  const formerDeviceId = url.searchParams.get("formerDeviceId");
   const page = await getMessagesForConversation(
     conversationId,
     session.user.id,
     { after, before: after ? undefined : before },
     deviceId,
+    formerDeviceId,
   );
   if (page === null) {
     return NextResponse.json({ error: "Conversation not found" }, { status: 404 });

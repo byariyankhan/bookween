@@ -37,7 +37,9 @@ function isPublicKeyJwk(value: unknown): value is PublicKeyJwk {
 // A device id is minted by the device and never by us, so it is bounded rather
 // than parsed: long enough for a uuid, short enough that it cannot be used as
 // storage, and restricted to characters that cannot confuse a URL or a log
-// line. "legacy" passes, which is deliberate — it is the id 0075 backfilled.
+// line. "legacy" passes, which it must: it is the id 0075 backfilled onto every
+// browser that predated it, and it arrives here as the `replaces` a browser
+// names while moving off it.
 function isDeviceId(value: unknown): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(value);
 }
@@ -65,6 +67,7 @@ export async function POST(request: Request) {
     publicKeyJwk?: unknown;
     deviceId?: unknown;
     label?: unknown;
+    replaces?: unknown;
   };
   if (!isPublicKeyJwk(body.publicKeyJwk)) {
     return NextResponse.json({ error: "Invalid public key", code: "INVALID_PUBLIC_KEY" }, { status: 400 });
@@ -78,6 +81,10 @@ export async function POST(request: Request) {
     body.deviceId,
     body.publicKeyJwk,
     typeof body.label === "string" && body.label.trim() ? body.label.trim().slice(0, 60) : null,
+    // A browser moving off the shared `legacy` id names the row it already
+    // owns so it is renamed rather than twinned. Bounded the same way as any
+    // device id, and scoped to this session's own user inside.
+    isDeviceId(body.replaces) ? body.replaces : null,
   );
   return NextResponse.json({ published: true });
 }

@@ -73,6 +73,8 @@ export async function getConversationsForUser(
   // addressed to it. Without this the list is a column of blanks on every
   // device but the one that happened to send the last message.
   deviceId: string | null = null,
+  // The name this browser used to answer to, for one just moved off `legacy`.
+  previousDeviceId: string | null = null,
 ): Promise<ConversationSummary[]> {
   const participantRows = await db
     .selectFrom("conversationParticipant as cp")
@@ -102,10 +104,20 @@ export async function getConversationsForUser(
     .selectFrom("message")
     // LEFT: a message with no envelope for this device is not an error, it is a
     // preview this device cannot open, and the list has to draw that.
-    .leftJoin("messageEnvelope", (join) =>
+    //
+    // Two joins for the same reason as the thread's: a browser moved off the
+    // shared `legacy` id still has envelopes filed under the old name, sealed
+    // to the same key. Separate joins rather than one `in (...)`, which would
+    // duplicate the row DISTINCT ON is picking from.
+    .leftJoin("messageEnvelope as own", (join) =>
       join
-        .onRef("messageEnvelope.messageId", "=", "message.id")
-        .on("messageEnvelope.deviceId", "=", deviceId ?? NO_DEVICE),
+        .onRef("own.messageId", "=", "message.id")
+        .on("own.deviceId", "=", deviceId ?? NO_DEVICE),
+    )
+    .leftJoin("messageEnvelope as former", (join) =>
+      join
+        .onRef("former.messageId", "=", "message.id")
+        .on("former.deviceId", "=", previousDeviceId ?? NO_DEVICE),
     )
     .distinctOn("message.conversationId")
     .select([
@@ -115,7 +127,7 @@ export async function getConversationsForUser(
       "message.createdAt",
       "message.encrypted",
       "message.senderDeviceId",
-      "messageEnvelope.wrappedKey",
+      sql<string | null>`coalesce("own"."wrappedKey", "former"."wrappedKey")`.as("wrappedKey"),
     ])
     .where("message.conversationId", "in", conversationIds)
     .orderBy("message.conversationId")
@@ -222,6 +234,10 @@ export async function getMessagesForConversation(
   // Null means a caller that has not minted a device id yet; it still gets the
   // messages, just without the wrapped keys it could not use anyway.
   deviceId: string | null = null,
+  // The id this device used to answer to, for a browser just moved off the
+  // shared `legacy`. Envelopes under the old name were sealed to the same key,
+  // so they are asked for too — see the join below.
+  previousDeviceId: string | null = null,
 ): Promise<MessagePage | null> {
   if (!(await isParticipant(conversationId, userId))) return null;
 
@@ -262,14 +278,30 @@ export async function getMessagesForConversation(
   const anchorTuple = (id: string) =>
     sql`(select "createdAt", "id" from "message" where "id" = ${id})`;
 
+  // TWO left joins, not one, and never a single `deviceId in (...)`: that
+  // would match both rows for one message and return the message twice.
+  //
+  // The second is for the name this browser used to answer to. Until this
+  // week every browser that predated 0075 called itself `legacy`, so two
+  // people's browsers shared one envelope row and one of them was handed a
+  // key sealed to the other. They have their own ids now, but the envelopes
+  // written while they did not are still addressed to the old name — and
+  // they were sealed to the same key, so they still open. Asking under both
+  // names is what keeps that history readable instead of rewriting it.
+  //
   // A LEFT join: a message with no envelope for this device is not an error,
   // it is a message this device cannot open, and the thread has to draw that.
   let query = db
     .selectFrom("message")
-    .leftJoin("messageEnvelope", (join) =>
+    .leftJoin("messageEnvelope as own", (join) =>
       join
-        .onRef("messageEnvelope.messageId", "=", "message.id")
-        .on("messageEnvelope.deviceId", "=", deviceId ?? NO_DEVICE),
+        .onRef("own.messageId", "=", "message.id")
+        .on("own.deviceId", "=", deviceId ?? NO_DEVICE),
+    )
+    .leftJoin("messageEnvelope as former", (join) =>
+      join
+        .onRef("former.messageId", "=", "message.id")
+        .on("former.deviceId", "=", previousDeviceId ?? NO_DEVICE),
     )
     .select([
       "message.id",
@@ -278,7 +310,9 @@ export async function getMessagesForConversation(
       "message.createdAt",
       "message.encrypted",
       "message.senderDeviceId",
-      "messageEnvelope.wrappedKey",
+      // This device's own envelope wins; the old name is only ever a fallback
+      // for what was written before it had one.
+      sql<string | null>`coalesce("own"."wrappedKey", "former"."wrappedKey")`.as("wrappedKey"),
     ])
     .where("message.conversationId", "=", conversationId);
 

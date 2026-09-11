@@ -8,6 +8,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
 
-  const conversations = await getConversationsForUser(session.user.id, new URL(request.url).searchParams.get("deviceId"));
+  const params = new URL(request.url).searchParams;
+  const conversations = await getConversationsForUser(
+    session.user.id,
+    params.get("deviceId"),
+    // See the thread route: the name a browser moved off `legacy` used to have.
+    params.get("formerDeviceId"),
+  );
   return NextResponse.json({ conversations });
 }
