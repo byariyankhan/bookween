@@ -98,12 +98,13 @@ export function MessagesSystem() {
   // The key store's id, not `encryption.deviceId` — see the note on the full
   // page. The encryption hook resolves a beat later, and the thread's first
   // page would go out asking for nobody's envelopes.
-  const deviceId = useDeviceId(session?.user.id ?? null);
+  const { deviceId, previousDeviceId } = useDeviceId(session?.user.id ?? null);
   const thread = useConversationThread(
     activeConversationId,
     Boolean(activeConversationId) && !isMinimized,
     encryption.open,
     deviceId,
+    previousDeviceId,
   );
   const [isComposing, setIsComposing] = useState(false);
 
@@ -121,7 +122,10 @@ export function MessagesSystem() {
     // ?deviceId so each preview arrives with the envelope addressed to this
     // device. Without it the list is a column of blanks on every device but
     // the one that happened to send the last message.
-    fetch(`/api/messages${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`)
+    const query = new URLSearchParams();
+    if (deviceId) query.set("deviceId", deviceId);
+    if (previousDeviceId) query.set("formerDeviceId", previousDeviceId);
+    fetch(`/api/messages${query.size > 0 ? `?${query}` : ""}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { conversations: ConversationSummary[] } | null) => {
         if (data) setFetchedConversations(data.conversations);
@@ -131,7 +135,7 @@ export function MessagesSystem() {
   // deviceId is a dependency on purpose: it resolves a moment after the session
   // does, and the first fetch without it returns previews this device cannot
   // open.
-  useEffect(loadConversations, [session, deviceId]);
+  useEffect(loadConversations, [session, deviceId, previousDeviceId]);
 
   const unreadCount = conversations.filter((conversation) => conversation.unread).length;
 

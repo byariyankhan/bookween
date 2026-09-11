@@ -118,10 +118,16 @@ export function pingTyping(conversationId: string) {
  * thread arrives ready to open. Omitted when there is no device yet, which is
  * honest: a caller with no device id has no envelope to be given.
  */
-function withDevice(query: string, deviceId?: string | null): string {
-  if (!deviceId) return query;
+function withDevice(query: string, deviceId?: string | null, formerDeviceId?: string | null): string {
+  const parts: string[] = [];
+  if (deviceId) parts.push(`deviceId=${encodeURIComponent(deviceId)}`);
+  // The name this browser used to answer to. Envelopes filed under it were
+  // sealed to the same key, so the server joins those in too rather than
+  // leaving a browser unable to read what it could read yesterday.
+  if (formerDeviceId) parts.push(`formerDeviceId=${encodeURIComponent(formerDeviceId)}`);
+  if (parts.length === 0) return query;
   const separator = query.includes("?") ? "&" : "?";
-  return `${query}${separator}deviceId=${encodeURIComponent(deviceId)}`;
+  return `${query}${separator}${parts.join("&")}`;
 }
 
 /**
@@ -166,6 +172,10 @@ export function useConversationThread(
   // Null before the key store has been read; the thread still loads, it just
   // cannot open anything yet.
   deviceId?: string | null,
+  // The id this browser used to answer to, for one just moved off the shared
+  // `legacy`. Only ever a fallback, and only for messages written before the
+  // move — the key is the same, so those envelopes still open.
+  formerDeviceId?: string | null,
 ) {
   // Keyed by conversation so switching threads shows an empty thread by
   // DERIVING it, never by clearing state in an effect (the flash of the
@@ -222,7 +232,7 @@ export function useConversationThread(
     let streamReady = false;
 
     function fetchPage(query: string) {
-      return fetch(`/api/messages/${id}${withDevice(query, deviceId)}`)
+      return fetch(`/api/messages/${id}${withDevice(query, deviceId, formerDeviceId)}`)
         .then((response) => (response.ok ? response.json() : null))
         .then((data: Page | null) => (cancelled ? null : data));
     }
@@ -311,8 +321,13 @@ export function useConversationThread(
               // addressed: authorized after the message was sent (a device
               // reads forward from its authorization, by design) or revoked.
               // The thread draws that rather than failing.
+              // This device's own first, then the name it used to answer to
+              // — a sender that has not re-read the key list yet is still
+              // wrapping for the old one.
               wrappedKey:
                 event.envelopes?.find((envelope) => envelope.deviceId === deviceId)?.wrappedKey ??
+                event.envelopes?.find((envelope) => envelope.deviceId === formerDeviceId)
+                  ?.wrappedKey ??
                 null,
               createdAt: event.createdAt,
             },
@@ -356,7 +371,7 @@ export function useConversationThread(
     // `threads` is read once at open for the already-loaded check; the
     // effect must not re-run on every message.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId, live, update, deviceId]);
+  }, [conversationId, live, update, deviceId, formerDeviceId]);
 
   useEffect(() => {
     if (!decrypt) return;
@@ -403,7 +418,7 @@ export function useConversationThread(
     setLoadingEarlier(true);
     try {
       const response = await fetch(
-        `/api/messages/${id}${withDevice(`?before=${encodeURIComponent(oldest.id)}`, deviceId)}`,
+        `/api/messages/${id}${withDevice(`?before=${encodeURIComponent(oldest.id)}`, deviceId, formerDeviceId)}`,
       );
       if (!response.ok) return;
       const data = (await response.json()) as Page;
@@ -418,7 +433,7 @@ export function useConversationThread(
     } finally {
       setLoadingEarlier(false);
     }
-  }, [conversationId, loadingEarlier, threads, update, deviceId]);
+  }, [conversationId, loadingEarlier, threads, update, deviceId, formerDeviceId]);
 
   // The composer's optimistic bubble, then the server's real row in its place.
   const append = useCallback(

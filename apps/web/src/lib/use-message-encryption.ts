@@ -101,7 +101,10 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
       // Published on every load, not only on creation: a key can exist in this
       // browser while the publish that should have followed it failed, and a
       // key the server never received cannot be written to.
-      await ensureKeyPublished(own.pair, own.deviceId);
+      // `previousDeviceId` is set only for a browser just moved off the shared
+      // `legacy`; the server renames the row it already owns rather than
+      // leaving an orphan under a name somebody else's browser also answers to.
+      await ensureKeyPublished(own.pair, own.deviceId, own.previousDeviceId);
       if (cancelled) return;
 
       const ownJwk = await exportPublicKey(own.pair.publicKey);
@@ -211,22 +214,40 @@ export function useMessageEncryption(userId: string | null, conversationId: stri
       if (!devices) return null;
 
       if (!message.senderDeviceId) {
-        // The PEER's legacy row, never whatever `byId` happens to hold under
-        // that id — see the comment on Devices.peerDevices.
-        const legacy = legacyPeerDevice(devices.peerDevices);
-        if (!legacy) return null;
-        try {
-          const theirs = await importPublicKey(legacy.publicKeyJwk);
-          const pairKey = await deriveConversationKey(devices.own.pair.privateKey, theirs);
-          return await decryptMessage(pairKey, message.text);
-        } catch {
-          return null;
+        // Written before per-device keys: the body sits straight under the
+        // pair key, so this is opened by deriving against the PEER's old
+        // user-level public key — never whatever `byId` holds, see the comment
+        // on Devices.peerDevices.
+        //
+        // Their row used to be findable by its name, `legacy`. It is not any
+        // more: a browser moving off that shared id renames the row it owns,
+        // keeping the same key under a new name. So the peer's devices are
+        // TRIED, their legacy row first if it is still called that. There are
+        // at most a few, only one can work, and a wrong one fails closed.
+        for (const candidate of [
+          legacyPeerDevice(devices.peerDevices),
+          ...devices.peerDevices,
+        ]) {
+          if (!candidate) continue;
+          try {
+            const theirs = await importPublicKey(candidate.publicKeyJwk);
+            const pairKey = await deriveConversationKey(devices.own.pair.privateKey, theirs);
+            const opened = await decryptMessage(pairKey, message.text);
+            if (opened !== null) return opened;
+          } catch {
+            // Not this one. A device that cannot open it is the ordinary case
+            // here, not an error — only one of them ever holds the old pair.
+          }
         }
+        return null;
       }
 
       if (!message.wrappedKey) return null;
       const sender = devices.byId.get(message.senderDeviceId);
       if (!sender) return null;
+      // The wrapped key may be one filed under this browser's former name —
+      // the server joins those in too. It opens the same way: same key, and
+      // the other end of the pair is still the sending device.
 
       return openMessage(
         devices.own.pair.privateKey,

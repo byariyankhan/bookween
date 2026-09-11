@@ -67,12 +67,13 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
   // page goes out long before that. Asked without a device, the server joins
   // no envelopes, and every message in that page reads "sent before this
   // device was authorized". This is the same id the list below already uses.
-  const deviceId = useDeviceId(session?.user.id ?? null);
+  const { deviceId, previousDeviceId } = useDeviceId(session?.user.id ?? null);
   const thread = useConversationThread(
     conversationId ?? null,
     Boolean(session && conversationId),
     encryption.open,
     deviceId,
+    previousDeviceId,
   );
   const [actionsOpen, setActionsOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,7 +83,12 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
     // ?deviceId so each preview arrives with the envelope addressed to this
     // device. Without it the list is a column of blanks on every device but
     // the one that happened to send the last message.
-    fetch(`/api/messages${deviceId ? `?deviceId=${encodeURIComponent(deviceId)}` : ""}`)
+    const query = new URLSearchParams();
+    if (deviceId) query.set("deviceId", deviceId);
+    // The name this browser used to answer to, so a preview written before it
+    // was renamed is still openable here.
+    if (previousDeviceId) query.set("formerDeviceId", previousDeviceId);
+    fetch(`/api/messages${query.size > 0 ? `?${query}` : ""}`)
       .then((response) => (response.ok ? response.json() : null))
       .then((data: { conversations: ConversationSummary[] } | null) => {
         if (data) setConversations(data.conversations);
@@ -90,7 +96,7 @@ export function MessagesScreen({ conversationId }: { conversationId?: string }) 
     // deviceId is a dependency on purpose: it resolves a moment after the
     // session does, and the first fetch without it returns previews this
     // device cannot open.
-  }, [session, deviceId]);
+  }, [session, deviceId, previousDeviceId]);
 
   useEffect(() => {
     if (!session || !conversationId) return;

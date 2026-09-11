@@ -41,9 +41,42 @@ export async function publishMessageKey(
   deviceId: string,
   publicKeyJwk: PublicKeyJwk,
   label?: string | null,
+  // The id this browser used to answer to, when it is moving off the shared
+  // `legacy`. Its row is RENAMED, never duplicated: a second row for one
+  // browser means a second envelope per message, and the one under `legacy`
+  // would still be addressed to a name another person's browser answers to.
+  //
+  // Only ever the caller's OWN row — the update is scoped by the session's
+  // user id, so this cannot reach into anybody else's devices.
+  replaces?: string | null,
 ): Promise<void> {
   const now = new Date();
   await db.transaction().execute(async (trx) => {
+    if (replaces && replaces !== deviceId) {
+      // Renamed first, so the insert below lands on the row this browser
+      // already owned and updates it rather than adding a twin. A browser that
+      // has already done this finds nothing to rename, which is the whole
+      // check: the operation is safe to repeat on every page load.
+      await trx
+        .updateTable("userMessageKey")
+        .set({ deviceId, updatedAt: now })
+        .where("userId", "=", userId)
+        .where("deviceId", "=", replaces)
+        // Never over the top of a row this browser already has under its new
+        // name: that would be two rows colliding on the primary key.
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom("userMessageKey as existing")
+                .select("existing.deviceId")
+                .whereRef("existing.userId", "=", "userMessageKey.userId")
+                .where("existing.deviceId", "=", deviceId),
+            ),
+          ),
+        )
+        .execute();
+    }
+
     await trx
       .insertInto("userMessageKey")
       .values({ userId, deviceId, publicKeyJwk, label: label ?? null, lastSeenAt: now })

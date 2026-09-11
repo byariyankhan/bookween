@@ -89,14 +89,24 @@ export function usePreviewDecryption(
 
         try {
           if (!senderDeviceId) {
-            // Written before per-device keys: the old user-level pair, which is
-            // now the peer's "legacy" device row.
-            const legacy = devices.devices.find((device) => device.deviceId === LEGACY_DEVICE_ID);
-            if (!legacy) continue;
-            const theirs = await importPublicKey(legacy.publicKeyJwk);
-            const key = await deriveConversationKey(own.pair.privateKey, theirs);
-            const text = await decryptMessage(key, ciphertext);
-            if (text !== null) next[conversationId] = text;
+            // Written before per-device keys: the old user-level pair. That row
+            // used to be findable by its name, `legacy`, and is not any more —
+            // a browser moving off that shared id renames the row it owns and
+            // keeps the key. So the row named `legacy` is tried first and the
+            // rest after it. Only one can work and a wrong one fails closed.
+            const legacyFirst = [
+              ...devices.devices.filter((device) => device.deviceId === LEGACY_DEVICE_ID),
+              ...devices.devices.filter((device) => device.deviceId !== LEGACY_DEVICE_ID),
+            ];
+            for (const candidate of legacyFirst) {
+              const theirs = await importPublicKey(candidate.publicKeyJwk);
+              const key = await deriveConversationKey(own.pair.privateKey, theirs);
+              const text = await decryptMessage(key, ciphertext);
+              if (text !== null) {
+                next[conversationId] = text;
+                break;
+              }
+            }
             continue;
           }
 

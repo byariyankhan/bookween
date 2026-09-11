@@ -318,10 +318,34 @@ that device. The sender wraps for itself too: one extra envelope, and a read
 path with no special case.
 
 A message with `senderDeviceId` null was written before 0075 and still decrypts
-through the old user-level pair, which is now the peer's `legacy` device row.
-That is why the legacy rows are kept rather than dropped, and why a browser
-that already held a key adopts the id `legacy` rather than minting a new one —
-mint instead and it orphans its own row and loses its own history.
+through the old user-level pair — the row that used to be called `legacy`.
+
+**A device id must be unique across PEOPLE, and for a week it was not.** 0075
+backfilled the id `legacy` onto every key row that already existed and browsers
+adopted it, so two different people's browsers answered to one name.
+`messageEnvelope` is keyed by `(messageId, deviceId)` with no user in it, so
+they collided on a single row: the server kept the first envelope and dropped
+the second, and the browser that lost was handed a content key sealed to
+somebody else's device. It read "This message can't be opened on this device"
+on messages its owner's own phone had just sent. That is what a shared name
+costs, and `message-device-names.test.ts` pins it.
+
+So a browser still answering to `legacy` now mints an id of its own, KEEPING
+its key pair, and publishes it with `replaces` — the server renames the row it
+already owns rather than leaving an orphan beside it. The old name travels on
+as `previousDeviceId`: envelopes written under it were sealed to the same key,
+so the thread and the list ask for both (`?formerDeviceId=`, two LEFT joins
+coalesced — never one `deviceId in (...)`, which would return each message
+twice). Nothing sealed to that browser is lost; only the name on the door
+changed.
+
+The peer's pre-0075 row therefore can no longer be found by its NAME. Both
+readers try the peer's devices in turn, the one still called `legacy` first.
+Only one holds the old pair, and a wrong one fails closed.
+
+The envelopes already lost to the collision cannot be recovered — the row that
+was dropped was never written. Those messages stay unreadable on the browser
+that lost them, and the thread says so.
 
 **A newly authorized device reads forward, never backward, and that is the
 design.** It receives envelopes for messages sent after it was authorized and
